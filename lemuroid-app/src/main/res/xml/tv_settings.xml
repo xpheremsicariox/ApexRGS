@@ -64,6 +64,11 @@
     </PreferenceCategory>
 
     <PreferenceCategory
+        android:key="@string/pref_key_performance_profiles"
+        android:title="@string/settings_category_performance"
+        app:iconSpaceReserved="false"/>
+
+    <PreferenceCategory
         android:title="@string/settings_category_input"
         app:iconSpaceReserved="false">
 

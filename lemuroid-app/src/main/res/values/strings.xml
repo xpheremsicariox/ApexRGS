@@ -33,6 +33,12 @@
     <string name="settings_title_hd_quality">HD mode quality</string>
     <string name="settings_title_maximum_cache_usage">Cache size limit</string>
 
+    <string name="settings_category_performance">Performance by console</string>
+    <string name="settings_description_profiles">Restart the game to apply. Speed and Balanced turn off display effects. Your in-game core settings take priority.</string>
+    <string name="performance_profile_inherit">Use general settings</string>
+    <string name="performance_profile_speed">Speed (up to 540p)</string>
+    <string name="performance_profile_balanced">Balanced (up to 720p)</string>
+    <string name="performance_profile_quality">Quality (full display resolution)</string>
     <string name="settings_title_performance_mode">Performance mode</string>
     <string name="settings_description_performance_mode">Limit game output to 720p and turn off HD, display effects and immersive backgrounds. Applies next time you start a game.</string>
     <string name="settings_title_hd_mode">HD mode</string>
@@ -69,7 +75,7 @@
     <string name="settings_title_advanced_settings">Advanced settings</string>
     <string name="settings_description_advanced_settings">Display advanced settings</string>
     <string name="settings_title_low_latency_audio">Prefer low-latency audio</string>
-    <string name="settings_description_low_latency_audio">Reduce audio latency on supported devices. Might increase audio glitches.</string>
+    <string name="settings_description_low_latency_audio">Reduce audio delay on supported devices. Turn this off if you hear crackling.</string>
 
     <string name="settings_title_direct_game_load">Direct game load</string>
     <string name="settings_description_direct_game_load">(Experimental) Reduce loading time and cache usage on supported consoles.</string>

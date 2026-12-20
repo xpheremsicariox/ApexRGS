@@ -1,0 +1,73 @@
+package com.swordfish.lemuroid.app.shared.settings
+
+import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.lib.core.CoreVariable
+import com.swordfish.lemuroid.lib.library.CoreID
+import com.swordfish.lemuroid.lib.library.SystemCoreConfig
+import com.swordfish.lemuroid.lib.library.SystemID
+
+enum class PerformanceProfile(
+    val key: String,
+    val label: Int,
+    val maxHeight: Int? = null,
+) {
+    INHERIT("inherit", R.string.performance_profile_inherit),
+    SPEED("speed", R.string.performance_profile_speed, 540),
+    BALANCED("balanced", R.string.performance_profile_balanced, 720),
+    QUALITY("quality", R.string.performance_profile_quality),
+    ;
+
+    // CoreVariablesManager applies the player's explicit options after these session defaults.
+    fun configure(config: SystemCoreConfig): SystemCoreConfig {
+        val defaults =
+            when (this) {
+                SPEED -> speedDefaults(config.coreID)
+                QUALITY -> qualityDefaults(config.coreID)
+                else -> emptyList()
+            }
+        if (defaults.isEmpty()) return config
+        return config.copy(defaultSettings = (defaults + config.defaultSettings).distinctBy { it.key })
+    }
+
+    private fun speedDefaults(core: CoreID): List<CoreVariable> =
+        when (core) {
+            CoreID.MUPEN64_PLUS_NEXT ->
+                listOf(
+                    CoreVariable("mupen64plus-43screensize", "320x240"),
+                    CoreVariable("mupen64plus-HybridFilter", "False"),
+                )
+            CoreID.PPSSPP ->
+                listOf(
+                    CoreVariable("ppsspp_internal_resolution", "480x272"),
+                    CoreVariable("ppsspp_texture_anisotropic_filtering", "disabled"),
+                    CoreVariable("ppsspp_frame_duplication", "disabled"),
+                )
+            CoreID.DESMUME -> listOf(CoreVariable("desmume_frameskip", "2"))
+            CoreID.CITRA -> listOf(CoreVariable("citra_resolution_factor", "1x (Native)"))
+            // melonDS already uses its threaded renderer. DeSmuME frameskip does not apply.
+            else -> emptyList()
+        }
+
+    private fun qualityDefaults(core: CoreID): List<CoreVariable> =
+        when (core) {
+            CoreID.MUPEN64_PLUS_NEXT -> listOf(CoreVariable("mupen64plus-43screensize", "640x480"))
+            CoreID.PPSSPP -> listOf(CoreVariable("ppsspp_internal_resolution", "960x544"))
+            CoreID.DESMUME -> listOf(CoreVariable("desmume_frameskip", "0"))
+            CoreID.CITRA -> listOf(CoreVariable("citra_resolution_factor", "2x"))
+            else -> emptyList()
+        }
+
+    companion object {
+        val systems = listOf(SystemID.N64, SystemID.PSP, SystemID.NDS, SystemID.NINTENDO_3DS)
+
+        fun preferenceKey(system: SystemID) = "performance_profile_${system.dbname}"
+
+        fun resolve(
+            saved: String?,
+            performanceMode: Boolean,
+        ): PerformanceProfile {
+            val selection = entries.find { it.key == saved } ?: INHERIT
+            return if (selection == INHERIT && performanceMode) BALANCED else selection
+        }
+    }
+}

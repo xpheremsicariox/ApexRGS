@@ -5,8 +5,8 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class GameVideoSettingsTest {
-    private val auto = GameVideoSettings(false, "auto", null, false)
-    private val performance = auto.copy(performanceMode = true)
+    private val auto = GameVideoSettings(PerformanceProfile.INHERIT, "auto", null, false)
+    private val performance = auto.copy(profile = PerformanceProfile.BALANCED)
 
     @Test
     fun automaticFilterOnlySimplifiesOnConstrainedDevices() {
@@ -32,8 +32,8 @@ class GameVideoSettingsTest {
 
     @Test
     fun performanceModeTemporarilyOverridesEffects() {
-        val custom = GameVideoSettings(false, "crt", HDModeQuality.HIGH, true)
-        val fast = custom.copy(performanceMode = true).resolve(lowRam = false, glesVersion = 3)
+        val custom = GameVideoSettings(PerformanceProfile.INHERIT, "crt", HDModeQuality.HIGH, true)
+        val fast = custom.copy(profile = PerformanceProfile.BALANCED).resolve(lowRam = false, glesVersion = 3)
         assertEquals(performance.copy(screenFilter = "smooth"), fast)
         assertEquals(custom, custom.resolve(lowRam = false, glesVersion = 3))
     }
