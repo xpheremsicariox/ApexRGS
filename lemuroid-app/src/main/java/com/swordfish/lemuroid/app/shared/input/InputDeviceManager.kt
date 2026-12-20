@@ -7,15 +7,18 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import androidx.core.content.edit
 import com.fredporciuncula.flow.preferences.FlowSharedPreferences
+import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.shared.input.lemuroiddevice.getLemuroidInputDevice
 import com.swordfish.lemuroid.app.shared.settings.GameShortcut
 import com.swordfish.lemuroid.app.shared.settings.GameShortcutType
+import com.swordfish.lemuroid.lib.library.SystemID
 import dagger.Lazy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -23,7 +26,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.PairSerializer
 import kotlinx.serialization.json.Json
 
@@ -38,38 +40,48 @@ class InputDeviceManager(
 
     private val flowSharedPreferences by lazy { FlowSharedPreferences(sharedPreferences) }
 
-    fun getInputBindingsObservable(): Flow<(InputDevice?) -> Map<InputKey, RetroKey>> {
+    // This selector belongs to the editor only. Gameplay always uses the running game's system.
+    fun editingSystem(): Flow<SystemID?> =
+        flowSharedPreferences.getString(context.getString(R.string.pref_key_binding_system))
+            .asFlow()
+            .map { key -> SystemID.entries.find { it.dbname == key } }
+
+    fun getInputBindingsObservable(system: SystemID?): Flow<(InputDevice?) -> Map<InputKey, RetroKey>> {
         return getEnabledInputsObservable()
             .flatMapLatest { devices ->
-                val allDeviceBindingsFlows = devices.map { device -> getBindingsFlow(device).map { device to it } }
+                if (devices.isEmpty()) return@flatMapLatest flowOf(emptyMap())
+                val allDeviceBindingsFlows =
+                    devices.map { device ->
+                        getBindingsFlow(device, system).map { device.id to it }
+                    }
                 combine(allDeviceBindingsFlows) { it.toMap() }
             }
-            .map { bindings -> { bindings[it] ?: mapOf() } }
+            .map { bindings -> { bindings[it?.id] ?: emptyMap() } }
     }
 
     fun getGameShortcutsObservable(): Flow<Map<InputDevice, List<GameShortcut>>> {
         return getEnabledInputsObservable()
             .flatMapLatest { devices ->
+                if (devices.isEmpty()) return@flatMapLatest flowOf(emptyMap())
                 val allShortcutFlows = devices.map { device -> getShortcutBindingsFlow(device).map { device to it } }
                 combine(allShortcutFlows) { it.toMap() }
             }
     }
 
-    fun getGamePadsPortMapperObservable(): Flow<(InputDevice?) -> Int?> {
-        return getEnabledInputsObservable().map { gamePads ->
-            val portMappings =
-                gamePads
-                    .mapIndexed { index, inputDevice -> inputDevice.id to index }
-                    .toMap()
-            return@map { inputDevice -> portMappings[inputDevice?.id] }
-        }
-    }
-
-    private fun getBindingsFlow(inputDevice: InputDevice): Flow<Map<InputKey, RetroKey>> {
-        return flowSharedPreferences.getString(computeKeyBindingGamePadPreference(inputDevice))
-            .asFlow()
-            .map { parseBindingsPreference(it, inputDevice) }
-            .flowOn(Dispatchers.IO)
+    private fun getBindingsFlow(
+        device: InputDevice,
+        system: SystemID?,
+    ): Flow<Map<InputKey, RetroKey>> {
+        val shared =
+            flowSharedPreferences.getString(GamePadBindings.key(device.descriptor, null))
+                .asFlow()
+                .map { GamePadBindings.decode(it) ?: getDefaultBinding(device) }
+                .flowOn(Dispatchers.IO)
+        if (system == null) return shared
+        val overrides = flowSharedPreferences.getString(GamePadBindings.key(device.descriptor, system)).asFlow()
+        return combine(shared, overrides) { mapping, value ->
+            GamePadBindings.overlay(mapping, GamePadBindings.decode(value).orEmpty())
+        }.flowOn(Dispatchers.IO)
     }
 
     private fun getShortcutBindingsFlow(device: InputDevice): Flow<List<GameShortcut>> {
@@ -100,16 +112,10 @@ class InputDeviceManager(
         }
     }
 
-    suspend fun getCurrentBindings(inputDevice: InputDevice): Map<InputKey, RetroKey> {
-        return withContext(Dispatchers.IO) {
-            val preference =
-                sharedPreferences.getString(
-                    computeKeyBindingGamePadPreference(inputDevice),
-                    "",
-                )
-            parseBindingsPreference(preference, inputDevice)
-        }
-    }
+    suspend fun getCurrentBindings(
+        inputDevice: InputDevice,
+        system: SystemID?,
+    ): Map<InputKey, RetroKey> = getBindingsFlow(inputDevice, system).first()
 
     suspend fun getCurrentShortcuts(inputDevice: InputDevice): List<GameShortcut> {
         return withContext(Dispatchers.IO) {
@@ -120,35 +126,28 @@ class InputDeviceManager(
         }
     }
 
-    private fun parseBindingsPreference(
-        preference: String?,
-        inputDevice: InputDevice,
-    ): Map<InputKey, RetroKey> {
-        val defaultBindings = getDefaultBinding(inputDevice)
-        if (preference.isNullOrEmpty()) {
-            return defaultBindings
-        }
-
-        val decoded = runCatching { Json.decodeFromString(bindingsMapSerializer, preference) }
-        return decoded.getOrDefault(defaultBindings)
-    }
-
     suspend fun updateBinding(
         inputDevice: InputDevice,
         retroKey: RetroKey,
         inputKey: InputKey,
+        system: SystemID?,
     ) = withContext(Dispatchers.IO) {
-        val prevBindings =
-            getCurrentBindings(inputDevice).entries
-                .map { it.key to it.value }
-                .filter { (_, value) -> value != retroKey }
-
-        val bindings = prevBindings + listOf(inputKey to retroKey)
-
-        val sharedPreferencesContent = Json.encodeToString(bindingsMapSerializer, bindings.toMap())
-
+        val key = GamePadBindings.key(inputDevice.descriptor, system)
+        val current =
+            GamePadBindings.decode(sharedPreferences.getString(key, null))
+                ?: if (system == null) getDefaultBinding(inputDevice) else emptyMap()
+        val updated = GamePadBindings.overlay(current, mapOf(inputKey to retroKey))
         sharedPreferences.edit(commit = true) {
-            putString(computeKeyBindingGamePadPreference(inputDevice), sharedPreferencesContent)
+            putString(key, GamePadBindings.encode(updated))
+        }
+    }
+
+    suspend fun resetConsoleBindings(
+        device: InputDevice,
+        system: SystemID,
+    ) = withContext(Dispatchers.IO) {
+        sharedPreferences.edit(commit = true) {
+            remove(GamePadBindings.key(device.descriptor, system))
         }
     }
 
@@ -244,10 +243,9 @@ class InputDeviceManager(
     private data class DeviceStatus(val device: InputDevice, val enabled: Boolean)
 
     companion object {
-        private const val GAME_PAD_BINDING_PREFERENCE_BASE_KEY = "pref_key_gamepad_binding_key"
+        private const val GAME_PAD_BINDING_PREFERENCE_BASE_KEY = GamePadBindings.PREFIX
         private const val GAME_PAD_ENABLED_PREFERENCE_BASE_KEY = "pref_key_gamepad_enabled"
 
-        private val bindingsMapSerializer = MapSerializer(InputKey.serializer(), RetroKey.serializer())
         private val bindingsComboSerializer = PairSerializer(InputKey.serializer(), InputKey.serializer())
 
         private fun getSharedPreferencesId(inputDevice: InputDevice) = inputDevice.descriptor
@@ -266,9 +264,6 @@ class InputDeviceManager(
             inputDevice: InputDevice,
             type: GameShortcutType,
         ) = "${GAME_PAD_BINDING_PREFERENCE_BASE_KEY}_${getSharedPreferencesId(inputDevice)}_shortcut_$type."
-
-        fun computeKeyBindingGamePadPreference(inputDevice: InputDevice) =
-            "${GAME_PAD_BINDING_PREFERENCE_BASE_KEY}_${getSharedPreferencesId(inputDevice)}"
 
         fun computeKeyBindingRetroKeyPreference(
             inputDevice: InputDevice,

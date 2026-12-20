@@ -279,4 +279,23 @@
     <string name="tilt_configuration_buttons_l1_r1">L1 - R1</string>
     <string name="tilt_configuration_buttons_l2_r2">L2 - R2</string>
 
+    <string name="touch_both">Both</string>
+    <string name="touch_left">Left</string>
+    <string name="touch_right">Right</string>
+    <string name="touch_size">Size</string>
+    <string name="touch_horizontal">Horizontal margin</string>
+    <string name="touch_vertical">Vertical margin</string>
+    <string name="touch_rotation">Rotation</string>
+    <string name="touch_diagonals">Allow D-pad diagonals</string>
+    <string name="touch_reset_layout">Reset layout</string>
+    <string name="quick_actions">Show quick actions</string>
+    <string name="quick_actions_description">Add a game menu button, fast-forward and session-only quick saves where supported. Stays visible with a controller.</string>
+    <string name="quick_save">Quick save</string>
+    <string name="quick_load">Quick load</string>
+    <string name="quick_load_warning">Load the quick save from this session? Any progress since that save will be lost.</string>
+    <string name="binding_system">Edit button mapping for</string>
+    <string name="binding_all_systems">All consoles</string>
+    <string name="binding_reset_system">Use shared mapping for %1$s</string>
+    <string name="binding_description">Choose a console to customize its buttons separately. Shortcuts apply to all consoles.</string>
+    <string name="binding_unassigned">Unassigned</string>
 </resources>

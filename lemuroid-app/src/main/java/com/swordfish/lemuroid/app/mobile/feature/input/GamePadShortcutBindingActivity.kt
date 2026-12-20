@@ -12,11 +12,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.lifecycle.lifecycleScope
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.AppTheme
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
 import com.swordfish.lemuroid.app.shared.input.ShortcutBindingUpdater
 import com.swordfish.lemuroid.lib.android.RetrogradeActivity
-import timber.log.Timber
 import javax.inject.Inject
 
 class GamePadShortcutBindingActivity : RetrogradeActivity() {
@@ -51,14 +51,7 @@ class GamePadShortcutBindingActivity : RetrogradeActivity() {
     }
 
     private fun handleKeyEvent(event: KeyEvent): Boolean {
-        Timber.i("Received key event: $event")
-        val result = shortcutBindingUpdater.handleKeyEvent(event)
-
-        if (event.action == KeyEvent.ACTION_UP && result) {
-            finish()
-        }
-
-        return result
+        return shortcutBindingUpdater.handleKeyEvent(event, lifecycleScope) { finish() }
     }
 
     @dagger.Module

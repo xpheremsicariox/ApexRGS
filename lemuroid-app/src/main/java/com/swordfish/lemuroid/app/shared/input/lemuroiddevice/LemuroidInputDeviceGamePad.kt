@@ -15,11 +15,13 @@ import com.swordfish.lemuroid.app.shared.settings.GameShortcutType
 
 class LemuroidInputDeviceGamePad(private val device: InputDevice) : LemuroidInputDevice {
     override fun getDefaultBindings(): Map<InputKey, RetroKey> {
+        val keys = InputDeviceManager.OUTPUT_KEYS
+        val available = device.hasKeys(*keys.map { it.keyCode }.toIntArray())
         val allAvailableInputs =
-            InputDeviceManager.OUTPUT_KEYS
-                .associate {
-                    InputKey(it.keyCode) to getDefaultBindingForKey(device, it)
-                }
+            keys.indices.associate { index ->
+                val key = keys[index]
+                InputKey(key.keyCode) to if (available[index]) key else RetroKey(KeyEvent.KEYCODE_UNKNOWN)
+            }
 
         val defaultOverride =
             bindingsOf(
@@ -30,19 +32,6 @@ class LemuroidInputDeviceGamePad(private val device: InputDevice) : LemuroidInpu
             )
 
         return allAvailableInputs + defaultOverride
-    }
-
-    private fun getDefaultBindingForKey(
-        device: InputDevice,
-        it: RetroKey,
-    ): RetroKey {
-        val defaultBinding =
-            if (device.hasKeys(it.keyCode).first()) {
-                RetroKey(it.keyCode)
-            } else {
-                RetroKey(KeyEvent.KEYCODE_UNKNOWN)
-            }
-        return defaultBinding
     }
 
     override fun isEnabledByDefault(appContext: Context): Boolean {
@@ -107,6 +96,10 @@ class LemuroidInputDeviceGamePad(private val device: InputDevice) : LemuroidInpu
                 KeyEvent.KEYCODE_BUTTON_THUMBL,
                 KeyEvent.KEYCODE_BUTTON_THUMBR,
                 KeyEvent.KEYCODE_BUTTON_MODE,
+                KeyEvent.KEYCODE_DPAD_UP,
+                KeyEvent.KEYCODE_DPAD_DOWN,
+                KeyEvent.KEYCODE_DPAD_LEFT,
+                KeyEvent.KEYCODE_DPAD_RIGHT,
             )
     }
 }

@@ -114,6 +114,11 @@ private fun InputSettings(navController: NavController) {
     LemuroidCardSettingsGroup(
         title = { Text(text = stringResource(id = R.string.settings_category_input)) },
     ) {
+        LemuroidSettingsSwitch(
+            state = booleanPreferenceState(R.string.pref_key_quick_actions, false),
+            title = { Text(stringResource(R.string.quick_actions)) },
+            subtitle = { Text(stringResource(R.string.quick_actions_description)) },
+        )
         LemuroidSettingsList(
             state =
                 indexPreferenceState(

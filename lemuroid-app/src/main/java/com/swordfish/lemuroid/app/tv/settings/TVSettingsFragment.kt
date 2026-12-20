@@ -19,8 +19,8 @@ import com.swordfish.lemuroid.app.shared.settings.SaveSyncPreferences
 import com.swordfish.lemuroid.app.shared.settings.SettingsInteractor
 import com.swordfish.lemuroid.common.coroutines.launchOnState
 import com.swordfish.lemuroid.common.coroutines.safeCollect
-import com.swordfish.lemuroid.common.kotlin.NTuple2
 import com.swordfish.lemuroid.lib.library.GameSystem
+import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.savesync.SaveSyncManager
 import dagger.android.support.AndroidSupportInjection
@@ -70,12 +70,13 @@ class TVSettingsFragment : LeanbackPreferenceFragmentCompat() {
                 combine(
                     inputDeviceManager.getGamePadsObservable(),
                     inputDeviceManager.getEnabledInputsObservable(),
-                    ::NTuple2,
+                    inputDeviceManager.editingSystem(),
+                    ::Triple,
                 )
 
             gamePadStatus
                 .distinctUntilChanged()
-                .collect { (pads, enabledPads) -> addGamePadBindingsScreen(pads, enabledPads) }
+                .collect { (pads, enabledPads, system) -> addGamePadBindingsScreen(pads, enabledPads, system) }
         }
 
         launchOnState(Lifecycle.State.RESUMED) {
@@ -171,19 +172,23 @@ class TVSettingsFragment : LeanbackPreferenceFragmentCompat() {
         return findPreference(resources.getString(R.string.pref_key_advanced_settings))
     }
 
-    private fun addGamePadBindingsScreen(
+    private suspend fun addGamePadBindingsScreen(
         gamePads: List<InputDevice>,
         enabledGamePads: List<InputDevice>,
+        system: SystemID?,
     ) {
-        lifecycleScope.launch {
-            getGamePadPreferenceScreen()?.let {
-                it.removeAll()
-                gamePadPreferencesHelper.addGamePadsPreferencesToScreen(
-                    it.context,
-                    it,
-                    gamePads,
-                    enabledGamePads,
-                )
+        val screen = getGamePadPreferenceScreen() ?: return
+        screen.removeAll()
+        gamePadPreferencesHelper.addGamePadsPreferencesToScreen(
+            screen.context,
+            screen,
+            gamePads,
+            enabledGamePads,
+            system,
+        ) { device, console ->
+            lifecycleScope.launch {
+                inputDeviceManager.resetConsoleBindings(device, console)
+                refreshGamePadBindingsScreen(listOf(device))
             }
         }
     }
@@ -191,7 +196,11 @@ class TVSettingsFragment : LeanbackPreferenceFragmentCompat() {
     private fun refreshGamePadBindingsScreen(enabledGamePads: List<InputDevice>) {
         lifecycleScope.launch {
             getGamePadPreferenceScreen()?.let {
-                gamePadPreferencesHelper.refreshGamePadsPreferencesToScreen(it, enabledGamePads)
+                gamePadPreferencesHelper.refreshGamePadsPreferencesToScreen(
+                    it,
+                    enabledGamePads,
+                    inputDeviceManager.editingSystem().first(),
+                )
             }
         }
     }

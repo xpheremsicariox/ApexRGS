@@ -5,15 +5,14 @@ import android.content.Intent
 import android.view.InputDevice
 import android.view.KeyEvent
 import com.swordfish.lemuroid.R
-import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.async
-import kotlinx.coroutines.runBlocking
-import timber.log.Timber
+import com.swordfish.lemuroid.app.shared.input.inputclass.getInputClass
+import com.swordfish.lemuroid.lib.library.SystemID
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
-@OptIn(DelicateCoroutinesApi::class)
 class InputBindingUpdater(private val inputDeviceManager: InputDeviceManager, intent: Intent) {
     val extras = parseExtras(intent)
+    private val system = intent.getStringExtra(REQUEST_SYSTEM)?.let { SystemID.valueOf(it) }
 
     fun getTitle(context: Context): String {
         val keyName = InputKey(extras.retroKey).displayName()
@@ -24,33 +23,24 @@ class InputBindingUpdater(private val inputDeviceManager: InputDeviceManager, in
         return context.getString(R.string.gamepad_binding_update_description, extras.device.name)
     }
 
-    fun handleKeyEvent(event: KeyEvent): Boolean {
-        Timber.d("Received input binding event: $event ${event.device}")
-        return when (event.action) {
-            KeyEvent.ACTION_DOWN -> onKeyDown(event)
-            KeyEvent.ACTION_UP -> onKeyUp(event)
-            else -> false
+    private var saving = false
+
+    fun handleKeyEvent(
+        event: KeyEvent,
+        scope: CoroutineScope,
+        onSaved: () -> Unit,
+    ): Boolean {
+        val device = event.device ?: return false
+        if (device.id != extras.device.id) return false
+        if (InputKey(event.keyCode) !in device.getInputClass().getInputKeys()) return false
+        if (saving || event.action != KeyEvent.ACTION_UP || event.isCanceled) return true
+        val key = InputKey(event.keyCode)
+        saving = true
+        scope.launch {
+            inputDeviceManager.updateBinding(device, RetroKey(extras.retroKey), key, system)
+            onSaved()
         }
-    }
-
-    private fun onKeyDown(event: KeyEvent): Boolean {
-        return isTargetedDevice(event.device)
-    }
-
-    private fun onKeyUp(event: KeyEvent): Boolean {
-        if (!isTargetedDevice(event.device)) return false
-
-        runBlocking {
-            GlobalScope.async {
-                inputDeviceManager.updateBinding(event.device, RetroKey(extras.retroKey), InputKey(event.keyCode))
-            }
-        }
-
         return true
-    }
-
-    private fun isTargetedDevice(device: InputDevice?): Boolean {
-        return device != null && extras.device.name == device.name
     }
 
     private fun parseExtras(intent: Intent): IntentExtras {
@@ -68,6 +58,7 @@ class InputBindingUpdater(private val inputDeviceManager: InputDeviceManager, in
     data class IntentExtras(val device: InputDevice, val retroKey: Int)
 
     companion object {
+        const val REQUEST_SYSTEM = "REQUEST_SYSTEM"
         const val REQUEST_DEVICE = "REQUEST_DEVICE"
         const val REQUEST_RETRO_KEY = "REQUEST_RETRO_KEY"
     }

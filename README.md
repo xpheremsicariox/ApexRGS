@@ -92,6 +92,25 @@ Speed can make images softer or motion less smooth. The smaller surface reduces 
 work of drawing the final image. CPU-heavy games can still run slowly. If audio crackles,
 try turning off **Prefer low-latency audio** in **Advanced settings**.
 
+### Customizing controls
+
+- **Touch layout** — Hold the on-screen menu button, then choose **Edit Controls**.
+  Select **Left**, **Right** or **Both** to adjust the size and margins of each control
+  group. Some layouts also support rotation. Turn off **Allow D-pad diagonals** for
+  four-way movement. **Reset layout** restores both sides of the current controller
+  layout in the current orientation. Portrait and landscape settings are separate.
+- **Quick actions** — On phones, turn on **Settings → Input → Show quick actions**.
+  The top bar keeps the menu accessible with a controller connected. Supported games
+  also show fast-forward, Quick Save and Quick Load. Quick Load becomes available
+  after a successful Quick Save and asks before replacing your progress. Quick saves
+  expire when you close the game.
+- **Controller mapping** — On phones and Android TV, open **Settings → External devices**
+  and select a console under **Edit button mapping for**. Only changed buttons override
+  the shared mapping. Assigning a button frees its previous key. **Use shared mapping**
+  clears the selected console’s overrides for that device. Choose **All consoles** to
+  edit shared bindings and two-button shortcuts. Gameplay shortcuts use player one.
+  Button mapping applies to digital controls. Analog axes keep their existing behavior.
+
 ### Keeping your progress
 
 - Save inside the game when possible. For games that use `.srm` files, the app keeps one

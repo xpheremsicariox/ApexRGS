@@ -3,6 +3,7 @@ package com.swordfish.lemuroid.app.tv.input
 import android.os.Bundle
 import android.view.KeyEvent
 import androidx.leanback.app.GuidedStepSupportFragment
+import androidx.lifecycle.lifecycleScope
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
 import com.swordfish.lemuroid.app.shared.input.ShortcutBindingUpdater
 import com.swordfish.lemuroid.app.tv.shared.BaseTVActivity
@@ -33,19 +34,15 @@ class TVGamePadShortcutBindingActivity : BaseTVActivity() {
         keyCode: Int,
         event: KeyEvent,
     ): Boolean {
-        return shortcutBindingUpdater.handleKeyEvent(event)
+        return shortcutBindingUpdater.handleKeyEvent(event, lifecycleScope) { finish() } ||
+            super.onKeyDown(keyCode, event)
     }
 
     override fun onKeyUp(
         keyCode: Int,
         event: KeyEvent,
     ): Boolean {
-        val result = shortcutBindingUpdater.handleKeyEvent(event)
-
-        if (result) {
-            finish()
-        }
-
-        return result
+        return shortcutBindingUpdater.handleKeyEvent(event, lifecycleScope) { finish() } ||
+            super.onKeyUp(keyCode, event)
     }
 }
