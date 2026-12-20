@@ -113,6 +113,8 @@
     <string name="game_context_menu_add_custom_name">Add custom name</string>
     <string name="game_context_menu_remove_custom_name">Remove custom name</string>
     <string name="game_context_menu_add_custom_artwork">Add custom artwork</string>
+    <string name="replace_custom_artwork">Replace custom artwork</string>
+    <string name="cover_update_failed">Could not update artwork. Check the image and available storage.</string>
     <string name="game_context_menu_remove_custom_artwork">Remove custom artwork</string>
     <string name="game_context_menu_custom_name_dialog_title">Set custom name</string>
 

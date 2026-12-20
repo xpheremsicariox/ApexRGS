@@ -1,92 +1,68 @@
 package com.swordfish.lemuroid.lib.library.covers
 
-import android.content.Context
-import android.net.Uri
-import android.webkit.MimeTypeMap
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import timber.log.Timber
 import java.io.File
-import java.io.FileOutputStream
+import java.io.IOException
 
-/**
- * Manages custom cover artwork files stored in the app's private external storage.
- *
- * Images are copied into [getCoversDirectory] with a deterministic filename based on the
- * game's database id so that:
- *   - The URI never expires (it's a local file we own).
- *   - Cleanup is trivial: delete the file when the game or the custom artwork is removed.
- */
-class CustomCoverManager(private val appContext: Context) {
+/** Serialize cover changes so two edits cannot clean up each other's files. */
+class CustomCoverManager(private val directory: () -> File) {
+    private val edits = Mutex()
 
-    /** Returns (and creates if necessary) the directory for custom covers. */
-    fun getCoversDirectory(): File =
-        File(appContext.getExternalFilesDir(null), "custom-covers").apply {
-            mkdirs()
-        }
-
-    /**
-     * Resolves a file extension from the source URI's MIME type.
-     * Falls back to "png" if the type can't be determined.
-     */
-    private fun extensionForUri(sourceUri: Uri): String {
-        val mimeType = appContext.contentResolver.getType(sourceUri)
-        val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType)
-        return ext ?: "png"
-    }
-
-    /** Build the cover file path for a given game id and extension. */
-    private fun coverFileForGame(gameId: Int, extension: String): File =
-        File(getCoversDirectory(), "cover_$gameId.$extension")
-
-    /**
-     * Copies the image at [sourceUri] into private storage and returns the local
-     * file:// URI string that should be persisted in [Game.customCoverUri].
-     *
-     * Any previously stored cover for this game is deleted first so that
-     * switching from e.g. a .jpg to a .webp doesn't leave an orphan.
-     */
-    suspend fun importCover(gameId: Int, sourceUri: Uri): String =
-        withContext(Dispatchers.IO) {
-            // Remove any existing cover regardless of its extension
-            deleteCoversForGameId(gameId)
-
-            val ext = extensionForUri(sourceUri)
-            val destFile = coverFileForGame(gameId, ext)
-            appContext.contentResolver.openInputStream(sourceUri)?.use { input ->
-                FileOutputStream(destFile).use { output ->
-                    input.copyTo(output)
+    suspend fun update(
+        gameId: Int,
+        write: (suspend (File) -> Unit)?,
+        publish: suspend (File?) -> Boolean,
+    ) = withContext(Dispatchers.IO) {
+        edits.withLock {
+            val folder = directory()
+            if (write != null && !folder.isDirectory && !folder.mkdirs()) {
+                throw IOException(
+                    "Cannot create cover folder",
+                )
+            }
+            // A new URI also prevents Coil from returning a cached copy of the old image.
+            val pending = if (write == null) null else File.createTempFile("cover_$gameId.", ".png", folder)
+            var committed = false
+            try {
+                if (pending != null && write != null) {
+                    write(pending)
+                    if (pending.length() == 0L) throw IOException("Empty cover")
                 }
-            } ?: throw IllegalStateException("Cannot open input stream for $sourceUri")
-            Uri.fromFile(destFile).toString()
-        }
-
-    /** Deletes the locally-stored cover for [gameId], regardless of extension. */
-    fun deleteCover(gameId: Int) {
-        deleteCoversForGameId(gameId)
-    }
-
-    /** Batch-deletes covers for a list of games. Called during library cleanup. */
-    fun deleteCoversForGames(games: List<Game>) {
-        games.forEach { game ->
-            if (game.customCoverUri != null) {
-                deleteCoversForGameId(game.id)
+                currentCoroutineContext().ensureActive()
+                // Once Room has committed the pointer, cancellation must not discard the new file.
+                withContext(NonCancellable) {
+                    if (!publish(pending)) throw IOException("Game no longer in library")
+                    committed = true
+                    prune(folder, setOf(gameId), pending)
+                }
+            } finally {
+                if (!committed) pending?.delete()
             }
         }
     }
 
-    /**
-     * Deletes any file matching cover_<gameId>.* in the covers directory.
-     * This ensures cleanup works regardless of which image format was used.
-     */
-    private fun deleteCoversForGameId(gameId: Int) {
-        val prefix = "cover_${gameId}."
-        getCoversDirectory().listFiles()
-            ?.filter { it.name.startsWith(prefix) }
-            ?.forEach { file ->
-                val deleted = file.delete()
-                Timber.d("Deleted custom cover ${file.name}: $deleted")
-            }
+    suspend fun deleteCoversForGames(games: List<Game>) {
+        if (games.isEmpty()) return
+        edits.withLock { prune(directory(), games.mapTo(mutableSetOf()) { it.id }, null) }
+    }
+
+    private fun prune(
+        folder: File,
+        ids: Set<Int>,
+        keep: File?,
+    ) {
+        // Also recognize older cover_ID.jpg and cover_ID.webp names.
+        folder.listFiles()?.forEach { file ->
+            if (file == keep || !file.name.startsWith("cover_")) return@forEach
+            val id = file.name.substringAfter("cover_").substringBefore('.').toIntOrNull()
+            if (id != null && id in ids && file.isFile) file.delete()
+        }
     }
 }

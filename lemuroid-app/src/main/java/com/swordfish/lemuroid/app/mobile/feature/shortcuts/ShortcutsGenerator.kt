@@ -5,10 +5,12 @@ import android.content.Context
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Icon
-import android.net.Uri
 import android.os.Build
+import coil.imageLoader
+import coil.request.ImageRequest
+import coil.size.Scale
 import com.swordfish.lemuroid.app.shared.covers.CoverUtils
 import com.swordfish.lemuroid.app.shared.deeplink.DeepLink
 import com.swordfish.lemuroid.common.bitmap.cropToSquare
@@ -16,19 +18,8 @@ import com.swordfish.lemuroid.common.bitmap.toBitmap
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import retrofit2.Response
-import retrofit2.Retrofit
-import retrofit2.http.GET
-import retrofit2.http.Streaming
-import retrofit2.http.Url
-import java.io.InputStream
 
-class ShortcutsGenerator(
-    private val appContext: Context,
-    retrofit: Retrofit,
-) {
-    private val thumbnailsApi = retrofit.create(ThumbnailsApi::class.java)
-
+class ShortcutsGenerator(private val appContext: Context) {
     suspend fun pinShortcutForGame(game: Game) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
             return
@@ -49,26 +40,23 @@ class ShortcutsGenerator(
     }
 
     private suspend fun retrieveBitmap(game: Game): Bitmap =
-        withContext(Dispatchers.IO) {
-            val result =
-                runCatching {
-                    // Prefer custom cover URI (local file) if set
-                    if (game.customCoverUri != null) {
-                        val uri = Uri.parse(game.customCoverUri)
-                        val inputStream = appContext.contentResolver.openInputStream(uri)
-                        BitmapFactory.decodeStream(inputStream).cropToSquare()
-                    } else {
-                        val response = thumbnailsApi.downloadThumbnail(game.coverFrontUrl!!)
-                        BitmapFactory.decodeStream(response.body()).cropToSquare()
-                    }
-                }
-            result.getOrElse { retrieveFallbackBitmap(game) }
+        withContext(Dispatchers.Default) {
+            val size = getDesiredIconSize()
+            val request =
+                ImageRequest.Builder(appContext)
+                    .data(game.displayCoverUrl())
+                    .size(size, size)
+                    .scale(Scale.FIT)
+                    .allowHardware(false)
+                    .build()
+            val drawable = appContext.imageLoader.execute(request).drawable
+            val bitmap = (drawable as? BitmapDrawable)?.bitmap
+            if (bitmap == null) {
+                CoverUtils.getFallbackDrawable(game).toBitmap(size, size)
+            } else {
+                Bitmap.createScaledBitmap(bitmap.cropToSquare(), size, size, true)
+            }
         }
-
-    private fun retrieveFallbackBitmap(game: Game): Bitmap {
-        val desiredIconSize = getDesiredIconSize()
-        return CoverUtils.getFallbackDrawable(game).toBitmap(desiredIconSize, desiredIconSize)
-    }
 
     private fun getDesiredIconSize(): Int {
         val am = appContext.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager?
@@ -82,13 +70,5 @@ class ShortcutsGenerator(
 
         val shortcutManager = appContext.getSystemService(ShortcutManager::class.java)!!
         return shortcutManager.isRequestPinShortcutSupported
-    }
-
-    interface ThumbnailsApi {
-        @GET
-        @Streaming
-        suspend fun downloadThumbnail(
-            @Url url: String,
-        ): Response<InputStream>
     }
 }

@@ -1,16 +1,20 @@
 package com.swordfish.lemuroid.app.shared
 
 import android.net.Uri
+import androidx.lifecycle.lifecycleScope
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.shortcuts.ShortcutsGenerator
+import com.swordfish.lemuroid.app.shared.covers.CoverUtils
 import com.swordfish.lemuroid.app.shared.game.GameLauncher
 import com.swordfish.lemuroid.app.shared.main.BusyActivity
 import com.swordfish.lemuroid.common.displayToast
 import com.swordfish.lemuroid.lib.library.covers.CustomCoverManager
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.entity.Game
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
+import java.io.File
 
 class GameInteractor(
     private val activity: BusyActivity,
@@ -68,29 +72,33 @@ class GameInteractor(
         }
     }
 
-    /**
-     * Copies the image at [sourceUri] into app-private storage, then stores
-     * the local file URI in the database.  This ensures the cover survives
-     * app restarts regardless of where the user picked the file from.
-     */
     fun onSetCustomCoverUri(
         game: Game,
         sourceUri: String,
     ) {
-        GlobalScope.launch {
-            val localUri = customCoverManager.importCover(game.id, Uri.parse(sourceUri))
-            retrogradeDb.gameDao().setCustomCover(game.id, localUri)
-        }
+        val context = activity.activity().applicationContext
+        updateCover(game) { file -> CoverUtils.writeCover(context, Uri.parse(sourceUri), file) }
     }
 
-    /**
-     * Removes the custom cover: deletes the file from private storage and
-     * clears the database field.
-     */
     fun onClearCustomCoverUri(game: Game) {
-        GlobalScope.launch {
-            customCoverManager.deleteCover(game.id)
-            retrogradeDb.gameDao().setCustomCover(game.id, null)
+        updateCover(game, null)
+    }
+
+    private fun updateCover(
+        game: Game,
+        write: (suspend (File) -> Unit)?,
+    ) {
+        activity.lifecycleScope.launch {
+            try {
+                customCoverManager.update(game.id, write) { file ->
+                    val uri = file?.let { Uri.fromFile(it).toString() }
+                    retrogradeDb.gameDao().setCustomCover(game.id, uri) == 1
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                activity.activity().displayToast(R.string.cover_update_failed)
+            }
         }
     }
 

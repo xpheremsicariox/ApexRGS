@@ -103,7 +103,7 @@ interface GameDao {
     suspend fun setCustomCover(
         id: Int,
         uri: String?,
-    )
+    ): Int
 }
 
 data class IndexedGame(val id: Int, val fileUri: String)

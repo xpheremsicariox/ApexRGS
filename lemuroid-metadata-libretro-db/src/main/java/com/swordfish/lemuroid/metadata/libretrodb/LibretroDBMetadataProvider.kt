@@ -3,6 +3,7 @@ package com.swordfish.lemuroid.metadata.libretrodb
 import com.swordfish.lemuroid.common.kotlin.filterNullable
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.SystemID
+import com.swordfish.lemuroid.lib.library.covers.LibretroArtwork
 import com.swordfish.lemuroid.lib.library.metadata.GameMetadata
 import com.swordfish.lemuroid.lib.library.metadata.GameMetadataProvider
 import com.swordfish.lemuroid.lib.storage.StorageFile
@@ -14,10 +15,6 @@ import java.util.Locale
 
 class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
     GameMetadataProvider {
-    companion object {
-        private val THUMB_REPLACE = Regex("[&*/:`<>?\\\\|]")
-    }
-
     private val sortedSystemIds: List<String> by lazy {
         SystemID.values()
             .map { it.dbname }
@@ -174,10 +171,6 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
             return null
         }
 
-        val imageType = "Named_Boxarts"
-
-        val thumbGameName = name.replace(THUMB_REPLACE, "_")
-
-        return "http://thumbnails.libretro.com/$systemName/$imageType/$thumbGameName.png"
+        return LibretroArtwork.boxArt(systemName, name)
     }
 }
