@@ -20,10 +20,13 @@ import com.swordfish.lemuroid.app.shared.input.ShortcutBindingUpdater
 import com.swordfish.lemuroid.app.shared.input.lemuroiddevice.getLemuroidInputDevice
 import com.swordfish.lemuroid.app.shared.settings.GameShortcut
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidCardSettingsGroup
+import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsList
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsMenuLink
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsPage
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsSwitch
 import com.swordfish.lemuroid.app.utils.android.settings.booleanPreferenceState
+import com.swordfish.lemuroid.app.utils.android.settings.indexPreferenceState
+import com.swordfish.lemuroid.lib.library.GameSystem
 
 @Composable
 fun InputDevicesSettingsScreen(
@@ -37,10 +40,25 @@ fun InputDevicesSettingsScreen(
 
     LemuroidSettingsPage(modifier = modifier.fillMaxSize()) {
         EnabledDeviceCategory(state)
-        state.bindings.forEach { (device, bindings) ->
-            DeviceBindingCategory(device, bindings)
+        val systems = GameSystem.all()
+        val consoleTitles = systems.map { stringResource(it.titleResId) }
+        LemuroidCardSettingsGroup {
+            LemuroidSettingsList(
+                title = { Text(stringResource(R.string.binding_system)) },
+                subtitle = { Text(stringResource(R.string.binding_description)) },
+                items = listOf(stringResource(R.string.binding_all_systems)) + consoleTitles,
+                state =
+                    indexPreferenceState(
+                        R.string.pref_key_binding_system,
+                        "all",
+                        listOf("all") + systems.map { it.id.dbname },
+                    ),
+            )
         }
-        GeneralOptionsCategory(viewModel)
+        state.bindings.forEach { (device, bindings) ->
+            DeviceBindingCategory(device, bindings, viewModel)
+        }
+        if (state.bindings.values.none { it.system != null }) GeneralOptionsCategory(viewModel)
     }
 }
 
@@ -48,11 +66,19 @@ fun InputDevicesSettingsScreen(
 private fun DeviceBindingCategory(
     device: InputDevice,
     bindings: InputDevicesSettingsViewModel.BindingsView,
+    viewModel: InputDevicesSettingsViewModel,
 ) {
     val context = LocalContext.current
     val customizableKeys = device.getLemuroidInputDevice().getCustomizableKeys()
 
     LemuroidCardSettingsGroup(title = { Text(text = device.name) }) {
+        bindings.system?.let { system ->
+            val title = stringResource(GameSystem.findById(system.dbname).titleResId)
+            LemuroidSettingsMenuLink(
+                title = { Text(stringResource(R.string.binding_reset_system, title)) },
+                onClick = { viewModel.resetConsoleBindings(device, system) },
+            )
+        }
         customizableKeys.forEach { retroKey ->
             val inputKey = bindings.keys[retroKey] ?: InputKey(KeyEvent.KEYCODE_UNKNOWN)
 
@@ -63,6 +89,7 @@ private fun DeviceBindingCategory(
                     val intent =
                         Intent(context, GamePadBindingActivity::class.java).apply {
                             putExtra(InputBindingUpdater.REQUEST_DEVICE, device)
+                            putExtra(InputBindingUpdater.REQUEST_SYSTEM, bindings.system?.name)
                             putExtra(InputBindingUpdater.REQUEST_RETRO_KEY, retroKey.keyCode)
                         }
                     context.startActivity(intent)
@@ -70,8 +97,10 @@ private fun DeviceBindingCategory(
             )
         }
 
-        bindings.shortcuts.forEach {
-            DeviceShortcutBinding(context, device, it)
+        if (bindings.system == null) {
+            bindings.shortcuts.forEach {
+                DeviceShortcutBinding(context, device, it)
+            }
         }
     }
 }
@@ -84,7 +113,11 @@ private fun DeviceShortcutBinding(
 ) {
     LemuroidSettingsMenuLink(
         title = { Text(text = shortcut.type.displayName()) },
-        subtitle = { Text(text = shortcut.name) },
+        subtitle = {
+            Text(
+                text = if (shortcut.keys.isEmpty()) stringResource(R.string.binding_unassigned) else shortcut.name,
+            )
+        },
         onClick = {
             val intent =
                 Intent(context, GamePadShortcutBindingActivity::class.java).apply {

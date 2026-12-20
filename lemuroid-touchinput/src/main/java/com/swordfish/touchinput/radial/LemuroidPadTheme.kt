@@ -6,7 +6,7 @@ import androidx.compose.ui.graphics.DefaultShadowColor
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-class LemuroidPadTheme {
+class LemuroidPadTheme(val allowDiagonals: Boolean = true) {
     private fun gray(
         luminosity: Float,
         opacity: Float,

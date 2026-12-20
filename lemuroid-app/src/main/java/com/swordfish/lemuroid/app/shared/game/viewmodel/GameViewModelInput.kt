@@ -8,6 +8,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.shared.input.GamePadButtons
 import com.swordfish.lemuroid.app.shared.input.GamePadMotion
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
 import com.swordfish.lemuroid.app.shared.input.InputKey
@@ -16,7 +17,6 @@ import com.swordfish.lemuroid.app.shared.settings.ControllerConfigsManager
 import com.swordfish.lemuroid.app.shared.settings.GameShortcutType
 import com.swordfish.lemuroid.common.coroutines.launchOnState
 import com.swordfish.lemuroid.common.coroutines.safeCollect
-import com.swordfish.lemuroid.common.kotlin.NTuple4
 import com.swordfish.lemuroid.common.kotlin.filterNotNullValues
 import com.swordfish.lemuroid.common.kotlin.toIndexedMap
 import com.swordfish.lemuroid.common.kotlin.zipOnKeys
@@ -29,18 +29,11 @@ import com.swordfish.libretrodroid.GLRetroView.Companion.MOTION_SOURCE_ANALOG_LE
 import com.swordfish.libretrodroid.GLRetroView.Companion.MOTION_SOURCE_ANALOG_RIGHT
 import com.swordfish.libretrodroid.GLRetroView.Companion.MOTION_SOURCE_DPAD
 import com.swordfish.touchinput.radial.sensors.TiltConfiguration
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
-import kotlinx.coroutines.flow.onStart
-import kotlinx.coroutines.launch
 import timber.log.Timber
 
 class GameViewModelInput(
@@ -52,10 +45,9 @@ class GameViewModelInput(
     private val retroGameView: GameViewModelRetroGameView,
     private val tilt: GameViewModelTilt,
     private val sideEffects: GameViewModelSideEffects,
-    private val scope: CoroutineScope,
 ) : DefaultLifecycleObserver {
     private val controllerConfigsState = MutableStateFlow<Map<Int, ControllerConfig>>(mapOf())
-    private val keyEventsFlow: MutableSharedFlow<KeyEvent?> = MutableSharedFlow()
+    private var buttonsByDevice = emptyMap<Int, GamePadButtons>()
     private var motionByDevice = emptyMap<Int, GamePadMotion>()
 
     fun getAllTiltConfigurations(): List<TiltConfiguration> {
@@ -72,13 +64,29 @@ class GameViewModelInput(
         keyCode: Int,
         event: KeyEvent,
     ): Boolean {
-        if (InputKey(keyCode) in event.device.getInputClass().getInputKeys()) {
-            scope.launch {
-                keyEventsFlow.emit(event)
-            }
-            return true
-        }
-        return false
+        if (InputKey(keyCode) !in event.device.getInputClass().getInputKeys()) return false
+        val buttons = buttonsByDevice[event.deviceId] ?: return false
+        if (event.repeatCount != 0 && event.action == KeyEvent.ACTION_DOWN) return true
+        buttons.update(
+            keyCode,
+            event.action == KeyEvent.ACTION_DOWN,
+            send = { key, down ->
+                retroGameView.retroGameView?.sendKeyEvent(
+                    if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP,
+                    key,
+                    buttons.port,
+                )
+            },
+            shortcut = {
+                when (it) {
+                    GameShortcutType.MENU -> sideEffects.showMenu(tilt, this)
+                    GameShortcutType.QUICK_LOAD -> sideEffects.loadQuickSave()
+                    GameShortcutType.QUICK_SAVE -> sideEffects.saveQuickSave()
+                    GameShortcutType.TOGGLE_FAST_FORWARD -> sideEffects.toggleFastForward()
+                }
+            },
+        )
+        return true
     }
 
     fun sendMotionEvent(event: MotionEvent): Boolean {
@@ -163,7 +171,7 @@ class GameViewModelInput(
             initializeGamePadShortcutsFlow()
         }
 
-        owner.launchOnState(Lifecycle.State.CREATED) {
+        owner.launchOnState(Lifecycle.State.RESUMED) {
             initializeGamePadKeysFlow()
         }
 
@@ -204,60 +212,36 @@ class GameViewModelInput(
     }
 
     private suspend fun initializeGamePadKeysFlow() {
-        val pressedKeys = mutableSetOf<Int>()
-
-        val filteredKeyEvents =
-            keyEventsFlow
-                .filterNotNull()
-                .filter { it.repeatCount == 0 }
-                .map { Triple(it.device, it.action, it.keyCode) }
-                .distinctUntilChanged()
-
-        val combinedObservable =
-            combine(
-                inputDeviceManager.getGameShortcutsObservable(),
-                inputDeviceManager.getGamePadsPortMapperObservable(),
-                inputDeviceManager.getInputBindingsObservable(),
-                filteredKeyEvents,
-                ::NTuple4,
-            )
-
-        combinedObservable
-            .onStart { pressedKeys.clear() }
-            .onCompletion { pressedKeys.clear() }
-            .safeCollect { (shortcuts, ports, bindings, event) ->
-                val (device, action, keyCode) = event
-                val port = ports(device)
-                val bindKeyCode = bindings(device)[InputKey(keyCode)]?.keyCode ?: keyCode
-
-                if (port == 0) {
-                    if (bindKeyCode == KeyEvent.KEYCODE_BUTTON_MODE && action == KeyEvent.ACTION_DOWN) {
-                        sideEffects.showMenu(tilt, this)
-                        return@safeCollect
-                    }
-
-                    if (action == KeyEvent.ACTION_DOWN) {
-                        pressedKeys.add(keyCode)
-                    } else if (action == KeyEvent.ACTION_UP) {
-                        pressedKeys.remove(keyCode)
-                    }
-
-                    shortcuts[device]?.forEach { shortcut ->
-                        if (shortcut.keys.isNotEmpty() && pressedKeys.containsAll(shortcut.keys)) {
-                            when (shortcut.type) {
-                                GameShortcutType.MENU -> sideEffects.showMenu(tilt, this)
-                                GameShortcutType.QUICK_LOAD -> sideEffects.loadQuickSave()
-                                GameShortcutType.QUICK_SAVE -> sideEffects.saveQuickSave()
-                                GameShortcutType.TOGGLE_FAST_FORWARD -> sideEffects.toggleFastForward()
-                            }
-                            return@safeCollect
+        // Only changes to the configuration flow here. Never replay the last key on a hotplug.
+        combine(
+            getEnabledInputDevices(),
+            inputDeviceManager.getGameShortcutsObservable(),
+            inputDeviceManager.getInputBindingsObservable(system.id),
+            ::Triple,
+        ).onCompletion { buttonsByDevice = emptyMap() }
+            .safeCollect { (devices, shortcuts, bindings) ->
+                val next =
+                    devices.mapIndexed { port, device ->
+                        val mapping = bindings(device)
+                        val combos = shortcuts[device].orEmpty()
+                        val previous = buttonsByDevice[device.id]
+                        val buttons =
+                            previous?.takeIf { it.port == port && it.bindings == mapping && it.shortcuts == combos }
+                                ?: GamePadButtons(port, mapping, combos)
+                        device.id to buttons
+                    }.toMap()
+                buttonsByDevice.forEach { (id, buttons) ->
+                    if (next[id] !== buttons) {
+                        buttons.release {
+                            retroGameView.retroGameView?.sendKeyEvent(
+                                KeyEvent.ACTION_UP,
+                                it,
+                                buttons.port,
+                            )
                         }
                     }
                 }
-
-                port?.let {
-                    retroGameView.retroGameView?.sendKeyEvent(action, bindKeyCode, it)
-                }
+                buttonsByDevice = next
             }
     }
 

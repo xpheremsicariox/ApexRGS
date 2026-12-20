@@ -5,11 +5,11 @@ import android.content.Intent
 import android.view.InputDevice
 import android.view.KeyEvent
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.shared.input.inputclass.getInputClass
 import com.swordfish.lemuroid.app.shared.settings.GameShortcutType
-import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
-@OptIn(DelicateCoroutinesApi::class)
 class ShortcutBindingUpdater(private val inputDeviceManager: InputDeviceManager, intent: Intent) {
     val extras = parseExtras(intent)
 
@@ -23,37 +23,30 @@ class ShortcutBindingUpdater(private val inputDeviceManager: InputDeviceManager,
         return context.getString(R.string.shortcut_binding_update_description, extras.device.name)
     }
 
-    fun handleKeyEvent(event: KeyEvent): Boolean {
-        return when (event.action) {
-            KeyEvent.ACTION_DOWN -> onKeyDown(event)
-            KeyEvent.ACTION_UP -> onKeyUp(event)
-            else -> false
-        }
-    }
+    private var saving = false
 
-    private fun onKeyDown(event: KeyEvent): Boolean {
-        return isTargetedDevice(event.device)
-    }
-
-    private fun onKeyUp(event: KeyEvent): Boolean {
-        if (!isTargetedDevice(event.device)) return false
-
-        if (firstKeyCodeInCombo == null) {
-            firstKeyCodeInCombo = event.keyCode
-            return false // wait for second key
-        } else {
-            if (firstKeyCodeInCombo == event.keyCode) return false // ignore same key press
-            val combo = Pair(InputKey(firstKeyCodeInCombo!!), InputKey(event.keyCode))
-            // TODO runBlocking here should go away.
-            runBlocking {
-                inputDeviceManager.updateShortcutBinding(event.device, extras.shortcutType, combo)
-            }
+    fun handleKeyEvent(
+        event: KeyEvent,
+        scope: CoroutineScope,
+        onSaved: () -> Unit,
+    ): Boolean {
+        val device = event.device ?: return false
+        if (device.id != extras.device.id) return false
+        if (InputKey(event.keyCode) !in device.getInputClass().getInputKeys()) return false
+        if (saving || event.action != KeyEvent.ACTION_UP || event.isCanceled) return true
+        val key = InputKey(event.keyCode)
+        val first = firstKeyCodeInCombo
+        if (first == null) {
+            firstKeyCodeInCombo = key.keyCode
             return true
         }
-    }
-
-    private fun isTargetedDevice(device: InputDevice?): Boolean {
-        return device != null && extras.device.name == device.name
+        if (first == key.keyCode) return true
+        saving = true
+        scope.launch {
+            inputDeviceManager.updateShortcutBinding(device, extras.shortcutType, InputKey(first) to key)
+            onSaved()
+        }
+        return true
     }
 
     private fun parseExtras(intent: Intent): IntentExtras {

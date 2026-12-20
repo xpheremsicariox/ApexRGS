@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.view.InputDevice
 import android.view.KeyEvent
+import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceScreen
@@ -18,6 +19,8 @@ import com.swordfish.lemuroid.app.shared.input.lemuroiddevice.getLemuroidInputDe
 import com.swordfish.lemuroid.app.shared.settings.GameShortcutType
 import com.swordfish.lemuroid.app.tv.input.TVGamePadBindingActivity
 import com.swordfish.lemuroid.app.tv.input.TVGamePadShortcutBindingActivity
+import com.swordfish.lemuroid.lib.library.GameSystem
+import com.swordfish.lemuroid.lib.library.SystemID
 
 class GamePadPreferencesHelper(private val inputDeviceManager: InputDeviceManager) {
     suspend fun addGamePadsPreferencesToScreen(
@@ -25,28 +28,47 @@ class GamePadPreferencesHelper(private val inputDeviceManager: InputDeviceManage
         preferenceScreen: PreferenceScreen,
         gamePads: List<InputDevice>,
         enabledGamePads: List<InputDevice>,
+        system: SystemID?,
+        onReset: (InputDevice, SystemID) -> Unit,
     ) {
         val distinctGamePads = getDistinctGamePads(gamePads)
         val distinctEnabledGamePads = getDistinctGamePads(enabledGamePads)
 
         addEnabledCategory(context, preferenceScreen, distinctGamePads)
 
+        val systems = GameSystem.all()
+        val all = context.getString(R.string.binding_all_systems)
+        val labels = listOf(all) + systems.map { context.getString(it.titleResId) }
+        val selector =
+            ListPreference(context).apply {
+                key = context.getString(R.string.pref_key_binding_system)
+                setTitle(R.string.binding_system)
+                dialogTitle = title
+                entries = labels.toTypedArray()
+                entryValues = (listOf("all") + systems.map { it.id.dbname }).toTypedArray()
+                setDefaultValue("all")
+                isIconSpaceReserved = false
+                summaryProvider = ListPreference.SimpleSummaryProvider.getInstance()
+            }
+        preferenceScreen.addPreference(selector)
+
         distinctEnabledGamePads
             .forEach {
-                addPreferenceCategoryForInputDevice(context, preferenceScreen, it)
+                addPreferenceCategoryForInputDevice(context, preferenceScreen, it, system, onReset)
             }
 
-        addExtraCategory(context, preferenceScreen)
+        if (system == null) addExtraCategory(context, preferenceScreen)
 
-        refreshGamePadsPreferencesToScreen(preferenceScreen, distinctEnabledGamePads)
+        refreshGamePadsPreferencesToScreen(preferenceScreen, distinctEnabledGamePads, system)
     }
 
     suspend fun refreshGamePadsPreferencesToScreen(
         preferenceScreen: PreferenceScreen,
         enabledGamePads: List<InputDevice>,
+        system: SystemID?,
     ) {
         getDistinctGamePads(enabledGamePads)
-            .forEach { refreshPreferenceCategoryForInputDevice(preferenceScreen, it) }
+            .forEach { refreshPreferenceCategoryForInputDevice(preferenceScreen, it, system) }
     }
 
     private fun getDistinctGamePads(gamePads: List<InputDevice>): List<InputDevice> {
@@ -102,15 +124,30 @@ class GamePadPreferencesHelper(private val inputDeviceManager: InputDeviceManage
         context: Context,
         preferenceScreen: PreferenceScreen,
         inputDevice: InputDevice,
+        system: SystemID?,
+        onReset: (InputDevice, SystemID) -> Unit,
     ) {
         val category = createCategory(context, preferenceScreen, inputDevice.name)
-        preferenceScreen.addPreference(category)
+        if (system != null) {
+            val console = context.getString(GameSystem.findById(system.dbname).titleResId)
+            val reset =
+                Preference(context).apply {
+                    title = context.getString(R.string.binding_reset_system, console)
+                    isIconSpaceReserved = false
+                    setOnPreferenceClickListener {
+                        onReset(inputDevice, system)
+                        true
+                    }
+                }
+            category.addPreference(reset)
+        }
 
         inputDevice.getLemuroidInputDevice().getCustomizableKeys()
-            .map { buildKeyBindingPreference(context, inputDevice, it) }
+            .map { buildKeyBindingPreference(context, inputDevice, it, system) }
             .forEach { category.addPreference(it) }
 
-        GameShortcutType.entries
+        if (system != null) return
+        inputDevice.getLemuroidInputDevice().getSupportedShortcuts()
             .mapNotNull { buildShortcutPreference(context, inputDevice, it) }
             .forEach { category.addPreference(it) }
     }
@@ -118,9 +155,10 @@ class GamePadPreferencesHelper(private val inputDeviceManager: InputDeviceManage
     private suspend fun refreshPreferenceCategoryForInputDevice(
         preferenceScreen: PreferenceScreen,
         inputDevice: InputDevice,
+        system: SystemID?,
     ) {
         val inverseBindings =
-            inputDeviceManager.getCurrentBindings(inputDevice)
+            inputDeviceManager.getCurrentBindings(inputDevice, system)
                 .map { it.value to it.key }
                 .toMap()
 
@@ -135,6 +173,7 @@ class GamePadPreferencesHelper(private val inputDeviceManager: InputDeviceManage
                     }
             }
 
+        if (system != null) return
         val shortcuts =
             inputDeviceManager.getCurrentShortcuts(inputDevice)
                 .associateBy { it.type }
@@ -145,7 +184,7 @@ class GamePadPreferencesHelper(private val inputDeviceManager: InputDeviceManage
                 val preference = preferenceScreen.findPreference<Preference>(preferenceKey)
                 preference?.summaryProvider =
                     Preference.SummaryProvider<Preference> {
-                        shortcuts[type]?.name ?: ""
+                        shortcuts[type]?.name ?: preferenceScreen.context.getString(R.string.binding_unassigned)
                     }
             }
     }
@@ -166,12 +205,13 @@ class GamePadPreferencesHelper(private val inputDeviceManager: InputDeviceManage
         context: Context,
         inputDevice: InputDevice,
         retroKey: RetroKey,
+        system: SystemID?,
     ): Preference {
         val preference = Preference(context)
         preference.key = InputDeviceManager.computeKeyBindingRetroKeyPreference(inputDevice, retroKey)
         preference.title = retroKey.displayName(context)
         preference.setOnPreferenceClickListener {
-            displayChangeDialog(context, inputDevice, retroKey.keyCode)
+            displayChangeDialog(context, inputDevice, retroKey.keyCode, system)
             true
         }
         preference.isIconSpaceReserved = false
@@ -182,11 +222,13 @@ class GamePadPreferencesHelper(private val inputDeviceManager: InputDeviceManage
         context: Context,
         inputDevice: InputDevice,
         retroKey: Int,
+        system: SystemID?,
     ) {
         val intent =
             Intent(context, TVGamePadBindingActivity::class.java).apply {
                 putExtra(InputBindingUpdater.REQUEST_DEVICE, inputDevice)
                 putExtra(InputBindingUpdater.REQUEST_RETRO_KEY, retroKey)
+                putExtra(InputBindingUpdater.REQUEST_SYSTEM, system?.name)
             }
         context.startActivity(intent)
     }

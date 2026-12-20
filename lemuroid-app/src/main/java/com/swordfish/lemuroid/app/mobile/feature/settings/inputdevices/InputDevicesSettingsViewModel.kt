@@ -11,9 +11,12 @@ import com.swordfish.lemuroid.app.shared.input.RetroKey
 import com.swordfish.lemuroid.app.shared.input.lemuroiddevice.getLemuroidInputDevice
 import com.swordfish.lemuroid.app.shared.settings.GameShortcut
 import com.swordfish.lemuroid.common.kotlin.reverseLookup
+import com.swordfish.lemuroid.lib.library.SystemID
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -38,6 +41,7 @@ class InputDevicesSettingsViewModel(
     )
 
     data class BindingsView(
+        val system: SystemID?,
         val keys: Map<RetroKey, InputKey> = emptyMap(),
         val shortcuts: List<GameShortcut> = emptyList(),
     )
@@ -57,9 +61,17 @@ class InputDevicesSettingsViewModel(
         }
     }
 
+    fun resetConsoleBindings(
+        device: InputDevice,
+        system: SystemID,
+    ) {
+        viewModelScope.launch { inputDeviceManager.resetConsoleBindings(device, system) }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
     private fun initializeState(context: Context): Flow<State> {
         val devicesViews = getEnabledDevicesViews(context)
-        val bindingsViews = getDevicesBindingViews()
+        val bindingsViews = inputDeviceManager.editingSystem().flatMapLatest { getDevicesBindingViews(it) }
         return combine(devicesViews, bindingsViews, ::State)
     }
 
@@ -79,20 +91,20 @@ class InputDevicesSettingsViewModel(
         )
     }
 
-    private fun getDevicesBindingViews(): Flow<Map<InputDevice, BindingsView>> {
+    private fun getDevicesBindingViews(system: SystemID?): Flow<Map<InputDevice, BindingsView>> {
         val devicesFlow = inputDeviceManager.getEnabledInputsObservable()
-        val bindingsFlow = inputDeviceManager.getInputBindingsObservable()
+        val bindingsFlow = inputDeviceManager.getInputBindingsObservable(system)
         val shortcutsFlow = inputDeviceManager.getGameShortcutsObservable()
 
         return combine(devicesFlow, bindingsFlow, shortcutsFlow) { devices, allBindings, allShortcuts ->
             devices.associateWith { device ->
                 val shortcuts =
-                    allShortcuts[device]?.filter {
-                        it.type in device.getLemuroidInputDevice().getSupportedShortcuts()
-                    } ?: emptyList()
+                    device.getLemuroidInputDevice().getSupportedShortcuts().map { type ->
+                        allShortcuts[device]?.firstOrNull { it.type == type } ?: GameShortcut(type, emptySet())
+                    }
                 val keys = allBindings(device).reverseLookup()
 
-                BindingsView(keys, shortcuts)
+                BindingsView(system, keys, shortcuts)
             }
         }
     }

@@ -17,7 +17,7 @@ context(PadKitScope)
 fun LemuroidControlCross(
     modifier: Modifier = Modifier,
     id: Id.DiscreteDirection,
-    allowDiagonals: Boolean = true,
+    allowDiagonals: Boolean = LocalLemuroidPadTheme.current.allowDiagonals,
     background: @Composable () -> Unit = {
         LemuroidControlBackground()
     },

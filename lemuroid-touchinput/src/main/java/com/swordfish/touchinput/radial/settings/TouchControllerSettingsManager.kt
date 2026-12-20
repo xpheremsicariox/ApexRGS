@@ -12,10 +12,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import timber.log.Timber
 
 class TouchControllerSettingsManager(private val sharedPreferences: SharedPreferences) {
     enum class Orientation {
@@ -23,13 +24,51 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
         LANDSCAPE,
     }
 
+    enum class Side { BOTH, LEFT, RIGHT }
+
+    @Serializable
+    data class Pad(val scale: Float, val rotation: Float, val marginX: Float, val marginY: Float)
+
+    // Keep the original flat fields so existing layouts continue to apply to both hands.
     @Serializable
     data class Settings(
         val scale: Float = DEFAULT_SCALE,
         val rotation: Float = DEFAULT_ROTATION,
         val marginX: Float = DEFAULT_MARGIN_X,
         val marginY: Float = DEFAULT_MARGIN_Y,
-    )
+        val right: Pad? = null,
+        val allowDiagonals: Boolean = true,
+    ) {
+        fun pad(side: Side): Pad {
+            if (side == Side.RIGHT && right != null) return right
+            return Pad(scale, rotation, marginX, marginY)
+        }
+
+        fun forRightHand(): Settings = if (right == null) this else withPads(right, right)
+
+        fun edit(
+            side: Side,
+            change: (Pad) -> Pad,
+        ): Settings {
+            val left = pad(Side.LEFT)
+            val right = pad(Side.RIGHT)
+            return withPads(
+                if (side == Side.RIGHT) left else change(left),
+                if (side == Side.LEFT) right else change(right),
+            )
+        }
+
+        private fun withPads(
+            left: Pad,
+            right: Pad,
+        ) = copy(
+            scale = left.scale,
+            rotation = left.rotation,
+            marginX = left.marginX,
+            marginY = left.marginY,
+            right = right.takeUnless { it == left },
+        )
+    }
 
     private fun computeInsetsPaddings(
         density: Density,
@@ -45,6 +84,7 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
         return result
     }
 
+    private val writeMutex = Mutex()
     private val cachedSettings = mutableMapOf<String, MutableStateFlow<Settings?>>()
 
     fun observeSettings(
@@ -72,7 +112,7 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
             cachedSettings.getOrPut(settingsKey) {
                 val currentSettings =
                     sharedPreferences.getString(settingsKey, null)
-                        ?.let { Json.decodeFromString(Settings.serializer(), it) }
+                        ?.let { runCatching { Json.decodeFromString(Settings.serializer(), it) }.getOrNull() }
 
                 MutableStateFlow(currentSettings)
             }
@@ -84,36 +124,33 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
         orientation: Orientation,
         settings: Settings,
     ) {
-        Timber.d("Updating touch settings for $touchControllerID at $orientation to $settings")
-        updateCachedSettings(touchControllerID, orientation, settings)
-        withContext(Dispatchers.IO) {
-            sharedPreferences.edit {
-                putString(
-                    getPreferenceString(touchControllerID, orientation),
-                    Json.encodeToString(Settings.serializer(), settings),
-                )
-            }
-        }
-    }
-
-    private fun updateCachedSettings(
-        touchControllerID: TouchControllerID,
-        orientation: Orientation,
-        settings: Settings?,
-    ) {
-        val cacheKey = getPreferenceString(touchControllerID, orientation)
-        val cacheFlow = cachedSettings.getOrPut(cacheKey) { MutableStateFlow(settings) }
-        cacheFlow.value = settings
+        persist(getPreferenceString(touchControllerID, orientation), settings)
     }
 
     suspend fun resetSettings(
         touchControllerID: TouchControllerID,
         orientation: Orientation,
     ) {
-        updateCachedSettings(touchControllerID, orientation, null)
-        withContext(Dispatchers.IO) {
-            sharedPreferences.edit {
-                remove(getPreferenceString(touchControllerID, orientation))
+        persist(getPreferenceString(touchControllerID, orientation), null)
+    }
+
+    private suspend fun persist(
+        key: String,
+        settings: Settings?,
+    ) {
+        val cached = cachedSettings.getOrPut(key) { MutableStateFlow(settings) }
+        cached.value = settings
+        // Preview immediately, but never let a slow slider write overwrite a newer edit or reset.
+        writeMutex.withLock {
+            if (cached.value != settings) return
+            withContext(Dispatchers.IO) {
+                sharedPreferences.edit {
+                    if (settings == null) {
+                        remove(key)
+                    } else {
+                        putString(key, Json.encodeToString(Settings.serializer(), settings))
+                    }
+                }
             }
         }
     }

@@ -118,7 +118,6 @@ class BaseGameScreenViewModel(
             retroGameView,
             tilt,
             sideEffects,
-            viewModelScope,
         )
     private val touchControls =
         GameViewModelTouchControls(
@@ -144,6 +143,10 @@ class BaseGameScreenViewModel(
             sideEffects,
         )
 
+    val supportsQuickSave = systemCoreConfig.statesSupported
+    val supportsFastForward = system.fastForwardSupport
+    val hasQuickSave = saves.hasQuickSave
+    val fastForward = MutableStateFlow(false)
     val loadingState = MutableStateFlow(false)
 
     private inline fun withLoading(block: () -> Unit) {
@@ -258,7 +261,7 @@ class BaseGameScreenViewModel(
 
     fun saveQuickSave() {
         Timber.d("Saving quick save")
-        if (loadingState.value) return
+        if (!supportsQuickSave || loadingState.value) return
         withLoading {
             saves.saveQuickSave()
         }
@@ -266,17 +269,21 @@ class BaseGameScreenViewModel(
 
     fun loadQuickSave() {
         Timber.d("Loading quick save")
-        if (loadingState.value) return
+        if (!supportsQuickSave || loadingState.value) return
         withLoading {
             saves.loadQuickSave()
         }
     }
 
-    fun toggleFastForward() {
-        Timber.d("Loading quick save")
-        retroGameView.retroGameView?.apply {
-            frameSpeed = if (frameSpeed == 1) 2 else 1
-        }
+    fun openGameMenu() = sideEffects.showMenu(tilt, inputs)
+
+    fun toggleFastForward() = setFastForward(!fastForward.value)
+
+    fun setFastForward(enabled: Boolean) {
+        if (!supportsFastForward) return
+        val view = retroGameView.retroGameView ?: return
+        view.frameSpeed = if (enabled) 2 else 1
+        fastForward.value = enabled
     }
 
     suspend fun reset() =

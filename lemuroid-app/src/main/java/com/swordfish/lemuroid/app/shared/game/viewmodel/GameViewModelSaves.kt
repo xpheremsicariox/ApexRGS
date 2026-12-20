@@ -17,6 +17,7 @@ import com.swordfish.libretrodroid.GLRetroView
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -35,6 +36,7 @@ class GameViewModelSaves(
     private val statesPreviewManager: StatesPreviewManager,
     private val sideEffects: GameViewModelSideEffects,
 ) {
+    val hasQuickSave = MutableStateFlow(false)
     private var currentQuickSave: SaveState? = null
 
     private val progressMutex = Mutex()
@@ -168,6 +170,7 @@ class GameViewModelSaves(
     fun saveQuickSave() {
         try {
             currentQuickSave = checkNotNull(getCurrentSaveState())
+            hasQuickSave.value = true
             sideEffects.showToast(appContext.getString(R.string.game_toast_quick_save_saved))
         } catch (e: Exception) {
             showSaveFailure(e)

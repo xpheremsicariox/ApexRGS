@@ -16,8 +16,16 @@ object GameScreenLayout {
     fun buildConstraintSet(
         isLandscape: Boolean,
         allowTouchOverlay: Boolean,
+        controlsVisible: Boolean,
     ): ConstraintSet {
         return when {
+            !controlsVisible ->
+                ConstraintSet {
+                    constrain(createRefFor(CONSTRAINTS_GAME_VIEW)) {
+                        width = Dimension.matchParent
+                        height = Dimension.matchParent
+                    }
+                }
             !isLandscape -> buildConstraintSetPortrait()
             allowTouchOverlay -> buildConstraintSetLandscape()
             else -> buildConstraintSetLandscapeNoOverlay()
@@ -31,6 +39,7 @@ object GameScreenLayout {
             val rightPad = createRefFor(CONSTRAINTS_RIGHT_PAD)
             val gameContainer = createRefFor(CONSTRAINTS_GAME_CONTAINER)
             val bottomContainer = createRefFor(CONSTRAINTS_BOTTOM_CONTAINER)
+            val controlsTop = createTopBarrier(leftPad, rightPad)
 
             val gamePadChain = createHorizontalChain(leftPad, rightPad, chainStyle = ChainStyle.SpreadInside)
 
@@ -40,7 +49,7 @@ object GameScreenLayout {
                 top.linkTo(parent.top)
                 absoluteLeft.linkTo(parent.absoluteLeft)
                 absoluteRight.linkTo(parent.absoluteRight)
-                bottom.linkTo(leftPad.top)
+                bottom.linkTo(controlsTop)
             }
 
             constrain(bottomContainer) {
@@ -48,7 +57,7 @@ object GameScreenLayout {
                 height = Dimension.fillToConstraints
                 absoluteLeft.linkTo(parent.absoluteLeft)
                 absoluteRight.linkTo(parent.absoluteRight)
-                top.linkTo(leftPad.top)
+                top.linkTo(controlsTop)
                 bottom.linkTo(parent.bottom)
             }
 
