@@ -8,6 +8,7 @@ import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.InputStream
 
 class SavesManager(private val directoriesManager: DirectoriesManager) {
     data class SaveRam(val data: ByteArray?, val recovered: Boolean)
@@ -38,6 +39,19 @@ class SavesManager(private val directoriesManager: DirectoriesManager) {
             }.getOrThrow()
         }
     }
+
+    suspend fun exportSave(game: Game): ByteArray = withContext(Dispatchers.IO) { getSaveFile(game).exportData() }
+
+    suspend fun importSave(
+        game: Game,
+        input: InputStream,
+        canReplace: suspend () -> Boolean,
+    ): Boolean = withContext(Dispatchers.IO) { getSaveFile(game).importData(input, canReplace) }
+
+    suspend fun importedAfter(
+        game: Game,
+        stateTime: Long,
+    ): Boolean = withContext(Dispatchers.IO) { getSaveFile(game).importedAfter(stateTime) }
 
     suspend fun getSaveRAMInfo(game: Game): SaveInfo =
         withContext(Dispatchers.IO) {

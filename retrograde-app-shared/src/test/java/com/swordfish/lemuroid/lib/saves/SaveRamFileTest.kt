@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.lib.saves
 
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -11,6 +12,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.io.IOException
+import java.io.RandomAccessFile
 
 class SaveRamFileTest {
     @get:Rule
@@ -106,5 +108,74 @@ class SaveRamFileTest {
         assertTrue(primary.delete())
         assertArrayEquals(first, checkNotNull(saves.read()).data)
         assertArrayEquals(first, backup.readBytes())
+    }
+
+    @Test
+    fun matchingImportKeepsPreviousSaveAndOverridesOlderAutoStates() {
+        saves.write(first)
+        assertFalse(saves.importedAfter(0))
+        assertTrue(runBlocking { saves.importData(second.inputStream()) { true } })
+        assertArrayEquals(second, saves.exportData())
+        assertArrayEquals(first, backup.readBytes())
+        val importedAt = File(backup.path + ".import").lastModified()
+        assertTrue(importedAt > 0)
+        assertTrue(saves.importedAfter(importedAt - 1))
+        assertFalse(saves.importedAfter(importedAt + 1))
+    }
+
+    @Test
+    fun mismatchedImportsLeaveProgressAndBackupUntouched() {
+        saves.write(first)
+        saves.write(second)
+        for (data in listOf(byteArrayOf(), byteArrayOf(9), byteArrayOf(1, 2, 3))) {
+            assertThrows(IllegalArgumentException::class.java) {
+                runBlocking { saves.importData(data.inputStream()) { true } }
+            }
+        }
+        assertFalse(saves.importedAfter(0))
+        assertArrayEquals(second, saves.exportData())
+        assertArrayEquals(first, backup.readBytes())
+    }
+
+    @Test
+    fun missingLocalSaveCannotBeExportedOrUsedAsASizeReference() {
+        assertThrows(IOException::class.java) { saves.exportData() }
+        assertThrows(IOException::class.java) { runBlocking { saves.importData(first.inputStream()) { true } } }
+        assertFalse(primary.exists())
+    }
+
+    @Test
+    fun oversizedLocalFilesAreRejectedBeforeReading() {
+        RandomAccessFile(primary, "rw").use { it.setLength(16L * 1024 * 1024 + 1) }
+        assertThrows(IOException::class.java) { saves.exportData() }
+        assertThrows(IOException::class.java) { runBlocking { saves.importData(first.inputStream()) { true } } }
+        assertFalse(backup.exists())
+    }
+
+    @Test
+    fun gameStartingOrSaveChangingDuringReadCancelsImport() {
+        saves.write(first)
+        assertFalse(runBlocking { saves.importData(second.inputStream()) { false } })
+        assertArrayEquals(first, saves.exportData())
+        val newer = byteArrayOf(7, 8, 9)
+        val replaced =
+            runBlocking {
+                saves.importData(second.inputStream()) {
+                    saves.write(newer)
+                    true
+                }
+            }
+        assertFalse(replaced)
+        assertArrayEquals(newer, saves.exportData())
+        assertFalse(saves.importedAfter(0))
+    }
+
+    @Test
+    fun failedImportBackupDoesNotSuppressAutoStateOrChangePrimary() {
+        primary.writeBytes(first)
+        assertTrue(backup.mkdirs())
+        assertThrows(IOException::class.java) { runBlocking { saves.importData(second.inputStream()) { true } } }
+        assertFalse(saves.importedAfter(0))
+        assertArrayEquals(first, saves.exportData())
     }
 }

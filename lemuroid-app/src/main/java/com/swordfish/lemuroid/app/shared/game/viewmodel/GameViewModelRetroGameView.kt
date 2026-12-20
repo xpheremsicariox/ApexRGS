@@ -3,6 +3,7 @@ package com.swordfish.lemuroid.app.shared.game.viewmodel
 import android.app.ActivityManager
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.RectF
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
@@ -10,9 +11,12 @@ import androidx.lifecycle.LifecycleOwner
 import com.swordfish.lemuroid.BuildConfig
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
+import com.swordfish.lemuroid.app.shared.game.CheatCodes
+import com.swordfish.lemuroid.app.shared.game.CheatFormat
 import com.swordfish.lemuroid.app.shared.game.ShaderChooser
 import com.swordfish.lemuroid.app.shared.rumble.RumbleManager
 import com.swordfish.lemuroid.app.shared.settings.GameVideoSettings
+import com.swordfish.lemuroid.app.shared.settings.GameViewport
 import com.swordfish.lemuroid.app.utils.android.getGLSLVersion
 import com.swordfish.lemuroid.common.coroutines.MutableStateProperty
 import com.swordfish.lemuroid.common.coroutines.launchOnState
@@ -25,10 +29,12 @@ import com.swordfish.lemuroid.lib.game.GameLoaderException
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 import com.swordfish.lemuroid.lib.library.db.entity.Game
+import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.storage.RomFiles
 import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.GLRetroViewData
 import com.swordfish.libretrodroid.ImmersiveMode
+import com.swordfish.libretrodroid.LibretroDroid
 import com.swordfish.libretrodroid.Variable
 import com.swordfish.libretrodroid.ViewportAlignment
 import com.swordfish.libretrodroid.VirtualFile
@@ -73,6 +79,21 @@ class GameViewModelRetroGameView(
         data object Ready : GameState
     }
 
+    private var cheats: CheatCodes? = null
+    private var appliedCodes = emptyList<String>()
+    private var gameSize = "100"
+    private var alignment = "center"
+
+    suspend fun updateViewport(area: RectF) {
+        val view = retroGameViewFlow()
+        if (gameSize == "100") {
+            view.viewport = area
+            return
+        }
+        val bounds = GameViewport(area.left, area.top, area.right, area.bottom).scaled(gameSize, alignment)
+        view.viewport = RectF(bounds.left, bounds.top, bounds.right, bounds.bottom)
+    }
+
     private var sessionCoreConfig = systemCoreConfig
     private val gameState: MutableStateFlow<GameState> = MutableStateFlow(GameState.Uninitialized)
 
@@ -102,7 +123,8 @@ class GameViewModelRetroGameView(
             )
         // Keep the same defaults when returning from the in-game options menu.
         sessionCoreConfig = video.profile.configure(systemCoreConfig)
-        val alignment = settingsManager.viewportAlignment()
+        alignment = settingsManager.viewportAlignment()
+        gameSize = settingsManager.gameSize()
         val lowLatencyAudio = settingsManager.lowLatencyAudio()
         val enableRumble = settingsManager.enableRumble()
         val directLoad = settingsManager.allowDirectGameLoad()
@@ -169,6 +191,10 @@ class GameViewModelRetroGameView(
         val currentState = gameState.value
         if (currentState !is GameState.Loaded) throw IllegalStateException("Game is not loaded.")
 
+        val game = currentState.gameData.game
+        if (CheatFormat.forSystem(game.systemId) != null) {
+            cheats = CheatCodes(SharedPreferencesHelper.getSharedPreferences(appContext), game)
+        }
         val result =
             GLRetroView(context, currentState.retroViewData)
                 .apply {
@@ -308,10 +334,33 @@ class GameViewModelRetroGameView(
 
         owner.launchOnState(Lifecycle.State.RESUMED) {
             initializeCoreVariablesFlow()
+            applyCheats()
         }
 
         owner.launchOnState(Lifecycle.State.RESUMED) {
             initializeRumbleFlow()
+        }
+    }
+
+    private suspend fun applyCheats() {
+        val store = cheats ?: return
+        val codes = store.active()
+        val view = retroGameViewFlow()
+        waitGLEvent<GLRetroView.GLRetroEvents.FrameRendered>()
+        // Reset and replace together between frames. Keep the applied list on the GL thread.
+        view.queueEvent {
+            if (appliedCodes == codes) return@queueEvent
+            try {
+                LibretroDroid.resetCheat()
+                codes.forEachIndexed { index, code ->
+                    view.setCheat(index, true, code, useEmulationThread = false)
+                }
+                appliedCodes = codes
+            } catch (e: Exception) {
+                runCatching { LibretroDroid.resetCheat() }
+                appliedCodes = emptyList()
+                sideEffects.showToast(appContext.getString(R.string.cheats_failed))
+            }
         }
     }
 

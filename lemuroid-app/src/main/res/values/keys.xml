@@ -30,6 +30,19 @@
     <string name="pref_key_performance_profiles" translatable="false">performance_profiles</string>
     <string name="pref_key_performance_mode" translatable="false">performance_mode</string>
     <string name="pref_key_hd_mode" translatable="false">hd_mode</string>
+    <string name="pref_key_game_size" translatable="false">game_display_size</string>
+    <string-array name="game_size_values" translatable="false">
+        <item>100</item>
+        <item>90</item>
+        <item>80</item>
+        <item>70</item>
+    </string-array>
+    <string-array name="game_size_labels" translatable="false">
+        <item>100%</item>
+        <item>90%</item>
+        <item>80%</item>
+        <item>70%</item>
+    </string-array>
     <string name="pref_key_viewport_alignment" translatable="false">viewport_alignment</string>
 
     <string-array translatable="false" name="pref_key_haptic_feedback_mode_values">

@@ -45,6 +45,8 @@
     <string name="settings_description_hd_mode">Apply post-processing upscaling filter</string>
     <string name="settings_description_hd_quality">Adjust the quality of HD mode</string>
 
+    <string name="game_size">Game image size</string>
+    <string name="game_size_hint">Make room for controls or screen edges. Keeps the original proportions. Reopen the game to apply.</string>
     <string name="settings_title_viewport_alignment">Viewport alignment</string>
 
     <string name="settings_title_immersive_mode">Immersive mode</string>
@@ -129,6 +131,21 @@
     <string name="home_notification_desmume_deprecated_message">Save in-game, then switch to melonDS to keep your progress. Save states won\’t transfer and will remain usable only in DeSmuME.</string>
     <string name="home_notification_desmume_deprecated_action">Switch to melonDS</string>
 
+    <string name="export_save">Export in-game save</string>
+    <string name="import_save">Import in-game save</string>
+    <string name="save_transfer_busy">Close the running game and wait for save sync to finish.</string>
+    <string name="save_transfer_missing">Save inside the game and quit first. This feature requires a local .srm save.</string>
+    <string name="save_transfer_mismatch">The file size does not match this game’s save.</string>
+    <string name="save_transfer_failed">Could not transfer the save. Check the file and available storage.</string>
+    <string name="save_transfer_confirm">Replace the in-game save for %1$s? Use a raw save from the same game and version. A matching size cannot guarantee compatibility. A local backup will keep the previous save.</string>
+    <string name="save_transfer_working">Checking save data…</string>
+    <string name="save_exported">In-game save exported</string>
+    <string name="save_imported">In-game save imported</string>
+    <string name="game_cheats">Cheat codes</string>
+    <string name="cheats_hint">Enter one code per line, up to %1$d. Enable and save, then resume play. Codes depend on the game version and can affect saves. Clear the list and save to remove all codes.</string>
+    <string name="cheats_invalid">Check the format and number of codes.</string>
+    <string name="cheats_enabled">Enable codes</string>
+    <string name="cheats_failed">The emulator could not apply the codes.</string>
     <string name="game_menu_save">Save</string>
     <string name="game_menu_load">Load</string>
     <string name="game_menu_restart">Restart</string>

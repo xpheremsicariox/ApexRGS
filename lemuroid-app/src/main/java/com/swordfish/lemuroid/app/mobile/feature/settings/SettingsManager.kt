@@ -45,6 +45,8 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
             )
         }
 
+    suspend fun gameSize() = stringPreference(R.string.pref_key_game_size, "100")
+
     suspend fun viewportAlignment() = stringPreference(R.string.pref_key_viewport_alignment, "center")
 
     suspend fun tiltSensitivity() = floatPreference(R.string.pref_key_tilt_sensitivity_index, 10, 6)
