@@ -133,5 +133,18 @@ those library entries after a successful scan.
 For multi-disc games, keep the playlist, cue sheets and tracks in the same folder.
 Use the exact filenames in the playlist, one per line in disc order.
 
+### Library artwork
+
+For recognized games, the app requests cover images over HTTPS from the
+[Libretro thumbnail repositories](https://github.com/libretro-thumbnails/libretro-thumbnails)
+on GitHub. These requests include the console and game title. Existing library links
+update when displayed, without a rescan. If the cover is missing, the app tries a
+title screen. Availability varies by game and region.
+
+On mobile, long-press a game and choose **Add custom artwork** or **Replace custom
+artwork**. The app saves a local PNG up to 768 pixels per side. Replacing an image
+keeps the previous one until the new copy is ready. **Remove custom artwork** restores
+automatic artwork.
+
 ### Languages:
 You can help translate Lemuroid in your native language by going here: https://crowdin.com/project/lemuroid

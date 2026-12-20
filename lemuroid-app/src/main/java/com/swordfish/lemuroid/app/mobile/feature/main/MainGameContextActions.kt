@@ -53,7 +53,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.R
@@ -63,7 +62,6 @@ import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidSmallGameImag
 import com.swordfish.lemuroid.app.shared.game.CheatFormat
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.saves.SavesManager
-import timber.log.Timber
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -129,7 +127,6 @@ private fun ContextActionContent(
     onSetCustomCoverUri: (Game, String) -> Unit,
     onClearCustomCoverUri: (Game) -> Unit,
 ) {
-    val context = LocalContext.current
     var showCustomNameDialog by remember { mutableStateOf(false) }
 
     val imagePickerLauncher =
@@ -137,14 +134,6 @@ private fun ContextActionContent(
             contract = ActivityResultContracts.GetContent(),
         ) { uri: Uri? ->
             if (uri != null) {
-                try {
-                    context.contentResolver.takePersistableUriPermission(
-                        uri,
-                        android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,
-                    )
-                } catch (e: SecurityException) {
-                    Timber.e(e, "Failed to persist read URI permission for custom cover")
-                }
                 onSetCustomCoverUri(selectedGame, uri.toString())
                 selectedGameState.value = null
             }
@@ -236,21 +225,22 @@ private fun ContextActionContent(
             )
         }
 
-        if (selectedGame.customCoverUri != null) {
+        val hasArtwork = selectedGame.customCoverUri != null
+        ContextActionEntry(
+            label =
+                stringResource(
+                    if (hasArtwork) R.string.replace_custom_artwork else R.string.game_context_menu_add_custom_artwork,
+                ),
+            icon = Icons.Default.Image,
+            onClick = { imagePickerLauncher.launch("image/*") },
+        )
+        if (hasArtwork) {
             ContextActionEntry(
                 label = stringResource(id = R.string.game_context_menu_remove_custom_artwork),
                 icon = Icons.Default.Clear,
                 onClick = {
                     onClearCustomCoverUri(selectedGame)
                     selectedGameState.value = null
-                },
-            )
-        } else {
-            ContextActionEntry(
-                label = stringResource(id = R.string.game_context_menu_add_custom_artwork),
-                icon = Icons.Default.Image,
-                onClick = {
-                    imagePickerLauncher.launch("image/*")
                 },
             )
         }

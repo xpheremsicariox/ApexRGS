@@ -50,8 +50,8 @@ import com.swordfish.lemuroid.lib.core.CoresSelection
 import com.swordfish.lemuroid.lib.game.GameLoader
 import com.swordfish.lemuroid.lib.injection.PerActivity
 import com.swordfish.lemuroid.lib.injection.PerApp
-import com.swordfish.lemuroid.lib.library.covers.CustomCoverManager
 import com.swordfish.lemuroid.lib.library.LemuroidLibrary
+import com.swordfish.lemuroid.lib.library.covers.CustomCoverManager
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.dao.GameSearchDao
 import com.swordfish.lemuroid.lib.library.db.dao.Migrations
@@ -80,6 +80,7 @@ import okhttp3.OkHttpClient
 import okhttp3.ResponseBody
 import retrofit2.Converter
 import retrofit2.Retrofit
+import java.io.File
 import java.io.InputStream
 import java.lang.reflect.Type
 import java.util.concurrent.TimeUnit
@@ -126,11 +127,11 @@ abstract class LemuroidApplicationModule {
 
     @Module
     companion object {
-
         @Provides
         @PerApp
         @JvmStatic
-        fun customCoverManager(context: Context) = CustomCoverManager(context)
+        fun customCoverManager(context: Context) =
+            CustomCoverManager { File(checkNotNull(context.getExternalFilesDir(null)), "custom-covers") }
 
         @Provides
         @PerApp
@@ -345,10 +346,7 @@ abstract class LemuroidApplicationModule {
         @Provides
         @PerApp
         @JvmStatic
-        fun shortcutsGenerator(
-            context: Context,
-            retrofit: Retrofit,
-        ) = ShortcutsGenerator(context, retrofit)
+        fun shortcutsGenerator(context: Context) = ShortcutsGenerator(context)
 
         @Provides
         @PerApp

@@ -23,6 +23,7 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.swordfish.lemuroid.lib.library.covers.LibretroArtwork
 import java.io.Serializable
 
 @Entity(
@@ -52,9 +53,9 @@ data class Game(
     val customName: String? = null,
     val customCoverUri: String? = null,
 ) : Serializable {
-
     fun displayName(): String = customName ?: title
-    fun displayCoverUrl(): String? = customCoverUri ?: coverFrontUrl
+
+    fun displayCoverUrl(): String? = customCoverUri ?: LibretroArtwork.resolve(coverFrontUrl)
 
     companion object {
         val DIFF_CALLBACK =
