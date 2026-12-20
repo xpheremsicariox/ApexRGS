@@ -143,17 +143,17 @@ object SerialScanner {
 
     fun extractInfo(
         fileName: String,
-        inputStream: InputStream,
+        openStream: () -> InputStream?,
     ): DiskInfo {
-        Timber.d("Extracting disk info for $fileName")
-        inputStream.buffered(READ_BUFFER_SIZE).use {
-            return when (FileUtils.extractExtension(fileName)) {
-                "pbp" -> extractInfoForPBP(it)
-                "iso", "bin" -> standardExtractInfo(it)
-                "3ds" -> extractInfoFor3DS(it)
-                else -> DiskInfo(null, null)
+        // Most cartridge ROMs have no disc serial. Avoid opening a second file descriptor for them.
+        val parse: (InputStream) -> DiskInfo =
+            when (FileUtils.extractExtension(fileName)) {
+                "pbp" -> ::extractInfoForPBP
+                "iso", "bin" -> ::standardExtractInfo
+                "3ds" -> ::extractInfoFor3DS
+                else -> return DiskInfo(null, null)
             }
-        }
+        return openStream()?.buffered(READ_BUFFER_SIZE)?.use(parse) ?: DiskInfo(null, null)
     }
 
     private fun standardExtractInfo(openedStream: InputStream): DiskInfo {

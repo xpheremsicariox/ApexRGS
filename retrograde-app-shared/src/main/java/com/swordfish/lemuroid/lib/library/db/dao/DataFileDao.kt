@@ -1,7 +1,6 @@
 package com.swordfish.lemuroid.lib.library.db.dao
 
 import androidx.room.Dao
-import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.Query
 import com.swordfish.lemuroid.lib.library.db.entity.DataFile
@@ -11,15 +10,12 @@ interface DataFileDao {
     @Query("SELECT * FROM datafiles where gameId = :gameId")
     fun selectDataFilesForGame(gameId: Int): List<DataFile>
 
-    @Query("SELECT * FROM datafiles WHERE lastIndexedAt < :lastIndexedAt")
-    fun selectByLastIndexedAtLessThan(lastIndexedAt: Long): List<DataFile>
+    @Query("SELECT * FROM datafiles WHERE gameId IN (:ids) ORDER BY id")
+    fun selectForGames(ids: List<Int>): List<DataFile>
 
-    @Insert
-    fun insert(dataFile: DataFile)
+    @Query("DELETE FROM datafiles WHERE gameId IN (:ids)")
+    fun deleteForGames(ids: List<Int>)
 
     @Insert
     fun insert(dataFiles: List<DataFile>)
-
-    @Delete
-    fun delete(dataFiles: List<DataFile>)
 }

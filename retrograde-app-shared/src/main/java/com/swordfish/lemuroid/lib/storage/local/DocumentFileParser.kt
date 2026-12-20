@@ -52,7 +52,7 @@ object DocumentFileParser {
     ): StorageFile {
         Timber.d("Processing zipped entry: ${entry.name}")
 
-        val diskInfo = SerialScanner.extractInfo(entry.name, zipInputStream)
+        val diskInfo = SerialScanner.extractInfo(entry.name) { zipInputStream }
 
         return StorageFile(
             entry.name,
@@ -70,11 +70,12 @@ object DocumentFileParser {
         baseStorageFile: BaseStorageFile,
     ): StorageFile {
         val diskInfo =
-            context.contentResolver.openInputStream(baseStorageFile.uri)
-                ?.let { inputStream -> SerialScanner.extractInfo(baseStorageFile.name, inputStream) }
+            SerialScanner.extractInfo(baseStorageFile.name) {
+                context.contentResolver.openInputStream(baseStorageFile.uri)
+            }
 
         val crc32 =
-            if (baseStorageFile.size < MAX_SIZE_CRC32 && diskInfo?.serial == null) {
+            if (baseStorageFile.size < MAX_SIZE_CRC32 && diskInfo.serial == null) {
                 context.contentResolver.openInputStream(baseStorageFile.uri)?.calculateCrc32()
             } else {
                 null
@@ -86,10 +87,10 @@ object DocumentFileParser {
             baseStorageFile.name,
             baseStorageFile.size,
             crc32,
-            diskInfo?.serial,
+            diskInfo.serial,
             baseStorageFile.uri,
             baseStorageFile.uri.path,
-            diskInfo?.systemID,
+            diskInfo.systemID,
         )
     }
 

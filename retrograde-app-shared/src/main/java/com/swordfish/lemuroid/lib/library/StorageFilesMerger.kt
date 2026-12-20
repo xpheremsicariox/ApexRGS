@@ -1,135 +1,68 @@
 package com.swordfish.lemuroid.lib.library
 
-import android.net.Uri
 import com.swordfish.lemuroid.common.files.readLines
 import com.swordfish.lemuroid.lib.storage.BaseStorageFile
 import com.swordfish.lemuroid.lib.storage.GroupedStorageFiles
 import com.swordfish.lemuroid.lib.storage.StorageProvider
+import java.io.IOException
+import java.io.InputStream
 
 object StorageFilesMerger {
-    /** Merge files which belong to the same game. This includes bin/cue files and m3u playlists.*/
+    private val cueFile = Regex("""^\s*FILE\s+"([^"]+)"""", RegexOption.IGNORE_CASE)
+
+    /** Resolve tracks before playlists so a playlist also contains the files of its referenced discs. */
     fun mergeDataFiles(
         storageProvider: StorageProvider,
         files: List<BaseStorageFile>,
     ): List<GroupedStorageFiles> {
-        val allFiles =
-            files
-                .associateWith { listOf<BaseStorageFile>() }
-                .toMutableMap()
-
-        mergeBinCueFiles(allFiles, storageProvider)
-        removeInvalidBinCuePairs(allFiles, storageProvider)
-        mergeM3UPlaylists(allFiles, storageProvider)
-        removeInvalidM3UPlaylists(allFiles, storageProvider)
-
-        return allFiles.map { GroupedStorageFiles(it.key, it.value) }
+        if (files.none { it.extension.equals("cue", true) || it.extension.equals("m3u", true) }) {
+            return files.map { GroupedStorageFiles(it, emptyList()) }
+        }
+        val groups = groupFiles(files, BaseStorageFile::name) { storageProvider.getInputStream(it.uri) }
+        return groups.map { GroupedStorageFiles(it.key, it.value) }
     }
 
-    private fun removeInvalidM3UPlaylists(
-        allFiles: MutableMap<BaseStorageFile, List<BaseStorageFile>>,
-        storageProvider: StorageProvider,
-    ) {
-        val toBeRemoved = mutableListOf<BaseStorageFile>()
+    internal fun <T> groupFiles(
+        files: List<T>,
+        nameOf: (T) -> String,
+        open: (T) -> InputStream?,
+    ): Map<T, List<T>> {
+        val groups = files.associateWithTo(linkedMapOf()) { emptyList<T>() }
+        for (extension in listOf("cue", "m3u")) {
+            val manifests = groups.keys.filter { nameOf(it).endsWith(".$extension", ignoreCase = true) }
+            if (manifests.isEmpty()) continue
+            val byName = groups.keys.groupBy(nameOf)
+            val consumed = mutableSetOf<T>()
+            for (manifest in manifests) {
+                val references = readReferences(extension, open(manifest))
+                if (references.any { it !in byName }) {
+                    consumed.add(manifest)
+                    continue
+                }
+                val members = references.flatMap { byName[it].orEmpty() }
+                consumed.addAll(members)
+                groups[manifest] = members.flatMap { listOf(it) + groups[it].orEmpty() }
+            }
+            consumed.forEach { groups.remove(it) }
+        }
+        return groups
+    }
 
-        allFiles.keys
-            .asSequence()
-            .filter { it.extension == "m3u" }
-            .forEach { m3uFile ->
-                val m3uFiles: List<String> =
-                    runCatching {
-                        storageProvider.getInputStream(m3uFile.uri)?.readLines()
-                    }.getOrNull() ?: listOf()
-
-                val filesNames = allFiles[m3uFile]?.map { it.name } ?: listOf()
-
-                if (!filesNames.containsAll(m3uFiles)) {
-                    toBeRemoved.add(m3uFile)
+    private fun readReferences(
+        extension: String,
+        input: InputStream?,
+    ): List<String> {
+        // An unreadable manifest is not an empty one. Never overwrite known tracks on a read failure.
+        val lines = input?.readLines() ?: throw IOException("Cannot open game manifest")
+        val names =
+            lines.mapNotNull { line ->
+                val text = line.removePrefix("\uFEFF").trim()
+                if (extension == "cue") {
+                    cueFile.find(text)?.groupValues?.get(1)
+                } else {
+                    text.takeUnless { it.isBlank() || it.startsWith("#") }
                 }
             }
-
-        toBeRemoved.forEach { allFiles.remove(it) }
-    }
-
-    private fun mergeM3UPlaylists(
-        allFiles: MutableMap<BaseStorageFile, List<BaseStorageFile>>,
-        storageProvider: StorageProvider,
-    ) {
-        val toBeRemoved = mutableListOf<BaseStorageFile>()
-
-        allFiles.keys
-            .asSequence()
-            .filter { it.extension == "m3u" }
-            .forEach { m3uFile ->
-                val m3uFiles =
-                    runCatching {
-                        storageProvider.getInputStream(m3uFile.uri)?.readLines()
-                    }.getOrNull() ?: listOf()
-
-                val dataFiles = allFiles.filter { it.key.name in m3uFiles }
-
-                allFiles[m3uFile] = allFiles[m3uFile]!! +
-                    dataFiles.flatMap {
-                        listOf(it.key) + it.value
-                    }
-                toBeRemoved.addAll(dataFiles.keys)
-            }
-
-        toBeRemoved.forEach { allFiles.remove(it) }
-    }
-
-    private fun removeInvalidBinCuePairs(
-        allFiles: MutableMap<BaseStorageFile, List<BaseStorageFile>>,
-        storageProvider: StorageProvider,
-    ) {
-        val toBeRemoved = mutableListOf<BaseStorageFile>()
-
-        allFiles.keys
-            .asSequence()
-            .filter { it.extension == "cue" }
-            .forEach {
-                val requestedFileNames = extractBinFiles(storageProvider, it.uri).toSet()
-                val givenFileNames = allFiles[it]?.map { it.name }?.toSet() ?: setOf()
-
-                if (requestedFileNames != givenFileNames) toBeRemoved.add(it)
-            }
-
-        toBeRemoved.forEach { allFiles.remove(it) }
-    }
-
-    private fun mergeBinCueFiles(
-        allFiles: MutableMap<BaseStorageFile, List<BaseStorageFile>>,
-        storageProvider: StorageProvider,
-    ) {
-        val toBeRemoved = mutableListOf<BaseStorageFile>()
-
-        allFiles.keys
-            .asSequence()
-            .filter { it.extension == "cue" }
-            .forEach { cueFile ->
-                val requestedBinFiles = extractBinFiles(storageProvider, cueFile.uri)
-
-                val binFiles =
-                    allFiles
-                        .filter { it.key.name in requestedBinFiles }
-
-                allFiles[cueFile] = (allFiles[cueFile] ?: listOf()) +
-                    binFiles.flatMap {
-                        listOf(it.key) + it.value
-                    }
-                toBeRemoved.addAll(binFiles.keys)
-            }
-
-        toBeRemoved.forEach { allFiles.remove(it) }
-    }
-
-    private fun extractBinFiles(
-        storageProvider: StorageProvider,
-        uri: Uri,
-    ): List<String> {
-        return runCatching {
-            storageProvider.getInputStream(uri)?.readLines()
-                ?.mapNotNull { Regex("FILE \"(.*)\"").find(it)?.groupValues?.get(1) }
-                ?: listOf()
-        }.getOrDefault(listOf())
+        return names.distinct()
     }
 }

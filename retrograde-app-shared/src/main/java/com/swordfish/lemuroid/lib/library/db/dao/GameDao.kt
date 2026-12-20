@@ -24,7 +24,6 @@ import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.Query
-import androidx.room.Update
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import kotlinx.coroutines.flow.Flow
 
@@ -33,11 +32,14 @@ interface GameDao {
     @Query("SELECT * FROM games WHERE id = :id")
     suspend fun selectById(id: Int): Game?
 
-    @Query("SELECT * FROM games WHERE fileUri = :fileUri")
-    fun selectByFileUri(fileUri: String): Game?
+    @Query("SELECT id FROM games")
+    fun selectIds(): List<Int>
 
-    @Query("SELECT * FROM games WHERE lastIndexedAt < :lastIndexedAt")
-    fun selectByLastIndexedAtLessThan(lastIndexedAt: Long): List<Game>
+    @Query("SELECT id, fileUri FROM games WHERE fileUri IN (:uris)")
+    fun selectIndexedGames(uris: List<String>): List<IndexedGame>
+
+    @Query("SELECT * FROM games WHERE id IN (:ids)")
+    fun selectByIds(ids: List<Int>): List<Game>
 
     @Query("SELECT * FROM games WHERE isFavorite = 1 ORDER BY COALESCE(customName, title) ASC")
     fun selectFavorites(): PagingSource<Int, Game>
@@ -79,11 +81,31 @@ interface GameDao {
     @Delete
     fun delete(games: List<Game>)
 
-    @Update
-    suspend fun update(game: Game)
+    @Query("UPDATE games SET lastPlayedAt = :time WHERE id = :id")
+    suspend fun markPlayed(
+        id: Int,
+        time: Long,
+    )
 
-    @Update
-    fun update(games: List<Game>)
+    @Query("UPDATE games SET isFavorite = :favorite WHERE id = :id")
+    suspend fun setFavorite(
+        id: Int,
+        favorite: Boolean,
+    )
+
+    @Query("UPDATE games SET customName = :name WHERE id = :id")
+    suspend fun setCustomName(
+        id: Int,
+        name: String?,
+    )
+
+    @Query("UPDATE games SET customCoverUri = :uri WHERE id = :id")
+    suspend fun setCustomCover(
+        id: Int,
+        uri: String?,
+    )
 }
+
+data class IndexedGame(val id: Int, val fileUri: String)
 
 data class SystemCount(val systemId: String, val count: Int)

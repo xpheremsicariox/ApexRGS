@@ -39,7 +39,7 @@ class GameInteractor(
         isFavorite: Boolean,
     ) {
         GlobalScope.launch {
-            retrogradeDb.gameDao().update(game.copy(isFavorite = isFavorite))
+            retrogradeDb.gameDao().setFavorite(game.id, isFavorite)
         }
     }
 
@@ -58,13 +58,13 @@ class GameInteractor(
         customName: String,
     ) {
         GlobalScope.launch {
-            retrogradeDb.gameDao().update(game.copy(customName = customName))
+            retrogradeDb.gameDao().setCustomName(game.id, customName)
         }
     }
 
     fun onClearCustomName(game: Game) {
         GlobalScope.launch {
-            retrogradeDb.gameDao().update(game.copy(customName = null))
+            retrogradeDb.gameDao().setCustomName(game.id, null)
         }
     }
 
@@ -79,7 +79,7 @@ class GameInteractor(
     ) {
         GlobalScope.launch {
             val localUri = customCoverManager.importCover(game.id, Uri.parse(sourceUri))
-            retrogradeDb.gameDao().update(game.copy(customCoverUri = localUri))
+            retrogradeDb.gameDao().setCustomCover(game.id, localUri)
         }
     }
 
@@ -90,7 +90,7 @@ class GameInteractor(
     fun onClearCustomCoverUri(game: Game) {
         GlobalScope.launch {
             customCoverManager.deleteCover(game.id)
-            retrogradeDb.gameDao().update(game.copy(customCoverUri = null))
+            retrogradeDb.gameDao().setCustomCover(game.id, null)
         }
     }
 

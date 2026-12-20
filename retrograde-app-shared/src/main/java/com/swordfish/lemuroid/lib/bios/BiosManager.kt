@@ -72,8 +72,8 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
 
     fun tryAddBiosAfter(
         storageFile: StorageFile,
-        inputStream: InputStream,
         timestampMs: Long,
+        openStream: () -> InputStream,
     ): Boolean {
         val bios = findByCRC(storageFile) ?: findByName(storageFile) ?: return false
 
@@ -84,7 +84,7 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
             Timber.d("Bios file already present. Updated last modification date.")
         } else {
             Timber.d("Bios file not available. Copying new file.")
-            inputStream.writeToFile(biosFile)
+            openStream().writeToFile(biosFile)
         }
         return true
     }

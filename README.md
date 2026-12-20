@@ -122,5 +122,16 @@ slots or other file formats.
   The default is 100%. Smaller sizes keep the original proportions and leave room
   around the image. Use **Viewport alignment** to position it vertically.
 
+### Rescanning your library
+
+If a scan stops, reconnect your storage or select the ROM folder again to restore
+read access, then use **Rescan**. Games found before an interruption may already
+appear. The app waits for a complete folder listing before removing missing games
+and their custom artwork. Selecting a different, empty folder can still remove
+those library entries after a successful scan.
+
+For multi-disc games, keep the playlist, cue sheets and tracks in the same folder.
+Use the exact filenames in the playlist, one per line in disc order.
+
 ### Languages:
 You can help translate Lemuroid in your native language by going here: https://crowdin.com/project/lemuroid
