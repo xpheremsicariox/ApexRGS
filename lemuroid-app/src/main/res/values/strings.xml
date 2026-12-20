@@ -194,6 +194,7 @@
 
     <string name="game_loader_error_gl_incompatible">This Core requires an OpenGL ES version which is not supported by your device.</string>
     <string name="game_loader_error_load_game">Something bad happened while loading your game. Make sure the ROM is supported by Lemuroid and rescan your games.</string>
+    <string name="game_loader_error_auto_state">The automatic save could not be read or is incompatible. To start with any in-game progress, choose Restart in the game’s library menu. The next automatic save may replace this state.</string>
     <string name="game_loader_error_save">Something bad happened with your save file. If the issue persists, try disabling auto-save.</string>
     <string name="game_loader_error_unsupported_architecture">This Core is not supported by your device.</string>
 

@@ -56,7 +56,8 @@ class GameViewModelSaves(
 
     suspend fun loadSlot(index: Int) {
         try {
-            val state = statesManager.getSlotSave(game, systemCoreConfig.coreID, index)
+            val state =
+                statesManager.getSlotSave(game, systemCoreConfig.coreID, index, systemCoreConfig.statesVersion)
             if (state == null || !withContext(Dispatchers.IO) { loadSaveState(state) }) {
                 sideEffects.showToast(appContext.getString(R.string.game_toast_load_state_failed))
             }

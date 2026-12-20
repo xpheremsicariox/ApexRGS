@@ -429,6 +429,9 @@ class GameViewModelRetroGameView(
                 is GameLoaderError.LoadGame -> {
                     appContext.getString(R.string.game_loader_error_load_game)
                 }
+                is GameLoaderError.AutoState -> {
+                    appContext.getString(R.string.game_loader_error_auto_state)
+                }
                 is GameLoaderError.Saves -> {
                     appContext.getString(R.string.game_loader_error_save)
                 }
