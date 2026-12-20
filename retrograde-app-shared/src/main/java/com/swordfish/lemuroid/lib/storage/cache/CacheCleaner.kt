@@ -3,13 +3,14 @@ package com.swordfish.lemuroid.lib.storage.cache
 import android.content.Context
 import android.os.Environment
 import android.os.StatFs
-import android.system.Os
 import android.text.format.Formatter
 import com.swordfish.lemuroid.common.kotlin.gigaBytes
 import com.swordfish.lemuroid.common.kotlin.megaBytes
 import com.swordfish.lemuroid.lib.storage.local.LocalStorageProvider
 import com.swordfish.lemuroid.lib.storage.local.StorageAccessFrameworkProvider
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.File
@@ -62,32 +63,10 @@ object CacheCleaner {
                     File(appContext.cacheDir, LocalStorageProvider.LOCAL_STORAGE_CACHE_SUBFOLDER).walkBottomUp(),
                 )
 
-            val cacheFiles =
-                cacheFoldersSequence.flatten()
-                    .filter { it.isFile }
-                    .sortedBy { retrieveLastAccess(it) }
-                    .toMutableList()
-
-            val cacheSize =
-                cacheFiles
-                    .map { it.length() }
-                    .sum()
-
-            Timber.i("Space used by cache: ${printSize(appContext, cacheSize)} / ${printSize(appContext, cacheLimit)}")
-
-            var spaceToBeDeleted = maxOf(cacheSize - cacheLimit, 0)
-
-            Timber.i("Freeing cache space: ${printSize(appContext, spaceToBeDeleted)}")
-
-            while (spaceToBeDeleted > 0) {
-                val deletedFile = cacheFiles.removeAt(0)
-                val size = deletedFile.length()
-
-                if (deletedFile.delete()) {
-                    spaceToBeDeleted -= size
-                    Timber.i("Cache file deleted ${deletedFile.name}, size: ${printSize(appContext, size)}")
-                }
-            }
+            val remaining = trimGameCache(cacheFoldersSequence.flatten(), cacheLimit)
+            Timber.i(
+                "Game cache after cleanup: ${printSize(appContext, remaining)} / ${printSize(appContext, cacheLimit)}",
+            )
         }
 
     private fun printSize(
@@ -96,6 +75,44 @@ object CacheCleaner {
     ): String {
         return Formatter.formatFileSize(appContext, size)
     }
+}
 
-    private fun retrieveLastAccess(file: File) = Os.lstat(file.absolutePath).st_atime
+private data class CachedFile(val file: File, val size: Long, val lastUsed: Long)
+
+internal suspend fun trimGameCache(
+    files: Sequence<File>,
+    limit: Long,
+    now: Long = System.currentTimeMillis(),
+): Long {
+    val context = currentCoroutineContext()
+    val entries = mutableListOf<CachedFile>()
+    var total = 0L
+    for (file in files) {
+        context.ensureActive()
+        if (!file.isFile) continue
+        val lastUsed = file.lastModified()
+        if (file.name.startsWith(".rom-") && file.name.endsWith(".part")) {
+            // A process killed during extraction can leave a temporary file behind.
+            if (now - lastUsed > 24L * 60 * 60 * 1000) file.delete()
+            continue
+        }
+        val size = file.length()
+        entries.add(CachedFile(file, size, lastUsed))
+        total += size
+    }
+
+    if (total <= limit) return total
+    // Sort the snapshot without querying the filesystem for each comparison.
+    entries.sortBy { it.lastUsed }
+    for ((file, size, lastUsed) in entries) {
+        context.ensureActive()
+        if (total <= limit) break
+        // A launch can refresh a file while this background job is winding down.
+        if (file.lastModified() != lastUsed) continue
+        if (file.delete()) {
+            total -= size
+            file.parentFile?.delete() // Only succeeds for an empty directory.
+        }
+    }
+    return total
 }

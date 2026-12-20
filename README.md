@@ -159,6 +159,16 @@ slots keep the standard compression setting.
   The default is 100%. Smaller sizes keep the original proportions and leave room
   around the image. Use **Viewport alignment** to position it vertically.
 
+### Opening games from storage
+
+The first launch after updating may need to extract a ZIP or copy game files again.
+Keep enough free space for the uncompressed game. Later launches can reuse those
+files while they fit within **Cache size limit**. Directly loaded games skip this copy.
+
+The cache uses each source location, size and modification time to detect changes.
+If your storage provider omits timestamps and a same-size replacement still opens
+the old game, close the game and clear the app’s cache in Android settings.
+
 ### Rescanning your library
 
 If a scan stops, reconnect your storage or select the ROM folder again to restore

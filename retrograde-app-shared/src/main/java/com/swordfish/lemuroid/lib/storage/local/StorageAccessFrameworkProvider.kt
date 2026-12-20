@@ -1,13 +1,10 @@
 package com.swordfish.lemuroid.lib.storage.local
 
 import android.content.Context
+import android.database.Cursor
 import android.net.Uri
 import android.provider.DocumentsContract
-import androidx.documentfile.provider.DocumentFile
 import androidx.leanback.preference.LeanbackPreferenceFragment
-import com.swordfish.lemuroid.common.kotlin.extractEntryToFile
-import com.swordfish.lemuroid.common.kotlin.isZipped
-import com.swordfish.lemuroid.common.kotlin.writeToFile
 import com.swordfish.lemuroid.lib.R
 import com.swordfish.lemuroid.lib.library.db.entity.DataFile
 import com.swordfish.lemuroid.lib.library.db.entity.Game
@@ -23,7 +20,6 @@ import timber.log.Timber
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
-import java.util.zip.ZipInputStream
 
 class StorageAccessFrameworkProvider(private val context: Context) : StorageProvider {
     override val id: String = "access_framework"
@@ -127,102 +123,81 @@ class StorageAccessFrameworkProvider(private val context: Context) : StorageProv
         dataFiles: List<DataFile>,
         allowVirtualFiles: Boolean,
     ): RomFiles {
-        val originalDocumentUri = Uri.parse(game.fileUri)
-        val originalDocument = DocumentFile.fromSingleUri(context, originalDocumentUri)!!
+        if (allowVirtualFiles && dataFiles.isNotEmpty()) return getGameRomFilesVirtual(game, dataFiles)
+        val main = describeSource(game.fileUri, game.fileName, allowZip = dataFiles.isEmpty())
+        if (allowVirtualFiles && !main.zipped) return getGameRomFilesVirtual(game, dataFiles)
 
-        val isZipped = originalDocument.isZipped() && originalDocument.name != game.fileName
-
-        return when {
-            isZipped && dataFiles.isEmpty() -> getGameRomFilesZipped(game, originalDocument)
-            allowVirtualFiles -> getGameRomFilesVirtual(game, dataFiles)
-            else -> getGameRomFilesStandard(game, dataFiles, originalDocument)
-        }
+        val sources = listOf(main) + dataFiles.map { describeSource(it.fileUri, it.fileName, allowZip = false) }
+        val cache = GameCache(File(context.cacheDir, SAF_CACHE_SUBFOLDER))
+        return RomFiles.Standard(cache.prepare(sources) { getInputStream(Uri.parse(it)) })
     }
 
-    private fun getGameRomFilesStandard(
-        game: Game,
-        dataFiles: List<DataFile>,
-        originalDocument: DocumentFile,
-    ): RomFiles {
-        val gameEntry = getGameRomStandard(game, originalDocument)
-        val dataEntries = dataFiles.map { getDataFileStandard(game, it) }
-        return RomFiles.Standard(listOf(gameEntry) + dataEntries)
-    }
-
-    private fun getGameRomFilesZipped(
-        game: Game,
-        originalDocument: DocumentFile,
-    ): RomFiles {
-        val cacheFile = GameCacheUtils.getCacheFileForGame(SAF_CACHE_SUBFOLDER, context, game)
-        if (cacheFile.exists()) {
-            return RomFiles.Standard(listOf(cacheFile))
-        }
-
-        val stream =
-            ZipInputStream(
-                context.contentResolver.openInputStream(originalDocument.uri),
+    private fun describeSource(
+        uri: String,
+        name: String,
+        allowZip: Boolean,
+    ): RomSource {
+        val projection =
+            arrayOf(
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE,
+                DocumentsContract.Document.COLUMN_SIZE,
+                DocumentsContract.Document.COLUMN_LAST_MODIFIED,
             )
-        stream.extractEntryToFile(game.fileName, cacheFile)
-        return RomFiles.Standard(listOf(cacheFile))
+        val cursor =
+            context.contentResolver.query(Uri.parse(uri), projection, null, null, null)
+                ?: throw IOException("Cannot query game file")
+        return cursor.use {
+            if (!it.moveToFirst()) throw IOException("Game file not found")
+            val displayName =
+                it.getString(it.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)) ?: name
+            val mime = it.getString(it.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE))
+            val zip = displayName.endsWith(".zip", ignoreCase = true) || mime == "application/zip"
+            RomSource(
+                uri,
+                name,
+                it.optionalLong(DocumentsContract.Document.COLUMN_SIZE),
+                it.optionalLong(DocumentsContract.Document.COLUMN_LAST_MODIFIED),
+                allowZip && zip && displayName != name,
+            )
+        }
+    }
+
+    private fun Cursor.optionalLong(column: String): Long {
+        val index = getColumnIndex(column)
+        return if (index < 0 || isNull(index)) 0L else getLong(index)
     }
 
     private fun getGameRomFilesVirtual(
         game: Game,
         dataFiles: List<DataFile>,
     ): RomFiles {
-        val gameEntry = getGameRomVirtual(game)
-        val dataEntries = dataFiles.map { getDataFileVirtual(it) }
-        return RomFiles.Virtual(listOf(gameEntry) + dataEntries)
-    }
-
-    private fun getDataFileVirtual(dataFile: DataFile): RomFiles.Virtual.Entry {
-        return RomFiles.Virtual.Entry(
-            "$VIRTUAL_FILE_PATH/${dataFile.fileName}",
-            context.contentResolver.openFileDescriptor(Uri.parse(dataFile.fileUri), "r")!!,
-        )
-    }
-
-    private fun getDataFileStandard(
-        game: Game,
-        dataFile: DataFile,
-    ): File {
-        val cacheFile =
-            GameCacheUtils.getDataFileForGame(
-                SAF_CACHE_SUBFOLDER,
-                context,
-                game,
-                dataFile,
-            )
-
-        if (cacheFile.exists()) {
-            return cacheFile
+        val entries = mutableListOf<RomFiles.Virtual.Entry>()
+        try {
+            entries.add(openVirtual(game.fileName, game.fileUri))
+            for (file in dataFiles) entries.add(openVirtual(file.fileName, file.fileUri))
+            return RomFiles.Virtual(entries)
+        } catch (failure: Throwable) {
+            // A missing disc must not leak descriptors already opened for this playlist.
+            for (entry in entries) {
+                try {
+                    entry.fd.close()
+                } catch (e: IOException) {
+                    failure.addSuppressed(e)
+                }
+            }
+            throw failure
         }
-
-        val stream = context.contentResolver.openInputStream(Uri.parse(dataFile.fileUri))!!
-        stream.writeToFile(cacheFile)
-        return cacheFile
     }
 
-    private fun getGameRomVirtual(game: Game): RomFiles.Virtual.Entry {
-        return RomFiles.Virtual.Entry(
-            "$VIRTUAL_FILE_PATH/${game.fileName}",
-            context.contentResolver.openFileDescriptor(Uri.parse(game.fileUri), "r")!!,
-        )
-    }
-
-    private fun getGameRomStandard(
-        game: Game,
-        originalDocument: DocumentFile,
-    ): File {
-        val cacheFile = GameCacheUtils.getCacheFileForGame(SAF_CACHE_SUBFOLDER, context, game)
-
-        if (cacheFile.exists()) {
-            return cacheFile
-        }
-
-        val stream = context.contentResolver.openInputStream(originalDocument.uri)!!
-        stream.writeToFile(cacheFile)
-        return cacheFile
+    private fun openVirtual(
+        name: String,
+        uri: String,
+    ): RomFiles.Virtual.Entry {
+        val descriptor =
+            context.contentResolver.openFileDescriptor(Uri.parse(uri), "r")
+                ?: throw IOException("Cannot open game file")
+        return RomFiles.Virtual.Entry("$VIRTUAL_FILE_PATH/$name", descriptor)
     }
 
     override fun getInputStream(uri: Uri): InputStream? {

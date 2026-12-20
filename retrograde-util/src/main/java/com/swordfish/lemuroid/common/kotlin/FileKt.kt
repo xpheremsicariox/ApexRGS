@@ -20,13 +20,11 @@
 package com.swordfish.lemuroid.common.kotlin
 
 import android.util.AtomicFile
-import androidx.documentfile.provider.DocumentFile
 import java.io.File
 import java.io.InputStream
 import java.security.MessageDigest
 import java.util.zip.CRC32
 import java.util.zip.CheckedInputStream
-import java.util.zip.ZipInputStream
 
 private const val CRC32_BYTE_ARRAY_SIZE = 16 * 1024
 
@@ -56,23 +54,6 @@ fun InputStream.writeToFile(file: File) {
         }
     }
 }
-
-fun ZipInputStream.extractEntryToFile(
-    entryName: String,
-    gameFile: File,
-) {
-    this.use { inputStream ->
-        while (true) {
-            val entry = inputStream.nextEntry
-            if (entry.name == entryName) break
-        }
-        inputStream.writeToFile(gameFile)
-    }
-}
-
-fun File.isZipped() = extension == "zip"
-
-fun DocumentFile.isZipped() = type == "application/zip"
 
 /** Write bytes to file using AtomicFile to prevent corruption. */
 fun File.writeBytesAtomic(data: ByteArray) {
