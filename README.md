@@ -137,6 +137,13 @@ The backup is stored with the app and can be lost if you clear app data or unins
 It cannot detect errors inside a nonempty save. It does not cover save states, numbered
 slots or other file formats.
 
+If the app cannot read an automatic save, it stops before starting a new session.
+To skip that state, open the game’s library menu and choose **Restart**. You can
+still use any in-game save. The next automatic save may replace the skipped state.
+
+Automatic saves use faster compression and may take up more storage. Numbered
+slots keep the standard compression setting.
+
 ### Game tools
 
 - On mobile, long-press a game to export or import its raw in-game save. Save in the

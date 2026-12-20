@@ -37,6 +37,7 @@ import com.swordfish.lemuroid.lib.saves.SavesManager
 import com.swordfish.lemuroid.lib.saves.StatesManager
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import com.swordfish.lemuroid.lib.storage.RomFiles
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import timber.log.Timber
@@ -90,24 +91,15 @@ class GameLoader(
                     throw GameLoaderException(GameLoaderError.MissingBiosFiles(missingBiosFiles))
                 }
 
-                val gameFiles =
-                    runCatching {
-                        val useVFS = systemCoreConfig.supportsLibretroVFS && directLoad
-                        val dataFiles = retrogradeDatabase.dataFileDao().selectDataFilesForGame(game.id)
-                        lemuroidLibrary.getGameFiles(game, dataFiles, useVFS)
-                    }.getOrElse { throw it }
-
-                val storedSave =
-                    runCatching { savesManager.getSaveRAM(game, systemCoreConfig) }
-                        .getOrElse { throw GameLoaderException(GameLoaderError.Saves) }
+                val storedSave = prepareSave(GameLoaderError.Saves) { savesManager.getSaveRAM(game, systemCoreConfig) }
                 val saveRAM =
-                    runCatching {
+                    prepareSave(GameLoaderError.Saves) {
                         desmumeMigrationHandler.resolveSaveData(game, systemCoreConfig.coreID, storedSave.data)
-                    }.getOrElse { throw GameLoaderException(GameLoaderError.Saves) }
+                    }
                 val saveRAMData = saveRAM.data
 
                 val quickSaveData =
-                    runCatching {
+                    prepareSave(GameLoaderError.AutoState) {
                         if (systemCoreConfig.statesSupported && loadSave &&
                             !savesCoherencyEngine.shouldDiscardAutoSaveState(
                                 game,
@@ -115,11 +107,16 @@ class GameLoader(
                                 saveRAM.timestampOverride,
                             )
                         ) {
-                            statesManager.getAutoSave(game, systemCoreConfig.coreID)
+                            statesManager.getAutoSave(game, systemCoreConfig.coreID, systemCoreConfig.statesVersion)
                         } else {
                             null
                         }
-                    }.getOrElse { throw GameLoaderException(GameLoaderError.Saves) }
+                    }
+
+                // Wait until the save is readable before copying ROMs or opening virtual file descriptors.
+                val useVFS = systemCoreConfig.supportsLibretroVFS && directLoad
+                val dataFiles = retrogradeDatabase.dataFileDao().selectDataFilesForGame(game.id)
+                val gameFiles = lemuroidLibrary.getGameFiles(game, dataFiles, useVFS)
 
                 val coreVariables =
                     coreVariablesManager.getOptionsForCore(system.id, systemCoreConfig)
@@ -143,6 +140,8 @@ class GameLoader(
                         ),
                     ),
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: GameLoaderException) {
                 Timber.e(e, "Error while preparing game")
                 throw e
@@ -150,6 +149,18 @@ class GameLoader(
                 Timber.e(e, "Error while preparing game")
                 throw GameLoaderException(GameLoaderError.Generic)
             }
+        }
+
+    private inline fun <T> prepareSave(
+        error: GameLoaderError,
+        read: () -> T,
+    ): T =
+        try {
+            read()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw GameLoaderException(error, e)
         }
 
     private fun isArchitectureSupported(systemCoreConfig: SystemCoreConfig): Boolean {
