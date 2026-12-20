@@ -21,9 +21,9 @@ package com.swordfish.lemuroid.common.kotlin
 
 import android.util.AtomicFile
 import androidx.documentfile.provider.DocumentFile
-import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FilterOutputStream
 import java.io.InputStream
 import java.io.PushbackInputStream
 import java.security.MessageDigest
@@ -112,7 +112,8 @@ fun File.writeBytesAtomic(data: ByteArray) {
     val atomicFile = AtomicFile(this)
     val outputStream = atomicFile.startWrite()
     try {
-        outputStream.use { it.write(data) }
+        outputStream.write(data)
+        outputStream.fd.sync()
         atomicFile.finishWrite(outputStream)
     } catch (e: Throwable) {
         atomicFile.failWrite(outputStream)
@@ -127,28 +128,25 @@ fun File.readTextAtomic(): String {
 }
 
 /** Write text to file using AtomicFile. */
-fun File.writeTextAtomic(text: String) {
-    val atomicFile = AtomicFile(this)
-    val outputStream = atomicFile.startWrite()
-    try {
-        outputStream.writer().use { it.write(text) }
-        atomicFile.finishWrite(outputStream)
-    } catch (e: Throwable) {
-        atomicFile.failWrite(outputStream)
-        throw e
-    }
-}
+fun File.writeTextAtomic(text: String) = writeBytesAtomic(text.toByteArray())
 
-/** Write bytes to file using GZIP compression via AtomicFile. */
+/** Finish compression without closing the descriptor before AtomicFile can commit it. */
 fun File.writeBytesCompressedAtomic(array: ByteArray) {
     val atomicFile = AtomicFile(this)
     val outputStream = atomicFile.startWrite()
     try {
-        ByteArrayInputStream(array).use { input ->
-            GZIPOutputStream(outputStream).use { usedOutput ->
-                input.copyTo(usedOutput)
+        val wrapper =
+            object : FilterOutputStream(outputStream) {
+                override fun close() = flush()
+
+                override fun write(
+                    buffer: ByteArray,
+                    offset: Int,
+                    length: Int,
+                ) = out.write(buffer, offset, length)
             }
-        }
+        GZIPOutputStream(wrapper).use { it.write(array) }
+        outputStream.fd.sync()
         atomicFile.finishWrite(outputStream)
     } catch (e: Throwable) {
         atomicFile.failWrite(outputStream)

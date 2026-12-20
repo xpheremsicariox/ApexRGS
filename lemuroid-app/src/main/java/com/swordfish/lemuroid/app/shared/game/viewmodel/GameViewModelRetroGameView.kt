@@ -197,6 +197,9 @@ class GameViewModelRetroGameView(
             }
         }
 
+        if (currentState.gameData.recoveredSave) {
+            sideEffects.showToast(appContext.getString(R.string.game_toast_save_recovered))
+        }
         retroGameViewFlow.value = result
         gameState.value = GameState.Ready
 

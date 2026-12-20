@@ -97,10 +97,12 @@ class GameLoader(
                         lemuroidLibrary.getGameFiles(game, dataFiles, useVFS)
                     }.getOrElse { throw it }
 
+                val storedSave =
+                    runCatching { savesManager.getSaveRAM(game, systemCoreConfig) }
+                        .getOrElse { throw GameLoaderException(GameLoaderError.Saves) }
                 val saveRAM =
                     runCatching {
-                        val data = savesManager.getSaveRAM(game, systemCoreConfig)
-                        desmumeMigrationHandler.resolveSaveData(game, systemCoreConfig.coreID, data)
+                        desmumeMigrationHandler.resolveSaveData(game, systemCoreConfig.coreID, storedSave.data)
                     }.getOrElse { throw GameLoaderException(GameLoaderError.Saves) }
                 val saveRAMData = saveRAM.data
 
@@ -137,6 +139,7 @@ class GameLoader(
                             coreVariables,
                             systemDirectory,
                             savesDirectory,
+                            storedSave.recovered,
                         ),
                     ),
                 )
@@ -179,5 +182,6 @@ class GameLoader(
         val coreVariables: Array<CoreVariable>,
         val systemDirectory: File,
         val savesDirectory: File,
+        val recoveredSave: Boolean,
     )
 }

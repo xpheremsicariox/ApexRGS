@@ -108,7 +108,7 @@
     <string name="game_context_menu_custom_name_dialog_title">Set custom name</string>
 
     <string name="home_notification_title">Enable notifications</string>
-    <string name="home_notification_message">Lemuroid uses notifications to let you know when a game or operation is running in background.</string>
+    <string name="home_notification_message">Notifications are optional. Enable them to return to a running game or track background tasks.</string>
     <string name="home_notification_action">Enable</string>
 
     <string name="home_microphone_title">Enable microphone</string>
@@ -141,7 +141,12 @@
     <string name="game_toast_settings_button_using_gamepad">Gamepad detected. Access settings menu with %1$s.</string>
     <string name="game_toast_load_state_failed">Cannot load this state</string>
     <string name="game_toast_quick_save_loaded">Quick loaded</string>
-    <string name="game_toast_quick_save_saved">Quick saved</string>
+    <string name="game_toast_quick_save_saved">Quick saved for this session</string>
+    <string name="game_toast_save_failed">Could not save progress. Check available storage and try again.</string>
+    <string name="game_toast_save_recovered">Recovered your in-game save from a local backup.</string>
+    <string name="game_save_exit_failed">Some progress could not be saved. Check available storage and try again, or cancel to keep playing.</string>
+    <string name="game_retry_save">Retry save</string>
+    <string name="game_quit_without_saving">Quit without saving</string>
 
     <string name="empty_view_default">No Items</string>
 

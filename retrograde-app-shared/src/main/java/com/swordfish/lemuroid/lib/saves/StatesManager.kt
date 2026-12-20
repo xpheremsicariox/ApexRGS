@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.IOException
 
 class StatesManager(private val directoriesManager: DirectoriesManager) {
     suspend fun getSlotSave(
@@ -98,10 +99,11 @@ class StatesManager(private val directoriesManager: DirectoriesManager) {
         coreName: String,
         saveState: SaveState,
     ) {
+        if (saveState.state.isEmpty()) throw IOException("Core returned an empty state")
         runCatchingWithRetry(FILE_ACCESS_RETRIES) {
             writeStateToDisk(fileName, coreName, saveState.state)
             writeMetadataToDisk(fileName, coreName, saveState.metadata)
-        }
+        }.getOrThrow()
     }
 
     private fun writeMetadataToDisk(
