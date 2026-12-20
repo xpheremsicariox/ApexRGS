@@ -70,5 +70,20 @@ low RAM and on OpenGL ES 2 devices. You can still select a specific filter or en
 The resolution limit reduces the work of drawing the final image. It leaves the emulator
 core’s internal resolution and speed unchanged, so CPU-heavy games can still run slowly.
 
+### Keeping your progress
+
+- Save inside the game when possible. For games that use `.srm` files, the app keeps one
+  local backup in `save-backups`, separate from cloud sync. The first save creates the backup.
+  After that, it holds the previous distinct save. If the main file is missing or empty,
+  the app restores the backup on launch and shows a message.
+- Use a numbered save slot for a snapshot you want to load after restarting the app.
+  Quick Save lasts for the current game session. State support varies by emulator core.
+- If saving on exit fails, retry after checking storage or cancel to keep playing.
+  Quitting without saving may lose recent progress.
+
+The backup is stored with the app and can be lost if you clear app data or uninstall.
+It cannot detect errors inside a nonempty save. It does not cover save states, numbered
+slots or other file formats.
+
 ### Languages:
 You can help translate Lemuroid in your native language by going here: https://crowdin.com/project/lemuroid

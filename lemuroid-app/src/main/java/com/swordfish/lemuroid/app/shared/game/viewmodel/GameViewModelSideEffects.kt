@@ -18,6 +18,8 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
 
         data class ShowToast(val message: String) : UiEffect
 
+        data object SaveFailedOnExit : UiEffect
+
         data object SuccessfulFinish : UiEffect
 
         data class FailureFinish(val message: String) : UiEffect
@@ -63,6 +65,10 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
                 uiEffects.emit(UiEffect.LoadQuickSave)
             }
         }
+    }
+
+    suspend fun requestSaveFailureOnExit() {
+        uiEffects.emit(UiEffect.SaveFailedOnExit)
     }
 
     fun requestSuccessfulFinish() {

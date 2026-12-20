@@ -1,8 +1,13 @@
 package com.swordfish.lemuroid.app.shared.game
 
 import android.app.Activity
+import android.app.ActivityManager
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.feature.game.GameActivity
+import com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity
 import com.swordfish.lemuroid.app.shared.main.GameLaunchTaskHandler
+import com.swordfish.lemuroid.app.tv.game.TVGameActivity
+import com.swordfish.lemuroid.app.tv.gamemenu.TVGameMenuActivity
 import com.swordfish.lemuroid.common.displayToast
 import com.swordfish.lemuroid.lib.core.CoresSelection
 import com.swordfish.lemuroid.lib.library.GameSystem
@@ -23,7 +28,10 @@ class GameLauncher(
         leanback: Boolean,
     ): Boolean {
         if (GameProcessLock.isHeldByAnotherProcess(activity.applicationContext)) {
-            activity.displayToast(R.string.game_process_another_game_running)
+            // A running game can be in another task, even when its notification is hidden.
+            if (!bringRunningGameToFront(activity)) {
+                activity.displayToast(R.string.game_process_another_game_running)
+            }
             return false
         }
 
@@ -35,5 +43,24 @@ class GameLauncher(
         }
 
         return true
+    }
+
+    private fun bringRunningGameToFront(activity: Activity): Boolean {
+        val gameScreens =
+            setOf(
+                GameActivity::class.java.name,
+                GameMenuActivity::class.java.name,
+                TVGameActivity::class.java.name,
+                TVGameMenuActivity::class.java.name,
+            )
+        return try {
+            val manager = activity.getSystemService(ActivityManager::class.java) ?: return false
+            val task = manager.appTasks.firstOrNull { it.taskInfo.topActivity?.className in gameScreens }
+            task?.moveToFront()
+            task != null
+        } catch (_: RuntimeException) {
+            // The task may have finished while the game service is flushing its save queue.
+            false
+        }
     }
 }

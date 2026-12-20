@@ -1,6 +1,7 @@
 package com.swordfish.lemuroid.app.shared.game
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.SharedPreferences
 import android.os.Bundle
@@ -12,6 +13,7 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.game.GameActivity
 import com.swordfish.lemuroid.app.mobile.feature.game.GameService
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
@@ -92,6 +94,8 @@ abstract class BaseGameActivity : ImmersiveActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setUpExceptionsHandler()
+        // TV controller setup also uses :game. Only a running game should hold this lock.
+        GameProcessLock.acquire(applicationContext)
         GameService.startService(applicationContext, intent)
         game = intent.getSerializableExtra(EXTRA_GAME) as Game
         systemCoreConfig = intent.getSerializableExtra(EXTRA_SYSTEM_CORE_CONFIG) as SystemCoreConfig
@@ -245,6 +249,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                             it.tiltConfigurations,
                         )
                     is GameViewModelSideEffects.UiEffect.ShowToast -> displayToast(it.message)
+                    is GameViewModelSideEffects.UiEffect.SaveFailedOnExit -> showSaveFailure()
                     is GameViewModelSideEffects.UiEffect.SuccessfulFinish -> performSuccessfulActivityFinish()
                     is GameViewModelSideEffects.UiEffect.FailureFinish -> performErrorFinish(it.message)
                     is GameViewModelSideEffects.UiEffect.SaveQuickSave -> performSaveQuickSave()
@@ -252,6 +257,16 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                     is GameViewModelSideEffects.UiEffect.ToggleFastForward -> performToggleFastForward()
                 }
             }
+    }
+
+    private fun showSaveFailure() {
+        if (isFinishing || isDestroyed) return
+        AlertDialog.Builder(this)
+            .setMessage(R.string.game_save_exit_failed)
+            .setPositiveButton(R.string.game_retry_save) { _, _ -> baseGameScreenViewModel.requestFinish() }
+            .setNegativeButton(R.string.cancel, null)
+            .setNeutralButton(R.string.game_quit_without_saving) { _, _ -> performSuccessfulActivityFinish() }
+            .show()
     }
 
     private fun performSaveQuickSave() {

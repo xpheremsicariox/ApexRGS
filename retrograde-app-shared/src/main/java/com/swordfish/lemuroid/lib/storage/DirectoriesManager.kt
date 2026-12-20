@@ -30,6 +30,8 @@ class DirectoriesManager(private val appContext: Context) {
             mkdirs()
         }
 
+    fun getSaveBackupsDirectory(): File = File(appContext.getExternalFilesDir(null), "save-backups")
+
     fun getSavesDirectory(): File =
         File(appContext.getExternalFilesDir(null), "saves").apply {
             mkdirs()
