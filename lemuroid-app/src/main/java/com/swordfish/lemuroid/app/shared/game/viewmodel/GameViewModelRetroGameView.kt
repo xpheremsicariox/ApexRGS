@@ -52,7 +52,7 @@ import kotlin.time.Duration.Companion.seconds
 class GameViewModelRetroGameView(
     private val appContext: Context,
     private val system: GameSystem,
-    private val systemCoreConfig: SystemCoreConfig,
+    systemCoreConfig: SystemCoreConfig,
     private val settingsManager: SettingsManager,
     private val coreVariablesManager: CoreVariablesManager,
     private val sideEffects: GameViewModelSideEffects,
@@ -73,6 +73,7 @@ class GameViewModelRetroGameView(
         data object Ready : GameState
     }
 
+    private var sessionCoreConfig = systemCoreConfig
     private val gameState: MutableStateFlow<GameState> = MutableStateFlow(GameState.Uninitialized)
 
     private val retroGameViewFlow = MutableStateFlow<GLRetroView?>(null)
@@ -95,10 +96,12 @@ class GameViewModelRetroGameView(
         val autoSaveEnabled = settingsManager.autoSave()
         val activityManager = appContext.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val video =
-            settingsManager.gameVideoSettings().resolve(
+            settingsManager.gameVideoSettings(system.id).resolve(
                 lowRam = activityManager.isLowRamDevice,
                 glesVersion = appContext.getGLSLVersion(),
             )
+        // Keep the same defaults when returning from the in-game options menu.
+        sessionCoreConfig = video.profile.configure(systemCoreConfig)
         val alignment = settingsManager.viewportAlignment()
         val lowLatencyAudio = settingsManager.lowLatencyAudio()
         val enableRumble = settingsManager.enableRumble()
@@ -117,7 +120,7 @@ class GameViewModelRetroGameView(
                 applicationContext,
                 game,
                 requestLoadSave && autoSaveEnabled,
-                systemCoreConfig,
+                sessionCoreConfig,
                 directLoad,
             )
 
@@ -173,7 +176,7 @@ class GameViewModelRetroGameView(
                     isFocusableInTouchMode = false
                 }
 
-        if (currentState.video.performanceMode) {
+        if (currentState.video.profile.maxHeight != null) {
             val video = currentState.video
             result.addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
                 val size = video.fixedSurfaceSize(view.width, view.height)
@@ -315,7 +318,7 @@ class GameViewModelRetroGameView(
     private suspend fun initializeCoreVariablesFlow() {
         try {
             waitRetroGameViewInitialized()
-            val options = coreVariablesManager.getOptionsForCore(system.id, systemCoreConfig)
+            val options = coreVariablesManager.getOptionsForCore(system.id, sessionCoreConfig)
             updateCoreVariables(options)
         } catch (e: Exception) {
             Timber.e(e)
@@ -325,7 +328,7 @@ class GameViewModelRetroGameView(
     private suspend fun initializeRumbleFlow() {
         val retroGameView = retroGameViewFlow()
         val rumbleEvents = retroGameView.getRumbleEvents()
-        rumbleManager.collectAndProcessRumbleEvents(systemCoreConfig, rumbleEvents)
+        rumbleManager.collectAndProcessRumbleEvents(sessionCoreConfig, rumbleEvents)
     }
 
     private suspend fun initializeRetroGameViewErrorsFlow() {

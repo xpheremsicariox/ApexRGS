@@ -14,6 +14,7 @@ import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.main.MainRoute
 import com.swordfish.lemuroid.app.mobile.feature.main.navigateToRoute
 import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
+import com.swordfish.lemuroid.app.shared.settings.PerformanceProfile
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidCardSettingsGroup
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsList
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsMenuLink
@@ -24,6 +25,7 @@ import com.swordfish.lemuroid.app.utils.android.settings.booleanPreferenceState
 import com.swordfish.lemuroid.app.utils.android.settings.indexPreferenceState
 import com.swordfish.lemuroid.app.utils.android.settings.intPreferenceState
 import com.swordfish.lemuroid.app.utils.android.stringListResource
+import com.swordfish.lemuroid.lib.library.GameSystem
 
 @Composable
 fun SettingsScreen(
@@ -54,6 +56,7 @@ fun SettingsScreen(
             scanInProgress = scanInProgress,
         )
         GeneralSettings()
+        PerformanceSettings()
         InputSettings(navController = navController)
         MiscSettings(
             indexingInProgress = indexingInProgress,
@@ -130,6 +133,29 @@ private fun InputSettings(navController: NavController) {
             },
             onClick = { navController.navigateToRoute(MainRoute.SETTINGS_INPUT_DEVICES) },
         )
+    }
+}
+
+@Composable
+private fun PerformanceSettings() {
+    val labels = PerformanceProfile.entries.map { stringResource(it.label) }
+    val values = PerformanceProfile.entries.map { it.key }
+    LemuroidCardSettingsGroup(
+        title = { Text(stringResource(R.string.settings_category_performance)) },
+    ) {
+        PerformanceProfile.systems.forEach { system ->
+            LemuroidSettingsList(
+                state =
+                    indexPreferenceState(
+                        PerformanceProfile.preferenceKey(system),
+                        PerformanceProfile.INHERIT.key,
+                        values,
+                    ),
+                title = { Text(stringResource(GameSystem.findById(system.dbname).titleResId)) },
+                subtitle = { Text(stringResource(R.string.settings_description_profiles)) },
+                items = labels,
+            )
+        }
     }
 }
 

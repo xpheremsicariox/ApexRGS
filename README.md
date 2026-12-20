@@ -67,8 +67,30 @@ Controls stay full size. Turn the switch off and reopen the game to restore your
 With Performance mode off, the Auto filter uses Smooth on devices Android identifies as
 low RAM and on OpenGL ES 2 devices. You can still select a specific filter or enable HD mode.
 
-The resolution limit reduces the work of drawing the final image. It leaves the emulator
-core’s internal resolution and speed unchanged, so CPU-heavy games can still run slowly.
+### Performance by console
+
+Open **Settings → Performance by console** on your phone or TV, choose a console,
+then close and reopen the game. **Use general settings** follows the Performance mode
+switch above. Choosing a preset overrides that switch for the selected console.
+Options you set in the in-game core menu take priority over preset defaults.
+
+| Preset | Display | Core defaults |
+| --- | --- | --- |
+| Speed | Up to 960 × 540, Smooth filter, HD and immersive backgrounds off | Lighter graphics settings where supported |
+| Balanced | Up to 1280 × 720 with the same display effects off | Unchanged |
+| Quality | Full display size with your saved effects | Higher internal resolution or fewer skipped frames where supported |
+
+- **Nintendo 64** uses 320 × 240 without hybrid filtering in Speed and 640 × 480 in Quality.
+- **PSP** uses 480 × 272 without anisotropic filtering or frame duplication in Speed.
+  Quality uses 960 × 544.
+- **Nintendo DS** keeps melonDS’s threaded rendering settings. With the older DeSmuME
+  core, Speed skips two frames per rendered frame and Quality skips none.
+- **Nintendo 3DS** uses native resolution in Speed and 2× in Quality. Citra still
+  requires a compatible 64-bit ARM device.
+
+Speed can make images softer or motion less smooth. The smaller surface reduces the
+work of drawing the final image. CPU-heavy games can still run slowly. If audio crackles,
+try turning off **Prefer low-latency audio** in **Advanced settings**.
 
 ### Keeping your progress
 

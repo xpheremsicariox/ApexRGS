@@ -5,7 +5,9 @@ import android.content.SharedPreferences
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.shared.settings.GameVideoSettings
 import com.swordfish.lemuroid.app.shared.settings.HDModeQuality
+import com.swordfish.lemuroid.app.shared.settings.PerformanceProfile
 import com.swordfish.lemuroid.common.math.Fraction
+import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.storage.cache.CacheCleaner
 import dagger.Lazy
 import kotlinx.coroutines.Dispatchers
@@ -22,12 +24,16 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
 
     suspend fun lowLatencyAudio() = booleanPreference(R.string.pref_key_low_latency_audio, false)
 
-    suspend fun gameVideoSettings() =
+    suspend fun gameVideoSettings(system: SystemID) =
         withContext(Dispatchers.IO) {
             val prefs = sharedPreferences
             val hdEnabled = prefs.getBoolean(getString(R.string.pref_key_hd_mode), false)
             GameVideoSettings(
-                performanceMode = prefs.getBoolean(getString(R.string.pref_key_performance_mode), false),
+                profile =
+                    PerformanceProfile.resolve(
+                        prefs.getString(PerformanceProfile.preferenceKey(system), null),
+                        prefs.getBoolean(getString(R.string.pref_key_performance_mode), false),
+                    ),
                 screenFilter = prefs.getString(getString(R.string.pref_key_shader_filter), "auto") ?: "auto",
                 hdQuality =
                     if (hdEnabled) {

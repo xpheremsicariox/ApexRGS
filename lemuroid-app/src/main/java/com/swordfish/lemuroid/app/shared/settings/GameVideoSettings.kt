@@ -3,7 +3,7 @@ package com.swordfish.lemuroid.app.shared.settings
 import kotlin.math.roundToInt
 
 data class GameVideoSettings(
-    val performanceMode: Boolean,
+    val profile: PerformanceProfile,
     val screenFilter: String,
     val hdQuality: HDModeQuality?,
     val immersiveMode: Boolean,
@@ -12,7 +12,7 @@ data class GameVideoSettings(
         lowRam: Boolean,
         glesVersion: Int,
     ): GameVideoSettings {
-        if (performanceMode) {
+        if (profile.maxHeight != null) {
             return copy(screenFilter = "smooth", hdQuality = null, immersiveMode = false)
         }
 
@@ -28,9 +28,11 @@ data class GameVideoSettings(
         width: Int,
         height: Int,
     ): Pair<Int, Int>? {
-        if (!performanceMode || width <= 0 || height <= 0) return null
+        val shortEdge = profile.maxHeight?.toFloat() ?: return null
+        if (width <= 0 || height <= 0) return null
 
-        val scale = minOf(1280f / maxOf(width, height), 720f / minOf(width, height))
+        val longEdge = shortEdge * 16 / 9
+        val scale = minOf(longEdge / maxOf(width, height), shortEdge / minOf(width, height))
         if (scale >= 1f) return null
         return (width * scale).roundToInt().coerceAtLeast(1) to (height * scale).roundToInt().coerceAtLeast(1)
     }

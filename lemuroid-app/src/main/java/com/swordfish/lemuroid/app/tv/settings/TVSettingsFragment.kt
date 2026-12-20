@@ -7,16 +7,20 @@ import android.view.View
 import androidx.leanback.preference.LeanbackPreferenceFragmentCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.preference.ListPreference
 import androidx.preference.Preference
+import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceScreen
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
 import com.swordfish.lemuroid.app.shared.library.PendingOperationsMonitor
+import com.swordfish.lemuroid.app.shared.settings.PerformanceProfile
 import com.swordfish.lemuroid.app.shared.settings.SaveSyncPreferences
 import com.swordfish.lemuroid.app.shared.settings.SettingsInteractor
 import com.swordfish.lemuroid.common.coroutines.launchOnState
 import com.swordfish.lemuroid.common.coroutines.safeCollect
 import com.swordfish.lemuroid.common.kotlin.NTuple2
+import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.savesync.SaveSyncManager
 import dagger.android.support.AndroidSupportInjection
@@ -99,6 +103,10 @@ class TVSettingsFragment : LeanbackPreferenceFragmentCompat() {
             SharedPreferencesHelper.getSharedPreferencesDataStore(requireContext())
         setPreferencesFromResource(R.xml.tv_settings, rootKey)
 
+        findPreference<PreferenceCategory>(getString(R.string.pref_key_performance_profiles))?.let {
+            addPerformanceProfiles(it)
+        }
+
         getCoresSelectionScreen()?.let {
             coresSelectionPreferences.addCoresSelectionPreferences(it)
         }
@@ -122,6 +130,25 @@ class TVSettingsFragment : LeanbackPreferenceFragmentCompat() {
     override fun onResume() {
         super.onResume()
         refreshSaveSyncScreen()
+    }
+
+    private fun addPerformanceProfiles(category: PreferenceCategory) {
+        val labels = PerformanceProfile.entries.map { getString(it.label) }.toTypedArray()
+        val values = PerformanceProfile.entries.map { it.key }.toTypedArray()
+        PerformanceProfile.systems.forEach { system ->
+            val preference =
+                ListPreference(category.context).apply {
+                    key = PerformanceProfile.preferenceKey(system)
+                    setTitle(GameSystem.findById(system.dbname).titleResId)
+                    dialogTitle = title
+                    entries = labels
+                    entryValues = values
+                    setDefaultValue(PerformanceProfile.INHERIT.key)
+                    summaryProvider = ListPreference.SimpleSummaryProvider.getInstance()
+                    isIconSpaceReserved = false
+                }
+            category.addPreference(preference)
+        }
     }
 
     private fun getGamePadPreferenceScreen(): PreferenceScreen? {
