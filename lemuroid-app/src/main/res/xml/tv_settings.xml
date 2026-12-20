@@ -61,6 +61,24 @@
             app:dependency="@string/pref_key_hd_mode"
             android:defaultValue="auto"/>
 
+        <ListPreference
+            android:key="@string/pref_key_game_size"
+            android:title="@string/game_size"
+            android:entries="@array/game_size_labels"
+            android:entryValues="@array/game_size_values"
+            android:defaultValue="100"
+            app:iconSpaceReserved="false"
+            app:useSimpleSummaryProvider="true"/>
+
+        <ListPreference
+            android:key="@string/pref_key_viewport_alignment"
+            android:title="@string/settings_title_viewport_alignment"
+            android:entries="@array/pref_key_viewport_alignment_display_names"
+            android:entryValues="@array/pref_key_viewport_alignment_values"
+            android:defaultValue="center"
+            app:iconSpaceReserved="false"
+            app:useSimpleSummaryProvider="true"/>
+
     </PreferenceCategory>
 
     <PreferenceCategory

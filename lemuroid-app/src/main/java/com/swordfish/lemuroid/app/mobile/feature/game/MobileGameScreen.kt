@@ -136,8 +136,8 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             val viewPos = viewportPosition.value
 
             LaunchedEffect(fullPos, viewPos) {
-                val gameView = viewModel.retroGameView.retroGameViewFlow()
                 if (fullPos == null || viewPos == null) return@LaunchedEffect
+                if (fullPos.isEmpty || viewPos.isEmpty) return@LaunchedEffect
                 val viewport =
                     RectF(
                         (viewPos.left - fullPos.left) / fullPos.width,
@@ -145,7 +145,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                         (viewPos.right - fullPos.left) / fullPos.width,
                         (viewPos.bottom - fullPos.top) / fullPos.height,
                     )
-                gameView.viewport = viewport
+                viewModel.retroGameView.updateViewport(viewport)
             }
 
             ConstraintLayout(

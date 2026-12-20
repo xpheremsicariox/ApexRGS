@@ -107,5 +107,20 @@ The backup is stored with the app and can be lost if you clear app data or unins
 It cannot detect errors inside a nonempty save. It does not cover save states, numbered
 slots or other file formats.
 
+### Game tools
+
+- On mobile, long-press a game to export or import its raw in-game save. Save in the
+  game and quit first, then wait for sync to finish. Imports require an existing
+  `.srm` of the same size (up to 16 MiB). Use the same game and version, since size
+  alone cannot establish compatibility. Export a copy before replacing your save.
+  The next launch skips older automatic states. Numbered slots stay unchanged.
+- For NES, SNES, Game Boy, Game Boy Color and Game Boy Advance, open **Cheat codes**
+  from the mobile game menu or long-press the game in the library. Enter one code per
+  line, enable the list and save. Support depends on the core and game version.
+  Disable codes from the library if a game stops starting.
+- On mobile or TV, choose **Game image size** in Settings and reopen the game.
+  The default is 100%. Smaller sizes keep the original proportions and leave room
+  around the image. Use **Viewport alignment** to position it vertically.
+
 ### Languages:
 You can help translate Lemuroid in your native language by going here: https://crowdin.com/project/lemuroid
