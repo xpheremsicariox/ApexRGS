@@ -7,6 +7,7 @@ import com.swordfish.lemuroid.lib.storage.BaseStorageFile
 import com.swordfish.lemuroid.lib.storage.StorageFile
 import com.swordfish.lemuroid.lib.storage.scanner.SerialScanner
 import timber.log.Timber
+import java.io.IOException
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 
@@ -19,7 +20,7 @@ object DocumentFileParser {
         context: Context,
         baseStorageFile: BaseStorageFile,
     ): StorageFile {
-        return if (baseStorageFile.extension == "zip") {
+        return if (baseStorageFile.extension.equals("zip", ignoreCase = true)) {
             Timber.d("Detected zip file. ${baseStorageFile.name}")
             parseZipFile(context, baseStorageFile)
         } else {
@@ -32,8 +33,9 @@ object DocumentFileParser {
         context: Context,
         baseStorageFile: BaseStorageFile,
     ): StorageFile {
-        val inputStream = context.contentResolver.openInputStream(baseStorageFile.uri)
-        return ZipInputStream(inputStream).use {
+        val inputStream =
+            context.contentResolver.openInputStream(baseStorageFile.uri) ?: throw IOException("Cannot open archive")
+        return ZipInputStream(inputStream.buffered(64 * 1024)).use {
             val gameEntry = findGameEntry(it, baseStorageFile.size)
             if (gameEntry != null) {
                 Timber.d("Handing zip file as compressed game: ${baseStorageFile.name}")

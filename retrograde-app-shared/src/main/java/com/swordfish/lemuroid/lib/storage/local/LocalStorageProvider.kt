@@ -23,8 +23,6 @@ import android.content.Context
 import android.net.Uri
 import androidx.core.net.toUri
 import androidx.leanback.preference.LeanbackPreferenceFragment
-import com.swordfish.lemuroid.common.kotlin.extractEntryToFile
-import com.swordfish.lemuroid.common.kotlin.isZipped
 import com.swordfish.lemuroid.lib.R
 import com.swordfish.lemuroid.lib.library.db.entity.DataFile
 import com.swordfish.lemuroid.lib.library.db.entity.Game
@@ -39,7 +37,6 @@ import kotlinx.coroutines.flow.flow
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
-import java.util.zip.ZipInputStream
 
 class LocalStorageProvider(
     private val context: Context,
@@ -98,21 +95,14 @@ class LocalStorageProvider(
     private fun getGameRom(game: Game): File {
         val gamePath = Uri.parse(game.fileUri).path
         val originalFile = File(gamePath)
-        if (!originalFile.isZipped() || originalFile.name == game.fileName) {
+        if (!originalFile.extension.equals("zip", ignoreCase = true) || originalFile.name == game.fileName) {
             return originalFile
         }
 
-        val cacheFile = GameCacheUtils.getCacheFileForGame(LOCAL_STORAGE_CACHE_SUBFOLDER, context, game)
-        if (cacheFile.exists()) {
-            return cacheFile
-        }
-
-        if (originalFile.isZipped()) {
-            val stream = ZipInputStream(originalFile.inputStream())
-            stream.extractEntryToFile(game.fileName, cacheFile)
-        }
-
-        return cacheFile
+        val source =
+            RomSource(game.fileUri, game.fileName, originalFile.length(), originalFile.lastModified(), zipped = true)
+        val cache = GameCache(File(context.cacheDir, LOCAL_STORAGE_CACHE_SUBFOLDER))
+        return cache.prepare(listOf(source)) { originalFile.inputStream() }.single()
     }
 
     override fun getGameRomFiles(
