@@ -13,18 +13,17 @@ import com.swordfish.lemuroid.app.shared.settings.GameShortcut
 import com.swordfish.lemuroid.app.shared.settings.GameShortcutType
 import com.swordfish.lemuroid.lib.library.SystemID
 import dagger.Lazy
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onCompletion
-import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.PairSerializer
 import kotlinx.serialization.json.Json
@@ -172,49 +171,29 @@ class InputDeviceManager(
             }
         }
 
-    fun getGamePadsObservable(): Flow<List<InputDevice>> {
-        val result = MutableStateFlow(getAllGamePads())
+    // This manager is process scoped. Only active collectors keep the Android listener registered.
+    private val deviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val gamePads =
+        inputManager.deviceChanges()
+            .map { getAllGamePads() }
+            .shareDeviceState(deviceScope)
 
-        val listener =
-            object : InputManager.InputDeviceListener {
-                override fun onInputDeviceAdded(deviceId: Int) {
-                    result.value = getAllGamePads()
-                }
-
-                override fun onInputDeviceChanged(deviceId: Int) {
-                    result.value = getAllGamePads()
-                }
-
-                override fun onInputDeviceRemoved(deviceId: Int) {
-                    result.value = getAllGamePads()
-                }
-            }
-
-        return result
-            .onSubscription { inputManager.registerInputDeviceListener(listener, null) }
-            .onCompletion { inputManager.unregisterInputDeviceListener(listener) }
-    }
+    fun getGamePadsObservable(): Flow<List<InputDevice>> = gamePads
 
     fun getDistinctGamePadsObservable(): Flow<List<InputDevice>> {
         return getGamePadsObservable()
             .map { device -> device.distinctBy { it.descriptor } }
     }
 
-    fun getEnabledInputsObservable(): Flow<List<InputDevice>> {
-        return getGamePadsObservable()
-            .flatMapLatest { devices ->
-                if (devices.isEmpty()) {
-                    return@flatMapLatest flowOf(emptyList())
-                }
-
-                val deviceStatuesFlows = devices.map { getDeviceStatus(it) }
-                combine(deviceStatuesFlows) { deviceStatues ->
-                    deviceStatues
-                        .filter { it.enabled }
-                        .map { it.device }
-                }
+    private val enabledGamePads =
+        gamePads.flatMapLatest { devices ->
+            if (devices.isEmpty()) return@flatMapLatest flowOf(emptyList())
+            combine(devices.map { getDeviceStatus(it) }) { statuses ->
+                statuses.filter { it.enabled }.map { it.device }
             }
-    }
+        }.shareDeviceState(deviceScope)
+
+    fun getEnabledInputsObservable(): Flow<List<InputDevice>> = enabledGamePads
 
     private fun getDeviceStatus(inputDevice: InputDevice): Flow<DeviceStatus> {
         val defaultValue = inputDevice.getLemuroidInputDevice().isEnabledByDefault(context)

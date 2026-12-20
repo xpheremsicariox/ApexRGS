@@ -59,18 +59,23 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             viewModel.onScreenOrientationChanged(orientation)
         }
 
-        val controllerConfigState = viewModel.getTouchControllerConfig().collectAsState(null)
-        val touchControlsVisibleState = viewModel.isTouchControllerVisible().collectAsState(false)
+        val controllerConfigState = remember(viewModel) { viewModel.getTouchControllerConfig() }.collectAsState(null)
+        val touchControlsVisibleState =
+            remember(viewModel) { viewModel.isTouchControllerVisible() }
+                .collectAsState(false)
+        val density = LocalDensity.current
+        val cutout = WindowInsets.displayCutout
         val touchControllerSettingsState =
-            viewModel
-                .getTouchControlsSettings(LocalDensity.current, WindowInsets.displayCutout)
-                .collectAsState(null)
+            remember(viewModel, density, cutout) {
+                viewModel.getTouchControlsSettings(density, cutout)
+            }.collectAsState(null)
 
         val touchControllerSettings = touchControllerSettingsState.value
         val currentControllerConfig = controllerConfigState.value
 
         val tiltConfiguration = viewModel.getTiltConfiguration().collectAsState(TiltConfiguration.Disabled)
-        val tiltSimulatedStates = viewModel.getSimulatedTiltEvents().collectAsState(InputState())
+        val tiltSimulatedStates =
+            remember(viewModel) { viewModel.getSimulatedTiltEvents() }.collectAsState(remember { InputState() })
         val tiltSimulatedControls = remember { derivedStateOf { tiltConfiguration.value.controlIds() } }
 
         val touchGamePads = currentControllerConfig?.getTouchControllerConfig()

@@ -8,32 +8,31 @@ import com.swordfish.touchinput.radial.sensors.TiltConfiguration
 import com.swordfish.touchinput.radial.sensors.TiltSensor
 import gg.padkit.inputstate.InputState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onCompletion
-import kotlinx.coroutines.flow.onStart
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class GameViewModelTilt(
     appContext: Context,
     private val settingsManager: SettingsManager,
 ) : DefaultLifecycleObserver {
-    private val tiltSensor = TiltSensor(appContext)
+    private val tiltSensor by lazy { TiltSensor(appContext) }
+    private val resumed = MutableStateFlow(false)
     private val tiltConfiguration = MutableStateFlow<TiltConfiguration>(TiltConfiguration.Disabled)
 
     override fun onResume(owner: LifecycleOwner) {
         super.onResume(owner)
-        tiltSensor.isAllowedToRun = true
+        resumed.value = true
     }
 
     override fun onPause(owner: LifecycleOwner) {
         super.onPause(owner)
-        tiltSensor.isAllowedToRun = false
+        resumed.value = false
     }
 
     fun changeTiltConfiguration(configuration: TiltConfiguration) {
@@ -44,19 +43,19 @@ class GameViewModelTilt(
         return tiltConfiguration
     }
 
-    fun getSimulatedTiltEvents(): Flow<InputState> {
-        return tiltConfiguration
+    fun isTiltAvailable() = tiltSensor.isAvailable()
+
+    fun getSimulatedTiltEvents(): Flow<InputState> =
+        combine(tiltConfiguration, resumed) { config, active ->
+            if (active) config else TiltConfiguration.Disabled
+        }.distinctUntilChanged()
             .flatMapLatest { config ->
                 if (config is TiltConfiguration.Disabled) {
-                    return@flatMapLatest flow { awaitCancellation() }
+                    flowOf(InputState())
+                } else {
+                    tiltSensor.getTiltEvents(settingsManager.tiltSensitivity())
+                        .map { config.process(it) }
+                        .distinctUntilChanged()
                 }
-
-                tiltSensor.setSensitivity(settingsManager.tiltSensitivity())
-                tiltSensor.getTiltEvents()
-                    .onStart { tiltSensor.shouldRun = true }
-                    .onCompletion { tiltSensor.shouldRun = false }
-                    .map { config.process(it) }
-                    .distinctUntilChanged()
             }
-    }
 }

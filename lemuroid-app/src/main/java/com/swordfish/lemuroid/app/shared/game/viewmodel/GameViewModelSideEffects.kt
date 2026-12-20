@@ -51,7 +51,7 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
     ) {
         scope.launch {
             val currentTiltConfiguration = tilt.getTiltConfiguration().firstOrNull() ?: return@launch
-            val tiltConfigurations = inputs.getAllTiltConfigurations()
+            val tiltConfigurations = if (tilt.isTiltAvailable()) inputs.getAllTiltConfigurations() else emptyList()
 
             withContext(Dispatchers.Main) {
                 uiEffects.emit(UiEffect.ShowMenu(currentTiltConfiguration, tiltConfigurations))
