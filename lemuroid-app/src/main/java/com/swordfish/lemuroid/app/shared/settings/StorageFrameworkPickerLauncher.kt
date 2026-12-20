@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
 import com.swordfish.lemuroid.app.utils.android.displayErrorDialog
@@ -56,36 +57,31 @@ class StorageFrameworkPickerLauncher : RetrogradeActivity() {
             val currentValue: String? = sharedPreferences.getString(preferenceKey, null)
             val newValue = resultData?.data
 
-            if (newValue != null && newValue.toString() != currentValue) {
-                updatePersistableUris(newValue)
-
-                sharedPreferences.edit().apply {
-                    this.putString(preferenceKey, newValue.toString())
-                    this.apply()
+            if (newValue != null) {
+                // Reselecting the same folder should recover a revoked or expired read grant.
+                try {
+                    contentResolver.takePersistableUriPermission(newValue, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                } catch (e: SecurityException) {
+                    Toast.makeText(this, R.string.library_scan_failed, Toast.LENGTH_LONG).show()
+                    finish()
+                    return
                 }
+                if (newValue.toString() != currentValue) {
+                    sharedPreferences.edit().putString(preferenceKey, newValue.toString()).apply()
+                    currentValue?.let { releasePreviousFolder(Uri.parse(it)) }
+                }
+                LibraryIndexScheduler.scheduleLibrarySync(applicationContext)
             }
-
-            startLibraryIndexWork()
         }
         finish()
     }
 
-    private fun updatePersistableUris(uri: Uri) {
-        contentResolver.persistedUriPermissions
-            .filter { it.isReadPermission }
-            .filter { it.uri != uri }
-            .forEach {
-                contentResolver.releasePersistableUriPermission(
-                    it.uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
-                )
-            }
-
-        contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-
-    private fun startLibraryIndexWork() {
-        LibraryIndexScheduler.scheduleLibrarySync(applicationContext)
+    private fun releasePreviousFolder(uri: Uri) {
+        try {
+            contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } catch (e: SecurityException) {
+            // The old grant may already have been revoked.
+        }
     }
 
     companion object {

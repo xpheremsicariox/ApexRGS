@@ -34,16 +34,15 @@ import com.swordfish.lemuroid.lib.storage.StorageFile
 import com.swordfish.lemuroid.lib.storage.StorageProvider
 import com.swordfish.lemuroid.lib.storage.StorageProviderRegistry
 import dagger.Lazy
-import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.asFlow
-import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapConcat
-import kotlinx.coroutines.flow.flatMapMerge
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.map
 import timber.log.Timber
+import java.io.IOException
 
 class LemuroidLibrary(
     private val retrogradedb: RetrogradeDatabase,
@@ -52,112 +51,76 @@ class LemuroidLibrary(
     private val biosManager: BiosManager,
     private val customCoverManager: CustomCoverManager,
 ) {
+    @OptIn(ExperimentalCoroutinesApi::class)
     suspend fun indexLibrary() {
         val startedAtMs = System.currentTimeMillis()
+        val providers = storageProviderRegistry.get().enabledProviders
+        check(providers.any()) { "No storage providers enabled" }
+        val metadata = gameMetadataProvider.get()
+        val games = retrogradedb.gameDao()
+        val missing =
+            providers.asFlow()
+                .flatMapConcat { provider ->
+                    provider.listBaseStorageFiles()
+                        .flatMapConcat { StorageFilesMerger.mergeDataFiles(provider, it).asFlow() }
+                        .batchWithSizeAndTime(MAX_BUFFER_SIZE, MAX_TIME)
+                        .map { processBatch(it, provider, startedAtMs, metadata) }
+                }
+                .missingAfterScan(games.selectIds())
 
-        try {
-            indexProviders(startedAtMs)
-        } catch (e: Throwable) {
-            Timber.e(e, "Library indexing stopped due to exception")
-        } finally {
-            cleanUp(startedAtMs)
+        // A failed or cancelled scan must never treat an unread directory as a deletion.
+        for (ids in missing.chunked(MAX_BUFFER_SIZE)) {
+            currentCoroutineContext().ensureActive()
+            val removed = games.selectByIds(ids)
+            games.delete(removed)
+            customCoverManager.deleteCoversForGames(removed)
         }
-
-        val executionTime = System.currentTimeMillis() - startedAtMs
-        Timber.i("Library indexing completed in: $executionTime ms")
-    }
-
-    @OptIn(FlowPreview::class)
-    private suspend fun indexProviders(startedAtMs: Long) {
-        val gameMetadata = gameMetadataProvider.get()
-        val enabledProviders = storageProviderRegistry.get().enabledProviders
-        enabledProviders.asFlow()
-            .flatMapConcat { indexSingleProvider(it, startedAtMs, gameMetadata) }
-            .collect()
-    }
-
-    @OptIn(FlowPreview::class)
-    private fun indexSingleProvider(
-        provider: StorageProvider,
-        startedAtMs: Long,
-        gameMetadata: GameMetadataProvider,
-    ): Flow<Unit> {
-        return provider.listBaseStorageFiles()
-            .flatMapConcat { StorageFilesMerger.mergeDataFiles(provider, it).asFlow() }
-            .batchWithSizeAndTime(MAX_BUFFER_SIZE, MAX_TIME)
-            .flatMapMerge { processBatch(it, provider, startedAtMs, gameMetadata) }
+        currentCoroutineContext().ensureActive()
+        biosManager.deleteBiosBefore(startedAtMs)
+        Timber.i("Library indexing completed in: ${System.currentTimeMillis() - startedAtMs} ms")
     }
 
     private suspend fun processBatch(
         batch: List<GroupedStorageFiles>,
         provider: StorageProvider,
         startedAtMs: Long,
-        gameMetadata: GameMetadataProvider,
-    ) = flow<Unit> {
-        val entries = batch.map { fetchEntriesFromDatabase(it) }
-
-        val existingEntries = entries.filterIsInstance<ScanEntry.GameFile>()
-        handleExistingEntries(existingEntries, startedAtMs)
-
-        val newEntries =
-            entries.filterIsInstance<ScanEntry.File>()
-                .map { buildEntryFromMetadata(it.file, provider, gameMetadata, startedAtMs) }
-
-        handleNewEntries(newEntries, startedAtMs, provider)
-    }
-
-    private fun fetchEntriesFromDatabase(storageFile: GroupedStorageFiles): ScanEntry {
-        Timber.d("Retrieving scan entry for uri: ${storageFile.primaryFile}")
-        val game = retrogradedb.gameDao().selectByFileUri(storageFile.primaryFile.uri.toString())
-        return buildScanEntry(storageFile, game)
-    }
-
-    private fun buildScanEntry(
-        storageFile: GroupedStorageFiles,
-        game: Game?,
-    ): ScanEntry {
-        return if (game != null) {
-            ScanEntry.GameFile(storageFile, game)
-        } else {
-            ScanEntry.File(storageFile)
-        }
-    }
-
-    private fun handleExistingEntries(
-        entries: List<ScanEntry.GameFile>,
-        startedAtMs: Long,
-    ) {
-        updateGames(entries, startedAtMs)
-        updateDataFiles(entries, startedAtMs)
-    }
-
-    private fun updateGames(
-        entries: List<ScanEntry.GameFile>,
-        startedAtMs: Long,
-    ) {
-        val updatedGames =
-            entries
-                .map { it.game.copy(lastIndexedAt = startedAtMs) }
-
-        updatedGames
-            .forEach { Timber.d("Updating game: $it") }
-
-        retrogradedb.gameDao().update(updatedGames)
-    }
-
-    private fun updateDataFiles(
-        entries: List<ScanEntry.GameFile>,
-        startedAtMs: Long,
-    ) {
-        val dataFiles =
-            entries.flatMap { (storageFile, game) ->
-                storageFile.dataFiles.map { convertIntoDataFile(game.id, it, startedAtMs) }
+        metadata: GameMetadataProvider,
+    ): Collection<Int> {
+        val files = batch.associateBy { it.primaryFile.uri.toString() }
+        val known = retrogradedb.gameDao().selectIndexedGames(files.keys.toList()).associate { it.fileUri to it.id }
+        val tracks = mutableListOf<DataFile>()
+        val additions = mutableListOf<Pair<GroupedStorageFiles, Game>>()
+        for ((uri, group) in files) {
+            currentCoroutineContext().ensureActive()
+            val id = known[uri]
+            if (id != null) {
+                group.dataFiles.mapTo(tracks) { convertIntoDataFile(id, it, startedAtMs) }
+            } else {
+                val game = identifyGame(group, provider, metadata, startedAtMs)
+                if (game != null) additions.add(group to game)
             }
+        }
 
-        dataFiles
-            .forEach { Timber.d("Updating data file: $it") }
-
-        retrogradedb.dataFileDao().insert(dataFiles)
+        // Avoid rewriting every game and triggering a full-text search index rebuild for each row.
+        val dataFiles = retrogradedb.dataFileDao()
+        val ids = known.values.toList()
+        val stored = if (ids.isEmpty()) emptyList() else dataFiles.selectForGames(ids)
+        val changed = changedDataFiles(ids, stored, tracks)
+        if (changed.isNotEmpty() || additions.isNotEmpty()) {
+            currentCoroutineContext().ensureActive()
+            retrogradedb.runInTransaction {
+                val pending = tracks.filterTo(mutableListOf()) { it.gameId in changed }
+                if (changed.isNotEmpty()) dataFiles.deleteForGames(changed)
+                if (additions.isNotEmpty()) {
+                    val newIds = retrogradedb.gameDao().insert(additions.map { it.second })
+                    additions.forEachIndexed { i, (group, _) ->
+                        group.dataFiles.mapTo(pending) { convertIntoDataFile(newIds[i].toInt(), it, startedAtMs) }
+                    }
+                }
+                if (pending.isNotEmpty()) dataFiles.insert(pending)
+            }
+        }
+        return ids
     }
 
     private fun convertIntoDataFile(
@@ -174,103 +137,38 @@ class LemuroidLibrary(
         )
     }
 
-    private fun handleNewEntries(
-        entries: List<ScanEntry>,
-        startedAtMs: Long,
+    private suspend fun identifyGame(
+        group: GroupedStorageFiles,
         provider: StorageProvider,
-    ) {
-        val gameFiles =
-            entries
-                .filterIsInstance<ScanEntry.GameFile>()
-
-        val unknownFiles =
-            entries
-                .filterIsInstance<ScanEntry.File>()
-                .flatMap { it.file.allFiles() }
-
-        handleNewGames(gameFiles, startedAtMs)
-        handleUnknownFiles(provider, unknownFiles, startedAtMs)
-    }
-
-    private fun handleNewGames(
-        pairs: List<ScanEntry.GameFile>,
+        metadata: GameMetadataProvider,
         startedAtMs: Long,
-    ) {
-        val games =
-            pairs
-                .map { it.game }
-
-        games.forEach { Timber.d("Insert: $it") }
-
-        val gameIds = retrogradedb.gameDao().insert(games)
-        val dataFiles =
-            pairs
-                .map { it.file.dataFiles }
-                .zip(gameIds)
-                .flatMap { (files, gameId) ->
-                    files.map {
-                        convertIntoDataFile(gameId.toInt(), it, startedAtMs)
-                    }
-                }
-
-        retrogradedb.dataFileDao().insert(dataFiles)
-    }
-
-    private fun handleUnknownFiles(
-        provider: StorageProvider,
-        files: List<BaseStorageFile>,
-        startedAtMs: Long,
-    ) {
-        files.forEach { baseStorageFile ->
-            val storageFile = safeStorageFile(provider, baseStorageFile)
-            val inputStream = storageFile?.uri?.let { provider.getInputStream(it) }
-
-            if (storageFile != null && inputStream != null) {
-                biosManager.tryAddBiosAfter(storageFile, inputStream, startedAtMs)
+    ): Game? {
+        val parsed = mutableListOf<StorageFile>()
+        for (file in sortedFilesForScanning(group)) {
+            currentCoroutineContext().ensureActive()
+            val storageFile =
+                try {
+                    provider.getStorageFile(file)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: SecurityException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.w(e, "Skipping unreadable file")
+                    null
+                } ?: continue
+            val gameMetadata = metadata.retrieveMetadata(storageFile)
+            val game = convertGameMetadataToGame(group, storageFile, gameMetadata, startedAtMs)
+            if (game != null) return game
+            parsed.add(storageFile)
+        }
+        // Reuse the parsed checksum. Only open a stream when a matching BIOS needs copying.
+        for (file in parsed) {
+            biosManager.tryAddBiosAfter(file, startedAtMs) {
+                provider.getInputStream(file.uri) ?: throw IOException("Cannot read BIOS")
             }
         }
-    }
-
-    private suspend fun buildEntryFromMetadata(
-        groupedStorageFile: GroupedStorageFiles,
-        provider: StorageProvider,
-        metadataProvider: GameMetadataProvider,
-        startedAtMs: Long,
-    ): ScanEntry {
-        val game =
-            sortedFilesForScanning(groupedStorageFile).asFlow()
-                .mapNotNull { safeStorageFile(provider, it) }
-                .mapNotNull { storageFile ->
-                    val metadata = metadataProvider.retrieveMetadata(storageFile)
-                    convertGameMetadataToGame(groupedStorageFile, storageFile, metadata, startedAtMs)
-                }
-                .firstOrNull()
-
-        return buildScanEntry(groupedStorageFile, game)
-    }
-
-    private fun safeStorageFile(
-        provider: StorageProvider,
-        baseStorageFile: BaseStorageFile,
-    ): StorageFile? {
-        return runCatching { provider.getStorageFile(baseStorageFile) }
-            .getOrNull()
-    }
-
-    private fun cleanUp(startedAtMs: Long) {
-        kotlin.runCatching {
-            removeDeletedBios(startedAtMs)
-        }
-        kotlin.runCatching {
-            removeDeletedGames(startedAtMs)
-        }
-        kotlin.runCatching {
-            removeDeletedDataFiles(startedAtMs)
-        }
-    }
-
-    private fun removeDeletedBios(startedAtMs: Long) {
-        biosManager.deleteBiosBefore(startedAtMs)
+        return null
     }
 
     private fun sortedFilesForScanning(groupedStorageFile: GroupedStorageFiles): List<BaseStorageFile> {
@@ -308,22 +206,6 @@ class LemuroidLibrary(
         )
     }
 
-    private fun removeDeletedDataFiles(startedAtMs: Long) {
-        Timber.d("Deleting data files from db before: $startedAtMs")
-        val dataFiles = retrogradedb.dataFileDao().selectByLastIndexedAtLessThan(startedAtMs)
-        retrogradedb.dataFileDao().delete(dataFiles)
-    }
-
-    private fun removeDeletedGames(startedAtMs: Long) {
-        Timber.d("Deleting games from db before: $startedAtMs")
-        val games = retrogradedb.gameDao().selectByLastIndexedAtLessThan(startedAtMs)
-
-        // Clean up custom cover files before removing the database rows
-        customCoverManager.deleteCoversForGames(games)
-
-        retrogradedb.gameDao().delete(games)
-    }
-
     fun getGameFiles(
         game: Game,
         dataFiles: List<DataFile>,
@@ -331,12 +213,6 @@ class LemuroidLibrary(
     ): RomFiles {
         val provider = storageProviderRegistry.get()
         return provider.getProvider(game).getGameRomFiles(game, dataFiles, allowVirtualFiles)
-    }
-
-    private sealed class ScanEntry {
-        data class GameFile(val file: GroupedStorageFiles, val game: Game) : ScanEntry()
-
-        data class File(val file: GroupedStorageFiles) : ScanEntry()
     }
 
     companion object {

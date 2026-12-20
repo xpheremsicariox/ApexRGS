@@ -37,6 +37,7 @@ import com.swordfish.lemuroid.lib.storage.StorageProvider
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.util.zip.ZipInputStream
 
@@ -69,14 +70,15 @@ class LocalStorageProvider(
 
     private fun walkDirectory(rootDirectory: File): Flow<List<BaseStorageFile>> =
         flow {
-            val directories = mutableListOf(rootDirectory)
+            val directories = ArrayDeque<File>()
+            directories.addLast(rootDirectory)
+            val visited = mutableSetOf<String>()
 
             while (directories.isNotEmpty()) {
-                val directory = directories.removeAt(0)
-                val groups =
-                    directory.listFiles()
-                        ?.filterNot { it.name.startsWith(".") }
-                        ?.groupBy { it.isDirectory } ?: mapOf()
+                val directory = directories.removeFirst()
+                if (!visited.add(directory.canonicalPath)) continue
+                val files = directory.listFiles() ?: throw IOException("Could not list ROM folder")
+                val groups = files.filterNot { it.name.startsWith(".") }.groupBy { it.isDirectory }
 
                 val newDirectories = groups[true] ?: listOf()
                 val newFiles = groups[false] ?: listOf()

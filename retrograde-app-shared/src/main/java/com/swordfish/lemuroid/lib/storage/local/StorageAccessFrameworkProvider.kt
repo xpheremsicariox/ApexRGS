@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import timber.log.Timber
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.util.zip.ZipInputStream
 
@@ -53,25 +54,13 @@ class StorageAccessFrameworkProvider(private val context: Context) : StorageProv
 
     private fun traverseDirectoryEntries(rootUri: Uri): Flow<List<BaseStorageFile>> =
         flow {
-            val directoryDocumentIds = mutableListOf<String>()
-            DocumentsContract.getTreeDocumentId(rootUri)?.let { directoryDocumentIds.add(it) }
-
+            val directoryDocumentIds = ArrayDeque<String>()
+            directoryDocumentIds.addLast(DocumentsContract.getTreeDocumentId(rootUri))
+            val visited = mutableSetOf<String>()
             while (directoryDocumentIds.isNotEmpty()) {
-                val currentDirectoryDocumentId = directoryDocumentIds.removeAt(0)
-
-                val result =
-                    runCatching {
-                        listBaseStorageFiles(rootUri, currentDirectoryDocumentId)
-                    }
-                if (result.isFailure) {
-                    Timber.e(result.exceptionOrNull(), "Error while listing files")
-                }
-
-                val (files, directories) =
-                    result.getOrDefault(
-                        listOf<BaseStorageFile>() to listOf<String>(),
-                    )
-
+                val directory = directoryDocumentIds.removeFirst()
+                if (!visited.add(directory)) continue
+                val (files, directories) = listBaseStorageFiles(rootUri, directory)
                 emit(files)
                 directoryDocumentIds.addAll(directories)
             }
@@ -95,7 +84,15 @@ class StorageAccessFrameworkProvider(private val context: Context) : StorageProv
                 DocumentsContract.Document.COLUMN_SIZE,
                 DocumentsContract.Document.COLUMN_MIME_TYPE,
             )
-        context.contentResolver.query(childrenUri, projection, null, null, null)?.use {
+        val cursor =
+            context.contentResolver.query(childrenUri, projection, null, null, null)
+                ?: throw IOException("Could not list the selected folder")
+        cursor.use {
+            val extras = it.extras
+            val loading = extras.getBoolean(DocumentsContract.EXTRA_LOADING)
+            if (loading || extras.getString(DocumentsContract.EXTRA_ERROR) != null) {
+                throw IOException("Incomplete directory listing")
+            }
             while (it.moveToNext()) {
                 val documentId = it.getString(0)
                 val documentName = it.getString(1)
