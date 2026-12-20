@@ -67,6 +67,17 @@ Controls stay full size. Turn the switch off and reopen the game to restore your
 With Performance mode off, the Auto filter uses Smooth on devices Android identifies as
 low RAM and on OpenGL ES 2 devices. You can still select a specific filter or enable HD mode.
 
+### Tilt and vibration
+
+On phones with a game rotation sensor, open **Tilt Sensor** in the game menu to
+choose a supported control. Hold the phone steady for a moment after resuming or
+rotating the screen. That position becomes the new center. Tilt stops when the
+game is paused.
+
+Enable **Rumble** for games and cores that support it. **Device rumble** uses the
+phone when no enabled gamepad is connected. Controllers with fixed vibration
+strength respond to strong signals from either motor channel.
+
 ### Performance by console
 
 Open **Settings → Performance by console** on your phone or TV, choose a console,

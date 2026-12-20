@@ -95,6 +95,7 @@ class GameViewModelRetroGameView(
     }
 
     private var sessionCoreConfig = systemCoreConfig
+    private var sessionRumbleEnabled = false
     private val gameState: MutableStateFlow<GameState> = MutableStateFlow(GameState.Uninitialized)
 
     private val retroGameViewFlow = MutableStateFlow<GLRetroView?>(null)
@@ -126,7 +127,7 @@ class GameViewModelRetroGameView(
         alignment = settingsManager.viewportAlignment()
         gameSize = settingsManager.gameSize()
         val lowLatencyAudio = settingsManager.lowLatencyAudio()
-        val enableRumble = settingsManager.enableRumble()
+        sessionRumbleEnabled = sessionCoreConfig.rumbleSupported && settingsManager.enableRumble()
         val directLoad = settingsManager.allowDirectGameLoad()
 
         val hasMicrophonePermission =
@@ -170,7 +171,7 @@ class GameViewModelRetroGameView(
                                 video,
                                 alignment,
                                 lowLatencyAudio,
-                                enableRumble,
+                                sessionRumbleEnabled,
                                 enableMicrophone,
                             )
                         GameState.Loaded(
@@ -376,8 +377,9 @@ class GameViewModelRetroGameView(
 
     private suspend fun initializeRumbleFlow() {
         val retroGameView = retroGameViewFlow()
-        val rumbleEvents = retroGameView.getRumbleEvents()
-        rumbleManager.collectAndProcessRumbleEvents(sessionCoreConfig, rumbleEvents)
+        if (sessionRumbleEnabled) {
+            rumbleManager.collectAndProcessRumbleEvents(retroGameView.getRumbleEvents())
+        }
     }
 
     private suspend fun initializeRetroGameViewErrorsFlow() {
