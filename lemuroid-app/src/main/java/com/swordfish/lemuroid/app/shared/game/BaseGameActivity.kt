@@ -5,6 +5,7 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.content.SharedPreferences
 import android.os.Bundle
+import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.activity.OnBackPressedCallback
@@ -90,6 +91,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
 
     private val startGameTime = System.currentTimeMillis()
     private var finishTriggered = false
+    private var immediateTouch = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -101,6 +103,12 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         systemCoreConfig = intent.getSerializableExtra(EXTRA_SYSTEM_CORE_CONFIG) as SystemCoreConfig
         system = GameSystem.findById(game.systemId)
 
+        val preferences = sharedPreferences.get()
+        immediateTouch = preferences.getBoolean(getString(R.string.pref_key_immediate_touch), false)
+        if (preferences.getBoolean(getString(R.string.pref_key_prefer_60hz), false)) {
+            requestGameRefreshRate()
+        }
+
         val viewModel by viewModels<BaseGameScreenViewModel> {
             BaseGameScreenViewModel.Factory(
                 applicationContext,
@@ -110,7 +118,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                 controllerConfigsManager,
                 system,
                 systemCoreConfig,
-                sharedPreferences.get(),
+                preferences,
                 savesManager,
                 statesManager,
                 statesPreviewManager,
@@ -151,6 +159,30 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         )
 
         initialiseFlows()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun requestGameRefreshRate() {
+        // LibretroDroid reads the display refresh rate when the core starts. Request it before creating the view.
+        val display = windowManager.defaultDisplay
+        val current = display.mode
+        val rates =
+            display.supportedModes
+                .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
+                .map { it.refreshRate }
+        val target = preferredGameRefreshRate(display.refreshRate, rates) ?: return
+        window.attributes = window.attributes.apply { preferredRefreshRate = target }
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (immediateTouch && event.actionMasked == MotionEvent.ACTION_DOWN &&
+            event.isFromSource(InputDevice.SOURCE_TOUCHSCREEN) &&
+            baseGameScreenViewModel.retroGameView.retroGameView != null
+        ) {
+            // Android returns to batched delivery at the end of each gesture.
+            window.decorView.requestUnbufferedDispatch(event)
+        }
+        return super.dispatchTouchEvent(event)
     }
 
     @Composable
@@ -211,7 +243,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                 this.putExtra(GameMenuContract.EXTRA_SYSTEM_CORE_CONFIG, systemCoreConfig)
                 this.putExtra(
                     GameMenuContract.EXTRA_AUDIO_ENABLED,
-                    baseGameScreenViewModel.retroGameView.retroGameView?.audioEnabled,
+                    baseGameScreenViewModel.soundEnabled,
                 )
                 this.putExtra(GameMenuContract.EXTRA_FAST_FORWARD_SUPPORTED, system.fastForwardSupport)
                 this.putExtra(
@@ -403,13 +435,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                 baseGameScreenViewModel.retroGameView.retroGameView?.changeDisk(index)
             }
             if (data?.hasExtra(GameMenuContract.RESULT_ENABLE_AUDIO) == true) {
-                baseGameScreenViewModel.retroGameView.retroGameView?.apply {
-                    this.audioEnabled =
-                        data.getBooleanExtra(
-                            GameMenuContract.RESULT_ENABLE_AUDIO,
-                            true,
-                        )
-                }
+                baseGameScreenViewModel.setGameAudio(data.getBooleanExtra(GameMenuContract.RESULT_ENABLE_AUDIO, true))
             }
             if (data?.hasExtra(GameMenuContract.RESULT_ENABLE_FAST_FORWARD) == true) {
                 baseGameScreenViewModel.setFastForward(

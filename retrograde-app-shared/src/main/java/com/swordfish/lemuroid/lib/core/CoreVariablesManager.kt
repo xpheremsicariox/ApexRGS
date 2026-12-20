@@ -1,6 +1,7 @@
 package com.swordfish.lemuroid.lib.core
 
 import android.content.SharedPreferences
+import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 import com.swordfish.lemuroid.lib.library.SystemID
 import dagger.Lazy
@@ -14,9 +15,19 @@ class CoreVariablesManager(private val sharedPreferences: Lazy<SharedPreferences
         systemCoreConfig: SystemCoreConfig,
     ): List<CoreVariable> {
         val defaultMap = convertCoreVariablesToMap(systemCoreConfig.defaultSettings)
-        val coreVariables = retrieveCustomCoreVariables(systemID, systemCoreConfig)
-        val coreVariablesMap = defaultMap + convertCoreVariablesToMap(coreVariables)
-        return convertMapToCoreVariables(coreVariablesMap)
+        val custom = convertCoreVariablesToMap(retrieveCustomCoreVariables(systemID, systemCoreConfig))
+        // PPSSPP uses the same number for a fixed skip and the automatic limit. A saved
+        // choice in either field must not accidentally enable fixed skipping from the preset.
+        val defaults =
+            if (systemCoreConfig.coreID == CoreID.PPSSPP &&
+                PSP_AUTO in defaultMap && PSP_SKIP in defaultMap &&
+                (PSP_AUTO in custom || PSP_SKIP in custom)
+            ) {
+                defaultMap + mapOf(PSP_AUTO to "disabled", PSP_SKIP to "disabled")
+            } else {
+                defaultMap
+            }
+        return convertMapToCoreVariables(defaults + custom)
     }
 
     private fun convertMapToCoreVariables(variablesMap: Map<String, String>): List<CoreVariable> {
@@ -52,6 +63,8 @@ class CoreVariablesManager(private val sharedPreferences: Lazy<SharedPreferences
         }
 
     companion object {
+        private const val PSP_AUTO = "ppsspp_auto_frameskip"
+        private const val PSP_SKIP = "ppsspp_frameskip"
         private const val RETRO_OPTION_PREFIX = "cv"
 
         fun computeSharedPreferenceKey(

@@ -77,6 +77,12 @@
 
     <string name="settings_title_advanced_settings">Advanced settings</string>
     <string name="settings_description_advanced_settings">Display advanced settings</string>
+    <string name="settings_title_immediate_touch">Immediate touch input</string>
+    <string name="settings_description_immediate_touch">Ask Android to deliver touch movement without waiting for the next display frame. This can increase CPU use.</string>
+    <string name="settings_title_prefer_60hz">Prefer 60 Hz during play</string>
+    <string name="settings_description_prefer_60hz">Request 60 Hz on compatible high-refresh screens. May help uneven motion in 60 fps games.</string>
+    <string name="settings_title_mute_fast_forward">Mute during fast-forward</string>
+    <string name="settings_description_mute_fast_forward">Silence sped-up audio and restore your sound setting at normal speed.</string>
     <string name="settings_title_low_latency_audio">Prefer low-latency audio</string>
     <string name="settings_description_low_latency_audio">Reduce audio delay on supported devices. Turn this off if you hear crackling.</string>
 

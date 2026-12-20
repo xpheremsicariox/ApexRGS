@@ -9,6 +9,7 @@ internal class GamePadButtons(
     val port: Int,
     val bindings: Map<InputKey, RetroKey>,
     val shortcuts: List<GameShortcut>,
+    val supportedKeys: Set<InputKey> = bindings.keys,
 ) {
     private val held = mutableMapOf<Int, Int?>()
 

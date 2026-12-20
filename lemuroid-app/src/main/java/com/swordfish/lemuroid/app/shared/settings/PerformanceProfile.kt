@@ -41,6 +41,8 @@ enum class PerformanceProfile(
                     CoreVariable("ppsspp_internal_resolution", "480x272"),
                     CoreVariable("ppsspp_texture_anisotropic_filtering", "disabled"),
                     CoreVariable("ppsspp_frame_duplication", "disabled"),
+                    CoreVariable("ppsspp_auto_frameskip", "enabled"),
+                    CoreVariable("ppsspp_frameskip", "1"),
                 )
             CoreID.DESMUME -> listOf(CoreVariable("desmume_frameskip", "2"))
             CoreID.CITRA -> listOf(CoreVariable("citra_resolution_factor", "1x (Native)"))

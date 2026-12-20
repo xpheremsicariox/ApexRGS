@@ -62,6 +62,10 @@ class PerformanceProfileTest {
         assertEquals("disabled", fast.option("ppsspp_frame_duplication"))
         assertEquals("disabled", fast.option("ppsspp_texture_anisotropic_filtering"))
         assertEquals("480x272", fast.option("ppsspp_internal_resolution"))
+        assertEquals("enabled", fast.option("ppsspp_auto_frameskip"))
+        assertEquals("1", fast.option("ppsspp_frameskip"))
+        assertNull(quality.configure(psp).option("ppsspp_auto_frameskip"))
+        assertNull(balanced.configure(psp).option("ppsspp_frameskip"))
         assertEquals(1, fast.defaultSettings.count { it.key == "ppsspp_frame_duplication" })
         assertEquals("960x544", quality.configure(psp).option("ppsspp_internal_resolution"))
         assertEquals("enabled", psp.option("ppsspp_frame_duplication"))
@@ -110,15 +114,7 @@ class PerformanceProfileTest {
             val key = "ppsspp_internal_resolution"
             val prefKey = CoreVariablesManager.computeSharedPreferenceKey(key, SystemID.PSP.dbname)
             val saved = mutableMapOf(prefKey to "1440x816")
-            val prefs =
-                Proxy.newProxyInstance(
-                    javaClass.classLoader,
-                    arrayOf(SharedPreferences::class.java),
-                ) { _, method, _ ->
-                    check(method.name == "getAll")
-                    saved.toMap()
-                } as SharedPreferences
-            val manager = CoreVariablesManager { prefs }
+            val manager = coreVariablesManager(saved)
             val psp = config(CoreID.PPSSPP).copy(exposedAdvancedSettings = listOf(ExposedSetting(key, 0)))
             val session = speed.configure(psp)
 
@@ -131,6 +127,48 @@ class PerformanceProfileTest {
             saved.clear()
             assertEquals("480x272", options()[key])
         }
+
+    @Test
+    fun pspManualFrameSkipChoicesReplaceTheWholeAutomaticPair() =
+        runBlocking {
+            val auto = "ppsspp_auto_frameskip"
+            val skip = "ppsspp_frameskip"
+            val saved = mutableMapOf<String, Any>()
+            val manager = coreVariablesManager(saved)
+            val config =
+                config(CoreID.PPSSPP).copy(exposedSettings = listOf(ExposedSetting(auto, 0), ExposedSetting(skip, 0)))
+            val session = speed.configure(config)
+
+            suspend fun pair(): Pair<String?, String?> {
+                val options = manager.getOptionsForCore(SystemID.PSP, session).associate { it.key to it.value }
+                return options[auto] to options[skip]
+            }
+
+            val autoKey = CoreVariablesManager.computeSharedPreferenceKey(auto, SystemID.PSP.dbname)
+            val skipKey = CoreVariablesManager.computeSharedPreferenceKey(skip, SystemID.PSP.dbname)
+            assertEquals("enabled" to "1", pair())
+            saved[autoKey] = false
+            assertEquals("disabled" to "disabled", pair())
+            saved.clear()
+            saved[skipKey] = "2"
+            assertEquals("disabled" to "2", pair())
+            saved[autoKey] = true
+            assertEquals("enabled" to "2", pair())
+            saved.clear()
+            assertEquals("enabled" to "1", pair())
+        }
+
+    private fun coreVariablesManager(saved: Map<String, Any>): CoreVariablesManager {
+        val prefs =
+            Proxy.newProxyInstance(
+                javaClass.classLoader,
+                arrayOf(SharedPreferences::class.java),
+            ) { _, method, _ ->
+                check(method.name == "getAll")
+                saved.toMap()
+            } as SharedPreferences
+        return CoreVariablesManager { prefs }
+    }
 
     private fun config(
         id: CoreID,

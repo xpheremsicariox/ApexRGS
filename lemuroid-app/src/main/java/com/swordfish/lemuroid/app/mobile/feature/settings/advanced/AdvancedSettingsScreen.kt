@@ -53,6 +53,11 @@ private fun InputSettings() {
     LemuroidCardSettingsGroup(
         title = { Text(text = stringResource(id = R.string.settings_category_input)) },
     ) {
+        LemuroidSettingsSwitch(
+            state = booleanPreferenceState(R.string.pref_key_immediate_touch, false),
+            title = { Text(stringResource(R.string.settings_title_immediate_touch)) },
+            subtitle = { Text(stringResource(R.string.settings_description_immediate_touch)) },
+        )
         val rumbleEnabled = booleanPreferenceState(R.string.pref_key_enable_rumble, false)
         LemuroidSettingsSwitch(
             state = rumbleEnabled,
@@ -90,6 +95,16 @@ private fun GeneralSettings(
     LemuroidCardSettingsGroup(
         title = { Text(text = stringResource(id = R.string.settings_category_general)) },
     ) {
+        LemuroidSettingsSwitch(
+            state = booleanPreferenceState(R.string.pref_key_prefer_60hz, false),
+            title = { Text(stringResource(R.string.settings_title_prefer_60hz)) },
+            subtitle = { Text(stringResource(R.string.settings_description_prefer_60hz)) },
+        )
+        LemuroidSettingsSwitch(
+            state = booleanPreferenceState(R.string.pref_key_mute_fast_forward, false),
+            title = { Text(stringResource(R.string.settings_title_mute_fast_forward)) },
+            subtitle = { Text(stringResource(R.string.settings_description_mute_fast_forward)) },
+        )
         LemuroidSettingsSwitch(
             state = booleanPreferenceState(R.string.pref_key_low_latency_audio, false),
             title = { Text(text = stringResource(id = R.string.settings_title_low_latency_audio)) },

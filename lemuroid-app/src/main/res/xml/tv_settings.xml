@@ -144,6 +144,20 @@
                 app:iconSpaceReserved="false">
 
                 <SwitchPreference
+                    android:key="@string/pref_key_prefer_60hz"
+                    android:title="@string/settings_title_prefer_60hz"
+                    android:summary="@string/settings_description_prefer_60hz"
+                    app:iconSpaceReserved="false"
+                    android:defaultValue="false"/>
+
+                <SwitchPreference
+                    android:key="@string/pref_key_mute_fast_forward"
+                    android:title="@string/settings_title_mute_fast_forward"
+                    android:summary="@string/settings_description_mute_fast_forward"
+                    app:iconSpaceReserved="false"
+                    android:defaultValue="false"/>
+
+                <SwitchPreference
                     android:key="@string/pref_key_low_latency_audio"
                     android:title="@string/settings_title_low_latency_audio"
                     android:summary="@string/settings_description_low_latency_audio"
