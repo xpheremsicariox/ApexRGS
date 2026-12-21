@@ -12,11 +12,25 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 
 class BiosManager(private val directoriesManager: DirectoriesManager) {
     private val crcLookup = SUPPORTED_BIOS.associateByNotNull { it.externalCRC32 }
     private val nameLookup = SUPPORTED_BIOS.associateByNotNull { it.externalName }
+
+    internal fun importPs3Firmware(
+        size: Long,
+        open: () -> InputStream?,
+    ) {
+        try {
+            if (!Ps3Firmware(directoriesManager.getSystemDirectory()).stage(size, open)) {
+                Timber.w("Skipped invalid PS3 firmware")
+            }
+        } catch (e: IOException) {
+            Timber.w(e, "Cannot read PS3 firmware")
+        }
+    }
 
     fun getMissingBiosFiles(
         coreConfig: SystemCoreConfig,

@@ -98,10 +98,10 @@ class SaveSyncPreferences(private val saveSyncManager: SaveSyncManager) {
             dependency = keySyncEnabled(context)
             isEnabled = saveSyncManager.isConfigured() && !syncInProgress
             entries =
-                CoreID.values()
+                CoreID.values().filterNot { it.managesOwnSaves }
                     .map { saveSyncManager.getDisplayNameForCore(context, it) }
                     .toTypedArray()
-            entryValues = CoreID.values().map { it.coreName }.toTypedArray()
+            entryValues = CoreID.values().filterNot { it.managesOwnSaves }.map { it.coreName }.toTypedArray()
             isIconSpaceReserved = false
         }
     }

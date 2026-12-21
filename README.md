@@ -69,7 +69,7 @@ It originated from a rib of [Retrograde](https://github.com/retrograde/retrograd
 - In the built-in emulator menu, tap **Edit** beside **Quick actions**. Select up to three
   shortcuts in the order you want them, then tap **Done**. Clear a selection to make room.
   Each console remembers its own choices. Other available actions stay in the list.
-- Restart and Quit ask for confirmation. PS2 and PS3 use their external apps’ menus.
+- Restart and Quit ask for confirmation.
 
 ### Playing on older devices
 
@@ -199,17 +199,26 @@ ISO files can belong to several consoles, so the folder decides which one to use
 | --- | --- | --- |
 | `PS1` or `PSX` | CUE with BIN tracks, CHD, PBP, ISO, M3U | Built-in PCSX ReARMed |
 | `PSP` | ISO, CSO, PBP | Built-in PPSSPP |
-| `PS2` | ISO, CSO, ISZ, ELF | [Play! for Android](https://play.google.com/store/apps/details?id=com.virtualapplications.play) |
-| `PS3` | Decrypted ISO | [aPS3e for Android](https://github.com/aenu1/aps3e) |
+| `PS2` | ISO, CSO, ISZ, ELF, CHD, CUE with BIN tracks | Built-in Play! (experimental) |
+| `PS3` | Decrypted ISO | Built-in RPCS3 (experimental) |
 
-For PS2 and PS3, install and set up the separate emulator first. For PS3, complete
-firmware setup in aPS3e. Use your own game dumps. PS3 packages and extracted game
-directories cannot be launched this way. PS3 compatibility depends on the game and device.
+PS2 and PS3 require 64-bit ARM Android. Use your own game dumps. A disc image
+selected through the Android folder picker needs enough free internal storage
+for a cached copy. Open the game and use its own save menu. Memory cards and
+PS3 data stay in Apexroid’s private storage. Clearing app data or uninstalling
+deletes them. Save states, save transfer and cloud sync are unavailable for these
+two cores. Saves from other emulator apps are not automatically imported.
 
-Tap a game to open it. Apexroid grants the external app read access to the selected
-file. Configure controls, graphics and saves in that app. Apexroid save sync and
-performance profiles only apply to built-in emulators. If a legacy storage path
-cannot be shared, select the ROMs folder again through the Android folder picker.
+- **PS2** uses Play! with its built-in BIOS replacement.
+- **PS3** needs Android 11 or newer, Vulkan 1.1 or newer and
+  [Sony’s official PS3 system software](https://www.playstation.com/en-us/support/hardware/ps3/system-software/).
+  Put `PS3UPDAT.PUP` in the `PS3` folder and rescan. Firmware installation and
+  shader compilation can take several minutes on first launch. Encrypted discs,
+  PKG files and extracted game directories are unsupported.
+- **PS4** has no compatible Android core in this build.
+
+Compatibility and performance depend on the device and game.
+[Core versions, sources and licenses](lemuroid-app/src/main/assets/licenses/PlayStation.md)
 
 ### Opening games from storage
 

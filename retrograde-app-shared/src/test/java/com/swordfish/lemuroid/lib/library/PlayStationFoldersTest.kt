@@ -17,6 +17,9 @@ class PlayStationFoldersTest {
         assertEquals(SystemID.PSP, detect("/ROMs/PSP/Game.iso"))
         assertEquals(SystemID.PSP, detect("/ROMs/psp/Game.cso"))
         assertEquals(SystemID.PS2, detect("/ROMs/PS2/USA/Game.ISO"))
+        assertEquals(SystemID.PS2, detect("/ROMs/PS2/Game.chd"))
+        assertEquals(SystemID.PS2, detect("/ROMs/PS2/Game.cue"))
+        assertNull(detect("/ROMs/PS3/PS3UPDAT.PUP"))
         assertEquals(SystemID.PS2, detect("/ROMs/PlayStation 2/Game.cso"))
         assertEquals(SystemID.PS3, detect("/ROMs/PS3/Game.iso"))
         assertEquals(SystemID.PS3, detect("/ROMs/PlayStation/ps3/Game.iso"))
@@ -34,9 +37,17 @@ class PlayStationFoldersTest {
     }
 
     @Test
-    fun onlyPs2AndPs3RequireExternalApps() {
-        val external = GameSystem.all().filter { it.usesExternalEmulator }.map { it.id }.toSet()
-        assertEquals(setOf(SystemID.PS2, SystemID.PS3), external)
+    fun playStationGamesHaveBuiltInCores() {
+        for ((id, core) in mapOf("ps2" to CoreID.PLAY, "ps3" to CoreID.RPCS3)) {
+            val config = GameSystem.findById(id).systemCoreConfigs.single()
+            assertEquals(core, config.coreID)
+            assertTrue(core.bundledInApp)
+            assertTrue(core.managesOwnSaves)
+            assertEquals(setOf("arm64-v8a"), config.supportedOnlyArchitectures)
+            assertFalse(config.statesSupported)
+            assertFalse(config.supportsLibretroVFS)
+            assertTrue(config.controllerConfigs.getValue(0).isNotEmpty())
+        }
         assertTrue(GameSystem.findSystemForCore(CoreID.PCSX_REARMED).any { it.id == SystemID.PSX })
         assertTrue(GameSystem.findSystemForCore(CoreID.PPSSPP).any { it.id == SystemID.PSP })
         assertFalse(GameSystem.findById("ps2").scanOptions.scanByPathAndSupportedExtensions)

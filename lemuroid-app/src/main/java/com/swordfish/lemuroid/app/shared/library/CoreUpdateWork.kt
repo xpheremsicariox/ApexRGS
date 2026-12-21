@@ -53,9 +53,9 @@ class CoreUpdateWork(context: Context, workerParams: WorkerParameters) :
                 retrogradeDatabase.gameDao().selectSystems()
                     .asFlow()
                     .map { GameSystem.findById(it) }
-                    .filterNot { it.usesExternalEmulator }
                     .map { coresSelection.getCoreConfigForSystem(it) }
                     .map { it.coreID }
+                    .filterNot { it.bundledInApp }
                     .toList()
 
             coreUpdater.downloadCores(applicationContext, cores)

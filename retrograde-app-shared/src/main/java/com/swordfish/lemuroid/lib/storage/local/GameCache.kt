@@ -1,6 +1,8 @@
 package com.swordfish.lemuroid.lib.storage.local
 
 import com.swordfish.lemuroid.common.kotlin.toHexString
+import com.swordfish.lemuroid.lib.game.GameLoaderError
+import com.swordfish.lemuroid.lib.game.GameLoaderException
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -58,6 +60,9 @@ internal class GameCache(private val root: File) {
         target: File,
         open: (String) -> InputStream?,
     ) {
+        if (!source.zipped && source.size > 0 && source.size > root.usableSpace) {
+            throw GameLoaderException(GameLoaderError.InsufficientSpace)
+        }
         // Rename within one directory only after EOF, ZIP checksum verification and successful close.
         val temporary = File.createTempFile(".rom-", ".part", target.parentFile)
         try {
