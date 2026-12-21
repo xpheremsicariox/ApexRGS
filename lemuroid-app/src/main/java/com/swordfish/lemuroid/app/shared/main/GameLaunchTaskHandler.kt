@@ -74,13 +74,14 @@ class GameLaunchTaskHandler(
                     }.getOrNull()
                 }
             if (exit != null) {
-                if (exit.reason in listOf(
+                val crashReasons =
+                    listOf(
                         ApplicationExitInfo.REASON_CRASH_NATIVE,
                         ApplicationExitInfo.REASON_CRASH,
                         ApplicationExitInfo.REASON_LOW_MEMORY,
                         ApplicationExitInfo.REASON_ANR,
                     )
-                ) {
+                if (exit.reason in crashReasons) {
                     handleUnsuccessfulGameFinish(
                         activity,
                         activity.getString(R.string.game_process_exit_message),

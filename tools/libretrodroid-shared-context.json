@@ -155,6 +155,24 @@
           "    return sharedContext ? coreFramebuffer : framebuffer->framebuffer;"
         ]
       ]
+    },
+    {
+      "path": "build.gradle",
+      "replacements": [
+        [
+          "com.android.tools.build:gradle:8.4.0",
+          "com.android.tools.build:gradle:8.7.1"
+        ]
+      ]
+    },
+    {
+      "path": "libretrodroid/build.gradle",
+      "replacements": [
+        [
+          "    buildToolsVersion \"34.0.0\"",
+          "    buildToolsVersion \"34.0.0\"\n    ndkVersion \"26.1.10909125\""
+        ]
+      ]
     }
   ],
   "additions": [
