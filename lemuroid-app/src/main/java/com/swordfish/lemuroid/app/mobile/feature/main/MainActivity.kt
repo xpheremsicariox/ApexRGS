@@ -208,6 +208,9 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                                 ),
                             onGameClick = onGameClick,
                             onGameLongClick = onGameLongClick,
+                            systemsViewModel =
+                                viewModel(factory = MetaSystemsViewModel.Factory(retrogradeDb, applicationContext)),
+                            onOpenSystem = { navController.navigate("systems/${it.name}") },
                             onOpenCoreSelection = { navController.navigateToRoute(MainRoute.SETTINGS_CORES_SELECTION) },
                         )
                     }

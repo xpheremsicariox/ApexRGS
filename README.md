@@ -60,6 +60,17 @@ It originated from a rib of [Retrograde](https://github.com/retrograde/retrograd
 - Cloud save sync
 - HD mode
 
+### Customize the mobile interface
+
+- On **Home**, tap **Customize** to change the accent, use compact covers, or move and hide
+  sections. Changes save immediately. **Restore defaults** resets the Home layout and accent.
+- The featured card opens the last game you played, including favorites. Tap its three dots
+  for game actions. Tap a console to browse its games or the refresh icon to rescan.
+- In the built-in emulator menu, tap **Edit** beside **Quick actions**. Select up to three
+  shortcuts in the order you want them, then tap **Done**. Clear a selection to make room.
+  Each console remembers its own choices. Other available actions stay in the list.
+- Restart and Quit ask for confirmation. PS2 and PS3 use their external apps’ menus.
+
 ### Playing on older devices
 
 On phones and Android TV, open **Settings → General → Performance mode** and start a game.
