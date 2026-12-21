@@ -32,4 +32,7 @@
     <string name="firmware_delete_failed">Could not delete this BIOS.</string>
     <string name="game_process_exit_message">The emulator stopped unexpectedly. Please share the details below.</string>
     <string name="game_process_exit_detail">Android exit reason: %1$d\nStatus: %2$d\n%3$s</string>
+    <string name="game_copy_crash_report">Copy crash report</string>
+    <string name="game_crash_report_copied">Crash report copied.</string>
+    <string name="game_native_trace_unavailable">Android did not provide a readable native backtrace.</string>
 </resources>

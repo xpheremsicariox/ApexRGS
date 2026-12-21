@@ -1,9 +1,13 @@
 package com.swordfish.lemuroid.app.shared.gamecrash
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Bundle
+import android.widget.Button
 import android.widget.TextView
+import android.widget.Toast
 import androidx.core.view.isVisible
 import com.swordfish.lemuroid.R
 
@@ -23,6 +27,15 @@ class GameCrashActivity : Activity() {
         findViewById<TextView>(R.id.text2).apply {
             isVisible = !messageDetail.isNullOrEmpty()
             text = messageDetail
+            setTextIsSelectable(true)
+        }
+        findViewById<Button>(R.id.copy_crash_report).apply {
+            isVisible = !messageDetail.isNullOrEmpty()
+            setOnClickListener {
+                val clipboard = getSystemService(ClipboardManager::class.java)
+                clipboard.setPrimaryClip(ClipData.newPlainText("Apexroid crash report", messageDetail.orEmpty()))
+                Toast.makeText(this@GameCrashActivity, R.string.game_crash_report_copied, Toast.LENGTH_SHORT).show()
+            }
         }
     }
 

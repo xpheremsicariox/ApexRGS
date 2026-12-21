@@ -205,6 +205,7 @@ class GameViewModelRetroGameView(
         if (currentState !is GameState.Loaded) throw IllegalStateException("Game is not loaded.")
 
         val game = currentState.gameData.game
+        recordNativeStage("Preparing ${sessionCoreConfig.coreID.coreName} view")
         if (CheatFormat.forSystem(game.systemId) != null) {
             cheats = CheatCodes(SharedPreferencesHelper.getSharedPreferences(appContext), game)
         }
@@ -233,6 +234,7 @@ class GameViewModelRetroGameView(
             result.disableTouchEvents()
         }
 
+        recordNativeStage("Initializing ${sessionCoreConfig.coreID.coreName} native core")
         lifecycle.lifecycle.addObserver(result)
 
         if (BuildConfig.DEBUG) {
@@ -246,8 +248,21 @@ class GameViewModelRetroGameView(
         }
         retroGameViewFlow.value = result
         gameState.value = GameState.Ready
+        scope.launch {
+            result.getGLRetroEvents().filterIsInstance<GLRetroView.GLRetroEvents.FrameRendered>().first()
+            recordNativeStage("Running ${sessionCoreConfig.coreID.coreName}: first frame rendered")
+        }
 
         return currentState.gameData to result
+    }
+
+    private fun recordNativeStage(stage: String) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            runCatching {
+                appContext.getSystemService(ActivityManager::class.java)
+                    ?.setProcessStateSummary(stage.toByteArray(Charsets.UTF_8))
+            }
+        }
     }
 
     suspend fun retroGameViewFlow() =

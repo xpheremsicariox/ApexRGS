@@ -9,6 +9,7 @@ import android.os.Build
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.shared.game.BaseGameActivity
 import com.swordfish.lemuroid.app.shared.gamecrash.GameCrashActivity
+import com.swordfish.lemuroid.app.shared.gamecrash.NativeCrashTrace
 import com.swordfish.lemuroid.app.shared.savesync.SaveSyncWork
 import com.swordfish.lemuroid.app.shared.storage.cache.CacheCleanerWork
 import com.swordfish.lemuroid.ext.feature.review.ReviewManager
@@ -82,16 +83,39 @@ class GameLaunchTaskHandler(
                         ApplicationExitInfo.REASON_ANR,
                     )
                 if (exit.reason in crashReasons) {
-                    handleUnsuccessfulGameFinish(
-                        activity,
-                        activity.getString(R.string.game_process_exit_message),
-                        activity.getString(
-                            R.string.game_process_exit_detail,
-                            exit.reason,
-                            exit.status,
-                            exit.description.orEmpty(),
-                        ),
-                    )
+                    val nativeDetail =
+                        withContext(Dispatchers.IO) {
+                            if (Build.VERSION.SDK_INT >= 31 && exit.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) {
+                                runCatching { exit.traceInputStream?.use(NativeCrashTrace::summarize) }.getOrNull()
+                            } else {
+                                null
+                            }
+                        }
+                    val detail =
+                        buildString {
+                            append(
+                                activity.getString(
+                                    R.string.game_process_exit_detail,
+                                    exit.reason,
+                                    exit.status,
+                                    exit.description.orEmpty(),
+                                ),
+                            )
+                            append("\nDevice: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}")
+                            val stage = exit.processStateSummary?.toString(Charsets.UTF_8)
+                            if (!stage.isNullOrBlank()) append("\nStage: $stage")
+                            if (exit.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) {
+                                append("\n\n")
+                                append(nativeDetail ?: activity.getString(R.string.game_native_trace_unavailable))
+                            }
+                        }
+                    if (!activity.isFinishing && !activity.isDestroyed) {
+                        handleUnsuccessfulGameFinish(
+                            activity,
+                            activity.getString(R.string.game_process_exit_message),
+                            detail,
+                        )
+                    }
                 }
                 return
             }
