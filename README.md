@@ -93,7 +93,9 @@ Options you set in the in-game core menu take priority over preset defaults.
 
 - **Nintendo 64** uses 320 × 240 without hybrid filtering in Speed and 640 × 480 in Quality.
 - **PSP** uses 480 × 272 without anisotropic filtering or frame duplication in Speed.
-  Quality uses 960 × 544.
+  Speed also lets the core skip up to one frame when it falls behind. If you
+  set either frame-skip option in the game menu, your settings take priority
+  over that automatic preset. Quality uses 960 × 544.
 - **Nintendo DS** keeps melonDS’s threaded rendering settings. With the older DeSmuME
   core, Speed skips two frames per rendered frame and Quality skips none.
 - **Nintendo 3DS** uses native resolution in Speed and 2× in Quality. Citra still
@@ -102,6 +104,20 @@ Options you set in the in-game core menu take priority over preset defaults.
 Speed can make images softer or motion less smooth. The smaller surface reduces the
 work of drawing the final image. CPU-heavy games can still run slowly. If audio crackles,
 try turning off **Prefer low-latency audio** in **Advanced settings**.
+
+### Adjusting gameplay timing
+
+Open **Settings → Advanced settings** and reopen the game after making changes.
+All three switches are off by default.
+
+- **Prefer 60 Hz during play** asks Android for 60 Hz or 59.94 Hz at the current
+  resolution. Try it if motion looks uneven on a high-refresh screen. Android
+  can ignore the request. The game keeps its original emulation speed.
+- **Immediate touch input** on phones asks Android to deliver touch movement
+  without waiting for the next display frame. Turn it off if the extra CPU work
+  makes gameplay less smooth.
+- **Mute during fast-forward** silences accelerated playback. When you return
+  to normal speed, the game uses your latest in-game sound setting.
 
 ### Customizing controls
 

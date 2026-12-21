@@ -118,15 +118,14 @@ class GameViewModelTouchControls(
     }
 
     fun handleVirtualInputEvent(events: List<InputEvent>) {
-        val menuEvent = events.firstOrNull { it is InputEvent.Button && it.id == KeyEvent.KEYCODE_BUTTON_MODE }
-        if (menuEvent != null) {
-            onMenuPressed((menuEvent as InputEvent.Button).pressed)
-        }
-
         events.forEach { event ->
             when (event) {
                 is InputEvent.Button -> {
-                    handleVirtualInputButton(event)
+                    if (event.id == KeyEvent.KEYCODE_BUTTON_MODE) {
+                        onMenuPressed(event.pressed)
+                    } else {
+                        handleVirtualInputButton(event)
+                    }
                 }
 
                 is InputEvent.DiscreteDirection -> {

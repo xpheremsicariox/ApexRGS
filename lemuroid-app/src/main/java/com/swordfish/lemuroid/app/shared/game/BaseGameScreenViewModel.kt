@@ -146,7 +146,10 @@ class BaseGameScreenViewModel(
     val supportsQuickSave = systemCoreConfig.statesSupported
     val supportsFastForward = system.fastForwardSupport
     val hasQuickSave = saves.hasQuickSave
-    val fastForward = MutableStateFlow(false)
+    private val playback =
+        GamePlayback(sharedPreferences.getBoolean(appContext.getString(R.string.pref_key_mute_fast_forward), false))
+    val fastForward = playback.fastForward
+    val soundEnabled get() = playback.soundEnabled
     val loadingState = MutableStateFlow(false)
 
     private inline fun withLoading(block: () -> Unit) {
@@ -282,8 +285,19 @@ class BaseGameScreenViewModel(
     fun setFastForward(enabled: Boolean) {
         if (!supportsFastForward) return
         val view = retroGameView.retroGameView ?: return
-        view.frameSpeed = if (enabled) 2 else 1
+        if (enabled == fastForward.value) return
         fastForward.value = enabled
+        // Mute before speeding up and restore sound only after returning to normal speed.
+        if (enabled && !playback.outputEnabled && view.audioEnabled) view.audioEnabled = false
+        view.frameSpeed = if (enabled) 2 else 1
+        if (view.audioEnabled != playback.outputEnabled) view.audioEnabled = playback.outputEnabled
+    }
+
+    fun setGameAudio(enabled: Boolean) {
+        playback.soundEnabled = enabled
+        retroGameView.retroGameView?.let { view ->
+            if (view.audioEnabled != playback.outputEnabled) view.audioEnabled = playback.outputEnabled
+        }
     }
 
     suspend fun reset() =

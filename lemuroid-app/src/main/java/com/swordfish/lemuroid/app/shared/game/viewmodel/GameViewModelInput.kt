@@ -64,8 +64,8 @@ class GameViewModelInput(
         keyCode: Int,
         event: KeyEvent,
     ): Boolean {
-        if (InputKey(keyCode) !in event.device.getInputClass().getInputKeys()) return false
         val buttons = buttonsByDevice[event.deviceId] ?: return false
+        if (InputKey(keyCode) !in buttons.supportedKeys) return false
         if (event.repeatCount != 0 && event.action == KeyEvent.ACTION_DOWN) return true
         buttons.update(
             keyCode,
@@ -224,10 +224,13 @@ class GameViewModelInput(
                     devices.mapIndexed { port, device ->
                         val mapping = bindings(device)
                         val combos = shortcuts[device].orEmpty()
+                        val supportedKeys = device.getInputClass().getInputKeys()
                         val previous = buttonsByDevice[device.id]
                         val buttons =
-                            previous?.takeIf { it.port == port && it.bindings == mapping && it.shortcuts == combos }
-                                ?: GamePadButtons(port, mapping, combos)
+                            previous?.takeIf {
+                                it.port == port && it.bindings == mapping &&
+                                    it.shortcuts == combos && it.supportedKeys == supportedKeys
+                            } ?: GamePadButtons(port, mapping, combos, supportedKeys)
                         device.id to buttons
                     }.toMap()
                 buttonsByDevice.forEach { (id, buttons) ->
