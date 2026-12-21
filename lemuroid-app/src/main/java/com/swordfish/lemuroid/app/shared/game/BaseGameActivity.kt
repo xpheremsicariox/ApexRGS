@@ -313,34 +313,27 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         baseGameScreenViewModel.toggleFastForward()
     }
 
-    override fun onGenericMotionEvent(event: MotionEvent): Boolean {
-        val handled = baseGameScreenViewModel.sendMotionEvent(event)
-        if (handled) {
+    // Gamepad input is handled before it walks the Compose view hierarchy,
+    // so a press reaches the core without waiting on layout or focus checks.
+    // Anything the game does not claim falls through to normal dispatch,
+    // and Back always keeps its normal exit behaviour.
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode != KeyEvent.KEYCODE_BACK &&
+            ::baseGameScreenViewModel.isInitialized &&
+            baseGameScreenViewModel.sendKeyEvent(event.keyCode, event)
+        ) {
             return true
         }
-        return super.onGenericMotionEvent(event)
+        return super.dispatchKeyEvent(event)
     }
 
-    override fun onKeyDown(
-        keyCode: Int,
-        event: KeyEvent,
-    ): Boolean {
-        val handled = baseGameScreenViewModel.sendKeyEvent(keyCode, event)
-        if (handled) {
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (::baseGameScreenViewModel.isInitialized &&
+            baseGameScreenViewModel.sendMotionEvent(event)
+        ) {
             return true
         }
-        return super.onKeyDown(keyCode, event)
-    }
-
-    override fun onKeyUp(
-        keyCode: Int,
-        event: KeyEvent,
-    ): Boolean {
-        val handled = baseGameScreenViewModel.sendKeyEvent(keyCode, event)
-        if (handled) {
-            return true
-        }
-        return super.onKeyUp(keyCode, event)
+        return super.dispatchGenericMotionEvent(event)
     }
 
     private fun performSuccessfulActivityFinish() {

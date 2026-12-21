@@ -4,6 +4,9 @@ import android.app.ActivityManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.RectF
+import android.os.Build
+import android.view.Surface
+import android.view.SurfaceHolder
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
@@ -13,10 +16,12 @@ import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
 import com.swordfish.lemuroid.app.shared.game.CheatCodes
 import com.swordfish.lemuroid.app.shared.game.CheatFormat
+import com.swordfish.lemuroid.app.shared.game.GameplaySmoothness
 import com.swordfish.lemuroid.app.shared.game.ShaderChooser
 import com.swordfish.lemuroid.app.shared.rumble.RumbleManager
 import com.swordfish.lemuroid.app.shared.settings.GameVideoSettings
 import com.swordfish.lemuroid.app.shared.settings.GameViewport
+import com.swordfish.lemuroid.app.shared.settings.PerformanceProfile
 import com.swordfish.lemuroid.app.utils.android.getGLSLVersion
 import com.swordfish.lemuroid.common.coroutines.MutableStateProperty
 import com.swordfish.lemuroid.common.coroutines.launchOnState
@@ -117,16 +122,23 @@ class GameViewModelRetroGameView(
 
         val autoSaveEnabled = settingsManager.autoSave()
         val activityManager = appContext.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val lowRamDevice = activityManager.isLowRamDevice
         val video =
             settingsManager.gameVideoSettings(system.id).resolve(
-                lowRam = activityManager.isLowRamDevice,
+                lowRam = lowRamDevice,
                 glesVersion = appContext.getGLSLVersion(),
             )
         // Keep the same defaults when returning from the in-game options menu.
         sessionCoreConfig = video.profile.configure(systemCoreConfig)
         alignment = settingsManager.viewportAlignment()
         gameSize = settingsManager.gameSize()
-        val lowLatencyAudio = settingsManager.lowLatencyAudio()
+        // Crackle-prone sessions keep the stable audio buffer; see GameplaySmoothness.
+        val lowLatencyAudio =
+            GameplaySmoothness.resolveLowLatencyAudio(
+                userEnabled = settingsManager.lowLatencyAudio(),
+                lowRamDevice = lowRamDevice,
+                speedProfile = video.profile == PerformanceProfile.SPEED,
+            )
         sessionRumbleEnabled = sessionCoreConfig.rumbleSupported && settingsManager.enableRumble()
         val directLoad = settingsManager.allowDirectGameLoad()
 
@@ -215,6 +227,8 @@ class GameViewModelRetroGameView(
             }
         }
 
+        requestFixedFrameRate(result)
+
         if (!system.hasTouchScreen) {
             result.disableTouchEvents()
         }
@@ -250,6 +264,39 @@ class GameViewModelRetroGameView(
         retroView.getGLRetroEvents()
             .filterIsInstance<T>()
             .first()
+    }
+
+    /**
+     * Tells Android the game surface presents at a fixed 60 Hz source rate,
+     * so the display pipeline can pace it evenly on high-refresh panels
+     * instead of treating it as variable-rate content. Re-applied whenever
+     * the surface is recreated; a no-op below API 30.
+     */
+    private fun requestFixedFrameRate(view: GLRetroView) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        view.holder.addCallback(
+            object : SurfaceHolder.Callback {
+                override fun surfaceCreated(holder: SurfaceHolder) = applyFrameRate(holder)
+
+                override fun surfaceChanged(
+                    holder: SurfaceHolder,
+                    format: Int,
+                    width: Int,
+                    height: Int,
+                ) = applyFrameRate(holder)
+
+                override fun surfaceDestroyed(holder: SurfaceHolder) = Unit
+
+                private fun applyFrameRate(holder: SurfaceHolder) {
+                    runCatching {
+                        holder.surface.setFrameRate(
+                            GameplaySmoothness.CORE_FRAME_RATE,
+                            Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE,
+                        )
+                    }
+                }
+            },
+        )
     }
 
     private fun buildRetroViewData(
