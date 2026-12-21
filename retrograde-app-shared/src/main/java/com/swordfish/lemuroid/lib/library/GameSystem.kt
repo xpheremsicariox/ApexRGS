@@ -815,7 +815,7 @@ data class GameSystem(
                     R.string.game_system_abbr_ps2,
                     systemCoreConfigs = listOf(playStationCore(CoreID.PLAY)),
                     uniqueExtensions = emptyList(),
-                    supportedExtensions = listOf("iso", "cso", "isz", "elf", "cue", "chd"),
+                    supportedExtensions = listOf("iso", "cso", "isz", "elf", "cue", "chd", "bin"),
                     scanOptions = ScanOptions(scanByFilename = false, scanByPathAndSupportedExtensions = false),
                     fastForwardSupport = false,
                 ),
