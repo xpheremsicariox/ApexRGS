@@ -25,4 +25,9 @@
     <string name="firmware_failed">Could not save the file. Check the connection, file access and free space, then try again.</string>
     <string name="firmware_close_game">Close the running game before changing firmware.</string>
     <string name="firmware_tv_missing">Put the official PS3 update from Sony, PS3UPDAT.PUP, in the PS3 folder and rescan.</string>
+    <string name="firmware_delete">Delete</string>
+    <string name="firmware_delete_title">Delete BIOS?</string>
+    <string name="firmware_delete_confirm">Remove %1$s from Apexroid? Games may need this BIOS. Original files are not deleted. A library rescan may import it again.</string>
+    <string name="firmware_deleted">BIOS deleted.</string>
+    <string name="firmware_delete_failed">Could not delete this BIOS.</string>
 </resources>

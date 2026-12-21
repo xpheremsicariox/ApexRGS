@@ -4,9 +4,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -16,6 +18,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -52,7 +58,7 @@ fun BiosScreen(
             state.detected.filter { it.systemID == SystemID.PS2 },
         )
         if (state.detected.isNotEmpty()) {
-            DetectedEntries(state.detected)
+            DetectedEntries(state.detected, viewModel)
         }
         if (state.notDetected.isNotEmpty()) {
             SupportedEntries(state.notDetected)
@@ -149,13 +155,55 @@ private fun PlayStationSetup(
 }
 
 @Composable
-private fun DetectedEntries(detected: List<Bios>) {
+private fun DetectedEntries(
+    detected: List<Bios>,
+    viewModel: BiosSettingsViewModel,
+) {
+    val context = LocalContext.current.applicationContext
+    val progress by viewModel.progress.collectAsState()
+    var pendingDelete by remember { mutableStateOf<Bios?>(null) }
     LemuroidCardSettingsGroup(
         title = { Text(text = stringResource(id = R.string.settings_bios_category_detected)) },
     ) {
-        detected.forEach {
-            BiosEntry(it, true)
+        detected.forEach { bios ->
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    BiosEntry(bios, true)
+                }
+                TextButton(
+                    enabled = progress == null,
+                    onClick = { pendingDelete = bios },
+                ) {
+                    Text(stringResource(R.string.firmware_delete), color = MaterialTheme.colorScheme.error)
+                }
+            }
         }
+    }
+    pendingDelete?.let { bios ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text(stringResource(R.string.firmware_delete_title)) },
+            text = { Text(stringResource(R.string.firmware_delete_confirm, bios.libretroFileName)) },
+            confirmButton = {
+                TextButton(
+                    enabled = progress == null,
+                    onClick = {
+                        pendingDelete = null
+                        viewModel.deleteBios(context, bios)
+                    },
+                ) {
+                    Text(stringResource(R.string.firmware_delete), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+        )
     }
 }
 

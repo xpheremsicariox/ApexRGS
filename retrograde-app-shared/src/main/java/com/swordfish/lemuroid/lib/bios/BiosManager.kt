@@ -33,6 +33,11 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
             Ps2Bios.importFile(system, SUPPORTED_BIOS, open() ?: throw IOException("Cannot open PS2 BIOS"))
         }
 
+    suspend fun deleteBios(bios: Bios): Boolean =
+        withContext(Dispatchers.IO) {
+            deleteBiosFile(directoriesManager.getSystemDirectory(), SUPPORTED_BIOS, bios)
+        }
+
     suspend fun preparePs3Firmware(
         progress: (Int) -> Unit,
         open: (() -> InputStream?)? = null,

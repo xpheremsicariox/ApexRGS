@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.shared.game.GameProcessLock
+import com.swordfish.lemuroid.lib.bios.Bios
 import com.swordfish.lemuroid.lib.bios.BiosManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -77,9 +78,19 @@ class BiosSettingsViewModel(private val biosManager: BiosManager) : ViewModel() 
         }
     }
 
+    fun deleteBios(
+        context: Context,
+        bios: Bios,
+    ) {
+        transfer(context, R.string.firmware_delete_failed, success = R.string.firmware_deleted) {
+            biosManager.deleteBios(bios)
+        }
+    }
+
     private fun transfer(
         context: Context,
         invalid: Int,
+        success: Int = R.string.firmware_saved,
         action: suspend ((Int) -> Unit) -> Boolean,
     ) {
         if (worker != null) return
@@ -92,7 +103,7 @@ class BiosSettingsViewModel(private val biosManager: BiosManager) : ViewModel() 
                     result.value =
                         when {
                             busy -> R.string.firmware_close_game
-                            action { percent.value = it } -> R.string.firmware_saved
+                            action { percent.value = it } -> success
                             else -> invalid
                         }
                 } catch (e: CancellationException) {
