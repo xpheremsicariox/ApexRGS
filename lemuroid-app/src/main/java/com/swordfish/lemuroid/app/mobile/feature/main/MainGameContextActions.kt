@@ -39,6 +39,7 @@ import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
@@ -97,6 +98,8 @@ fun MainGameContextActions(
     if (selectedGame != null) {
         ModalBottomSheet(
             sheetState = modalSheetState,
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            shape = MaterialTheme.shapes.extraLarge,
             onDismissRequest = { selectedGameState.value = null },
         ) {
             ContextActionContent(
@@ -313,8 +316,8 @@ private fun ContextActionHeader(game: Game) {
         LemuroidSmallGameImage(
             modifier =
                 Modifier
-                    .width(40.dp)
-                    .height(40.dp)
+                    .width(78.dp)
+                    .height(78.dp)
                     .align(Alignment.CenterVertically),
             game = game,
         )
@@ -322,7 +325,7 @@ private fun ContextActionHeader(game: Game) {
             modifier =
                 Modifier
                     .weight(1f)
-                    .padding(start = 8.dp),
+                    .padding(start = 12.dp),
             game = game,
         )
     }

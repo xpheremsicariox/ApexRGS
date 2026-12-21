@@ -6,10 +6,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.VideogameAsset
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.List
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.VideogameAsset
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -44,6 +46,10 @@ enum class MainRoute(
         route = "home",
         titleId = R.string.title_home,
     ),
+    LIBRARY(
+        route = "library",
+        titleId = R.string.hub_library,
+    ),
     FAVORITES(
         route = "favorites",
         titleId = R.string.favorites,
@@ -51,6 +57,8 @@ enum class MainRoute(
     SEARCH(
         route = "search",
         titleId = R.string.title_search,
+        parent = HOME,
+        showBottomNavigation = false,
     ),
     SYSTEMS(
         route = "systems/home",
@@ -65,7 +73,6 @@ enum class MainRoute(
     SETTINGS(
         route = "settings/home",
         titleId = R.string.title_settings,
-        showBottomNavigation = false,
     ),
     SETTINGS_ADVANCED(
         route = "settings/advanced",
@@ -119,7 +126,8 @@ enum class MainNavigationRoutes(
     val unselectedIcon: ImageVector,
 ) {
     HOME(MainRoute.HOME, R.string.title_home, Icons.Filled.Home, Icons.Outlined.Home),
+    LIBRARY(MainRoute.LIBRARY, R.string.hub_library, Icons.Filled.List, Icons.Outlined.List),
+    SYSTEMS(MainRoute.SYSTEMS, R.string.neo_consoles, Icons.Filled.VideogameAsset, Icons.Outlined.VideogameAsset),
     FAVORITES(MainRoute.FAVORITES, R.string.favorites, Icons.Filled.Favorite, Icons.Filled.FavoriteBorder),
-    SYSTEMS(MainRoute.SYSTEMS, R.string.title_systems, Icons.Filled.VideogameAsset, Icons.Outlined.VideogameAsset),
-    SEARCH(MainRoute.SEARCH, R.string.title_search, Icons.Filled.Search, Icons.Outlined.Search),
+    SETTINGS(MainRoute.SETTINGS, R.string.settings, Icons.Filled.Settings, Icons.Outlined.Settings),
 }

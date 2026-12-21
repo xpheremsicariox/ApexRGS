@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.ChangeHistory
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,7 +42,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -105,15 +103,14 @@ fun LemuroidTopAppBar(
                     Text(
                         text = "APEXROID",
                         modifier = Modifier.padding(start = 5.dp),
-                        fontStyle = FontStyle.Italic,
                         fontWeight = FontWeight.Black,
-                        fontSize = 19.sp,
+                        fontSize = 22.sp,
                         letterSpacing = 1.sp,
                         maxLines = 1,
                     )
                 }
             } else {
-                Text(text = stringResource(route.titleId))
+                Text(text = stringResource(route.titleId), fontWeight = FontWeight.Bold)
             }
         },
         colors =
@@ -158,15 +155,12 @@ fun LemuroidTopBarActions(
     onHelpPressed: () -> Unit,
 ) {
     Row {
-        IconButton(
-            onClick = { onHelpPressed() },
-        ) {
-            Icon(
-                Icons.Outlined.Info,
-                stringResource(R.string.mobile_settings_help),
-            )
+        if (route.root == MainRoute.SETTINGS) {
+            IconButton(onClick = onHelpPressed) {
+                Icon(Icons.Outlined.Info, stringResource(R.string.mobile_settings_help))
+            }
         }
-        if (saveSyncEnabled) {
+        if (saveSyncEnabled && route.root == MainRoute.SETTINGS) {
             IconButton(
                 onClick = { SaveSyncWork.enqueueManualWork(context.applicationContext) },
                 enabled = !operationsInProgress,
@@ -177,14 +171,9 @@ fun LemuroidTopBarActions(
                 )
             }
         }
-        if (route.showBottomNavigation) {
-            IconButton(
-                onClick = { navController.navigate(MainRoute.SETTINGS.route) },
-            ) {
-                Icon(
-                    Icons.Outlined.Settings,
-                    stringResource(R.string.settings),
-                )
+        if (route.showBottomNavigation && route != MainRoute.SETTINGS) {
+            IconButton(onClick = { navController.navigate(MainRoute.SEARCH.route) }) {
+                Icon(Icons.Default.Search, stringResource(R.string.title_search))
             }
         }
     }
@@ -227,6 +216,7 @@ private fun LemuroidSearchView(
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
             onValueChange = { onUpdateQueryString(it) },
             singleLine = true,
+            placeholder = { Text(stringResource(R.string.neo_search_hint)) },
             keyboardActions =
                 KeyboardActions(
                     onDone = { focusManager.clearFocus(true) },

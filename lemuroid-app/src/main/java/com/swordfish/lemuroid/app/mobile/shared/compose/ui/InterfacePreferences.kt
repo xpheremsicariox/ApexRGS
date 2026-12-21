@@ -64,4 +64,4 @@ internal fun rememberInterfacePreference(
 }
 
 @Composable
-internal fun rememberAccent() = rememberInterfacePreference("interface_accent", Accent.MINT.name)
+internal fun rememberAccent() = rememberInterfacePreference("interface_accent", Accent.SKY.name)

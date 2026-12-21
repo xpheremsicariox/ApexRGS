@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import com.swordfish.lemuroid.common.paging.buildFlowPaging
 import com.swordfish.lemuroid.lib.library.MetaSystemID
+import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -17,11 +18,11 @@ import kotlinx.coroutines.flow.map
 
 class GamesViewModel(
     private val retrogradeDb: RetrogradeDatabase,
-    initialMetaSystem: MetaSystemID,
+    initialMetaSystem: MetaSystemID?,
 ) : ViewModel() {
     class Factory(
         private val retrogradeDb: RetrogradeDatabase,
-        private val initialMetaSystem: MetaSystemID,
+        private val initialMetaSystem: MetaSystemID?,
     ) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return GamesViewModel(retrogradeDb, initialMetaSystem) as T
@@ -33,7 +34,7 @@ class GamesViewModel(
     @OptIn(ExperimentalCoroutinesApi::class)
     val games: Flow<PagingData<Game>> =
         metaSystemId
-            .map { metaSystem -> metaSystem.systemIDs }
+            .map { metaSystem -> metaSystem?.systemIDs ?: SystemID.values().toList() }
             .map { systemIds -> systemIds.map { it.dbname } }
             .flatMapLatest {
                 when (it.size) {

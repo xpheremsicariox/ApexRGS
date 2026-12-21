@@ -214,7 +214,7 @@ private fun HomeRow(
                 LemuroidGameCard(
                     modifier =
                         Modifier
-                            .widthIn(0.dp, if (compact) 112.dp else 148.dp)
+                            .widthIn(0.dp, if (compact) 144.dp else 176.dp)
                             .animateItem(),
                     game = game,
                     onClick = { onGameClicked(game) },

@@ -1,7 +1,10 @@
 package com.swordfish.lemuroid.app.mobile.shared.compose.ui
 
 import android.os.Build
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -10,6 +13,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 private val LightColorScheme =
     lightColorScheme(
@@ -83,24 +90,41 @@ fun AppTheme(
     content: @Composable () -> Unit,
 ) {
     val selected = rememberAccent().value
-    val accent = Accent.values().firstOrNull { it.name == selected } ?: Accent.MINT
+    val accent = Accent.values().firstOrNull { it.name == selected } ?: Accent.SKY
     val dynamicColor = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && accent == Accent.SYSTEM
     val colors =
         when {
             dynamicColor && darkTheme -> dynamicDarkColorScheme(LocalContext.current)
             dynamicColor && !darkTheme -> dynamicLightColorScheme(LocalContext.current)
-            darkTheme -> arcadeColors(if (accent == Accent.SYSTEM) Accent.MINT.color else accent.color)
+            darkTheme -> arcadeColors(if (accent == Accent.SYSTEM) Accent.SKY.color else accent.color)
             else -> LightColorScheme
         }
 
-    MaterialTheme(colorScheme = colors) {
+    val base = Typography()
+    val typography = base.copy(
+        headlineSmall = base.headlineSmall.copy(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold),
+        titleLarge = base.titleLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.sp),
+        titleMedium = base.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+        titleSmall = base.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+    )
+    MaterialTheme(
+        colorScheme = colors,
+        typography = typography,
+        shapes = Shapes(
+            extraSmall = RoundedCornerShape(8.dp),
+            small = RoundedCornerShape(12.dp),
+            medium = RoundedCornerShape(16.dp),
+            large = RoundedCornerShape(24.dp),
+            extraLarge = RoundedCornerShape(28.dp),
+        ),
+    ) {
         content()
     }
 }
 
 private fun arcadeColors(accent: Color): androidx.compose.material3.ColorScheme {
-    val ink = Color(0xFF0B1018)
-    val panel = Color(0xFF171F2C)
+    val ink = Color(0xFF080B12)
+    val panel = Color(0xFF151C2B)
     val text = Color(0xFFF3F6FF)
     val tint = lerp(ink, accent, 0.22f)
     return DarkColorScheme.copy(
@@ -121,10 +145,10 @@ private fun arcadeColors(accent: Color): androidx.compose.material3.ColorScheme 
         surfaceTint = accent,
         outline = Color(0xFF8794A9),
         outlineVariant = Color(0xFF303B4E),
-        surfaceContainerLowest = Color(0xFF080D14),
-        surfaceContainerLow = Color(0xFF121A26),
+        surfaceContainerLowest = Color(0xFF060810),
+        surfaceContainerLow = Color(0xFF101622),
         surfaceContainer = panel,
-        surfaceContainerHigh = Color(0xFF202A39),
-        surfaceContainerHighest = Color(0xFF293448),
+        surfaceContainerHigh = Color(0xFF1C2638),
+        surfaceContainerHighest = Color(0xFF273449),
     )
 }

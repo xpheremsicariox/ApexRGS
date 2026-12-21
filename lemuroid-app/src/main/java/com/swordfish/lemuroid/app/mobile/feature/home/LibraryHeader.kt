@@ -8,8 +8,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -91,7 +93,7 @@ internal fun FeaturedGame(
     onFolder: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val gradient = Brush.linearGradient(listOf(colors.surfaceContainerHigh, colors.primaryContainer))
+    val gradient = Brush.linearGradient(listOf(colors.primaryContainer, colors.surfaceContainerLowest))
     BoxWithConstraints(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(24.dp)).background(gradient),
     ) {
@@ -106,7 +108,7 @@ internal fun FeaturedGame(
                 drawPath(path, colors.primary.copy(alpha = 0.15f), style = Stroke(1.dp.toPx()))
             }
         }
-        val coverSize = (maxWidth * 0.32f).coerceAtMost(160.dp)
+        val coverSize = (maxWidth * 0.36f).coerceAtMost(170.dp)
         val showCover = maxWidth >= 300.dp
         Row(
             Modifier.fillMaxWidth().padding(18.dp),
@@ -153,7 +155,10 @@ internal fun FeaturedGame(
             }
             if (showCover) {
                 if (game != null) {
-                    LemuroidGameImage(Modifier.size(coverSize).clip(RoundedCornerShape(14.dp)), game)
+                    LemuroidGameImage(
+                        modifier = Modifier.width(coverSize).height(coverSize * 1.30f),
+                        game = game,
+                    )
                 } else {
                     Icon(Icons.Default.SportsEsports, null, Modifier.size(coverSize), tint = colors.primary)
                 }

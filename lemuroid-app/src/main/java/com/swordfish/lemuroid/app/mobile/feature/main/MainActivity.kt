@@ -214,6 +214,15 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                             onOpenCoreSelection = { navController.navigateToRoute(MainRoute.SETTINGS_CORES_SELECTION) },
                         )
                     }
+                    composable(MainRoute.LIBRARY) {
+                        GamesScreen(
+                            modifier = Modifier.padding(padding),
+                            viewModel = viewModel(factory = GamesViewModel.Factory(retrogradeDb, null)),
+                            onGameClick = onGameClick,
+                            onGameLongClick = onGameLongClick,
+                            onGameFavoriteToggle = onGameFavoriteToggle,
+                        )
+                    }
                     composable(MainRoute.FAVORITES) {
                         FavoritesScreen(
                             modifier = Modifier.padding(padding),
