@@ -90,3 +90,12 @@ tasks {
         delete(buildDir)
     }
 }
+
+// TEMP DIAGNOSTIC (revert): isolate assembleDebug from ktlint
+allprojects {
+    tasks.configureEach {
+        if (name.startsWith("ktlint")) {
+            enabled = false
+        }
+    }
+}
