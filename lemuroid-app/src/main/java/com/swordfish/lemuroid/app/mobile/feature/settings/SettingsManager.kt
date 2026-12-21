@@ -24,13 +24,14 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
 
     suspend fun lowLatencyAudio() = booleanPreference(R.string.pref_key_low_latency_audio, false)
 
-    suspend fun gameVideoSettings(system: SystemID) =
+    suspend fun gameVideoSettings(system: SystemID, gameId: String? = null) =
         withContext(Dispatchers.IO) {
             val prefs = sharedPreferences
             val hdEnabled = prefs.getBoolean(getString(R.string.pref_key_hd_mode), false)
             GameVideoSettings(
                 profile =
-                    PerformanceProfile.resolve(
+                    PerformanceProfile.resolveForGame(
+                        gameId?.let { prefs.getString(PerformanceProfile.gamePreferenceKey(system, it), null) },
                         prefs.getString(PerformanceProfile.preferenceKey(system), null),
                         prefs.getBoolean(getString(R.string.pref_key_performance_mode), false),
                     ),
