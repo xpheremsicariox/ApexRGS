@@ -10,7 +10,11 @@ object BatteryHeatGuard {
     const val THERMAL_MODERATE = 2
     const val THERMAL_SEVERE = 3
 
-    fun cap(profile: PerformanceProfile, thermalStatus: Int, powerSaveMode: Boolean): PerformanceProfile =
+    fun cap(
+        profile: PerformanceProfile,
+        thermalStatus: Int,
+        powerSaveMode: Boolean,
+    ): PerformanceProfile =
         when {
             thermalStatus >= THERMAL_SEVERE -> PerformanceProfile.SPEED
             thermalStatus >= THERMAL_MODERATE || powerSaveMode ->

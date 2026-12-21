@@ -62,11 +62,20 @@ enum class PerformanceProfile(
 
         fun preferenceKey(system: SystemID) = "performance_profile_${system.dbname}"
 
-        fun gamePreferenceKey(system: SystemID, gameId: String) =
-            "performance_profile_${system.dbname}_game_${gameId.trim().lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')}"
+        fun gamePreferenceKey(
+            system: SystemID,
+            gameId: String,
+        ) = "performance_profile_${system.dbname}_game_${gameId.trim().lowercase().replace(
+            Regex("[^a-z0-9]+"),
+            "_",
+        ).trim('_')}"
 
         // Per-game choice wins; inherit/unknown falls back to the per-system choice.
-        fun resolveForGame(gameSaved: String?, systemSaved: String?, performanceMode: Boolean): PerformanceProfile {
+        fun resolveForGame(
+            gameSaved: String?,
+            systemSaved: String?,
+            performanceMode: Boolean,
+        ): PerformanceProfile {
             val game = entries.find { it.key == gameSaved }
             return if (game != null && game != INHERIT) game else resolve(systemSaved, performanceMode)
         }

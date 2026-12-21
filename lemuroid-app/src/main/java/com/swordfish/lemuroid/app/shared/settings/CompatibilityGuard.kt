@@ -14,19 +14,20 @@ object CompatibilityGuard {
     const val SOURCE_GAMEPAD = 0x00000401
     const val SOURCE_JOYSTICK = 0x01000010
 
-    private val systemByExtension = mapOf(
-        "nes" to "nes", "fds" to "nes",
-        "smc" to "snes", "sfc" to "snes",
-        "gb" to "gb", "gbc" to "gbc", "gba" to "gba",
-        "n64" to "n64", "z64" to "n64", "v64" to "n64",
-        "nds" to "nds",
-        "md" to "genesis", "gen" to "genesis", "smd" to "genesis",
-        "sms" to "sms", "gg" to "gg",
-        "pce" to "pce", "ws" to "ws", "wsc" to "ws",
-        "ngp" to "ngp", "ngc" to "ngp",
-        "a26" to "atari2600", "lnx" to "lynx", "vb" to "virtualboy",
-        "cso" to "psp", "pbp" to "psp",
-    )
+    private val systemByExtension =
+        mapOf(
+            "nes" to "nes", "fds" to "nes",
+            "smc" to "snes", "sfc" to "snes",
+            "gb" to "gb", "gbc" to "gbc", "gba" to "gba",
+            "n64" to "n64", "z64" to "n64", "v64" to "n64",
+            "nds" to "nds",
+            "md" to "genesis", "gen" to "genesis", "smd" to "genesis",
+            "sms" to "sms", "gg" to "gg",
+            "pce" to "pce", "ws" to "ws", "wsc" to "ws",
+            "ngp" to "ngp", "ngc" to "ngp",
+            "a26" to "atari2600", "lnx" to "lynx", "vb" to "virtualboy",
+            "cso" to "psp", "pbp" to "psp",
+        )
 
     fun systemHintForFileName(fileName: String): String? {
         val ext = fileName.substringAfterLast('.', "").lowercase().trim()
@@ -42,9 +43,10 @@ object CompatibilityGuard {
     enum class CrashAction { RETRY_SAFE_PROFILE, CLEAR_SAVED_STATE, GIVE_UP }
 
     /** Bounded recovery: 1st crash retry safe, 2nd clear state, then stop. */
-    fun crashAction(consecutiveCrashes: Int): CrashAction = when {
-        consecutiveCrashes <= 1 -> CrashAction.RETRY_SAFE_PROFILE
-        consecutiveCrashes == 2 -> CrashAction.CLEAR_SAVED_STATE
-        else -> CrashAction.GIVE_UP
-    }
+    fun crashAction(consecutiveCrashes: Int): CrashAction =
+        when {
+            consecutiveCrashes <= 1 -> CrashAction.RETRY_SAFE_PROFILE
+            consecutiveCrashes == 2 -> CrashAction.CLEAR_SAVED_STATE
+            else -> CrashAction.GIVE_UP
+        }
 }

@@ -5,8 +5,8 @@ import android.content.SharedPreferences
 import android.os.Build
 import android.os.PowerManager
 import com.swordfish.lemuroid.R
-import com.swordfish.lemuroid.app.shared.settings.GameVideoSettings
 import com.swordfish.lemuroid.app.shared.settings.BatteryHeatGuard
+import com.swordfish.lemuroid.app.shared.settings.GameVideoSettings
 import com.swordfish.lemuroid.app.shared.settings.HDModeQuality
 import com.swordfish.lemuroid.app.shared.settings.PerformanceProfile
 import com.swordfish.lemuroid.common.math.Fraction
@@ -27,33 +27,35 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
 
     suspend fun lowLatencyAudio() = booleanPreference(R.string.pref_key_low_latency_audio, false)
 
-    suspend fun gameVideoSettings(system: SystemID, gameId: String? = null) =
-        withContext(Dispatchers.IO) {
-            val prefs = sharedPreferences
-            val hdEnabled = prefs.getBoolean(getString(R.string.pref_key_hd_mode), false)
-            GameVideoSettings(
-                profile =
-                    BatteryHeatGuard.cap(
-                        PerformanceProfile.resolveForGame(
-                            gameId?.let {
-                                prefs.getString(PerformanceProfile.gamePreferenceKey(system, it), null)
-                            },
-                            prefs.getString(PerformanceProfile.preferenceKey(system), null),
-                            prefs.getBoolean(getString(R.string.pref_key_performance_mode), false),
-                        ),
-                        thermalStatus(),
-                        powerSaveMode(),
+    suspend fun gameVideoSettings(
+        system: SystemID,
+        gameId: String? = null,
+    ) = withContext(Dispatchers.IO) {
+        val prefs = sharedPreferences
+        val hdEnabled = prefs.getBoolean(getString(R.string.pref_key_hd_mode), false)
+        GameVideoSettings(
+            profile =
+                BatteryHeatGuard.cap(
+                    PerformanceProfile.resolveForGame(
+                        gameId?.let {
+                            prefs.getString(PerformanceProfile.gamePreferenceKey(system, it), null)
+                        },
+                        prefs.getString(PerformanceProfile.preferenceKey(system), null),
+                        prefs.getBoolean(getString(R.string.pref_key_performance_mode), false),
                     ),
-                screenFilter = prefs.getString(getString(R.string.pref_key_shader_filter), "auto") ?: "auto",
-                hdQuality =
-                    if (hdEnabled) {
-                        HDModeQuality.parse(prefs.getInt(getString(R.string.pref_key_hd_mode_quality), 1))
-                    } else {
-                        null
-                    },
-                immersiveMode = prefs.getBoolean(getString(R.string.pref_key_enable_immersive_mode), false),
-            )
-        }
+                    thermalStatus(),
+                    powerSaveMode(),
+                ),
+            screenFilter = prefs.getString(getString(R.string.pref_key_shader_filter), "auto") ?: "auto",
+            hdQuality =
+                if (hdEnabled) {
+                    HDModeQuality.parse(prefs.getInt(getString(R.string.pref_key_hd_mode_quality), 1))
+                } else {
+                    null
+                },
+            immersiveMode = prefs.getBoolean(getString(R.string.pref_key_enable_immersive_mode), false),
+        )
+    }
 
     private fun powerManager() = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
 
