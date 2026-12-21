@@ -12,6 +12,8 @@ object ShaderChooser {
         video: GameVideoSettings,
         system: GameSystem,
     ): ShaderConfig {
+        // Play! uses its own hardware renderer; keep the frontend pass simple during compatibility testing.
+        if (system.id == SystemID.PS2) return ShaderConfig.Default
         Timber.i("Choosing shader for $video")
         video.hdQuality?.let { return getHDShaderForSystem(system, it) }
         return when (video.screenFilter) {

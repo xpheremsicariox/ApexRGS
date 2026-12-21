@@ -26,4 +26,5 @@
     <string name="game_copy_crash_report">Copy crash report</string>
     <string name="game_crash_report_copied">Crash report copied.</string>
     <string name="game_native_trace_unavailable">Android did not provide a readable native backtrace.</string>
+    <string name="ps2_no_video_warning">Play! has not produced video after 20 seconds. Check the ISO or try another PS2 game.</string>
 </resources>

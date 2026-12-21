@@ -265,3 +265,11 @@ The bundled Play! libretro core also receives Android's JavaVM via its exported
 `Framework::CJavaVM::SetJavaVM` before `retro_init` starts the PS2VM thread.
 This addresses the native null-VM crash in `AttachCurrentThread` and is scoped
 to Play! only. CI checks that the pinned core exposes the required entry point.
+
+### PS2 startup compatibility
+
+Play! implements PS2 system software internally and does not load imported BIOS dumps.
+The compatibility renderer uses a native-resolution, unfiltered presentation path,
+explicit synchronization between shared EGL contexts, and retains the last submitted
+frame. If Play! submits no video for 20 seconds while the game is active, Apexroid
+shows a diagnostic warning. Game-specific compatibility is still limited by Play!.

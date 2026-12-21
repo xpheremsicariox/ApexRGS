@@ -32,6 +32,7 @@ import com.swordfish.lemuroid.lib.game.GameLoader
 import com.swordfish.lemuroid.lib.game.GameLoaderError
 import com.swordfish.lemuroid.lib.game.GameLoaderException
 import com.swordfish.lemuroid.lib.library.GameSystem
+import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
@@ -127,7 +128,13 @@ class GameViewModelRetroGameView(
             settingsManager.gameVideoSettings(system.id).resolve(
                 lowRam = lowRamDevice,
                 glesVersion = appContext.getGLSLVersion(),
-            )
+            ).let {
+                if (system.id == SystemID.PS2) {
+                    it.copy(screenFilter = "smooth", hdQuality = null, immersiveMode = false)
+                } else {
+                    it
+                }
+            }
         // Keep the same defaults when returning from the in-game options menu.
         sessionCoreConfig = video.profile.configure(systemCoreConfig)
         alignment = settingsManager.viewportAlignment()
@@ -249,8 +256,23 @@ class GameViewModelRetroGameView(
         retroGameViewFlow.value = result
         gameState.value = GameState.Ready
         scope.launch {
-            result.getGLRetroEvents().filterIsInstance<GLRetroView.GLRetroEvents.FrameRendered>().first()
-            recordNativeStage("Running ${sessionCoreConfig.coreID.coreName}: first frame rendered")
+            if (system.id == SystemID.PS2) {
+                recordNativeStage("Play! initialized; waiting for native video")
+                repeat(40) {
+                    delay(500)
+                    if (LibretroDroid.getSubmittedVideoFrames() > 0) {
+                        recordNativeStage("Play! submitted native video")
+                        return@launch
+                    }
+                }
+                if (lifecycle.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                    recordNativeStage("Play! has not submitted video after 20 seconds")
+                    sideEffects.showToast(appContext.getString(R.string.ps2_no_video_warning))
+                }
+            } else {
+                result.getGLRetroEvents().filterIsInstance<GLRetroView.GLRetroEvents.FrameRendered>().first()
+                recordNativeStage("Running ${sessionCoreConfig.coreID.coreName}: first frame rendered")
+            }
         }
 
         return currentState.gameData to result

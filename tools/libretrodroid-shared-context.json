@@ -48,6 +48,18 @@
         [
           "    std::unique_ptr<Video> video;",
           "    std::unique_ptr<Video> video;\n    std::unique_ptr<SharedContext> sharedContext;"
+        ],
+        [
+          "#include <optional>",
+          "#include <optional>\n#include <atomic>"
+        ],
+        [
+          "    void step();",
+          "    void step();\n    unsigned getSubmittedVideoFrames() const { return submittedVideoFrames.load(); }"
+        ],
+        [
+          "    bool dirtyVideo = false;",
+          "    bool dirtyVideo = false;\n    std::atomic<unsigned> submittedVideoFrames{0};\n    bool sharedFramePending = false;\n    bool sharedFrameAvailable = false;\n    unsigned sharedFrameWidth = 0;\n    unsigned sharedFrameHeight = 0;"
         ]
       ]
     },
@@ -97,6 +109,22 @@
         [
           "    LOGD(\"Performing libretrodroid destroy\");\n",
           "    LOGD(\"Performing libretrodroid destroy\");\n\n    // A failed core constructor must not cause a second native crash during cleanup.\n    if (!core) {\n        Environment::getInstance().deinitialize();\n        VFS::getInstance().deinitialize();\n        return;\n    }\n"
+        ],
+        [
+          "    LOGD(\"Performing libretrodroid create\");",
+          "    LOGD(\"Performing libretrodroid create\");\n    submittedVideoFrames.store(0);\n    sharedFramePending = false;\n    sharedFrameAvailable = false;"
+        ],
+        [
+          "    LOGD(\"Performing libretrodroid onSurfaceCreated\");",
+          "    LOGD(\"Performing libretrodroid onSurfaceCreated\");\n    sharedFramePending = false;\n    sharedFrameAvailable = false;"
+        ],
+        [
+          "    {\n        SharedContext::Scope context(sharedContext.get(), SharedContext::Target::Core);\n        for (size_t i = 0; i < frames * frameSpeed; i++)\n            core->retro_run();\n    }\n\n    if (video && !video->rendersInVideoCallback()) {\n        video->renderFrame();\n    }",
+          "    if (sharedContext && video && video->prepareFrame()) {\n        sharedFrameAvailable = false;\n    }\n    sharedFramePending = false;\n    {\n        SharedContext::Scope context(sharedContext.get(), SharedContext::Target::Core);\n        for (size_t i = 0; i < frames * frameSpeed; i++)\n            core->retro_run();\n        // Shared GL objects need explicit producer/consumer synchronization.\n        if (sharedContext && sharedFramePending) glFinish();\n    }\n\n    if (sharedContext && video) {\n        if (sharedFramePending) {\n            video->onNewFrame(RETRO_HW_FRAME_BUFFER_VALID, sharedFrameWidth, sharedFrameHeight, 0);\n            sharedFrameAvailable = true;\n        }\n        // GLSurfaceView swaps on every draw. Re-present the last valid texture\n        // when the core does not submit a new frame during this iteration.\n        if (sharedFrameAvailable) {\n            video->renderFrame();\n            glFinish();\n        }\n    } else if (video && !video->rendersInVideoCallback()) {\n        video->renderFrame();\n    }"
+        ],
+        [
+          "    if (video) {\n        SharedContext::Scope context(sharedContext.get(), SharedContext::Target::Frontend);\n        video->onNewFrame(data, width, height, pitch);",
+          "    if (video) {\n        if (data && width && height) submittedVideoFrames.fetch_add(1);\n        if (sharedContext && data == RETRO_HW_FRAME_BUFFER_VALID && width && height) {\n            sharedFrameWidth = width;\n            sharedFrameHeight = height;\n            sharedFramePending = true;\n            return;\n        }\n        if (sharedContext && !data) return;\n        SharedContext::Scope context(sharedContext.get(), SharedContext::Target::Frontend);\n        video->onNewFrame(data, width, height, pitch);"
         ]
       ]
     },
@@ -110,6 +138,10 @@
         [
           "        int pixelFormat;",
           "        int pixelFormat;\n        SharedContext* sharedContext = nullptr;"
+        ],
+        [
+          "    void renderFrame();",
+          "    bool prepareFrame() { return renderer->prepareFrame(); }\n    void renderFrame();"
         ]
       ]
     },
@@ -136,6 +168,10 @@
         [
           "    bool depth = false;",
           "    SharedContext* sharedContext = nullptr;\n    GLuint coreFramebuffer = 0;\n    bool depth = false;"
+        ],
+        [
+          "    uintptr_t getTexture() override;",
+          "    bool prepareFrame() override;\n    uintptr_t getTexture() override;"
         ]
       ]
     },
@@ -157,6 +193,10 @@
         [
           "    return framebuffer->framebuffer;",
           "    return sharedContext ? coreFramebuffer : framebuffer->framebuffer;"
+        ],
+        [
+          "    if (isDirty) {\n        initializeBuffers();\n        isDirty = false;\n    }\n}",
+          "    if (isDirty && !sharedContext) {\n        initializeBuffers();\n        isDirty = false;\n    }\n}\n\nbool FramebufferRenderer::prepareFrame() {\n    if (!sharedContext || !isDirty) return false;\n    // Reallocate before the core draws, never while presenting its submitted texture.\n    initializeBuffers();\n    isDirty = false;\n    return true;\n}"
         ]
       ]
     },
@@ -214,6 +254,28 @@
         [
           "        auto corePath = JniString(env, soFilePath);",
           "        JavaVM* vm = nullptr;\n        if (env->GetJavaVM(&vm) != JNI_OK || !vm) {\n            throw std::runtime_error(\"Cannot obtain Android Java VM\");\n        }\n        Core::setJavaVM(vm);\n        auto corePath = JniString(env, soFilePath);"
+        ],
+        [
+          "JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_step(",
+          "JNIEXPORT jint JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_getSubmittedVideoFrames(\n    JNIEnv* env, jclass obj\n) {\n    return static_cast<jint>(LibretroDroid::getInstance().getSubmittedVideoFrames());\n}\n\nJNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_step("
+        ]
+      ]
+    },
+    {
+      "path": "libretrodroid/src/main/cpp/renderers/renderer.h",
+      "replacements": [
+        [
+          "    virtual uintptr_t getFramebuffer() = 0;",
+          "    virtual bool prepareFrame() { return false; }\n    virtual uintptr_t getFramebuffer() = 0;"
+        ]
+      ]
+    },
+    {
+      "path": "libretrodroid/src/main/java/com/swordfish/libretrodroid/LibretroDroid.java",
+      "replacements": [
+        [
+          "    public static native void step(GLRetroView retroView);",
+          "    public static native void step(GLRetroView retroView);\n    public static native int getSubmittedVideoFrames();"
         ]
       ]
     }
