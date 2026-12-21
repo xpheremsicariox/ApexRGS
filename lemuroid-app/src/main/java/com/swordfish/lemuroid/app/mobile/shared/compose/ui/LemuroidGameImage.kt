@@ -32,6 +32,7 @@ fun LemuroidGameImage(
                 .aspectRatio(1.0f),
         fallback = fallbackPainter,
         error = fallbackPainter,
-        contentScale = ContentScale.Crop,
+        placeholder = fallbackPainter,
+        contentScale = ContentScale.Fit,
     )
 }

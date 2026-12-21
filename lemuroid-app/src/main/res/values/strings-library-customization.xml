@@ -1,0 +1,12 @@
+<resources>
+    <string name="library_layout_list">List</string>
+    <string name="library_layout_large">Large covers</string>
+    <string name="library_layout_compact">Compact</string>
+    <string name="library_delete_game">Delete game file</string>
+    <string name="library_delete_title">Permanently delete game?</string>
+    <string name="library_delete_confirm">Delete %1$s from storage and the library? This cannot be undone. Save files are kept.</string>
+    <string name="library_delete_failed">Could not delete the game file. Check storage access or rescan.</string>
+    <string name="library_delete_grouped">This game uses linked files. Manage the disc files together in your file manager.</string>
+    <string name="library_delete_busy">Close the running game before deleting files.</string>
+    <string name="library_deleted">Game file deleted. Save files kept.</string>
+</resources>

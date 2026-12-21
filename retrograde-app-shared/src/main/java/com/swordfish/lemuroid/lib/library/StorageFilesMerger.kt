@@ -8,7 +8,8 @@ import java.io.IOException
 import java.io.InputStream
 
 object StorageFilesMerger {
-    private val cueFile = Regex("""^\s*FILE\s+"([^"]+)"""", RegexOption.IGNORE_CASE)
+    private val cueFile =
+        Regex("""^\s*FILE\s+(?:"([^"]+)"|(\S+))\s+\S+\s*$""", RegexOption.IGNORE_CASE)
 
     /** Resolve tracks before playlists so a playlist also contains the files of its referenced discs. */
     fun mergeDataFiles(
@@ -58,7 +59,7 @@ object StorageFilesMerger {
             lines.mapNotNull { line ->
                 val text = line.removePrefix("\uFEFF").trim()
                 if (extension == "cue") {
-                    cueFile.find(text)?.groupValues?.get(1)
+                    cueFile.find(text)?.let { it.groupValues[1].ifEmpty { it.groupValues[2] } }
                 } else {
                     text.takeUnless { it.isBlank() || it.startsWith("#") }
                 }

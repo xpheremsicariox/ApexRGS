@@ -16,6 +16,9 @@ interface DataFileDao {
     @Query("DELETE FROM datafiles WHERE gameId IN (:ids)")
     fun deleteForGames(ids: List<Int>)
 
+    @Query("SELECT COUNT(*) FROM datafiles WHERE fileUri = :uri")
+    fun countReferences(uri: String): Int
+
     @Insert
     fun insert(dataFiles: List<DataFile>)
 }

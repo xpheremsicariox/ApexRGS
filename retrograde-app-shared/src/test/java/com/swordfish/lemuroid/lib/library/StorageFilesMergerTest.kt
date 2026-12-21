@@ -26,6 +26,16 @@ class StorageFilesMergerTest {
     }
 
     @Test
+    fun unquotedCueReferencesAreGrouped() {
+        val groups =
+            StorageFilesMerger.groupFiles(listOf("game.cue", "game.bin"), { it }) {
+                "FILE game.bin BINARY\n  TRACK 01 MODE1/2352".byteInputStream()
+            }
+        assertEquals(setOf("game.cue"), groups.keys)
+        assertEquals(listOf("game.bin"), groups["game.cue"])
+    }
+
+    @Test
     fun incompletePlaylistDoesNotHideAPlayableDisc() {
         val groups =
             StorageFilesMerger.groupFiles(listOf("game.m3u", "first.chd"), { it }) {
