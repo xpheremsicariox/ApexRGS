@@ -53,15 +53,6 @@ class BiosSettingsViewModel(private val biosManager: BiosManager) : ViewModel() 
         }
     }
 
-    fun importPs2(
-        context: Context,
-        uri: Uri,
-    ) {
-        transfer(context, R.string.firmware_invalid_ps2) {
-            biosManager.importPs2Bios { context.contentResolver.openInputStream(uri) }
-        }
-    }
-
     fun importPs3(
         context: Context,
         uri: Uri,

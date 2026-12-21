@@ -49,7 +49,6 @@ fun BiosScreen(
             viewModel,
             state.ps3Status,
             state.detected.filter { it.systemID == SystemID.PSX },
-            state.detected.filter { it.systemID == SystemID.PS2 },
         )
         if (state.detected.isNotEmpty()) {
             DetectedEntries(state.detected)
@@ -65,16 +64,11 @@ private fun PlayStationSetup(
     viewModel: BiosSettingsViewModel,
     status: Ps3FirmwareStatus,
     ps1: List<Bios>,
-    ps2: List<Bios>,
 ) {
     val context = LocalContext.current.applicationContext
     val ps1Picker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) viewModel.importPs1(context, uri)
-        }
-    val ps2Picker =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null) viewModel.importPs2(context, uri)
         }
     val ps3Picker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -126,22 +120,6 @@ private fun PlayStationSetup(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(stringResource(R.string.firmware_pick_ps1))
-            }
-            Text(stringResource(R.string.firmware_ps2), style = MaterialTheme.typography.titleMedium)
-            Text(
-                if (ps2.isEmpty()) {
-                    stringResource(R.string.firmware_ps2_default)
-                } else {
-                    stringResource(R.string.firmware_ps2_detected, ps2.joinToString { it.libretroFileName })
-                },
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            OutlinedButton(
-                enabled = progress == null,
-                onClick = { ps2Picker.launch(arrayOf("*/*")) },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.firmware_pick_ps2))
             }
             Text(stringResource(R.string.firmware_builtin), style = MaterialTheme.typography.bodyMedium)
         }

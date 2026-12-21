@@ -27,12 +27,6 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
             Ps1Bios.importFile(system, SUPPORTED_BIOS, open() ?: throw IOException("Cannot open PS1 BIOS"))
         }
 
-    suspend fun importPs2Bios(open: () -> InputStream?): Boolean =
-        withContext(Dispatchers.IO) {
-            val system = directoriesManager.getSystemDirectory()
-            Ps2Bios.importFile(system, SUPPORTED_BIOS, open() ?: throw IOException("Cannot open PS2 BIOS"))
-        }
-
     suspend fun preparePs3Firmware(
         progress: (Int) -> Unit,
         open: (() -> InputStream?)? = null,
@@ -91,7 +85,7 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
         Timber.i("Pruning old bios files")
         SUPPORTED_BIOS
             .map { File(directoriesManager.getSystemDirectory(), it.libretroFileName) }
-            .filter { it.lastModified() < normalizeTimestamp(timestampMs) && !Ps1Bios.isManual(it) && !Ps2Bios.isManual(it) }
+            .filter { it.lastModified() < normalizeTimestamp(timestampMs) && !Ps1Bios.isManual(it) }
             .forEach {
                 Timber.d("Pruning old bios file: ${it.path}")
                 it.safeDelete()
@@ -203,24 +197,6 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
                     "PS Original 2.2 NTSC-U/C",
                     SystemID.PSX,
                     "37157331",
-                ),
-                Bios(
-                    "scph39001.bin",
-                    "D5CE2C7D119F563CE04BC04DBC3A323E",
-                    "PS2 1.60 NTSC-U/C",
-                    SystemID.PS2,
-                ),
-                Bios(
-                    "scph70012.bin",
-                    "D333558CC14561C1FDC334C75D5F37B7",
-                    "PS2 2.00 NTSC-U/C",
-                    SystemID.PS2,
-                ),
-                Bios(
-                    "scph70004.bin",
-                    "DC752F160044F2ED5FC1F4964DB2A095",
-                    "PS2 2.00 PAL",
-                    SystemID.PS2,
                 ),
                 Bios(
                     "lynxboot.img",
