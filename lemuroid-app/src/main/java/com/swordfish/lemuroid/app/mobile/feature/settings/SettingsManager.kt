@@ -6,8 +6,8 @@ import android.os.Build
 import android.os.PowerManager
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.shared.settings.GameVideoSettings
-import com.swordfish.lemuroid.app.shared.settings.HDModeQuality
 import com.swordfish.lemuroid.app.shared.settings.BatteryHeatGuard
+import com.swordfish.lemuroid.app.shared.settings.HDModeQuality
 import com.swordfish.lemuroid.app.shared.settings.PerformanceProfile
 import com.swordfish.lemuroid.common.math.Fraction
 import com.swordfish.lemuroid.lib.library.SystemID
@@ -35,9 +35,11 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
                 profile =
                     BatteryHeatGuard.cap(
                         PerformanceProfile.resolveForGame(
-                        gameId?.let { prefs.getString(PerformanceProfile.gamePreferenceKey(system, it), null) },
-                        prefs.getString(PerformanceProfile.preferenceKey(system), null),
-                        prefs.getBoolean(getString(R.string.pref_key_performance_mode), false),
+                            gameId?.let {
+                                prefs.getString(PerformanceProfile.gamePreferenceKey(system, it), null)
+                            },
+                            prefs.getString(PerformanceProfile.preferenceKey(system), null),
+                            prefs.getBoolean(getString(R.string.pref_key_performance_mode), false),
                         ),
                         thermalStatus(),
                         powerSaveMode(),
