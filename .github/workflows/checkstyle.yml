@@ -25,5 +25,20 @@ jobs:
 
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
-    - name: Run ktlint tests
+
+    - name: Build debug APKs and run ktlint
       run: ./gradlew assembleDebug ktlintCheck
+
+    - name: Verify the debug APK with bundled cores
+      run: |
+        cp lemuroid-app/build/outputs/apk/freeBundle/debug/*.apk "$RUNNER_TEMP/Apexroid-debug.apk"
+        apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+        "$apksigner" verify --verbose "$RUNNER_TEMP/Apexroid-debug.apk"
+
+    - name: Upload Apexroid debug APK
+      uses: actions/upload-artifact@v7
+      with:
+        path: ${{ runner.temp }}/Apexroid-debug.apk
+        archive: false
+        if-no-files-found: error
+        retention-days: 7
