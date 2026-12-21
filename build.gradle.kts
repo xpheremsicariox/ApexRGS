@@ -90,28 +90,3 @@ tasks {
         delete(buildDir)
     }
 }
-
-// TEMP DIAGNOSTIC (revert): isolate assembleDebug from ktlint
-allprojects {
-    tasks.configureEach {
-        if (name.startsWith("ktlint")) {
-            enabled = false
-        }
-    }
-}
-
-// TEMP DIAGNOSTIC (revert): surface failure via workflow annotations
-gradle.buildFinished {
-    val failure = this.failure
-    if (failure != null) {
-        var cause: Throwable? = failure
-        var depth = 0
-        while (cause != null && depth < 8) {
-            val msg = (cause.message ?: cause.toString())
-                .replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-            println("::error::CI-DIAG[$depth] ${cause.javaClass.name}: $msg")
-            cause = cause.cause
-            depth++
-        }
-    }
-}
