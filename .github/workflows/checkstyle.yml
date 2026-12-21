@@ -38,6 +38,21 @@ jobs:
         apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
         "$apksigner" verify --verbose "$RUNNER_TEMP/Apexroid-debug.apk"
 
+    - name: Check PlayStation cores in the signed APK
+      run: |
+        set -eo pipefail
+        for core in pcsx_rearmed ppsspp play rpcs3; do
+          library="lib/arm64-v8a/lib${core}_libretro_android.so"
+          unzip -p "$RUNNER_TEMP/Apexroid-debug.apk" "$library" > "$RUNNER_TEMP/$core.so"
+          readelf -h "$RUNNER_TEMP/$core.so" | grep 'Machine:.*AArch64'
+          readelf --dyn-syms --wide "$RUNNER_TEMP/$core.so" | grep -E ' retro_load_game$'
+        done
+        cd "$RUNNER_TEMP"
+        sha256sum --check <<'EOF'
+        089162b530d4f58094ff3cfb05132bc6aff674d22996c2dd74a2d8a82f7835d9  play.so
+        5701ab1f1c71c48c71261ea597fca96d950a54f82d8a9365b960ba11a7183717  rpcs3.so
+        EOF
+
     - name: Upload Apexroid debug APK
       uses: actions/upload-artifact@v7
       with:

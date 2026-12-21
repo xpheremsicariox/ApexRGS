@@ -39,10 +39,21 @@ data class GameSystem(
     val fastForwardSupport: Boolean = true,
     val hasTouchScreen: Boolean = false,
 ) {
-    val usesExternalEmulator: Boolean
-        get() = systemCoreConfigs.isEmpty()
+    val managesOwnSaves: Boolean
+        get() = systemCoreConfigs.all { it.coreID.managesOwnSaves }
 
     companion object {
+        private fun playStationCore(core: CoreID): SystemCoreConfig {
+            val pad = ControllerConfigs.PSX_DUALSHOCK.copy(libretroDescriptor = null, libretroId = 1)
+            return SystemCoreConfig(
+                coreID = core,
+                controllerConfigs = hashMapOf(0 to arrayListOf(pad), 1 to arrayListOf(pad)),
+                statesSupported = false,
+                skipDuplicateFrames = false,
+                supportedOnlyArchitectures = setOf("arm64-v8a"),
+            )
+        }
+
         private val SYSTEMS =
             listOf(
                 GameSystem(
@@ -802,9 +813,9 @@ data class GameSystem(
                     "Sony - PlayStation 2",
                     R.string.game_system_title_ps2,
                     R.string.game_system_abbr_ps2,
-                    systemCoreConfigs = emptyList(),
+                    systemCoreConfigs = listOf(playStationCore(CoreID.PLAY)),
                     uniqueExtensions = emptyList(),
-                    supportedExtensions = listOf("iso", "cso", "isz", "elf"),
+                    supportedExtensions = listOf("iso", "cso", "isz", "elf", "cue", "chd"),
                     scanOptions = ScanOptions(scanByFilename = false, scanByPathAndSupportedExtensions = false),
                     fastForwardSupport = false,
                 ),
@@ -813,7 +824,7 @@ data class GameSystem(
                     "Sony - PlayStation 3",
                     R.string.game_system_title_ps3,
                     R.string.game_system_abbr_ps3,
-                    systemCoreConfigs = emptyList(),
+                    systemCoreConfigs = listOf(playStationCore(CoreID.RPCS3)),
                     uniqueExtensions = emptyList(),
                     supportedExtensions = listOf("iso"),
                     scanOptions = ScanOptions(scanByFilename = false, scanByPathAndSupportedExtensions = false),

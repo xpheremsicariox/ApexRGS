@@ -40,7 +40,7 @@ fun InputDevicesSettingsScreen(
 
     LemuroidSettingsPage(modifier = modifier.fillMaxSize()) {
         EnabledDeviceCategory(state)
-        val systems = GameSystem.all().filterNot { it.usesExternalEmulator }
+        val systems = GameSystem.all()
         val consoleTitles = systems.map { stringResource(it.titleResId) }
         LemuroidCardSettingsGroup {
             LemuroidSettingsList(

@@ -20,8 +20,11 @@
 package com.swordfish.lemuroid.lib.game
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
+import android.system.Os
 import com.swordfish.lemuroid.lib.bios.BiosManager
+import com.swordfish.lemuroid.lib.bios.Ps3Firmware
 import com.swordfish.lemuroid.lib.core.CoreVariable
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
 import com.swordfish.lemuroid.lib.library.CoreID
@@ -79,6 +82,9 @@ class GameLoader(
                     throw GameLoaderException(GameLoaderError.UnsupportedArchitecture)
                 }
 
+                val systemDirectory = directoriesManager.getSystemDirectory()
+                prepareCore(appContext, systemCoreConfig.coreID, systemDirectory)
+
                 val coreLibrary =
                     runCatching {
                         findLibrary(appContext, systemCoreConfig.coreID)!!.absolutePath
@@ -91,7 +97,12 @@ class GameLoader(
                     throw GameLoaderException(GameLoaderError.MissingBiosFiles(missingBiosFiles))
                 }
 
-                val storedSave = prepareSave(GameLoaderError.Saves) { savesManager.getSaveRAM(game, systemCoreConfig) }
+                val storedSave =
+                    if (systemCoreConfig.coreID.managesOwnSaves) {
+                        SavesManager.SaveRam(null, false)
+                    } else {
+                        prepareSave(GameLoaderError.Saves) { savesManager.getSaveRAM(game, systemCoreConfig) }
+                    }
                 val saveRAM =
                     prepareSave(GameLoaderError.Saves) {
                         desmumeMigrationHandler.resolveSaveData(game, systemCoreConfig.coreID, storedSave.data)
@@ -122,7 +133,6 @@ class GameLoader(
                     coreVariablesManager.getOptionsForCore(system.id, systemCoreConfig)
                         .toTypedArray()
 
-                val systemDirectory = directoriesManager.getSystemDirectory()
                 val savesDirectory = directoriesManager.getSavesDirectory()
 
                 emit(
@@ -151,6 +161,35 @@ class GameLoader(
             }
         }
 
+    // This runs in the dedicated :game process before LibretroDroid loads the library.
+    private fun prepareCore(
+        context: Context,
+        core: CoreID,
+        systemDirectory: File,
+    ) {
+        when (core) {
+            CoreID.PLAY -> {
+                // Play! uses EXTERNAL_STORAGE for configuration and memory cards on Android.
+                val storage = File(context.filesDir, "play")
+                if (!storage.mkdirs() && !storage.isDirectory) throw GameLoaderException(GameLoaderError.Saves)
+                Os.setenv("EXTERNAL_STORAGE", storage.absolutePath, true)
+            }
+            CoreID.RPCS3 -> {
+                if (Build.VERSION.SDK_INT < 30 ||
+                    !context.packageManager.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_VERSION, 0x00401000)
+                ) {
+                    throw GameLoaderException(GameLoaderError.Ps3Hardware)
+                }
+                if (!Ps3Firmware(systemDirectory).available()) {
+                    throw GameLoaderException(GameLoaderError.Ps3FirmwareMissing)
+                }
+                // RPCS3 renders with Vulkan. This EGL frontend accepts frames through software presentation.
+                Os.setenv("RPCS3_VK_READBACK", "1", true)
+            }
+            else -> Unit
+        }
+    }
+
     private inline fun <T> prepareSave(
         error: GameLoaderError,
         read: () -> T,
@@ -176,6 +215,7 @@ class GameLoader(
         val fileName = coreID.libretroFileName
         val bundled = File(nativeDir, fileName)
         if (bundled.isFile) return bundled
+        if (coreID.bundledInApp) return null
 
         // Preserve bundled-core priority and avoid scanning unrelated app files for downloaded cores.
         return nativeDir.walkBottomUp().firstOrNull { it.name == fileName && it.isFile }

@@ -51,6 +51,16 @@ enum class CoreID(
         "PCSXReARMed",
         "libpcsx_rearmed_libretro_android.so",
     ),
+    PLAY(
+        "play",
+        "Play!",
+        "libplay_libretro_android.so",
+    ),
+    RPCS3(
+        "rpcs3",
+        "RPCS3",
+        "librpcs3_libretro_android.so",
+    ),
     PPSSPP(
         "ppsspp",
         "PPSSPP",
@@ -112,6 +122,12 @@ enum class CoreID(
         "libdosbox_pure_libretro_android.so",
     ),
     ;
+
+    val bundledInApp: Boolean
+        get() = this == PLAY || this == RPCS3
+
+    val managesOwnSaves: Boolean
+        get() = this == PLAY || this == RPCS3
 
     companion object {
         fun getAssetManager(coreID: CoreID): AssetsManager {

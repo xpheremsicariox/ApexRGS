@@ -89,7 +89,7 @@ class GameLaunchTaskHandler(
         reviewManager.launchReviewFlow(activity, durationMillis)
     }
 
-    internal suspend fun updateGamePlayedTimestamp(game: Game) {
+    private suspend fun updateGamePlayedTimestamp(game: Game) {
         retrogradeDb.gameDao().markPlayed(game.id, System.currentTimeMillis())
     }
 }

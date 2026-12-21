@@ -61,12 +61,17 @@ class SaveSyncSettingsViewModel(
     }
 
     private fun computeCoreNames(): List<String> {
-        return CoreID.values().map { it.coreName }
+        return CoreID.values().filterNot { it.managesOwnSaves }.map { it.coreName }
     }
 
     private fun computeCoreVisibleNames(): List<String> {
         val context = getContext()
-        return CoreID.values().map { saveSyncManager.getDisplayNameForCore(context, it) }
+        return CoreID.values().filterNot { it.managesOwnSaves }.map {
+            saveSyncManager.getDisplayNameForCore(
+                context,
+                it,
+            )
+        }
     }
 
     private fun getContext(): Context {

@@ -21,6 +21,12 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -28,15 +34,22 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.mobile.feature.systems.MetaSystemsViewModel
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidGameCard
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.rememberInterfacePreference
+import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
+import com.swordfish.lemuroid.app.shared.systems.MetaSystemInfo
 import com.swordfish.lemuroid.app.utils.android.ComposableLifecycle
 import com.swordfish.lemuroid.common.displayDetailsSettingsScreen
+import com.swordfish.lemuroid.lib.library.MetaSystemID
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 
 @Composable
 fun HomeScreen(
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel,
+    systemsViewModel: MetaSystemsViewModel,
+    onOpenSystem: (MetaSystemID) -> Unit,
     onGameClick: (Game) -> Unit,
     onGameLongClick: (Game) -> Unit,
     onOpenCoreSelection: () -> Unit,
@@ -66,6 +79,8 @@ fun HomeScreen(
     HomeScreen(
         modifier,
         state.value,
+        systemsViewModel.availableMetaSystems.collectAsState(emptyList()).value,
+        onOpenSystem,
         onGameClick,
         onGameLongClick,
         onOpenCoreSelection,
@@ -78,13 +93,15 @@ fun HomeScreen(
         },
         { permissionsLauncher.launch(Manifest.permission.RECORD_AUDIO) },
         { viewModel.changeLocalStorageFolder(context) },
-    ) // TODO COMPOSE We need to understand what's going to happen here.
+    )
 }
 
 @Composable
 private fun HomeScreen(
     modifier: Modifier = Modifier,
     state: HomeViewModel.UIState,
+    systems: List<MetaSystemInfo>,
+    onOpenSystem: (MetaSystemID) -> Unit,
     onGameClicked: (Game) -> Unit,
     onGameLongClick: (Game) -> Unit,
     onOpenCoreSelection: () -> Unit,
@@ -92,28 +109,59 @@ private fun HomeScreen(
     onEnableMicrophoneClicked: () -> Unit,
     onSetDirectoryClicked: () -> Unit,
 ) {
+    val context = LocalContext.current.applicationContext
+    val setting = rememberInterfacePreference("home_layout", "")
+    val layout = remember(setting.value) { HomeLayout.decode(setting.value) }
+    var customizing by rememberSaveable { mutableStateOf(false) }
+    if (customizing) {
+        CustomizeHome(layout, { setting.set(it.encode()) }, { customizing = false })
+    }
+    val featured =
+        state.recentGames.firstOrNull() ?: state.favoritesGames.firstOrNull()
+            ?: state.discoveryGames.firstOrNull()
     Column(
         modifier =
             modifier
                 .verticalScroll(rememberScrollState())
-                .padding(top = 16.dp, bottom = 16.dp),
+                .padding(top = 4.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        LibraryToolbar(
+            count = systems.sumOf { it.count },
+            busy = state.indexInProgress,
+            onRescan = { LibraryIndexScheduler.scheduleLibrarySync(context) },
+            onCustomize = { customizing = true },
+        )
+        if (state.showNoGamesCard || featured != null) {
+            FeaturedGame(featured, state.indexInProgress, onGameClicked, onGameLongClick, onSetDirectoryClicked)
+        }
+        layout.order.filterNot { it in layout.hidden }.forEach { section ->
+            key(section) {
+                if (section == HomeSection.SYSTEMS) {
+                    SystemShortcuts(systems, onOpenSystem)
+                } else {
+                    val games =
+                        when (section) {
+                            HomeSection.RECENT -> state.recentGames.drop(1)
+                            HomeSection.FAVORITES -> state.favoritesGames
+                            else -> state.discoveryGames
+                        }
+                    HomeRow(
+                        stringResource(section.label),
+                        games,
+                        layout.compact,
+                        onGameClicked,
+                        onGameLongClick,
+                    )
+                }
+            }
+        }
         AnimatedVisibility(state.showNoNotificationPermissionCard) {
             HomeNotification(
                 titleId = R.string.home_notification_title,
                 messageId = R.string.home_notification_message,
                 actionId = R.string.home_notification_action,
                 onAction = onEnableNotificationsClicked,
-            )
-        }
-        AnimatedVisibility(state.showNoGamesCard) {
-            HomeNotification(
-                titleId = R.string.home_empty_title,
-                messageId = R.string.home_empty_message,
-                actionId = R.string.home_empty_action,
-                onAction = onSetDirectoryClicked,
-                enabled = !state.indexInProgress,
             )
         }
         AnimatedVisibility(state.showNoMicrophonePermissionCard) {
@@ -132,24 +180,6 @@ private fun HomeScreen(
                 onAction = onOpenCoreSelection,
             )
         }
-        HomeRow(
-            stringResource(id = R.string.recent),
-            state.recentGames,
-            onGameClicked,
-            onGameLongClick,
-        )
-        HomeRow(
-            stringResource(id = R.string.favorites),
-            state.favoritesGames,
-            onGameClicked,
-            onGameLongClick,
-        )
-        HomeRow(
-            stringResource(id = R.string.discover),
-            state.discoveryGames,
-            onGameClicked,
-            onGameLongClick,
-        )
     }
 }
 
@@ -158,6 +188,7 @@ private fun HomeScreen(
 private fun HomeRow(
     title: String,
     games: List<Game>,
+    compact: Boolean,
     onGameClicked: (Game) -> Unit,
     onGameLongClick: (Game) -> Unit,
 ) {
@@ -168,22 +199,22 @@ private fun HomeRow(
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = title,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp),
         )
         LazyRow(
             modifier =
                 Modifier
                     .fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            contentPadding = PaddingValues(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
         ) {
             items(games.size, key = { games[it].id }) { index ->
                 val game = games[index]
                 LemuroidGameCard(
                     modifier =
                         Modifier
-                            .widthIn(0.dp, 144.dp)
+                            .widthIn(0.dp, if (compact) 112.dp else 148.dp)
                             .animateItem(),
                     game = game,
                     onClick = { onGameClicked(game) },

@@ -1,0 +1,37 @@
+<resources>
+    <string name="interface_customize">Customize Home</string>
+    <string name="interface_accent">Accent color</string>
+    <string name="accent_mint">Mint</string>
+    <string name="accent_sky">Sky</string>
+    <string name="accent_iris">Iris</string>
+    <string name="accent_coral">Coral</string>
+    <string name="accent_system">System</string>
+    <string name="interface_compact">Compact covers</string>
+    <string name="interface_sections">Home sections</string>
+    <string name="interface_move_up">Move %1$s up</string>
+    <string name="interface_move_down">Move %1$s down</string>
+    <string name="interface_defaults">Restore defaults</string>
+    <string name="interface_done">Done</string>
+    <string name="hub_library">My library</string>
+    <string name="hub_play">Play</string>
+    <string name="hub_last_played">Last played</string>
+    <string name="hub_first_pick">From your library</string>
+    <string name="hub_start">Add your games</string>
+    <string name="hub_folder_hint">Choose the folder that holds your console folders and game files.</string>
+    <string name="hub_pick_folder">Choose folder</string>
+    <string name="hub_scanning">Scanning games…</string>
+    <string name="hub_customize">Customize</string>
+    <string name="hub_more">Game actions for %1$s</string>
+    <plurals name="hub_count">
+        <item quantity="one">%1$d game</item>
+        <item quantity="other">%1$d games</item>
+    </plurals>
+    <string name="pause_pinned">Quick actions</string>
+    <string name="pause_edit">Edit</string>
+    <string name="pause_pin_hint">Choose up to three shortcuts. Other actions stay in the menu.</string>
+    <string name="pause_unmute">Unmute</string>
+    <string name="pause_normal_speed">Normal speed</string>
+    <string name="pause_quit_title">Quit this game?</string>
+    <string name="pause_restart_title">Restart this game?</string>
+    <string name="pause_progress">Unsaved progress may be lost.</string>
+</resources>

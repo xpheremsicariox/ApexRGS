@@ -21,6 +21,7 @@ package com.swordfish.lemuroid.lib.library
 
 import com.swordfish.lemuroid.common.coroutines.batchWithSizeAndTime
 import com.swordfish.lemuroid.lib.bios.BiosManager
+import com.swordfish.lemuroid.lib.bios.Ps3Firmware
 import com.swordfish.lemuroid.lib.library.covers.CustomCoverManager
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.entity.DataFile
@@ -95,6 +96,10 @@ class LemuroidLibrary(
         for ((uri, group) in files) {
             currentCoroutineContext().ensureActive()
             val file = group.primaryFile
+            if (file.name.equals(Ps3Firmware.FILE_NAME, ignoreCase = true)) {
+                biosManager.importPs3Firmware(file.size) { provider.getInputStream(file.uri) }
+                continue
+            }
             val folder = PlayStationFolders.systemForFile(file.path)
             val target = PlayStationFolders.supportedSystem(folder, file.extension)
             val previous = known[uri]
@@ -106,9 +111,9 @@ class LemuroidLibrary(
                 continue
             }
 
-            // Keep external disc images out of the PS1 serial scanner and avoid reading large files.
+            // Keep PS2 and PS3 disc images out of the PS1 serial scanner and avoid reading large files.
             val game =
-                if (folder?.usesExternalEmulator == true) {
+                if (folder?.id == SystemID.PS2 || folder?.id == SystemID.PS3) {
                     if (target == null) continue
                     gameFromFolder(file, target, startedAtMs)
                 } else {

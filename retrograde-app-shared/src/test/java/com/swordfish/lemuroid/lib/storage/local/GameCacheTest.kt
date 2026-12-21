@@ -1,5 +1,7 @@
 package com.swordfish.lemuroid.lib.storage.local
 
+import com.swordfish.lemuroid.lib.game.GameLoaderError
+import com.swordfish.lemuroid.lib.game.GameLoaderException
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -22,6 +24,16 @@ class GameCacheTest {
     private val cache by lazy { GameCache(folder.root) }
     private val source = RomSource("content://a/game", "game.gba", 3, 10)
     private val bytes = byteArrayOf(1, 2, 3)
+
+    @Test
+    fun insufficientSpaceFailsBeforeReadingTheDisc() {
+        val disc = source.copy(name = "game.iso", size = Long.MAX_VALUE)
+        val exception =
+            assertThrows(GameLoaderException::class.java) {
+                cache.prepare(listOf(disc)) { error("Opened disc") }
+            }
+        assertEquals(GameLoaderError.InsufficientSpace, exception.error)
+    }
 
     @Test
     fun warmLaunchReusesCompleteCopyAndRefreshesRecency() {

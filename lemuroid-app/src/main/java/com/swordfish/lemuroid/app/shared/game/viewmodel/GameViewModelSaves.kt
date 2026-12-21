@@ -42,6 +42,7 @@ class GameViewModelSaves(
     private val progressMutex = Mutex()
 
     suspend fun saveSlot(index: Int) {
+        if (!systemCoreConfig.statesSupported) return
         try {
             val state = checkNotNull(getCurrentSaveState())
             statesManager.setSlotSave(game, state, systemCoreConfig.coreID, index)
@@ -55,6 +56,7 @@ class GameViewModelSaves(
     }
 
     suspend fun loadSlot(index: Int) {
+        if (!systemCoreConfig.statesSupported) return
         try {
             val state =
                 statesManager.getSlotSave(game, systemCoreConfig.coreID, index, systemCoreConfig.statesVersion)
@@ -70,6 +72,7 @@ class GameViewModelSaves(
 
     // An exit can overlap a queued background save. Serialize both the capture and the disk writes.
     suspend fun saveProgress(useEmulationThread: Boolean) {
+        if (systemCoreConfig.coreID.managesOwnSaves) return
         progressMutex.withLock {
             val view = retroGameView.retroGameView ?: return
             val autoSaveEnabled = isAutoSaveEnabled()
@@ -169,6 +172,7 @@ class GameViewModelSaves(
     }
 
     fun saveQuickSave() {
+        if (!systemCoreConfig.statesSupported) return
         try {
             currentQuickSave = checkNotNull(getCurrentSaveState())
             hasQuickSave.value = true
@@ -179,6 +183,7 @@ class GameViewModelSaves(
     }
 
     fun loadQuickSave() {
+        if (!systemCoreConfig.statesSupported) return
         try {
             val state = currentQuickSave
             val message =

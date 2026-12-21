@@ -113,10 +113,9 @@
     <string name="game_context_menu_add_to_favorites">Add to favorites</string>
     <string name="game_context_menu_remove_from_favorites">Remove from favorites</string>
     <string name="game_context_menu_resume">Resume</string>
-    <string name="install_play_ps2">Install and set up Play! to open PS2 games.</string>
-    <string name="install_aps3e">Install aPS3e and set up PS3 firmware before playing.</string>
-    <string name="playstation_folder_access">Select the ROMs folder again in Apexroid and rescan.</string>
-    <string name="game_context_menu_external">Open in external emulator</string>
+    <string name="game_loader_ps3_hardware">PS3 requires Android 11 or newer and Vulkan 1.1 or newer.</string>
+    <string name="game_loader_ps3_firmware">Download the official PS3 system update from PlayStation.com. Put PS3UPDAT.PUP in your PS3 games folder and rescan in Apexroid.</string>
+    <string name="game_loader_space">Free up enough internal storage for a copy of the game, then try again.</string>
     <string name="game_context_menu_restart">Restart</string>
     <string name="game_context_menu_create_shortcut">Pin to launcher</string>
 
@@ -206,7 +205,7 @@
     <string name="game_loader_error_load_game">Something bad happened while loading your game. Make sure the ROM is supported by Lemuroid and rescan your games.</string>
     <string name="game_loader_error_auto_state">The automatic save could not be read or is incompatible. To start with any in-game progress, choose Restart in the game’s library menu. The next automatic save may replace this state.</string>
     <string name="game_loader_error_save">Something bad happened with your save file. If the issue persists, try disabling auto-save.</string>
-    <string name="game_loader_error_unsupported_architecture">This Core is not supported by your device.</string>
+    <string name="game_loader_error_unsupported_architecture">This emulator requires a 64-bit ARM device.</string>
 
     <string name="game_loader_error_generic">Something bad happened. Try the following:\n
         \n\u2022 Disable auto-save and re-run the game
@@ -254,9 +253,11 @@
     <string name="mobile_settings_support">Support</string>
     <string name="lemuroid_help_content"><![CDATA[
         <b>&#8226;How do I play PlayStation games?</b><br/>
-        Create PS1, PS2, PS3 or PSP folders inside your ROMs directory and rescan. PS1 and PSP run in Apexroid.<br/>
-        PS2 opens ISO, CSO, ISZ and ELF files in Play! PS3 opens decrypted ISO files in aPS3e.
-        Install and configure these apps separately. They manage their own controls and saves.<br/><br/>
+        Create PS1, PS2, PS3 or PSP folders inside your ROMs directory, add your game files and rescan. All four run inside Apexroid.<br/>
+        PS2 and PS3 are experimental on 64-bit ARM devices. Leave space for a copy of each game. Use the in-game save menu.<br/>
+        PS2 supports ISO, CHD, CUE with tracks, CSO, ISZ and ELF. No separate BIOS is needed.<br/>
+        PS3 requires Android 11 or newer, Vulkan 1.1 and a decrypted ISO. Download the official PS3 system update from PlayStation.com and put PS3UPDAT.PUP in the PS3 folder before scanning. The first launch installs firmware and can take several minutes.<br/>
+        PS4 games are currently unsupported.<br/><br/>
         <b>&#8226;How do I use Apexroid?</b><br/>
         Copy all your ROMs files into a directory on your device and select it within Lemuroid. This directory is allowed to have subdirectories. After the scan completes you should see your games.<br/><br/>
         <b>&#8226;Why aren\'t my games detected?</b><br/>

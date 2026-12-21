@@ -7,6 +7,8 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 
 private val LightColorScheme =
@@ -80,16 +82,49 @@ fun AppTheme(
     darkTheme: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    val dynamicColor = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val selected = rememberAccent().value
+    val accent = Accent.values().firstOrNull { it.name == selected } ?: Accent.MINT
+    val dynamicColor = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && accent == Accent.SYSTEM
     val colors =
         when {
             dynamicColor && darkTheme -> dynamicDarkColorScheme(LocalContext.current)
             dynamicColor && !darkTheme -> dynamicLightColorScheme(LocalContext.current)
-            darkTheme -> DarkColorScheme
+            darkTheme -> arcadeColors(if (accent == Accent.SYSTEM) Accent.MINT.color else accent.color)
             else -> LightColorScheme
         }
 
     MaterialTheme(colorScheme = colors) {
         content()
     }
+}
+
+private fun arcadeColors(accent: Color): androidx.compose.material3.ColorScheme {
+    val ink = Color(0xFF0B1018)
+    val panel = Color(0xFF171F2C)
+    val text = Color(0xFFF3F6FF)
+    val tint = lerp(ink, accent, 0.22f)
+    return DarkColorScheme.copy(
+        primary = accent,
+        onPrimary = ink,
+        primaryContainer = tint,
+        onPrimaryContainer = text,
+        secondary = accent,
+        onSecondary = ink,
+        secondaryContainer = tint,
+        onSecondaryContainer = accent,
+        background = ink,
+        onBackground = text,
+        surface = ink,
+        onSurface = text,
+        surfaceVariant = panel,
+        onSurfaceVariant = Color(0xFFBBC6D7),
+        surfaceTint = accent,
+        outline = Color(0xFF8794A9),
+        outlineVariant = Color(0xFF303B4E),
+        surfaceContainerLowest = Color(0xFF080D14),
+        surfaceContainerLow = Color(0xFF121A26),
+        surfaceContainer = panel,
+        surfaceContainerHigh = Color(0xFF202A39),
+        surfaceContainerHighest = Color(0xFF293448),
+    )
 }

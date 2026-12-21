@@ -149,8 +149,8 @@ private fun ContextActionContent(
     ) {
         ContextActionHeader(game = selectedGame)
         Divider()
-        val external = GameSystem.findById(selectedGame.systemId).usesExternalEmulator
-        val playLabel = if (external) R.string.game_context_menu_external else R.string.game_context_menu_resume
+        val coreManagedSaves = GameSystem.findById(selectedGame.systemId).managesOwnSaves
+        val playLabel = if (coreManagedSaves) R.string.hub_play else R.string.game_context_menu_resume
         ContextActionEntry(
             label = stringResource(id = playLabel),
             icon = Icons.Default.PlayArrow,
@@ -159,7 +159,7 @@ private fun ContextActionContent(
                 selectedGameState.value = null
             },
         )
-        if (!external) {
+        if (!coreManagedSaves) {
             ContextActionEntry(
                 label = stringResource(id = R.string.game_context_menu_restart),
                 icon = Icons.Default.RestartAlt,
@@ -199,7 +199,7 @@ private fun ContextActionContent(
             )
             if (showCheats) CheatDialog(selectedGame) { showCheats = false }
         }
-        if (!external) SaveTransferActions(selectedGame, savesManager)
+        if (!coreManagedSaves) SaveTransferActions(selectedGame, savesManager)
         if (shortcutSupported) {
             ContextActionEntry(
                 label = stringResource(id = R.string.game_context_menu_create_shortcut),

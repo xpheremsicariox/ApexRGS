@@ -15,14 +15,14 @@ class GameContextMenuListener(
         v: View,
         menuInfo: ContextMenu.ContextMenuInfo?,
     ) {
-        val external = GameSystem.findById(game.systemId).usesExternalEmulator
-        val playLabel = if (external) R.string.game_context_menu_external else R.string.game_context_menu_resume
+        val coreManagedSaves = GameSystem.findById(game.systemId).managesOwnSaves
+        val playLabel = if (coreManagedSaves) R.string.hub_play else R.string.game_context_menu_resume
         menu.add(playLabel).setOnMenuItemClickListener {
             gameInteractor.onGamePlay(game)
             true
         }
 
-        if (!external) {
+        if (!coreManagedSaves) {
             menu.add(R.string.game_context_menu_restart).setOnMenuItemClickListener {
                 gameInteractor.onGameRestart(game)
                 true
