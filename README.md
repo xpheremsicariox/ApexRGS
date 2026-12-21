@@ -209,10 +209,20 @@ PS3 data stay in Apexroid’s private storage. Clearing app data or uninstalling
 deletes them. Save states, save transfer and cloud sync are unavailable for these
 two cores. Saves from other emulator apps are not automatically imported.
 
-- **PS2** uses Play! with its built-in BIOS replacement.
+- **PS1** works with the built-in BIOS replacement. For a console BIOS, open
+  **Settings → BIOS and firmware → Import PS1 BIOS** on mobile and select a
+  supported 512 KiB dump. The file is identified by its contents and survives
+  library rescans. Supported versions are listed on that screen.
+- **PS2** and **PSP** do not need a firmware download.
 - **PS3** needs Android 11 or newer, Vulkan 1.1 or newer and
   [Sony’s official PS3 system software](https://www.playstation.com/en-us/support/hardware/ps3/system-software/).
-  Put `PS3UPDAT.PUP` in the `PS3` folder and rescan. Firmware installation and
+  On mobile, select **Settings → BIOS and firmware → Download 4.93 from Sony**.
+  The download is 206 MB. Keep the screen open while Apexroid checks the file
+  size and SHA-256 digest. To use your own update, tap **Import PS3UPDAT.PUP**.
+  Alternatively, on mobile or TV put `PS3UPDAT.PUP` in the `PS3` folder and rescan.
+  A scan preserves an existing update. To replace a pending update, use the
+  mobile import or download button. RPCS3 installs the saved update at first
+  launch. This setup does not upgrade already installed firmware. Installation and
   shader compilation can take several minutes on first launch. Encrypted discs,
   PKG files and extracted game directories are unsupported.
 - **PS4** has no compatible Android core in this build.

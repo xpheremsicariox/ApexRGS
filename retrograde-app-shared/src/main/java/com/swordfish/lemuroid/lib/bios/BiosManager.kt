@@ -9,6 +9,8 @@ import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import com.swordfish.lemuroid.lib.storage.StorageFile
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.File
@@ -19,12 +21,33 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
     private val crcLookup = SUPPORTED_BIOS.associateByNotNull { it.externalCRC32 }
     private val nameLookup = SUPPORTED_BIOS.associateByNotNull { it.externalName }
 
+    suspend fun importPs1Bios(open: () -> InputStream?): Boolean =
+        withContext(Dispatchers.IO) {
+            val system = directoriesManager.getSystemDirectory()
+            Ps1Bios.importFile(system, SUPPORTED_BIOS, open() ?: throw IOException("Cannot open PS1 BIOS"))
+        }
+
+    suspend fun preparePs3Firmware(
+        progress: (Int) -> Unit,
+        open: (() -> InputStream?)? = null,
+    ): Boolean =
+        withContext(Dispatchers.IO) {
+            val firmware = Ps3Firmware(directoriesManager.getSystemDirectory())
+            val context = currentCoroutineContext()
+            val report: (Int) -> Unit = {
+                context.ensureActive()
+                progress(it)
+            }
+            if (open == null) firmware.download(report) else firmware.stage(0, progress = report, open = open)
+        }
+
     internal fun importPs3Firmware(
         size: Long,
         open: () -> InputStream?,
     ) {
         try {
-            if (!Ps3Firmware(directoriesManager.getSystemDirectory()).stage(size, open)) {
+            val firmware = Ps3Firmware(directoriesManager.getSystemDirectory())
+            if (!firmware.available() && !firmware.stage(size, open = open)) {
                 Timber.w("Skipped invalid PS3 firmware")
             }
         } catch (e: IOException) {
@@ -62,7 +85,7 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
         Timber.i("Pruning old bios files")
         SUPPORTED_BIOS
             .map { File(directoriesManager.getSystemDirectory(), it.libretroFileName) }
-            .filter { it.lastModified() < normalizeTimestamp(timestampMs) }
+            .filter { it.lastModified() < normalizeTimestamp(timestampMs) && !Ps1Bios.isManual(it) }
             .forEach {
                 Timber.d("Pruning old bios file: ${it.path}")
                 it.safeDelete()
@@ -76,7 +99,11 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
                 File(directoriesManager.getSystemDirectory(), it.libretroFileName).exists()
             }.withDefault { listOf() }
 
-        return BiosInfo(bios.getValue(true), bios.getValue(false))
+        return BiosInfo(
+            bios.getValue(true),
+            bios.getValue(false),
+            Ps3Firmware(directoriesManager.getSystemDirectory()).status(),
+        )
     }
 
     suspend fun getBiosInfoAsync(): BiosInfo =
@@ -113,7 +140,11 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
 
     private fun normalizeTimestamp(timestamp: Long) = (timestamp / 1000) * 1000
 
-    data class BiosInfo(val detected: List<Bios>, val notDetected: List<Bios>)
+    data class BiosInfo(
+        val detected: List<Bios>,
+        val notDetected: List<Bios>,
+        val ps3Status: Ps3FirmwareStatus,
+    )
 
     companion object {
         private val SUPPORTED_BIOS =
@@ -131,6 +162,27 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
                     "PS Original 4.1 NTSC-U/C",
                     SystemID.PSX,
                     "502224B6",
+                ),
+                Bios(
+                    "scph5500.bin",
+                    "8DD7D5296A650FAC7319BCE665A6A53C",
+                    "PS Original 3.0 NTSC-J",
+                    SystemID.PSX,
+                    "FF3EEB8C",
+                ),
+                Bios(
+                    "scph5502.bin",
+                    "32736F17079D0B2B7024407C39BD3050",
+                    "PS Original 3.0 PAL",
+                    SystemID.PSX,
+                    "D786F0B9",
+                ),
+                Bios(
+                    "psxonpsp660.bin",
+                    "C53CA5908936D412331790F4426C6C33",
+                    "PS1 BIOS (PSP 6.60)",
+                    SystemID.PSX,
+                    "5660F34F",
                 ),
                 Bios(
                     "scph5501.bin",
