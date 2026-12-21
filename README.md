@@ -1,4 +1,7 @@
-# Lemuroid
+# Apexroid
+
+Apexroid is PHEREM SICARIO's performance-focused fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid) (GPL, see COPYING), tuned for smooth gameplay on budget Android phones: frame pacing, per-game profiles, battery/heat caps, and compatibility guards.
+
 
 [<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png"
      alt="Get it on F-Droid"
