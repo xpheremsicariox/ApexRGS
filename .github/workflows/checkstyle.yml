@@ -23,6 +23,9 @@ jobs:
         distribution: 'temurin'
         cache: gradle
 
+    - name: Set up Android SDK command-line tools
+      uses: android-actions/setup-android@v3
+
     - name: Prepare pinned LibretroDroid native frontend
       run: |
         sdkmanager "ndk;26.1.10909125" "cmake;3.22.1" "platforms;android-33" "build-tools;34.0.0"
