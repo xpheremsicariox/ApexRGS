@@ -18,10 +18,6 @@ sealed class GameLoaderError {
 
     object AutoState : GameLoaderError()
 
-    object Ps3Hardware : GameLoaderError()
-
-    object Ps3FirmwareMissing : GameLoaderError()
-
     object InsufficientSpace : GameLoaderError()
 
     object UnsupportedArchitecture : GameLoaderError()

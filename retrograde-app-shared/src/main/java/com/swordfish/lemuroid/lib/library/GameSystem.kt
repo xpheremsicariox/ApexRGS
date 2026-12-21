@@ -820,17 +820,6 @@ data class GameSystem(
                     fastForwardSupport = false,
                 ),
                 GameSystem(
-                    SystemID.PS3,
-                    "Sony - PlayStation 3",
-                    R.string.game_system_title_ps3,
-                    R.string.game_system_abbr_ps3,
-                    systemCoreConfigs = listOf(playStationCore(CoreID.RPCS3)),
-                    uniqueExtensions = emptyList(),
-                    supportedExtensions = listOf("iso"),
-                    scanOptions = ScanOptions(scanByFilename = false, scanByPathAndSupportedExtensions = false),
-                    fastForwardSupport = false,
-                ),
-                GameSystem(
                     SystemID.PSP,
                     "Sony - PlayStation Portable",
                     R.string.game_system_title_psp,

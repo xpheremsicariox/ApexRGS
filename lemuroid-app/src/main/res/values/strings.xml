@@ -113,8 +113,6 @@
     <string name="game_context_menu_add_to_favorites">Add to favorites</string>
     <string name="game_context_menu_remove_from_favorites">Remove from favorites</string>
     <string name="game_context_menu_resume">Resume</string>
-    <string name="game_loader_ps3_hardware">PS3 requires Android 11 or newer and Vulkan 1.1 or newer.</string>
-    <string name="game_loader_ps3_firmware">On mobile, open Settings → BIOS and firmware to download the PS3 update from Sony. You can also put PS3UPDAT.PUP in your PS3 folder and rescan.</string>
     <string name="game_loader_space">Free up enough internal storage for a copy of the game, then try again.</string>
     <string name="game_context_menu_restart">Restart</string>
     <string name="game_context_menu_create_shortcut">Pin to launcher</string>
@@ -253,11 +251,9 @@
     <string name="mobile_settings_support">Support</string>
     <string name="lemuroid_help_content"><![CDATA[
         <b>&#8226;How do I play PlayStation games?</b><br/>
-        Create PS1, PS2, PS3 or PSP folders inside your ROMs directory, add your game files and rescan. All four run inside Apexroid.<br/>
-        PS2 and PS3 are experimental on 64-bit ARM devices. Leave space for a copy of each game. Use the in-game save menu.<br/>
+        Create PS1, PS2 or PSP folders inside your ROMs directory, add your game files and rescan.<br/>
+        PS2 is experimental on 64-bit ARM devices. Leave space for a copy of each game. Use the in-game save menu.<br/>
         PS2 supports ISO, CHD, CUE with tracks, CSO, ISZ and ELF. No separate BIOS is needed.<br/>
-        PS3 requires Android 11 or newer, Vulkan 1.1 and a decrypted ISO. Open Settings → BIOS and firmware to download the PS3 update from Sony or import PS3UPDAT.PUP. You can also import an optional PS1 BIOS there. The first launch installs firmware and can take several minutes.<br/>
-        PS4 games are currently unsupported.<br/><br/>
         <b>&#8226;How do I use Apexroid?</b><br/>
         Copy all your ROMs files into a directory on your device and select it within Lemuroid. This directory is allowed to have subdirectories. After the scan completes you should see your games.<br/><br/>
         <b>&#8226;Why aren\'t my games detected?</b><br/>

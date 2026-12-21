@@ -63,21 +63,6 @@ class BiosSettingsViewModel(private val biosManager: BiosManager) : ViewModel() 
         }
     }
 
-    fun importPs3(
-        context: Context,
-        uri: Uri,
-    ) {
-        transfer(context, R.string.firmware_invalid_ps3) { report ->
-            biosManager.preparePs3Firmware(report) { context.contentResolver.openInputStream(uri) }
-        }
-    }
-
-    fun downloadPs3(context: Context) {
-        transfer(context, R.string.firmware_download_failed) { report ->
-            biosManager.preparePs3Firmware(report)
-        }
-    }
-
     fun deleteBios(
         context: Context,
         bios: Bios,

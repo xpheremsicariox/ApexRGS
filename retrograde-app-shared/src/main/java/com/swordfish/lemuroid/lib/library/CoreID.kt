@@ -56,11 +56,6 @@ enum class CoreID(
         "Play!",
         "libplay_libretro_android.so",
     ),
-    RPCS3(
-        "rpcs3",
-        "RPCS3",
-        "librpcs3_libretro_android.so",
-    ),
     PPSSPP(
         "ppsspp",
         "PPSSPP",
@@ -124,10 +119,10 @@ enum class CoreID(
     ;
 
     val bundledInApp: Boolean
-        get() = this == PLAY || this == RPCS3
+        get() = this == PLAY
 
     val managesOwnSaves: Boolean
-        get() = this == PLAY || this == RPCS3
+        get() = this == PLAY
 
     companion object {
         fun getAssetManager(coreID: CoreID): AssetsManager {

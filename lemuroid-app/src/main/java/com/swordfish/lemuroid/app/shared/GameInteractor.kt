@@ -98,8 +98,9 @@ class GameInteractor(
                         if (GameProcessLock.isHeldByAnotherProcess(context)) {
                             return@withContext R.string.library_delete_busy
                         }
-                        val current = retrogradeDb.gameDao().selectById(game.id)
-                            ?: return@withContext R.string.library_delete_failed
+                        val current =
+                            retrogradeDb.gameDao().selectById(game.id)
+                                ?: return@withContext R.string.library_delete_failed
                         val dataFiles = retrogradeDb.dataFileDao()
                         if (dataFiles.selectDataFilesForGame(current.id).isNotEmpty() ||
                             dataFiles.countReferences(current.fileUri) > 0

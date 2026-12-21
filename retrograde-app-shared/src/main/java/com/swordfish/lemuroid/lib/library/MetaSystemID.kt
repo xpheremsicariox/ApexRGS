@@ -78,11 +78,6 @@ enum class MetaSystemID(val titleResId: Int, val imageResId: Int, val systemIDs:
         R.drawable.game_system_ps2,
         listOf(SystemID.PS2),
     ),
-    PS3(
-        R.string.game_system_title_ps3,
-        R.drawable.game_system_ps3,
-        listOf(SystemID.PS3),
-    ),
     ARCADE(
         R.string.game_system_title_arcade,
         R.drawable.game_system_arcade,
@@ -147,7 +142,6 @@ enum class MetaSystemID(val titleResId: Int, val imageResId: Int, val systemIDs:
                 SystemID.PSP -> PSP
                 SystemID.PSX -> PSX
                 SystemID.PS2 -> PS2
-                SystemID.PS3 -> PS3
                 SystemID.SMS -> SMS
                 SystemID.SNES -> SNES
                 SystemID.PC_ENGINE -> PC_ENGINE

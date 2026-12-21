@@ -21,7 +21,6 @@ package com.swordfish.lemuroid.lib.library
 
 import com.swordfish.lemuroid.common.coroutines.batchWithSizeAndTime
 import com.swordfish.lemuroid.lib.bios.BiosManager
-import com.swordfish.lemuroid.lib.bios.Ps3Firmware
 import com.swordfish.lemuroid.lib.library.covers.CustomCoverManager
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.entity.DataFile
@@ -87,7 +86,10 @@ class LemuroidLibrary(
         startedAtMs: Long,
         metadata: GameMetadataProvider,
     ): Collection<Int> {
-        val files = batch.associateBy { it.primaryFile.uri.toString() }
+        val files =
+            batch.filterNot { PlayStationFolders.isRetiredFolder(it.primaryFile.path) }
+                .associateBy { it.primaryFile.uri.toString() }
+        if (files.isEmpty()) return emptyList()
         val games = retrogradedb.gameDao()
         val known = games.selectIndexedGames(files.keys.toList()).associateBy { it.fileUri }
         val corrections = mutableMapOf<Int, Pair<SystemID, String>>()
@@ -96,10 +98,6 @@ class LemuroidLibrary(
         for ((uri, group) in files) {
             currentCoroutineContext().ensureActive()
             val file = group.primaryFile
-            if (file.name.equals(Ps3Firmware.FILE_NAME, ignoreCase = true)) {
-                biosManager.importPs3Firmware(file.size) { provider.getInputStream(file.uri) }
-                continue
-            }
             val folder = PlayStationFolders.systemForFile(file.path)
             val target = PlayStationFolders.supportedSystem(folder, file.extension)
             val previous = known[uri]
@@ -111,9 +109,9 @@ class LemuroidLibrary(
                 continue
             }
 
-            // Keep PS2 and PS3 disc images out of the PS1 serial scanner and avoid reading large files.
+            // Keep PS2 disc images out of the PS1 serial scanner and avoid reading large files.
             val game =
-                if (folder?.id == SystemID.PS2 || folder?.id == SystemID.PS3) {
+                if (folder?.id == SystemID.PS2) {
                     if (target == null) continue
                     gameFromFolder(file, target, startedAtMs)
                 } else {
@@ -228,7 +226,7 @@ class LemuroidLibrary(
             return null
         }
 
-        val gameSystem = GameSystem.findById(gameMetadata.system!!)
+        val gameSystem = GameSystem.all().firstOrNull { it.id.dbname == gameMetadata.system } ?: return null
 
         // If the databased matched a data file (as with bin/cue) we force link the primary filename
         val fileName =

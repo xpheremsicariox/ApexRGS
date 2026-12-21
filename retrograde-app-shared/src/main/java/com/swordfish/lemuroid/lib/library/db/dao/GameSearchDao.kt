@@ -12,6 +12,12 @@ import com.swordfish.lemuroid.lib.library.db.entity.Game
 
 class GameSearchDao(private val internalDao: Internal) {
     object CALLBACK : RoomDatabase.Callback() {
+        override fun onOpen(db: SupportSQLiteDatabase) {
+            super.onOpen(db)
+            // Remove retired console entries only; user ROMs and save files stay on disk.
+            db.execSQL("DELETE FROM games WHERE systemId IN ('ps3', 'ps4')")
+        }
+
         override fun onCreate(db: SupportSQLiteDatabase) {
             super.onCreate(db)
             MIGRATION.migrate(db)

@@ -21,8 +21,15 @@ class PlayStationFoldersTest {
         assertEquals(SystemID.PS2, detect("/ROMs/PS2/Game.cue"))
         assertNull(detect("/ROMs/PS3/PS3UPDAT.PUP"))
         assertEquals(SystemID.PS2, detect("/ROMs/PlayStation 2/Game.cso"))
-        assertEquals(SystemID.PS3, detect("/ROMs/PS3/Game.iso"))
-        assertEquals(SystemID.PS3, detect("/ROMs/PlayStation/ps3/Game.iso"))
+    }
+
+    @Test
+    fun retiredConsoleFoldersAreIgnored() {
+        assertNull(detect("/ROMs/PS3/Game.iso"))
+        assertNull(detect("/ROMs/PS4/Game.iso"))
+        assertTrue(PlayStationFolders.isRetiredFolder("/ROMs/PlayStation 3/Game.iso"))
+        assertTrue(PlayStationFolders.isRetiredFolder("/ROMs/PS4/USA/Game.iso"))
+        assertFalse(PlayStationFolders.isRetiredFolder("/ROMs/PS2/Game.iso"))
     }
 
     @Test
@@ -38,7 +45,7 @@ class PlayStationFoldersTest {
 
     @Test
     fun playStationGamesHaveBuiltInCores() {
-        for ((id, core) in mapOf("ps2" to CoreID.PLAY, "ps3" to CoreID.RPCS3)) {
+        for ((id, core) in mapOf("ps2" to CoreID.PLAY)) {
             val config = GameSystem.findById(id).systemCoreConfigs.single()
             assertEquals(core, config.coreID)
             assertTrue(core.bundledInApp)
@@ -51,6 +58,5 @@ class PlayStationFoldersTest {
         assertTrue(GameSystem.findSystemForCore(CoreID.PCSX_REARMED).any { it.id == SystemID.PSX })
         assertTrue(GameSystem.findSystemForCore(CoreID.PPSSPP).any { it.id == SystemID.PSP })
         assertFalse(GameSystem.findById("ps2").scanOptions.scanByPathAndSupportedExtensions)
-        assertEquals(MetaSystemID.PS3, GameSystem.findById("ps3").metaSystemID())
     }
 }

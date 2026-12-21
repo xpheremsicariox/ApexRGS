@@ -200,32 +200,16 @@ ISO files can belong to several consoles, so the folder decides which one to use
 | `PS1` or `PSX` | CUE with BIN tracks, CHD, PBP, ISO, M3U | Built-in PCSX ReARMed |
 | `PSP` | ISO, CSO, PBP | Built-in PPSSPP |
 | `PS2` | ISO, CSO, ISZ, ELF, CHD, CUE with BIN tracks | Built-in Play! (experimental) |
-| `PS3` | Decrypted ISO | Built-in RPCS3 (experimental) |
 
-PS2 and PS3 require 64-bit ARM Android. Use your own game dumps. A disc image
-selected through the Android folder picker needs enough free internal storage
-for a cached copy. Open the game and use its own save menu. Memory cards and
-PS3 data stay in Apexroid’s private storage. Clearing app data or uninstalling
-deletes them. Save states, save transfer and cloud sync are unavailable for these
-two cores. Saves from other emulator apps are not automatically imported.
+PS2 requires 64-bit ARM Android. Use your own game dumps and allow free internal storage
+for cached disc images. Play! uses its own memory cards; save states, save transfer and cloud
+sync are unavailable for this core. Clearing app data or uninstalling removes private saves.
 
 - **PS1** works with the built-in BIOS replacement. For a console BIOS, open
   **Settings → BIOS and firmware → Import PS1 BIOS** on mobile and select a
   supported 512 KiB dump. The file is identified by its contents and survives
   library rescans. Supported versions are listed on that screen.
 - **PS2** and **PSP** do not need a firmware download.
-- **PS3** needs Android 11 or newer, Vulkan 1.1 or newer and
-  [Sony’s official PS3 system software](https://www.playstation.com/en-us/support/hardware/ps3/system-software/).
-  On mobile, select **Settings → BIOS and firmware → Download 4.93 from Sony**.
-  The download is 206 MB. Keep the screen open while Apexroid checks the file
-  size and SHA-256 digest. To use your own update, tap **Import PS3UPDAT.PUP**.
-  Alternatively, on mobile or TV put `PS3UPDAT.PUP` in the `PS3` folder and rescan.
-  A scan preserves an existing update. To replace a pending update, use the
-  mobile import or download button. RPCS3 installs the saved update at first
-  launch. This setup does not upgrade already installed firmware. Installation and
-  shader compilation can take several minutes on first launch. Encrypted discs,
-  PKG files and extracted game directories are unsupported.
-- **PS4** has no compatible Android core in this build.
 
 Compatibility and performance depend on the device and game.
 [Core versions, sources and licenses](lemuroid-app/src/main/assets/licenses/PlayStation.md)

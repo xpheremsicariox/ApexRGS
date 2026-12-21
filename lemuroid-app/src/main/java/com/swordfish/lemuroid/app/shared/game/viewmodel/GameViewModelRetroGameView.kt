@@ -497,8 +497,6 @@ class GameViewModelRetroGameView(
                 is GameLoaderError.Saves -> {
                     appContext.getString(R.string.game_loader_error_save)
                 }
-                GameLoaderError.Ps3Hardware -> appContext.getString(R.string.game_loader_ps3_hardware)
-                GameLoaderError.Ps3FirmwareMissing -> appContext.getString(R.string.game_loader_ps3_firmware)
                 GameLoaderError.InsufficientSpace -> appContext.getString(R.string.game_loader_space)
                 is GameLoaderError.UnsupportedArchitecture -> {
                     appContext.getString(R.string.game_loader_error_unsupported_architecture)

@@ -9,8 +9,6 @@ import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import com.swordfish.lemuroid.lib.storage.StorageFile
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.File
@@ -37,34 +35,6 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
         withContext(Dispatchers.IO) {
             deleteBiosFile(directoriesManager.getSystemDirectory(), SUPPORTED_BIOS, bios)
         }
-
-    suspend fun preparePs3Firmware(
-        progress: (Int) -> Unit,
-        open: (() -> InputStream?)? = null,
-    ): Boolean =
-        withContext(Dispatchers.IO) {
-            val firmware = Ps3Firmware(directoriesManager.getSystemDirectory())
-            val context = currentCoroutineContext()
-            val report: (Int) -> Unit = {
-                context.ensureActive()
-                progress(it)
-            }
-            if (open == null) firmware.download(report) else firmware.stage(0, progress = report, open = open)
-        }
-
-    internal fun importPs3Firmware(
-        size: Long,
-        open: () -> InputStream?,
-    ) {
-        try {
-            val firmware = Ps3Firmware(directoriesManager.getSystemDirectory())
-            if (!firmware.available() && !firmware.stage(size, open = open)) {
-                Timber.w("Skipped invalid PS3 firmware")
-            }
-        } catch (e: IOException) {
-            Timber.w(e, "Cannot read PS3 firmware")
-        }
-    }
 
     fun getMissingBiosFiles(
         coreConfig: SystemCoreConfig,
@@ -117,7 +87,6 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
         return BiosInfo(
             bios.getValue(true),
             bios.getValue(false),
-            Ps3Firmware(directoriesManager.getSystemDirectory()).status(),
         )
     }
 
@@ -158,7 +127,6 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
     data class BiosInfo(
         val detected: List<Bios>,
         val notDetected: List<Bios>,
-        val ps3Status: Ps3FirmwareStatus,
     )
 
     companion object {
