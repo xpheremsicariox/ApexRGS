@@ -276,3 +276,8 @@ applies the native EGL shared-context backport from upstream commit
 The generated checkout is ignored by Git; Android SDK 33, build tools 34.0.0,
 CMake 3.22.1 and NDK 26.1.10909125 are used by CI.
 See [LibretroDroid source and GPL license](https://github.com/Swordfish90/LibretroDroid).
+
+The bundled Play! libretro core also receives Android's JavaVM via its exported
+`Framework::CJavaVM::SetJavaVM` before `retro_init` starts the PS2VM thread.
+This addresses the native null-VM crash in `AttachCurrentThread` and is scoped
+to Play! only. CI checks that the pinned core exposes the required entry point.

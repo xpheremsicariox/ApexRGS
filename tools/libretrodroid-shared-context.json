@@ -93,6 +93,10 @@
         [
           "    core->retro_serialize(data, size);",
           "    SharedContext::Scope context(sharedContext.get(), SharedContext::Target::Core);\n    core->retro_serialize(data, size);"
+        ],
+        [
+          "    LOGD(\"Performing libretrodroid destroy\");\n",
+          "    LOGD(\"Performing libretrodroid destroy\");\n\n    // A failed core constructor must not cause a second native crash during cleanup.\n    if (!core) {\n        Environment::getInstance().deinitialize();\n        VFS::getInstance().deinitialize();\n        return;\n    }\n"
         ]
       ]
     },
@@ -171,6 +175,45 @@
         [
           "    buildToolsVersion \"34.0.0\"",
           "    buildToolsVersion \"34.0.0\"\n    ndkVersion \"26.1.10909125\""
+        ]
+      ]
+    },
+    {
+      "path": "libretrodroid/src/main/cpp/core.h",
+      "replacements": [
+        [
+          "#include <string>",
+          "#include <string>\n#include <jni.h>"
+        ],
+        [
+          "    Core(const std::string& soCorePath);",
+          "    static void setJavaVM(JavaVM* vm);\n    Core(const std::string& soCorePath);"
+        ]
+      ]
+    },
+    {
+      "path": "libretrodroid/src/main/cpp/core.cpp",
+      "replacements": [
+        [
+          "#include <dlfcn.h>",
+          "#include <dlfcn.h>\n#include <stdexcept>"
+        ],
+        [
+          "namespace libretrodroid {\n",
+          "namespace libretrodroid {\n\nnamespace {\nJavaVM* androidJavaVM = nullptr;\n}\n\nvoid Core::setJavaVM(JavaVM* vm) {\n    androidJavaVM = vm;\n}\n"
+        ],
+        [
+          "    retro_cheat_reset = (void (*)()) get_symbol(libHandle, \"retro_cheat_reset\");",
+          "    // Play!'s libretro build starts a JNI-attached PS2VM thread during retro_init.\n    // Its Android standalone JNI_OnLoad normally initializes Framework::CJavaVM,\n    // but the libretro target omits that entry point and dlopen does not call it.\n    const auto fileName = soCorePath.substr(soCorePath.find_last_of('/') + 1);\n    if (fileName == \"libplay_libretro_android.so\" || fileName == \"play_libretro_android.so\") {\n        using SetJavaVM = void (*)(JavaVM*);\n        auto setter = reinterpret_cast<SetJavaVM>(\n            dlsym(libHandle, \"_ZN9Framework7CJavaVM9SetJavaVMEP7_JavaVM\"));\n        if (!setter) {\n            setter = reinterpret_cast<SetJavaVM>(\n                dlsym(libHandle, \"_ZN9Framework7CJavaVM9SetJavaVMEP7JavaVM_\"));\n        }\n        if (!androidJavaVM || !setter) {\n            LOGE(\"Play! Java VM initialization unavailable; refusing to start native thread\");\n            close();\n            throw std::runtime_error(\"Play! Java VM initialization unavailable\");\n        }\n        setter(androidJavaVM);\n        LOGD(\"Play! Android Java VM initialized before retro_init\");\n    }\n\n    retro_cheat_reset = (void (*)()) get_symbol(libHandle, \"retro_cheat_reset\");"
+        ]
+      ]
+    },
+    {
+      "path": "libretrodroid/src/main/cpp/libretrodroidjni.cpp",
+      "replacements": [
+        [
+          "        auto corePath = JniString(env, soFilePath);",
+          "        JavaVM* vm = nullptr;\n        if (env->GetJavaVM(&vm) != JNI_OK || !vm) {\n            throw std::runtime_error(\"Cannot obtain Android Java VM\");\n        }\n        Core::setJavaVM(vm);\n        auto corePath = JniString(env, soFilePath);"
         ]
       ]
     }

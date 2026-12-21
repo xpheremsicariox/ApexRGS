@@ -34,6 +34,11 @@ jobs:
         sdkmanager "ndk;26.1.10909125" "cmake;3.22.1" "platforms;android-33" "build-tools;34.0.0"
         python3 tools/prepare-libretrodroid.py
 
+    - name: Verify Play Android Java VM initialization entry point
+      run: |
+        readelf --dyn-syms --wide lemuroid-app/src/main/jniLibs/arm64-v8a/libplay_libretro_android.so |
+          awk '$4 == "FUNC" && $7 != "UND" && $8 ~ /^_ZN9Framework7CJavaVM9SetJavaVMEP7(_JavaVM|JavaVM_)$/ { print; found=1 } END { exit !found }'
+
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
 
