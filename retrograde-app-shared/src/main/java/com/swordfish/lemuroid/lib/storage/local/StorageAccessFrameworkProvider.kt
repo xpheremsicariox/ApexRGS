@@ -50,13 +50,15 @@ class StorageAccessFrameworkProvider(private val context: Context) : StorageProv
 
     private fun traverseDirectoryEntries(rootUri: Uri): Flow<List<BaseStorageFile>> =
         flow {
-            val directoryDocumentIds = ArrayDeque<String>()
-            directoryDocumentIds.addLast(DocumentsContract.getTreeDocumentId(rootUri))
+            // Document IDs may be opaque. Track folder names separately for platform detection.
+            val directoryDocumentIds = ArrayDeque<Pair<String, String>>()
+            val root = DocumentsContract.getTreeDocumentId(rootUri)
+            directoryDocumentIds.addLast(root to root)
             val visited = mutableSetOf<String>()
             while (directoryDocumentIds.isNotEmpty()) {
-                val directory = directoryDocumentIds.removeFirst()
+                val (directory, path) = directoryDocumentIds.removeFirst()
                 if (!visited.add(directory)) continue
-                val (files, directories) = listBaseStorageFiles(rootUri, directory)
+                val (files, directories) = listBaseStorageFiles(rootUri, directory, path)
                 emit(files)
                 directoryDocumentIds.addAll(directories)
             }
@@ -65,9 +67,10 @@ class StorageAccessFrameworkProvider(private val context: Context) : StorageProv
     private fun listBaseStorageFiles(
         treeUri: Uri,
         rootDocumentId: String,
-    ): Pair<List<BaseStorageFile>, List<String>> {
+        path: String,
+    ): Pair<List<BaseStorageFile>, List<Pair<String, String>>> {
         val resultFiles = mutableListOf<BaseStorageFile>()
-        val resultDirectories = mutableListOf<String>()
+        val resultDirectories = mutableListOf<Pair<String, String>>()
 
         val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, rootDocumentId)
 
@@ -96,7 +99,7 @@ class StorageAccessFrameworkProvider(private val context: Context) : StorageProv
                 val mimeType = it.getString(3)
 
                 if (mimeType == DocumentsContract.Document.MIME_TYPE_DIR) {
-                    resultDirectories.add(documentId)
+                    resultDirectories.add(documentId to "$path/$documentName")
                 } else {
                     val documentUri =
                         DocumentsContract.buildDocumentUriUsingTree(
@@ -108,7 +111,7 @@ class StorageAccessFrameworkProvider(private val context: Context) : StorageProv
                             name = documentName,
                             size = documentSize,
                             uri = documentUri,
-                            path = documentUri.path,
+                            path = "$path/$documentName",
                         ),
                     )
                 }

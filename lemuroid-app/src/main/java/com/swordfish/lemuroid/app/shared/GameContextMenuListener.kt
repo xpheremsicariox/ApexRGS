@@ -3,6 +3,7 @@ package com.swordfish.lemuroid.app.shared
 import android.view.ContextMenu
 import android.view.View
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 
 class GameContextMenuListener(
@@ -14,14 +15,18 @@ class GameContextMenuListener(
         v: View,
         menuInfo: ContextMenu.ContextMenuInfo?,
     ) {
-        menu.add(R.string.game_context_menu_resume).setOnMenuItemClickListener {
+        val external = GameSystem.findById(game.systemId).usesExternalEmulator
+        val playLabel = if (external) R.string.game_context_menu_external else R.string.game_context_menu_resume
+        menu.add(playLabel).setOnMenuItemClickListener {
             gameInteractor.onGamePlay(game)
             true
         }
 
-        menu.add(R.string.game_context_menu_restart).setOnMenuItemClickListener {
-            gameInteractor.onGameRestart(game)
-            true
+        if (!external) {
+            menu.add(R.string.game_context_menu_restart).setOnMenuItemClickListener {
+                gameInteractor.onGameRestart(game)
+                true
+            }
         }
 
         if (game.isFavorite) {

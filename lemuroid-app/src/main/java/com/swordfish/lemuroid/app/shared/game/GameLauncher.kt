@@ -8,6 +8,7 @@ import com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity
 import com.swordfish.lemuroid.app.shared.main.GameLaunchTaskHandler
 import com.swordfish.lemuroid.app.tv.game.TVGameActivity
 import com.swordfish.lemuroid.app.tv.gamemenu.TVGameMenuActivity
+import com.swordfish.lemuroid.common.coroutines.safeLaunch
 import com.swordfish.lemuroid.common.displayToast
 import com.swordfish.lemuroid.lib.core.CoresSelection
 import com.swordfish.lemuroid.lib.library.GameSystem
@@ -35,8 +36,14 @@ class GameLauncher(
             return false
         }
 
+        val system = GameSystem.findById(game.systemId)
+        if (system.usesExternalEmulator) {
+            val launched = PlayStationLauncher.launch(activity, system.id, game.fileUri)
+            if (launched) GlobalScope.safeLaunch { gameLaunchTaskHandler.updateGamePlayedTimestamp(game) }
+            return launched
+        }
+
         GlobalScope.launch {
-            val system = GameSystem.findById(game.systemId)
             val coreConfig = coresSelection.getCoreConfigForSystem(system)
             gameLaunchTaskHandler.handleGameStart(activity.applicationContext)
             BaseGameActivity.launchGame(activity, coreConfig, game, loadSave, leanback)

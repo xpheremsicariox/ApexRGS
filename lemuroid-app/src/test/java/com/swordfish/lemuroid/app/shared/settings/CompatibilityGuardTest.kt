@@ -10,11 +10,12 @@ class CompatibilityGuardTest {
     @Test fun detectsUnambiguousExtensionsCaseInsensitively() {
         assertEquals("gba", CompatibilityGuard.systemHintForFileName("Game.GBA"))
         assertEquals("snes", CompatibilityGuard.systemHintForFileName("game.sfc"))
-        assertEquals("psp", CompatibilityGuard.systemHintForFileName("game.cso"))
     }
 
     @Test fun sharedOrMissingExtensionsAreNotGuessed() {
         assertNull(CompatibilityGuard.systemHintForFileName("game.iso"))
+        assertNull(CompatibilityGuard.systemHintForFileName("game.cso"))
+        assertNull(CompatibilityGuard.systemHintForFileName("game.pbp"))
         assertNull(CompatibilityGuard.systemHintForFileName("game.zip"))
         assertNull(CompatibilityGuard.systemHintForFileName("game"))
         assertNull(CompatibilityGuard.systemHintForFileName(""))

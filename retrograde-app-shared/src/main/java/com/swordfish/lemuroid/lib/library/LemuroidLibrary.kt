@@ -87,28 +87,52 @@ class LemuroidLibrary(
         metadata: GameMetadataProvider,
     ): Collection<Int> {
         val files = batch.associateBy { it.primaryFile.uri.toString() }
-        val known = retrogradedb.gameDao().selectIndexedGames(files.keys.toList()).associate { it.fileUri to it.id }
+        val games = retrogradedb.gameDao()
+        val known = games.selectIndexedGames(files.keys.toList()).associateBy { it.fileUri }
+        val corrections = mutableMapOf<Int, Pair<SystemID, String>>()
         val tracks = mutableListOf<DataFile>()
         val additions = mutableListOf<Pair<GroupedStorageFiles, Game>>()
         for ((uri, group) in files) {
             currentCoroutineContext().ensureActive()
-            val id = known[uri]
-            if (id != null) {
-                group.dataFiles.mapTo(tracks) { convertIntoDataFile(id, it, startedAtMs) }
-            } else {
-                val game = identifyGame(group, provider, metadata, startedAtMs)
-                if (game != null) additions.add(group to game)
+            val file = group.primaryFile
+            val folder = PlayStationFolders.systemForFile(file.path)
+            val target = PlayStationFolders.supportedSystem(folder, file.extension)
+            val previous = known[uri]
+            if (previous != null) {
+                group.dataFiles.mapTo(tracks) { convertIntoDataFile(previous.id, it, startedAtMs) }
+                if (target != null && target.dbname != previous.systemId) {
+                    corrections[previous.id] = target to file.extensionlessName
+                }
+                continue
             }
+
+            // Keep external disc images out of the PS1 serial scanner and avoid reading large files.
+            val game =
+                if (folder?.usesExternalEmulator == true) {
+                    if (target == null) continue
+                    gameFromFolder(file, target, startedAtMs)
+                } else {
+                    val detected = identifyGame(group, provider, metadata, startedAtMs)
+                    if (target != null && detected?.systemId != target.dbname) {
+                        gameFromFolder(file, target, startedAtMs)
+                    } else {
+                        detected
+                    }
+                }
+            if (game != null) additions.add(group to game)
         }
 
         // Avoid rewriting every game and triggering a full-text search index rebuild for each row.
         val dataFiles = retrogradedb.dataFileDao()
-        val ids = known.values.toList()
+        val ids = known.values.map { it.id }
         val stored = if (ids.isEmpty()) emptyList() else dataFiles.selectForGames(ids)
         val changed = changedDataFiles(ids, stored, tracks)
-        if (changed.isNotEmpty() || additions.isNotEmpty()) {
+        if (changed.isNotEmpty() || additions.isNotEmpty() || corrections.isNotEmpty()) {
             currentCoroutineContext().ensureActive()
             retrogradedb.runInTransaction {
+                corrections.forEach { (id, correction) ->
+                    games.correctSystem(id, correction.first.dbname, correction.second)
+                }
                 val pending = tracks.filterTo(mutableListOf()) { it.gameId in changed }
                 if (changed.isNotEmpty()) dataFiles.deleteForGames(changed)
                 if (additions.isNotEmpty()) {
@@ -122,6 +146,20 @@ class LemuroidLibrary(
         }
         return ids
     }
+
+    private fun gameFromFolder(
+        file: BaseStorageFile,
+        system: SystemID,
+        startedAtMs: Long,
+    ) = Game(
+        fileName = file.name,
+        fileUri = file.uri.toString(),
+        title = file.extensionlessName,
+        systemId = system.dbname,
+        developer = null,
+        coverFrontUrl = null,
+        lastIndexedAt = startedAtMs,
+    )
 
     private fun convertIntoDataFile(
         gameId: Int,

@@ -29,6 +29,9 @@ jobs:
     - name: Build debug APKs and run ktlint
       run: ./gradlew assembleDebug ktlintCheck
 
+    - name: Test the library and bundled app
+      run: ./gradlew :retrograde-app-shared:testDebugUnitTest :lemuroid-app:testFreeBundleDebugUnitTest
+
     - name: Verify the debug APK with bundled cores
       run: |
         cp lemuroid-app/build/outputs/apk/freeBundle/debug/*.apk "$RUNNER_TEMP/Apexroid-debug.apk"

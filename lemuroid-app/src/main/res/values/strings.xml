@@ -113,6 +113,10 @@
     <string name="game_context_menu_add_to_favorites">Add to favorites</string>
     <string name="game_context_menu_remove_from_favorites">Remove from favorites</string>
     <string name="game_context_menu_resume">Resume</string>
+    <string name="install_play_ps2">Install and set up Play! to open PS2 games.</string>
+    <string name="install_aps3e">Install aPS3e and set up PS3 firmware before playing.</string>
+    <string name="playstation_folder_access">Select the ROMs folder again in Apexroid and rescan.</string>
+    <string name="game_context_menu_external">Open in external emulator</string>
     <string name="game_context_menu_restart">Restart</string>
     <string name="game_context_menu_create_shortcut">Pin to launcher</string>
 
@@ -249,7 +253,11 @@
     <string name="mobile_settings_help">Help</string>
     <string name="mobile_settings_support">Support</string>
     <string name="lemuroid_help_content"><![CDATA[
-        <b>&#8226;How do I use Lemuroid?</b><br/>
+        <b>&#8226;How do I play PlayStation games?</b><br/>
+        Create PS1, PS2, PS3 or PSP folders inside your ROMs directory and rescan. PS1 and PSP run in Apexroid.<br/>
+        PS2 opens ISO, CSO, ISZ and ELF files in Play! PS3 opens decrypted ISO files in aPS3e.
+        Install and configure these apps separately. They manage their own controls and saves.<br/><br/>
+        <b>&#8226;How do I use Apexroid?</b><br/>
         Copy all your ROMs files into a directory on your device and select it within Lemuroid. This directory is allowed to have subdirectories. After the scan completes you should see your games.<br/><br/>
         <b>&#8226;Why aren\'t my games detected?</b><br/>
         If your games are compressed, try uncompressing them. If this doesn\'t work try putting ROMs into separate directories, one for each system with the following names: $SYSTEMS.
