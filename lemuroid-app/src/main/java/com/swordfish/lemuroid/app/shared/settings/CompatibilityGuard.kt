@@ -26,7 +26,6 @@ object CompatibilityGuard {
             "pce" to "pce", "ws" to "ws", "wsc" to "ws",
             "ngp" to "ngp", "ngc" to "ngp",
             "a26" to "atari2600", "lnx" to "lynx", "vb" to "virtualboy",
-            "cso" to "psp", "pbp" to "psp",
         )
 
     fun systemHintForFileName(fileName: String): String? {

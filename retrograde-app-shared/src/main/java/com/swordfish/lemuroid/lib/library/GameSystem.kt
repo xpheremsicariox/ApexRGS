@@ -39,6 +39,9 @@ data class GameSystem(
     val fastForwardSupport: Boolean = true,
     val hasTouchScreen: Boolean = false,
 ) {
+    val usesExternalEmulator: Boolean
+        get() = systemCoreConfigs.isEmpty()
+
     companion object {
         private val SYSTEMS =
             listOf(
@@ -793,6 +796,28 @@ data class GameSystem(
                             scanByPathAndSupportedExtensions = true,
                         ),
                     hasMultiDiskSupport = true,
+                ),
+                GameSystem(
+                    SystemID.PS2,
+                    "Sony - PlayStation 2",
+                    R.string.game_system_title_ps2,
+                    R.string.game_system_abbr_ps2,
+                    systemCoreConfigs = emptyList(),
+                    uniqueExtensions = emptyList(),
+                    supportedExtensions = listOf("iso", "cso", "isz", "elf"),
+                    scanOptions = ScanOptions(scanByFilename = false, scanByPathAndSupportedExtensions = false),
+                    fastForwardSupport = false,
+                ),
+                GameSystem(
+                    SystemID.PS3,
+                    "Sony - PlayStation 3",
+                    R.string.game_system_title_ps3,
+                    R.string.game_system_abbr_ps3,
+                    systemCoreConfigs = emptyList(),
+                    uniqueExtensions = emptyList(),
+                    supportedExtensions = listOf("iso"),
+                    scanOptions = ScanOptions(scanByFilename = false, scanByPathAndSupportedExtensions = false),
+                    fastForwardSupport = false,
                 ),
                 GameSystem(
                     SystemID.PSP,

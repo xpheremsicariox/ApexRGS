@@ -34,7 +34,7 @@ It originated from a rib of [Retrograde](https://github.com/retrograde/retrograd
 - Sega Master System (SMS) ([genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/))
 - Sega Game Gear (GG) ([genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/))
 - Nintendo 64 (N64) ([mupen64plus](https://docs.libretro.com/library/mupen64plus/))
-- PlayStation (PSX) ([PCSX-ReARMed](https://docs.libretro.com/library/pcsx_rearmed/))
+- PlayStation 1 (PSX) ([PCSX-ReARMed](https://docs.libretro.com/library/pcsx_rearmed/))
 - PlayStation Portable (PSP) ([ppsspp](https://docs.libretro.com/library/ppsspp/))
 - FinalBurn Neo (Arcade) ([fbneo](https://github.com/libretro/FBNeo/))
 - Nintendo DS (NDS) ([desmume](https://docs.libretro.com/library/desmume/)/[MelonDS](https://docs.libretro.com/library/melonds/))
@@ -177,6 +177,28 @@ slots keep the standard compression setting.
 - On mobile or TV, choose **Game image size** in Settings and reopen the game.
   The default is 100%. Smaller sizes keep the original proportions and leave room
   around the image. Use **Viewport alignment** to position it vertically.
+
+### PlayStation setup
+
+Select a single ROMs directory in Apexroid. Create the following subfolders in it
+and tap **Rescan**. Folder names are case insensitive. Keep each game uncompressed.
+ISO files can belong to several consoles, so the folder decides which one to use.
+
+| Folder | Game files | Opens in |
+| --- | --- | --- |
+| `PS1` or `PSX` | CUE with BIN tracks, CHD, PBP, ISO, M3U | Built-in PCSX ReARMed |
+| `PSP` | ISO, CSO, PBP | Built-in PPSSPP |
+| `PS2` | ISO, CSO, ISZ, ELF | [Play! for Android](https://play.google.com/store/apps/details?id=com.virtualapplications.play) |
+| `PS3` | Decrypted ISO | [aPS3e for Android](https://github.com/aenu1/aps3e) |
+
+For PS2 and PS3, install and set up the separate emulator first. For PS3, complete
+firmware setup in aPS3e. Use your own game dumps. PS3 packages and extracted game
+directories cannot be launched this way. PS3 compatibility depends on the game and device.
+
+Tap a game to open it. Apexroid grants the external app read access to the selected
+file. Configure controls, graphics and saves in that app. Apexroid save sync and
+performance profiles only apply to built-in emulators. If a legacy storage path
+cannot be shared, select the ROMs folder again through the Android folder picker.
 
 ### Opening games from storage
 

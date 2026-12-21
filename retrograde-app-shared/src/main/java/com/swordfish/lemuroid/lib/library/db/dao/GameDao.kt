@@ -35,7 +35,7 @@ interface GameDao {
     @Query("SELECT id FROM games")
     fun selectIds(): List<Int>
 
-    @Query("SELECT id, fileUri FROM games WHERE fileUri IN (:uris)")
+    @Query("SELECT id, fileUri, systemId FROM games WHERE fileUri IN (:uris)")
     fun selectIndexedGames(uris: List<String>): List<IndexedGame>
 
     @Query("SELECT * FROM games WHERE id IN (:ids)")
@@ -81,6 +81,13 @@ interface GameDao {
     @Delete
     fun delete(games: List<Game>)
 
+    @Query("UPDATE games SET systemId = :system, title = :title, developer = NULL, coverFrontUrl = NULL WHERE id = :id")
+    fun correctSystem(
+        id: Int,
+        system: String,
+        title: String,
+    )
+
     @Query("UPDATE games SET lastPlayedAt = :time WHERE id = :id")
     suspend fun markPlayed(
         id: Int,
@@ -106,6 +113,6 @@ interface GameDao {
     ): Int
 }
 
-data class IndexedGame(val id: Int, val fileUri: String)
+data class IndexedGame(val id: Int, val fileUri: String, val systemId: String)
 
 data class SystemCount(val systemId: String, val count: Int)

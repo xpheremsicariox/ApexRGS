@@ -60,6 +60,7 @@ import com.swordfish.lemuroid.app.mobile.feature.gamemenu.CheatDialog
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidGameTexts
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidSmallGameImage
 import com.swordfish.lemuroid.app.shared.game.CheatFormat
+import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.saves.SavesManager
 
@@ -148,22 +149,26 @@ private fun ContextActionContent(
     ) {
         ContextActionHeader(game = selectedGame)
         Divider()
+        val external = GameSystem.findById(selectedGame.systemId).usesExternalEmulator
+        val playLabel = if (external) R.string.game_context_menu_external else R.string.game_context_menu_resume
         ContextActionEntry(
-            label = stringResource(id = R.string.game_context_menu_resume),
+            label = stringResource(id = playLabel),
             icon = Icons.Default.PlayArrow,
             onClick = {
                 onGamePlay(selectedGame)
                 selectedGameState.value = null
             },
         )
-        ContextActionEntry(
-            label = stringResource(id = R.string.game_context_menu_restart),
-            icon = Icons.Default.RestartAlt,
-            onClick = {
-                onGameRestart(selectedGame)
-                selectedGameState.value = null
-            },
-        )
+        if (!external) {
+            ContextActionEntry(
+                label = stringResource(id = R.string.game_context_menu_restart),
+                icon = Icons.Default.RestartAlt,
+                onClick = {
+                    onGameRestart(selectedGame)
+                    selectedGameState.value = null
+                },
+            )
+        }
 
         if (selectedGame.isFavorite) {
             ContextActionEntry(
@@ -194,7 +199,7 @@ private fun ContextActionContent(
             )
             if (showCheats) CheatDialog(selectedGame) { showCheats = false }
         }
-        SaveTransferActions(selectedGame, savesManager)
+        if (!external) SaveTransferActions(selectedGame, savesManager)
         if (shortcutSupported) {
             ContextActionEntry(
                 label = stringResource(id = R.string.game_context_menu_create_shortcut),

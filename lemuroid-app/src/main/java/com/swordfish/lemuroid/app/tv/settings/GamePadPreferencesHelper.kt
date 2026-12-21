@@ -36,7 +36,7 @@ class GamePadPreferencesHelper(private val inputDeviceManager: InputDeviceManage
 
         addEnabledCategory(context, preferenceScreen, distinctGamePads)
 
-        val systems = GameSystem.all()
+        val systems = GameSystem.all().filterNot { it.usesExternalEmulator }
         val all = context.getString(R.string.binding_all_systems)
         val labels = listOf(all) + systems.map { context.getString(it.titleResId) }
         val selector =
