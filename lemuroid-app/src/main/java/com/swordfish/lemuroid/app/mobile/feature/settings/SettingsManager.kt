@@ -2,9 +2,12 @@ package com.swordfish.lemuroid.app.mobile.feature.settings
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Build
+import android.os.PowerManager
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.shared.settings.GameVideoSettings
 import com.swordfish.lemuroid.app.shared.settings.HDModeQuality
+import com.swordfish.lemuroid.app.shared.settings.BatteryHeatGuard
 import com.swordfish.lemuroid.app.shared.settings.PerformanceProfile
 import com.swordfish.lemuroid.common.math.Fraction
 import com.swordfish.lemuroid.lib.library.SystemID
@@ -30,10 +33,14 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
             val hdEnabled = prefs.getBoolean(getString(R.string.pref_key_hd_mode), false)
             GameVideoSettings(
                 profile =
-                    PerformanceProfile.resolveForGame(
+                    BatteryHeatGuard.cap(
+                        PerformanceProfile.resolveForGame(
                         gameId?.let { prefs.getString(PerformanceProfile.gamePreferenceKey(system, it), null) },
                         prefs.getString(PerformanceProfile.preferenceKey(system), null),
                         prefs.getBoolean(getString(R.string.pref_key_performance_mode), false),
+                        ),
+                        thermalStatus(),
+                        powerSaveMode(),
                     ),
                 screenFilter = prefs.getString(getString(R.string.pref_key_shader_filter), "auto") ?: "auto",
                 hdQuality =
@@ -45,6 +52,13 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
                 immersiveMode = prefs.getBoolean(getString(R.string.pref_key_enable_immersive_mode), false),
             )
         }
+
+    private fun powerManager() = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+
+    private fun thermalStatus(): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) powerManager()?.currentThermalStatus ?: 0 else 0
+
+    private fun powerSaveMode(): Boolean = powerManager()?.isPowerSaveMode ?: false
 
     suspend fun gameSize() = stringPreference(R.string.pref_key_game_size, "100")
 
