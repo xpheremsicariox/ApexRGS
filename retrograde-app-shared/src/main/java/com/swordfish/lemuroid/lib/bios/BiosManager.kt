@@ -91,7 +91,11 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
         Timber.i("Pruning old bios files")
         SUPPORTED_BIOS
             .map { File(directoriesManager.getSystemDirectory(), it.libretroFileName) }
-            .filter { it.lastModified() < normalizeTimestamp(timestampMs) && !Ps1Bios.isManual(it) && !Ps2Bios.isManual(it) }
+            .filter {
+                it.lastModified() < normalizeTimestamp(timestampMs) &&
+                    !Ps1Bios.isManual(it) &&
+                    !Ps2Bios.isManual(it)
+            }
             .forEach {
                 Timber.d("Pruning old bios file: ${it.path}")
                 it.safeDelete()
