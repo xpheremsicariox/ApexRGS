@@ -1,13 +1,18 @@
 package com.swordfish.lemuroid.lib.bios
 
+import com.swordfish.lemuroid.common.kotlin.toHexString
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.nio.ByteBuffer
+import java.security.MessageDigest
+import java.util.concurrent.CancellationException
 
 class Ps3FirmwareTest {
     @get:Rule
@@ -38,11 +43,37 @@ class Ps3FirmwareTest {
     }
 
     @Test
+    fun checksDigestBeforeReplacingUpdateAndReportsProgress() {
+        val bytes = update()
+        val hash = MessageDigest.getInstance("SHA-256").digest(bytes).toHexString()
+        val progress = mutableListOf<Int>()
+        assertEquals(Ps3FirmwareStatus.MISSING, firmware.status())
+        assertTrue(firmware.stage(128, hash, { progress.add(it) }) { bytes.inputStream() })
+        assertEquals(100, progress.last())
+        assertEquals(Ps3FirmwareStatus.STAGED, firmware.status())
+        val corrupt = bytes.copyOf().apply { this[lastIndex] = 1 }
+        assertFalse(firmware.stage(128, hash) { corrupt.inputStream() })
+        assertArrayEquals(bytes, File(folder.root, "rpcs3").listFiles()!!.single().readBytes())
+    }
+
+    @Test
+    fun cancellationAndShortHeadersLeaveNoPartialFiles() {
+        assertFalse(firmware.stage(0) { ByteArray(8).inputStream() })
+        assertThrows(CancellationException::class.java) {
+            firmware.stage(128, progress = { throw CancellationException() }) { update().inputStream() }
+        }
+        assertFalse(firmware.available())
+        assertTrue(File(folder.root, "rpcs3").listFiles()!!.isEmpty())
+    }
+
+    @Test
     fun installedFirmwareWorksWithoutTheUpdateFile() {
         val marker = File(folder.root, "rpcs3/dev_flash/sys/external/liblv2.sprx")
         marker.parentFile!!.mkdirs()
         marker.writeBytes(byteArrayOf(1))
         assertTrue(firmware.available())
+        assertEquals(Ps3FirmwareStatus.INSTALLED, firmware.status())
         assertTrue(firmware.stage(128) { error("Already installed") })
+        assertTrue(firmware.download { error("Already installed") })
     }
 }

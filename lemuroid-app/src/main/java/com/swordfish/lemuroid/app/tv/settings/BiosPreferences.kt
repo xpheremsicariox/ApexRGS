@@ -7,11 +7,25 @@ import androidx.preference.PreferenceScreen
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.lib.bios.Bios
 import com.swordfish.lemuroid.lib.bios.BiosManager
+import com.swordfish.lemuroid.lib.bios.Ps3FirmwareStatus
 
 class BiosPreferences(private val biosManager: BiosManager) {
     fun addBiosPreferences(preferenceScreen: PreferenceScreen) {
         val context = preferenceScreen.context
-        val (installedBios, notInstalledBios) = biosManager.getBiosInfo()
+        val (installedBios, notInstalledBios, ps3Status) = biosManager.getBiosInfo()
+        val firmware = Preference(context)
+        firmware.title = context.getString(R.string.firmware_ps3)
+        firmware.isIconSpaceReserved = false
+        firmware.isSelectable = false
+        firmware.summary =
+            context.getString(
+                when (ps3Status) {
+                    Ps3FirmwareStatus.MISSING -> R.string.firmware_tv_missing
+                    Ps3FirmwareStatus.STAGED -> R.string.firmware_staged
+                    Ps3FirmwareStatus.INSTALLED -> R.string.firmware_installed
+                },
+            )
+        preferenceScreen.addPreference(firmware)
 
         val detectedBios = createCategory(context, context.getString(R.string.settings_bios_category_detected))
         preferenceScreen.addPreference(detectedBios)

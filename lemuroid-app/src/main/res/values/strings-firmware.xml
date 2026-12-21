@@ -1,0 +1,23 @@
+<resources>
+    <string name="firmware_title">PlayStation firmware</string>
+    <string name="firmware_ps3">PS3 system software</string>
+    <string name="firmware_missing">Download the update from Sony or choose a PS3UPDAT.PUP file. Keep this screen open until setup finishes.</string>
+    <string name="firmware_staged">Update saved. Open a PS3 game to install it. First startup can take several minutes.</string>
+    <string name="firmware_installed">Installed. Open a PS3 game to play.</string>
+    <string name="firmware_download">Download 4.93 from Sony · 206 MB</string>
+    <string name="firmware_pick_ps3">Import PS3UPDAT.PUP</string>
+    <string name="firmware_ps1">PS1 BIOS</string>
+    <string name="firmware_ps1_default">The built-in BIOS replacement is ready. Some games work better with a BIOS from your console.</string>
+    <string name="firmware_ps1_detected">Detected %1$s</string>
+    <string name="firmware_pick_ps1">Import PS1 BIOS</string>
+    <string name="firmware_builtin">PS2 and PSP use built-in system support. No firmware download is needed.</string>
+    <string name="firmware_cancel">Cancel · %1$d%%</string>
+    <string name="firmware_cancelled">Setup cancelled.</string>
+    <string name="firmware_saved">File saved in Apexroid.</string>
+    <string name="firmware_invalid_ps1">Choose a supported 512 KiB PS1 BIOS dump. See the list below for supported versions.</string>
+    <string name="firmware_invalid_ps3">Choose a complete PS3 system update file from Sony.</string>
+    <string name="firmware_download_failed">The download did not match the official update. Try again or import the file from Sony.</string>
+    <string name="firmware_failed">Could not save the file. Check the connection, file access and free space, then try again.</string>
+    <string name="firmware_close_game">Close the running game before changing firmware.</string>
+    <string name="firmware_tv_missing">Put the official PS3 update from Sony, PS3UPDAT.PUP, in the PS3 folder and rescan.</string>
+</resources>
