@@ -1,8 +1,11 @@
 package com.swordfish.lemuroid.app.shared.main
 
 import android.app.Activity
+import android.app.ActivityManager
+import android.app.ApplicationExitInfo
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.shared.game.BaseGameActivity
 import com.swordfish.lemuroid.app.shared.gamecrash.GameCrashActivity
@@ -11,13 +14,19 @@ import com.swordfish.lemuroid.app.shared.storage.cache.CacheCleanerWork
 import com.swordfish.lemuroid.ext.feature.review.ReviewManager
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.entity.Game
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 class GameLaunchTaskHandler(
     private val reviewManager: ReviewManager,
     private val retrogradeDb: RetrogradeDatabase,
 ) {
+    @Volatile
+    private var launchTime = 0L
+
     fun handleGameStart(context: Context) {
+        launchTime = System.currentTimeMillis()
         cancelBackgroundWork(context)
     }
 
@@ -27,9 +36,12 @@ class GameLaunchTaskHandler(
         resultCode: Int,
         data: Intent?,
     ) {
+        val startedAt = launchTime
+        launchTime = 0L
         rescheduleBackgroundWork(activity.applicationContext)
         when (resultCode) {
             Activity.RESULT_OK -> handleSuccessfulGameFinish(activity, enableRatingFlow, data)
+            Activity.RESULT_CANCELED -> reportNativeExit(activity, startedAt)
             BaseGameActivity.RESULT_ERROR ->
                 handleUnsuccessfulGameFinish(
                     activity,
@@ -42,6 +54,47 @@ class GameLaunchTaskHandler(
                     activity.getString(R.string.lemuroid_crash_disclamer),
                     data?.getStringExtra(BaseGameActivity.PLAY_GAME_RESULT_ERROR),
                 )
+        }
+    }
+
+    private suspend fun reportNativeExit(
+        activity: Activity,
+        startedAt: Long,
+    ) {
+        if (Build.VERSION.SDK_INT < 30 || startedAt == 0L) return
+        val manager = activity.getSystemService(ActivityManager::class.java) ?: return
+        repeat(3) {
+            val exit =
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        manager.getHistoricalProcessExitReasons(activity.packageName, 0, 10)
+                            .firstOrNull { info ->
+                                info.processName == "${activity.packageName}:game" && info.timestamp >= startedAt
+                            }
+                    }.getOrNull()
+                }
+            if (exit != null) {
+                if (exit.reason in listOf(
+                        ApplicationExitInfo.REASON_CRASH_NATIVE,
+                        ApplicationExitInfo.REASON_CRASH,
+                        ApplicationExitInfo.REASON_LOW_MEMORY,
+                        ApplicationExitInfo.REASON_ANR,
+                    )
+                ) {
+                    handleUnsuccessfulGameFinish(
+                        activity,
+                        activity.getString(R.string.game_process_exit_message),
+                        activity.getString(
+                            R.string.game_process_exit_detail,
+                            exit.reason,
+                            exit.status,
+                            exit.description.orEmpty(),
+                        ),
+                    )
+                }
+                return
+            }
+            delay(250)
         }
     }
 

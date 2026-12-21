@@ -1,0 +1,170 @@
+{
+  "base": "8835c3098514390a271e36983957f7bb5f40abf1",
+  "upstreamSharedContext": "45e716fcc632f66161797f0954fa33e056738ed6",
+  "edits": [
+    {
+      "path": "libretrodroid/src/main/cpp/CMakeLists.txt",
+      "replacements": [
+        [
+          "        environment.cpp\n",
+          "        environment.cpp\n        sharedcontext.h\n        sharedcontext.cpp\n"
+        ]
+      ]
+    },
+    {
+      "path": "libretrodroid/src/main/cpp/environment.h",
+      "replacements": [
+        [
+          "    bool isUseHwAcceleration() const;",
+          "    bool isUseHwAcceleration() const;\n    bool isUseSharedContext() const;"
+        ],
+        [
+          "    bool useHWAcceleration = false;",
+          "    bool useHWAcceleration = false;\n    bool useSharedContext = false;"
+        ]
+      ]
+    },
+    {
+      "path": "libretrodroid/src/main/cpp/environment.cpp",
+      "replacements": [
+        [
+          "    useHWAcceleration = false;",
+          "    useHWAcceleration = false;\n    useSharedContext = false;"
+        ],
+        [
+          "        case RETRO_ENVIRONMENT_GET_RUMBLE_INTERFACE:",
+          "        case RETRO_ENVIRONMENT_SET_HW_SHARED_CONTEXT:\n            LOGD(\"Called RETRO_ENVIRONMENT_SET_HW_SHARED_CONTEXT\");\n            useSharedContext = true;\n            return true;\n\n        case RETRO_ENVIRONMENT_GET_RUMBLE_INTERFACE:"
+        ]
+      ],
+      "append": "\n\nbool Environment::isUseSharedContext() const {\n    return useHWAcceleration && useSharedContext;\n}\n"
+    },
+    {
+      "path": "libretrodroid/src/main/cpp/libretrodroid.h",
+      "replacements": [
+        [
+          "#include \"environment.h\"",
+          "#include \"environment.h\"\n#include \"sharedcontext.h\""
+        ],
+        [
+          "    std::unique_ptr<Video> video;",
+          "    std::unique_ptr<Video> video;\n    std::unique_ptr<SharedContext> sharedContext;"
+        ]
+      ]
+    },
+    {
+      "path": "libretrodroid/src/main/cpp/libretrodroid.cpp",
+      "replacements": [
+        [
+          "    video = nullptr;\n    fpsSync = nullptr;",
+          "    video = nullptr;\n    sharedContext = nullptr;\n    fpsSync = nullptr;"
+        ],
+        [
+          "    video = nullptr;\n\n    Video::RenderingOptions renderingOptions {",
+          "    video = nullptr;\n    sharedContext = Environment::getInstance().isUseSharedContext()\n        ? std::make_unique<SharedContext>() : nullptr;\n\n    Video::RenderingOptions renderingOptions {"
+        ],
+        [
+          "        Environment::getInstance().getPixelFormat()\n    };",
+          "        Environment::getInstance().getPixelFormat(),\n        sharedContext.get()\n    };"
+        ],
+        [
+          "    if (Environment::getInstance().getHwContextReset() != nullptr) {\n        Environment::getInstance().getHwContextReset()();\n    }",
+          "    {\n        SharedContext::Scope context(sharedContext.get(), SharedContext::Target::Core);\n        if (Environment::getInstance().getHwContextReset() != nullptr) {\n            Environment::getInstance().getHwContextReset()();\n        }\n    }"
+        ],
+        [
+          "    video = nullptr;\n    core = nullptr;\n    rumble = nullptr;",
+          "    video = nullptr;\n    sharedContext = nullptr;\n    core = nullptr;\n    rumble = nullptr;"
+        ],
+        [
+          "    for (size_t i = 0; i < frames * frameSpeed; i++)\n        core->retro_run();",
+          "    {\n        SharedContext::Scope context(sharedContext.get(), SharedContext::Target::Core);\n        for (size_t i = 0; i < frames * frameSpeed; i++)\n            core->retro_run();\n    }"
+        ],
+        [
+          "    if (video) {\n        video->onNewFrame(data, width, height, pitch);",
+          "    if (video) {\n        SharedContext::Scope context(sharedContext.get(), SharedContext::Target::Frontend);\n        video->onNewFrame(data, width, height, pitch);"
+        ],
+        [
+          "    core->retro_reset();",
+          "    SharedContext::Scope context(sharedContext.get(), SharedContext::Target::Core);\n    core->retro_reset();"
+        ],
+        [
+          "    return core->retro_unserialize(data, size);",
+          "    SharedContext::Scope context(sharedContext.get(), SharedContext::Target::Core);\n    return core->retro_unserialize(data, size);"
+        ],
+        [
+          "    core->retro_serialize(data, size);",
+          "    SharedContext::Scope context(sharedContext.get(), SharedContext::Target::Core);\n    core->retro_serialize(data, size);"
+        ]
+      ]
+    },
+    {
+      "path": "libretrodroid/src/main/cpp/video.h",
+      "replacements": [
+        [
+          "#include \"videolayout.h\"",
+          "#include \"videolayout.h\"\n#include \"sharedcontext.h\""
+        ],
+        [
+          "        int pixelFormat;",
+          "        int pixelFormat;\n        SharedContext* sharedContext = nullptr;"
+        ]
+      ]
+    },
+    {
+      "path": "libretrodroid/src/main/cpp/video.cpp",
+      "replacements": [
+        [
+          "            std::move(shaders)\n        );",
+          "            std::move(shaders),\n            renderingOptions.sharedContext\n        );"
+        ]
+      ]
+    },
+    {
+      "path": "libretrodroid/src/main/cpp/renderers/es3/framebufferrenderer.h",
+      "replacements": [
+        [
+          "#include \"es3utils.h\"",
+          "#include \"es3utils.h\"\n#include \"../../sharedcontext.h\""
+        ],
+        [
+          "        ShaderManager::Chain shaders\n",
+          "        ShaderManager::Chain shaders,\n        SharedContext* sharedContext\n"
+        ],
+        [
+          "    bool depth = false;",
+          "    SharedContext* sharedContext = nullptr;\n    GLuint coreFramebuffer = 0;\n    bool depth = false;"
+        ]
+      ]
+    },
+    {
+      "path": "libretrodroid/src/main/cpp/renderers/es3/framebufferrenderer.cpp",
+      "replacements": [
+        [
+          "#include \"framebufferrenderer.h\"",
+          "#include <stdexcept>\n#include \"framebufferrenderer.h\""
+        ],
+        [
+          "    ShaderManager::Chain shaders\n) {",
+          "    ShaderManager::Chain shaders,\n    SharedContext* sharedContext\n) : sharedContext(sharedContext) {"
+        ],
+        [
+          "        stencil\n    );\n}",
+          "        stencil\n    );\n\n    if (sharedContext) {\n        SharedContext::Scope context(sharedContext, SharedContext::Target::Core);\n        GLint previousFramebuffer;\n        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &previousFramebuffer);\n        if (!coreFramebuffer) glGenFramebuffers(1, &coreFramebuffer);\n        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, coreFramebuffer);\n        glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, framebuffer->texture, 0);\n        if (depth || stencil) {\n            glFramebufferRenderbuffer(\n                GL_DRAW_FRAMEBUFFER,\n                stencil ? GL_DEPTH_STENCIL_ATTACHMENT : GL_DEPTH_ATTACHMENT,\n                GL_RENDERBUFFER,\n                framebuffer->depth.value_or(0)\n            );\n        }\n        auto status = glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER);\n        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, previousFramebuffer);\n        if (status != GL_FRAMEBUFFER_COMPLETE) {\n            throw std::runtime_error(\"Cannot create the core framebuffer\");\n        }\n    }\n}"
+        ],
+        [
+          "    return framebuffer->framebuffer;",
+          "    return sharedContext ? coreFramebuffer : framebuffer->framebuffer;"
+        ]
+      ]
+    }
+  ],
+  "additions": [
+    {
+      "path": "libretrodroid/src/main/cpp/sharedcontext.h",
+      "content": "#ifndef LIBRETRODROID_SHAREDCONTEXT_H\n#define LIBRETRODROID_SHAREDCONTEXT_H\n\n#include <EGL/egl.h>\n\nnamespace libretrodroid {\n\n// Both contexts are used on the renderer thread and share its current surface.\nclass SharedContext {\npublic:\n    SharedContext();\n    ~SharedContext();\n    enum class Target { Core, Frontend };\n\n    class Scope {\n    public:\n        Scope(SharedContext* sharedContext, Target target);\n        ~Scope();\n        Scope(const Scope&) = delete;\n        Scope& operator=(const Scope&) = delete;\n\n    private:\n        EGLDisplay display = EGL_NO_DISPLAY;\n        EGLContext previousContext = EGL_NO_CONTEXT;\n        EGLSurface drawSurface = EGL_NO_SURFACE;\n        EGLSurface readSurface = EGL_NO_SURFACE;\n    };\n\nprivate:\n    EGLDisplay display = EGL_NO_DISPLAY;\n    EGLContext frontend = EGL_NO_CONTEXT;\n    EGLContext core = EGL_NO_CONTEXT;\n};\n\n}\n#endif\n"
+    },
+    {
+      "path": "libretrodroid/src/main/cpp/sharedcontext.cpp",
+      "content": "#include \"sharedcontext.h\"\n#include \"log.h\"\n\n#include <stdexcept>\n\nnamespace libretrodroid {\n\nSharedContext::SharedContext() {\n    display = eglGetCurrentDisplay();\n    frontend = eglGetCurrentContext();\n    EGLint configId, version, count;\n    EGLConfig config;\n    if (display == EGL_NO_DISPLAY || frontend == EGL_NO_CONTEXT ||\n        !eglQueryContext(display, frontend, EGL_CONFIG_ID, &configId) ||\n        !eglQueryContext(display, frontend, EGL_CONTEXT_CLIENT_VERSION, &version)) {\n        throw std::runtime_error(\"Cannot query the frontend EGL context\");\n    }\n    const EGLint configAttributes[] = {EGL_CONFIG_ID, configId, EGL_NONE};\n    auto result = eglChooseConfig(display, configAttributes, &config, 1, &count);\n    if (!result || count != 1) {\n        throw std::runtime_error(\"Cannot find the frontend EGL configuration\");\n    }\n    const EGLint contextAttributes[] = {EGL_CONTEXT_CLIENT_VERSION, version, EGL_NONE};\n    core = eglCreateContext(display, config, frontend, contextAttributes);\n    if (core == EGL_NO_CONTEXT) {\n        throw std::runtime_error(\"Cannot create the shared EGL context\");\n    }\n}\n\nSharedContext::~SharedContext() {\n    if (core != EGL_NO_CONTEXT) {\n        eglDestroyContext(display, core);\n    }\n}\n\nSharedContext::Scope::Scope(SharedContext* sharedContext, Target target) {\n    if (!sharedContext) return;\n    display = eglGetCurrentDisplay();\n    previousContext = eglGetCurrentContext();\n    if (display == EGL_NO_DISPLAY || previousContext == EGL_NO_CONTEXT) return;\n    drawSurface = eglGetCurrentSurface(EGL_DRAW);\n    readSurface = eglGetCurrentSurface(EGL_READ);\n    EGLContext nextContext = target == Target::Core ? sharedContext->core : sharedContext->frontend;\n    if (previousContext != nextContext &&\n        !eglMakeCurrent(sharedContext->display, drawSurface, readSurface, nextContext)) {\n        LOGE(\"Cannot switch to %s EGL context: 0x%x\",target == Target::Core ? \"core\" : \"frontend\", eglGetError());\n    }\n}\n\nSharedContext::Scope::~Scope() {\n    if (display != EGL_NO_DISPLAY &&\n        (eglGetCurrentContext() != previousContext ||\n         eglGetCurrentSurface(EGL_DRAW) != drawSurface ||\n         eglGetCurrentSurface(EGL_READ) != readSurface) &&\n        !eglMakeCurrent(display, drawSurface, readSurface, previousContext)) {\n        LOGE(\"Cannot restore EGL context\");\n    }\n}\n\n} // namespace libretrodroid\n"
+    }
+  ]
+}

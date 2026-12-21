@@ -7,6 +7,17 @@ pluginManagement {
     }
 }
 
+// Preserve the 0.14.0 Android view API while building the shared-context native backport.
+val frontend = file("third_party/libretrodroid")
+check(frontend.resolve(".apexroid-patch").isFile) {
+    "Run python3 tools/prepare-libretrodroid.py before building Apexroid."
+}
+includeBuild(frontend) {
+    dependencySubstitution {
+        substitute(module("com.github.Swordfish90:LibretroDroid")).using(project(":libretrodroid"))
+    }
+}
+
 include(
     ":retrograde-util",
     ":retrograde-app-shared",

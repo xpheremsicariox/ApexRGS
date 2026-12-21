@@ -266,3 +266,13 @@ automatic artwork.
 
 ### Languages:
 You can help translate Lemuroid in your native language by going here: https://crowdin.com/project/lemuroid
+
+### Building Apexroid from source
+
+Run `python3 tools/prepare-libretrodroid.py` before Gradle or Android Studio sync.
+The script fetches the pinned LibretroDroid 0.14.0 source and its submodules, then
+applies the native EGL shared-context backport from upstream commit
+`45e716fcc632f66161797f0954fa33e056738ed6` while retaining the 0.14.0 Android view API.
+The generated checkout is ignored by Git; Android SDK 33, build tools 34.0.0,
+CMake 3.22.1 and NDK 26.1.10909125 are used by CI.
+See [LibretroDroid source and GPL license](https://github.com/Swordfish90/LibretroDroid).
