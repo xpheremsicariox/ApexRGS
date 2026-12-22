@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity
+import com.swordfish.lemuroid.app.shared.coreoptions.CoreOptionHelp
 import com.swordfish.lemuroid.app.shared.coreoptions.CoreOptionsPreferenceHelper
 import com.swordfish.lemuroid.app.shared.coreoptions.LemuroidCoreOption
 import com.swordfish.lemuroid.app.shared.settings.ControllerConfigsManager
@@ -55,6 +56,8 @@ private fun CoreOptions(
     }
 
     for (coreOption in coreOptions) {
+        if (coreOption.getEntriesValues().isEmpty()) continue
+        val description = CoreOptionHelp.description(coreOption.getKey())
         if (coreOption.getEntriesValues().toSet() == CoreOptionsPreferenceHelper.BOOLEAN_SET) {
             LemuroidSettingsSwitch(
                 state =
@@ -63,11 +66,13 @@ private fun CoreOptions(
                         coreOption.getCurrentValue() == "enabled",
                     ),
                 title = { Text(text = coreOption.getDisplayName(context)) },
+                subtitle = { Text(stringResource(description)) },
             )
         } else {
             LemuroidSettingsList(
                 title = { Text(text = coreOption.getDisplayName(context)) },
                 items = coreOption.getEntries(context),
+                subtitle = { Text(stringResource(description)) },
                 state =
                     indexPreferenceState(
                         CoreVariablesManager.computeSharedPreferenceKey(coreOption.getKey(), systemID),

@@ -69,6 +69,7 @@ object CoreOptionsPreferenceHelper {
         systemID: String,
     ) {
         options
+            .filter { it.getEntriesValues().isNotEmpty() }
             .map { convertToPreference(context, it, systemID) }
             .forEach { preferenceGroup.addPreference(it) }
     }
@@ -97,7 +98,11 @@ object CoreOptionsPreferenceHelper {
         preference.entryValues = it.getEntriesValues().toTypedArray()
         preference.setDefaultValue(it.getCurrentValue())
         preference.setValueIndex(it.getCurrentIndex())
-        preference.summaryProvider = ListPreference.SimpleSummaryProvider.getInstance()
+        preference.summaryProvider =
+            Preference.SummaryProvider<ListPreference> { option ->
+                val description = context.getString(CoreOptionHelp.description(it.getKey()))
+                listOfNotNull(option.entry?.toString(), description).joinToString("\n")
+            }
         preference.isIconSpaceReserved = false
         return preference
     }
@@ -112,6 +117,7 @@ object CoreOptionsPreferenceHelper {
         preference.title = it.getDisplayName(context)
         preference.setDefaultValue(it.getCurrentValue() == "enabled")
         preference.isChecked = it.getCurrentValue() == "enabled"
+        preference.summary = context.getString(CoreOptionHelp.description(it.getKey()))
         preference.isIconSpaceReserved = false
         return preference
     }

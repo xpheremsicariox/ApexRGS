@@ -80,6 +80,7 @@ private fun InputSettings() {
             valueRange = 0f..10f,
             enabled = true,
             title = { Text(text = stringResource(R.string.settings_title_tilt_sensitivity)) },
+            subtitle = { Text(stringResource(R.string.settings_help_tilt)) },
         )
     }
 }
@@ -95,6 +96,7 @@ private fun GeneralSettings(
     LemuroidCardSettingsGroup(
         title = { Text(text = stringResource(id = R.string.settings_category_general)) },
     ) {
+        Text(stringResource(R.string.settings_help_graphics))
         LemuroidSettingsSwitch(
             state = booleanPreferenceState(R.string.pref_key_prefer_60hz, false),
             title = { Text(stringResource(R.string.settings_title_prefer_60hz)) },
@@ -112,6 +114,7 @@ private fun GeneralSettings(
         )
         LemuroidSettingsList(
             title = { Text(text = stringResource(R.string.settings_title_maximum_cache_usage)) },
+            subtitle = { Text(stringResource(R.string.settings_help_cache)) },
             items = cacheState.displayNames,
             state =
                 indexPreferenceState(

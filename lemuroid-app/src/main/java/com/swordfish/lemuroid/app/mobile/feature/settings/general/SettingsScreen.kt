@@ -217,6 +217,7 @@ private fun GeneralSettings() {
                     stringListResource(R.array.pref_key_shader_filter_values).toList(),
                 ),
             title = { Text(text = stringResource(id = R.string.display_filter)) },
+            subtitle = { Text(stringResource(R.string.settings_help_display_filter)) },
             items = stringListResource(R.array.pref_key_shader_filter_display_names),
         )
         LemuroidSettingsList(
@@ -238,6 +239,7 @@ private fun GeneralSettings() {
                     stringListResource(R.array.pref_key_viewport_alignment_values).toList(),
                 ),
             title = { Text(text = stringResource(id = R.string.settings_title_viewport_alignment)) },
+            subtitle = { Text(stringResource(R.string.settings_help_alignment)) },
             items = stringListResource(R.array.pref_key_viewport_alignment_display_names),
         )
     }

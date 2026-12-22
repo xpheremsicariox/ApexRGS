@@ -21,6 +21,7 @@ package com.swordfish.lemuroid.lib.game
 
 import android.content.Context
 import android.os.Build
+import android.os.Process
 import android.system.Os
 import com.swordfish.lemuroid.lib.bios.BiosManager
 import com.swordfish.lemuroid.lib.core.CoreVariable
@@ -239,7 +240,8 @@ class GameLoader(
 
     private fun isArchitectureSupported(systemCoreConfig: SystemCoreConfig): Boolean {
         val supportedOnlyArchitectures = systemCoreConfig.supportedOnlyArchitectures ?: return true
-        return Build.SUPPORTED_ABIS.toSet().intersect(supportedOnlyArchitectures).isNotEmpty()
+        val abi = if (Process.is64Bit()) Build.SUPPORTED_64_BIT_ABIS else Build.SUPPORTED_32_BIT_ABIS
+        return abi.firstOrNull()?.let { it in supportedOnlyArchitectures } ?: false
     }
 
     private fun findLibrary(
@@ -249,13 +251,20 @@ class GameLoader(
         val nativeDir = File(context.applicationInfo.nativeLibraryDir)
         val fileName = coreID.libretroFileName
         val bundled = File(nativeDir, fileName)
-        if (bundled.isFile) return bundled
+        if (bundled.isFile && bundled.length() >= 64) return bundled
         if (coreID.bundledInApp) return null
 
         // Preserve bundled-core priority and avoid scanning unrelated app files for downloaded cores.
-        return nativeDir.walkBottomUp().firstOrNull { it.name == fileName && it.isFile }
-            ?: directoriesManager.getCoresDirectory().walkTopDown().firstOrNull { it.name == fileName && it.isFile }
-            ?: context.filesDir.walkBottomUp().firstOrNull { it.name == fileName && it.isFile }
+        val abis = if (Process.is64Bit()) Build.SUPPORTED_64_BIT_ABIS else Build.SUPPORTED_32_BIT_ABIS
+        val abi = abis.firstOrNull() ?: return null
+        val coresDirectory = directoriesManager.getCoresDirectory()
+        val matching = File(coresDirectory, "1.17.0/$abi/$fileName")
+        if (NativeCoreHeader.matches(matching, abi)) return matching
+        return nativeDir.walkBottomUp().firstOrNull { it.name == fileName && NativeCoreHeader.matches(it, abi) }
+            ?: coresDirectory.walkTopDown().firstOrNull { it.name == fileName && NativeCoreHeader.matches(it, abi) }
+            ?: context.filesDir.walkBottomUp().firstOrNull {
+                it.name == fileName && NativeCoreHeader.matches(it, abi)
+            }
     }
 
     @Suppress("ArrayInDataClass")

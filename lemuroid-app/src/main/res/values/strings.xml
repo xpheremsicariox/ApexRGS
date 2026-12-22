@@ -35,7 +35,7 @@
     <string name="settings_title_maximum_cache_usage">Cache size limit</string>
 
     <string name="settings_category_performance">Performance by console</string>
-    <string name="settings_description_profiles">Restart the game to apply. Speed and Balanced turn off display effects. Your in-game core settings take priority.</string>
+    <string name="settings_description_profiles">Speed: lighter graphics for slower phones. Balanced: moderate display quality. Quality: sharper images, more work and possible heat. Reopen the game. Manual core options take priority.</string>
     <string name="performance_profile_inherit">Use general settings</string>
     <string name="performance_profile_speed">Speed (up to 540p)</string>
     <string name="performance_profile_balanced">Balanced (up to 720p)</string>
@@ -43,15 +43,15 @@
     <string name="settings_title_performance_mode">Performance mode</string>
     <string name="settings_description_performance_mode">Limit game output to 720p and turn off HD, display effects and immersive backgrounds. Applies next time you start a game.</string>
     <string name="settings_title_hd_mode">HD mode</string>
-    <string name="settings_description_hd_mode">Apply post-processing upscaling filter</string>
-    <string name="settings_description_hd_quality">Adjust the quality of HD mode</string>
+    <string name="settings_description_hd_mode">Smooth and sharpen the final game image. Uses more graphics power; turn off if play becomes slow.</string>
+    <string name="settings_description_hd_quality">Higher levels improve the upscaling effect but may increase graphics workload and battery use.</string>
 
     <string name="game_size">Game image size</string>
     <string name="game_size_hint">Make room for controls or screen edges. Keeps the original proportions. Reopen the game to apply.</string>
     <string name="settings_title_viewport_alignment">Viewport alignment</string>
 
     <string name="settings_title_immersive_mode">Immersive mode</string>
-    <string name="settings_description_immersive_mode">Dynamically colors the background based on game visuals</string>
+    <string name="settings_description_immersive_mode">Fills unused screen space with colors from the game. Turn off to reduce extra graphics work.</string>
 
     <string name="settings_title_gamepad_settings">External devices</string>
     <string name="settings_description_gamepad_settings">Configure external gamepads and keyboards</string>
@@ -84,7 +84,7 @@
     <string name="settings_title_mute_fast_forward">Mute during fast-forward</string>
     <string name="settings_description_mute_fast_forward">Silence sped-up audio and restore your sound setting at normal speed.</string>
     <string name="settings_title_low_latency_audio">Prefer low-latency audio</string>
-    <string name="settings_description_low_latency_audio">Reduce audio delay on supported devices. Turn this off if you hear crackling.</string>
+    <string name="settings_description_low_latency_audio">Makes sound respond sooner by using less buffering. Turn off if sound crackles, stutters or drops out.</string>
 
     <string name="settings_title_direct_game_load">Direct game load</string>
     <string name="settings_description_direct_game_load">(Experimental) Reduce loading time and cache usage on supported consoles.</string>
@@ -318,4 +318,35 @@
     <string name="binding_reset_system">Use shared mapping for %1$s</string>
     <string name="binding_description">Choose a console to customize its buttons separately. Shortcuts apply to all consoles.</string>
     <string name="binding_unassigned">Unassigned</string>
+    <string name="core_help_resolution">How many pixels the console draws. Use native/1x for speed; higher values look sharper but need more graphics power and memory.</string>
+    <string name="core_help_clock">Changes the emulated console processor speed, not your phone clock. Lower values may reduce workload but can slow or break game timing. Restore default if a game misbehaves.</string>
+    <string name="core_help_shaders">Shaders tell the graphics chip how to draw effects. Asynchronous modes may reduce stutter but can temporarily miss effects. Synchronous modes may pause while preparing them.</string>
+    <string name="core_help_dual_core">Splits emulation work across threads. Can improve speed; some games need it off for stability. Reopen the game after changing.</string>
+    <string name="core_help_sync_gpu">Keeps the emulated CPU and graphics work in sync more strictly. Can fix timing or graphics glitches at the cost of speed. Reopen the game after changing.</string>
+    <string name="core_help_tv_filter">Simulates the softer colors and artifacts of an old television. Off gives a cleaner picture and may reduce graphics work.</string>
+    <string name="core_help_crop">Controls the border around the game picture. Change it if edges have unwanted lines or part of the picture is missing.</string>
+    <string name="core_help_sprites">Removes the original console limit on objects drawn on one line. Can reduce flicker but may change intended graphics.</string>
+    <string name="core_help_lcd">Blends frames to imitate an older handheld screen. Can make flickering effects look correct but may add blur.</string>
+    <string name="core_help_gb_color">Changes the colors used for monochrome games. This is a visual preference, not a speed setting.</string>
+    <string name="core_help_brightness">Darkens the game image to imitate the original display. Adjust for comfort.</string>
+    <string name="core_help_color_correction">Adjusts colors to resemble the original handheld display. Turn off for brighter, more direct colors.</string>
+    <string name="core_help_solar">Simulates sunlight for games with a light sensor. Raise the value when a game asks for more light.</string>
+    <string name="core_help_frameskip">Skips drawing some frames to reduce graphics work. May help slow games, but motion becomes less smooth. Start at zero.</string>
+    <string name="core_help_cpu">A recompiler (JIT or DRC) translates console instructions into faster phone instructions. Usually faster than an interpreter; try the interpreter if a game has compatibility problems.</string>
+    <string name="core_help_bilinear">Smooths texture edges by blending nearby pixels. Simpler filtering may be faster and preserves sharp pixel edges.</string>
+    <string name="core_help_pak">Selects a virtual Nintendo 64 controller accessory, such as a memory or rumble pak. Choose the accessory the game needs.</string>
+    <string name="core_help_auto_skip">Automatically skips drawing frames when the emulator falls behind. May help maintain game speed but can make motion uneven.</string>
+    <string name="core_help_texture_scale">Makes textures look smoother or more detailed. Higher settings use more memory and processing; use the lowest value for speed.</string>
+    <string name="core_help_layout">Changes where the two handheld screens appear. Choose the arrangement that is easiest to see and touch.</string>
+    <string name="core_help_mic">Selects the virtual microphone input for games that use sound. Real microphone input may need Android permission.</string>
+    <string name="core_help_threaded">Uses a separate thread for graphics work. Can improve speed; turn off if a game has graphics or timing problems.</string>
+    <string name="core_help_rotate">Rotates the emulated display to match games designed for a different screen orientation.</string>
+    <string name="core_help_citra_mul">Uses more accurate multiplication. Can fix calculation or rendering errors but may reduce speed.</string>
+    <string name="core_help_citra_geo">Uses more accurate geometry shaders for drawing 3D shapes. May fix missing or distorted objects, with a performance cost.</string>
+    <string name="core_help_unknown">This option is provided by the emulator core. Keep the default unless a game requires a change. Reopen the game if changes do not take effect.</string>
+    <string name="settings_help_display_filter">Changes the final image style. CRT imitates an old TV, LCD imitates a handheld screen, and Smooth softens pixels. Simple filters are usually lighter. Auto chooses for your device.</string>
+    <string name="settings_help_alignment">Moves the game picture within the available screen space without changing the original console resolution.</string>
+    <string name="settings_help_cache">Limits storage used for copied or extracted games. A larger cache can make repeat launches faster but uses more storage; it is not extra RAM.</string>
+    <string name="settings_help_tilt">Adjusts how much phone movement is needed to move the virtual stick.</string>
+    <string name="settings_help_graphics">OpenGL ES is how ApexRGS asks your phone graphics chip to draw games. A compatible driver is required. Vulkan is a different graphics API and is not available as a frontend option in this build.</string>
 </resources>

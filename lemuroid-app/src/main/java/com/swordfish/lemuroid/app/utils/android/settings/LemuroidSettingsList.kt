@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -43,15 +43,19 @@ fun LemuroidSettingsList(
     action: (@Composable () -> Unit)? = null,
     onItemSelected: ((Int, String) -> Unit)? = null,
 ) {
-    if (state.value >= items.size) {
-        throw IndexOutOfBoundsException("Current value for $title list setting cannot be grater than items size")
-    }
+    // Core updates can remove options. Do not crash or overwrite a saved selection.
+    if (items.isEmpty()) return
 
     var showDialog by remember { mutableStateOf(false) }
 
     val safeSubtitle =
-        if (state.value >= 0 && useSelectedValueAsSubtitle) {
-            { Text(text = items[state.value]) }
+        if (state.value in items.indices && useSelectedValueAsSubtitle) {
+            {
+                Column {
+                    Text(text = items[state.value])
+                    subtitle?.invoke()
+                }
+            }
         } else {
             subtitle
         }
@@ -98,7 +102,7 @@ fun LemuroidSettingsList(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .height(56.dp)
+                                .heightIn(min = 56.dp)
                                 .selectable(
                                     role = Role.RadioButton,
                                     selected = isSelected,

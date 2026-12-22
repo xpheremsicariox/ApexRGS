@@ -1,4 +1,4 @@
-# Apexroid emulator modernization and PS2 recovery
+# ApexRGS emulator modernization and PS2 recovery
 
 ## Audit scope
 
@@ -101,7 +101,7 @@ unrelated dependency upgrades until regression tests are available.
   https://developer.android.com/guide/practices/page-sizes
 - Downloaded cores are staged, checked for the running process ABI and ELF type,
   and installed atomically. Prior core directories are retained.
-- Reject Vulkan hardware-render requests: Apexroid has a GLES/EGL frontend,
+- Reject Vulkan hardware-render requests: ApexRGS has a GLES/EGL frontend,
   not the libretro Vulkan negotiation and presentation interfaces.
 - New PS2 alternatives are real Android ARM64 libretro candidates as of
   2026-12-22: https://docs.libretro.com/library/pcee2/ and
@@ -136,6 +136,25 @@ unrelated dependency upgrades until regression tests are available.
 5. Evaluate maintained PS2 alternatives only if Android ARM64 libretro ABI,
    graphics backend, licensing and real game boot are verified. Standalone
    emulator APKs are not drop-in libretro cores.
+
+## Phase 6: stability and settings guidance
+
+- Phase 5.7 build #57 passed before this update.
+- Add plain-language descriptions to every currently exposed core option on
+  mobile and TV. Explain resolution, JIT, frame skipping, GPU sync, shaders,
+  filtering and tradeoffs; distinguish OpenGL ES from unsupported Vulkan.
+- Keep selected values visible alongside explanations. Skip empty core option
+  lists and tolerate stale indices without crashing or overwriting preferences.
+- Check the running process ABI, not all device ABIs, for restricted cores.
+  Prefer the ABI-specific download path and validate legacy ELF headers.
+- Verify required license assets are in the APK and rename the artifact to
+  ApexRGS-debug.apk. This does not establish full licensing compliance.
+- Device test matrix: library scan/relaunch; NES/SNES/GB/GBA/Genesis; PS1/PSP;
+  N64/DS/3DS; GameCube; PS2 known-compatible disc boot; save/reload; pause,
+  background/resume, rotation, screen lock, external controllers and cheats.
+  Benchmark game speed, audio, memory and heat before changing more defaults.
+- Device results and corresponding-source audit remain outstanding; no
+  public release readiness or successful PS2 gameplay is claimed.
 
 ## Verification
 
