@@ -91,8 +91,10 @@ class GameLaunchTaskHandler(
                         val nativeDetail =
                             withContext(Dispatchers.IO) {
                                 if (Build.VERSION.SDK_INT >= 31 &&
-                                    (exit.reason == ApplicationExitInfo.REASON_CRASH_NATIVE ||
-                                        (exit.reason == ApplicationExitInfo.REASON_SIGNALED && exit.status == 11))
+                                    (
+                                        exit.reason == ApplicationExitInfo.REASON_CRASH_NATIVE ||
+                                            (exit.reason == ApplicationExitInfo.REASON_SIGNALED && exit.status == 11)
+                                    )
                                 ) {
                                     runCatching { exit.traceInputStream?.use(NativeCrashTrace::summarize) }.getOrNull()
                                 } else {
