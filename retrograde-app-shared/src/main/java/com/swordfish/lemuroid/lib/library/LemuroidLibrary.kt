@@ -121,12 +121,11 @@ class LemuroidLibrary(
                 } else {
                     null
                 }
+            val requiresCubeHeader = extension in setOf("gcm", "rvz", "tgc") || folder?.id == SystemID.GAMECUBE
             val target =
                 if (cubeName != null) {
                     SystemID.GAMECUBE
-                } else if (cubeCandidate && (extension in setOf("gcm", "rvz", "tgc") ||
-                    folder?.id == SystemID.GAMECUBE)
-                ) {
+                } else if (cubeCandidate && requiresCubeHeader) {
                     null
                 } else {
                     PlayStationFolders.supportedSystem(folder, extension)
