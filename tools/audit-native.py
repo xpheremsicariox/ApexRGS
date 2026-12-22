@@ -79,9 +79,9 @@ def audit_apk(path):
             "unaligned_16k": [lib["file"] for lib in libraries if not lib["elf_16k_aligned"]]}
 
 
-def probe_ps2():
+def probe_ps2(cores=("pcee2", "armsx2")):
     result = []
-    for core in ("pcee2", "armsx2"):
+    for core in cores:
         name = core + "_libretro_android.so"
         url = BASE + name + ".zip"
         with urllib.request.urlopen(url, timeout=90) as response:
@@ -103,13 +103,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("apk", nargs="?", type=Path)
     parser.add_argument("--probe-ps2", action="store_true")
+    parser.add_argument("--ps2-core", choices=("pcee2", "armsx2"), action="append")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     if not args.apk and not args.probe_ps2:
         parser.error("Supply an APK or --probe-ps2")
     report = audit_apk(args.apk) if args.apk else {}
     if args.probe_ps2:
-        report["ps2_candidates"] = probe_ps2()
+        report["ps2_candidates"] = probe_ps2(args.ps2_core or ("pcee2", "armsx2"))
     payload = json.dumps(report, indent=2) + "\n"
     if args.output:
         args.output.write_text(payload)

@@ -1,0 +1,20 @@
+name: PS2 alternative core preflight
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/ps2-preflight.yml'
+permissions:
+  contents: read
+jobs:
+  armsx2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify ARM64 ARMSX2 binary and libretro exports
+        run: python3 tools/audit-native.py --probe-ps2 --ps2-core armsx2 --output armsx2-preflight.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: armsx2-preflight
+          path: armsx2-preflight.json
