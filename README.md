@@ -1,24 +1,14 @@
-# Apexroid
+# ApexRGS by Pherem Sicario
 
-Apexroid is PHEREM SICARIO's performance-focused fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid) (GPL, see COPYING), tuned for smooth gameplay on budget Android phones: frame pacing, per-game profiles, battery/heat caps, and compatibility guards.
+ApexRGS is an independently maintained, modified fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid), originally developed by Filippo Scognamiglio (Swordfish90) and contributors. Pherem Sicario maintains the ApexRGS modifications and branding. Credit and copyright for upstream work remain with their respective authors.
 
+ApexRGS focuses on modern retro styling, customizable controls, performance profiles, Android compatibility and experimental PS2/GameCube integration. It is not an official Lemuroid release.
 
-[<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png"
-     alt="Get it on F-Droid"
-     height="80">](https://f-droid.org/packages/com.swordfish.lemuroid/)
-[<img src="https://play.google.com/intl/en_us/badges/images/generic/en-play-badge.png"
-     alt="Get it on Google Play"
-     height="80">](https://play.google.com/store/apps/details?id=com.swordfish.lemuroid)
+## Open-source license and credits
 
-## Description
+The modified Lemuroid frontend is distributed under GNU GPL version 3; see [COPYING](COPYING). Individual cores and libraries have separate licenses. See [NOTICE.md](NOTICE.md), [bundled notices](lemuroid-app/src/main/assets/licenses/) and the [release compliance checklist](docs/LICENSE-COMPLIANCE.md).
 
-Lemuroid is an open-source emulation project for Android based on Libretro. Its main goal is ease of use, good Android integration and a great user experience.
-
-It originated from a rib of [Retrograde](https://github.com/retrograde/retrograde-android), but graduated to a standalone project integrating [LibretroDroid](https://github.com/Swordfish90/LibretroDroid).
-
-|Screen 1|Screen 2|Screen 3|
-|---|---|---|
-|![Screen1](https://github.com/Swordfish90/Lemuroid/blob/master/fastlane/metadata/android/en-US/images/phoneScreenshots/1.jpg)|![Screen2](https://github.com/Swordfish90/Lemuroid/blob/master/fastlane/metadata/android/en-US/images/phoneScreenshots/2.jpg)|![Screen3](https://github.com/Swordfish90/Lemuroid/blob/master/fastlane/metadata/android/en-US/images/phoneScreenshots/3.jpg)|
+Development/test builds only pending the corresponding-source and component-license review. Some inherited cores restrict commercial use. Do not sell or commercially distribute a bundle containing those cores without applicable permission. This is a maintainer release policy, not an additional restriction on GPL-covered code.
 
 ### Supported Systems:
 - Atari 2600 (A26) ([stella](https://docs.libretro.com/library/stella/))
@@ -191,7 +181,7 @@ slots keep the standard compression setting.
 
 ### PlayStation setup
 
-Select a single ROMs directory in Apexroid. Create the following subfolders in it
+Select a single ROMs directory in ApexRGS. Create the following subfolders in it
 and tap **Rescan**. Folder names are case insensitive. Keep each game uncompressed.
 ISO files can belong to several consoles, so the folder decides which one to use.
 
@@ -251,7 +241,7 @@ automatic artwork.
 ### Languages:
 You can help translate Lemuroid in your native language by going here: https://crowdin.com/project/lemuroid
 
-### Building Apexroid from source
+### Building ApexRGS from source
 
 Run `python3 tools/prepare-libretrodroid.py` before Gradle or Android Studio sync.
 The script fetches the pinned LibretroDroid 0.14.0 source and its submodules, then
@@ -271,12 +261,12 @@ to Play! only. CI checks that the pinned core exposes the required entry point.
 Play! implements PS2 system software internally and does not load imported BIOS dumps.
 The compatibility renderer uses a native-resolution, unfiltered presentation path,
 explicit synchronization between shared EGL contexts, and retains the last submitted
-frame. If Play! submits no video for 20 seconds while the game is active, Apexroid
+frame. If Play! submits no video for 20 seconds while the game is active, ApexRGS
 shows a diagnostic warning. Game-specific compatibility is still limited by Play!.
 
 ### Nintendo GameCube (experimental)
 
-Apexroid integrates the ARM64 Dolphin libretro core and its Sys files. CI runs
+ApexRGS integrates the ARM64 Dolphin libretro core and its Sys files. CI runs
 `python3 tools/prepare-dolphin.py` before Gradle; do the same for local builds.
 The script downloads from the official Libretro buildbot and reports the SHA-256
 of the downloaded core. The current nightly is not pinned to a fixed version.

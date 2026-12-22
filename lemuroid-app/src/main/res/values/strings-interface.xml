@@ -37,5 +37,11 @@
     <string name="apexrgs_brand" translatable="false">ApexRGS</string>
     <string name="apexrgs_credit" translatable="false">by Pherem Sicario</string>
     <string name="apexrgs_about">About ApexRGS</string>
-    <string name="apexrgs_upstream_credit">Based on Lemuroid and Libretro. Thanks to the original developers and emulator core contributors.</string>
+    <string name="apexrgs_upstream_credit">An independent fork of Lemuroid, originally developed by Filippo Scognamiglio (Swordfish90) and contributors. ApexRGS modifications and branding by Pherem Sicario. Built on LibretroDroid and independently developed emulator cores.</string>
+    <string name="apexrgs_source">ApexRGS source code</string>
+    <string name="apexrgs_original">Original Lemuroid project</string>
+    <string name="apexrgs_licenses">Open-source licenses and notices</string>
+    <string name="apexrgs_license_summary">GPLv3 frontend. Each emulator core retains its own license. Some cores restrict commercial use.</string>
+    <string name="apexrgs_close">Close</string>
+    <string name="apexrgs_license_error">Unable to open this bundled notice.</string>
 </resources>
