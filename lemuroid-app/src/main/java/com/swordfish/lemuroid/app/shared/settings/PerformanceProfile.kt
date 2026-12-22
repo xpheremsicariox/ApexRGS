@@ -44,7 +44,14 @@ enum class PerformanceProfile(
                 )
             CoreID.DESMUME -> listOf(CoreVariable("desmume_frameskip", "2"))
             CoreID.CITRA -> listOf(CoreVariable("citra_resolution_factor", "1x (Native)"))
-            CoreID.DOLPHIN -> listOf(CoreVariable("dolphin_efb_scale", "1"))
+            CoreID.DOLPHIN ->
+                listOf(
+                    CoreVariable("dolphin_efb_scale", "1"),
+                    CoreVariable("dolphin_cpu_clock_rate", "0.80"),
+                    CoreVariable("dolphin_shader_compilation_mode", "3"),
+                    CoreVariable("dolphin_anti_aliasing", "0"),
+                    CoreVariable("dolphin_max_anisotropy", "0"),
+                )
             // melonDS already uses its threaded renderer. DeSmuME frameskip does not apply.
             else -> emptyList()
         }

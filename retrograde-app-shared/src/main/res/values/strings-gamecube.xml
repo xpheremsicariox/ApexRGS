@@ -3,4 +3,8 @@
     <string name="game_system_abbr_gamecube">GC</string>
     <string name="controller_gamecube">GameCube controller</string>
     <string name="setting_gamecube_resolution">Internal resolution</string>
+    <string name="setting_gamecube_cpu_clock">Emulated CPU clock (lower may improve speed)</string>
+    <string name="setting_gamecube_shaders">Shader compilation (async may skip effects)</string>
+    <string name="setting_gamecube_dual_core">Dual core mode (restart required)</string>
+    <string name="setting_gamecube_sync_gpu">Synchronize GPU thread (restart required)</string>
 </resources>

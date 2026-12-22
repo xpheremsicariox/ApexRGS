@@ -120,6 +120,10 @@ class PerformanceProfileTest {
         val dolphin = config(CoreID.DOLPHIN, CoreVariable("dolphin_efb_scale", "1"))
         assertEquals("1", speed.configure(dolphin).option("dolphin_efb_scale"))
         assertEquals("2", quality.configure(dolphin).option("dolphin_efb_scale"))
+        assertEquals("0.80", speed.configure(dolphin).option("dolphin_cpu_clock_rate"))
+        assertEquals("3", speed.configure(dolphin).option("dolphin_shader_compilation_mode"))
+        assertEquals("0", speed.configure(dolphin).option("dolphin_anti_aliasing"))
+        assertNull(quality.configure(dolphin).option("dolphin_cpu_clock_rate"))
         assertEquals("1", dolphin.option("dolphin_efb_scale"))
         assertEquals("performance_profile_gc", PerformanceProfile.preferenceKey(SystemID.GAMECUBE))
     }

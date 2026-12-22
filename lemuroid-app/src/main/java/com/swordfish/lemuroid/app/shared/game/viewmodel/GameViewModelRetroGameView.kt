@@ -142,7 +142,7 @@ class GameViewModelRetroGameView(
         // Crackle-prone sessions keep the stable audio buffer; see GameplaySmoothness.
         val lowLatencyAudio =
             GameplaySmoothness.resolveLowLatencyAudio(
-                userEnabled = settingsManager.lowLatencyAudio(),
+                userEnabled = settingsManager.lowLatencyAudio() && system.id != SystemID.GAMECUBE,
                 lowRamDevice = lowRamDevice,
                 speedProfile = video.profile == PerformanceProfile.SPEED,
             )
