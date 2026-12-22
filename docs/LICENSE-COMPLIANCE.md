@@ -11,6 +11,32 @@
   dependency notices; expose offline in Settings > About.
 - Link ApexRGS and original source repositories. Preserve package ID.
 
+## Phase 7 evidence and safeguards (2026-12-22)
+
+- Build #58 passed before Phase 7.
+- Inspected the pinned LemuroidCores tree and its update_cores.ipy: the collection
+  contains precompiled libraries and an updater using mutable Libretro nightlies;
+  it does not provide a complete per-binary source/build manifest.
+- Added core-provenance.json for all 22 emulator core IDs. Source links and
+  license categories are reference leads, not claims of verified binary origin.
+  melonDS variant remains unconfirmed. Play! has a recorded revision and hash
+  but is still partial; Dolphin and its separately downloaded Sys remain unpinned.
+- The build records exact APK/native hashes, matching legacy binary hashes,
+  submodule revisions, native patch hash, app and patched frontend source
+  snapshots, and resolved Gradle runtime dependency tree. These snapshots are
+  explicitly incomplete corresponding source; they do not cover all cores.
+- Replace the inherited tag-triggered publishing workflow with manual compliance
+  preflight. It fails while any inventory item or release check is unresolved.
+  Passing the inventory alone is not legal certification; no publishing job exists.
+- Preserve all emulator features and existing test APK workflow. Because the
+  repository is public, Actions downloads may be public too; avoid distributing
+  or promoting test binaries pending review. Debug/test labeling is not an
+  exemption from license duties.
+- Add the exact pinned Play! and Oboe license texts. The historical Play! notice
+  is retained as a historical record, not represented as the pinned source text.
+- Known non-commercial core references: Genesis Plus GX, Snes9x, FinalBurn Neo,
+  MAME 2003-Plus. Review compatibility/permissions even for free distribution.
+
 ## Release blockers
 
 1. Archive each distributed APK's exact app source revision, build scripts,

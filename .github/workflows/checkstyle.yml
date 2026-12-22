@@ -87,6 +87,23 @@ jobs:
           --output "$RUNNER_TEMP/native-compatibility.json"
         cat "$RUNNER_TEMP/native-compatibility.json" >> "$GITHUB_STEP_SUMMARY"
 
+    - name: Record build provenance and source snapshots
+      run: |
+        python3 tools/record-provenance.py --apk "$RUNNER_TEMP/ApexRGS-debug.apk" \
+          --native-report "$RUNNER_TEMP/native-compatibility.json" \
+          --output "$RUNNER_TEMP/build-provenance"
+        ./gradlew :lemuroid-app:dependencies --configuration freeBundleDebugRuntimeClasspath \
+          > "$RUNNER_TEMP/build-provenance/gradle-runtime-dependencies.txt"
+        echo "Development build only. Corresponding-source and licensing review remains open." >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Upload build provenance and partial source snapshots
+      uses: actions/upload-artifact@v7
+      with:
+        name: ApexRGS-build-provenance
+        path: ${{ runner.temp }}/build-provenance/
+        if-no-files-found: error
+        retention-days: 7
+
     - name: Upload native compatibility report
       uses: actions/upload-artifact@v7
       with:

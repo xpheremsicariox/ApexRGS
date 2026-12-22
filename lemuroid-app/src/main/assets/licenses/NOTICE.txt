@@ -44,3 +44,8 @@ Reference notices retrieved 2026-12-22:
 
 Full component-license and corresponding-source review remains pending.
 See docs/LICENSE-COMPLIANCE.md in the ApexRGS source repository before release.
+
+Phase 7 provenance: see docs/core-provenance.json and docs/LICENSE-COMPLIANCE.md.
+Pinned native Oboe license: https://github.com/google/oboe/blob/b15f5e39c01a7ada306d959e5129620b145fb8b4/LICENSE
+Pinned Play! source license: https://github.com/jpd002/Play-/blob/fcca0c4ad8dc6cbc4f182194a067247a9c564f7c/License.txt
+Play-source-license.txt is the pinned source text; Play.txt is the previous notice.

@@ -1,0 +1,202 @@
+{
+  "schema": 1,
+  "license_reference": "https://docs.libretro.com/development/licenses/",
+  "binary_collection": {
+    "repository": "https://github.com/Swordfish90/LemuroidCores",
+    "revision": "fee2e824525daa22bcf318f96127fe43fa8a15ad"
+  },
+  "native_frontend": {
+    "repository": "https://github.com/Swordfish90/LibretroDroid",
+    "revision": "8835c3098514390a271e36983957f7bb5f40abf1",
+    "submodules": {
+      "oboe": "b15f5e39c01a7ada306d959e5129620b145fb8b4",
+      "libretro-common": "b0c348ea5543c4d7fb0bc479258aa6988b20c0c9"
+    }
+  },
+  "release_checks": {
+    "complete_corresponding_source": false,
+    "all_component_notices_verified": false,
+    "distribution_license_compatibility_reviewed": false,
+    "assets_rights_verified": false,
+    "recipient_source_access_verified": false
+  },
+  "cores": {
+    "stella": {
+      "candidate_source": "https://github.com/libretro/stella",
+      "license_reference": "GPLv2 (reference)",
+      "commercial_restriction": false,
+      "source_revision": null,
+      "status": "unverified",
+      "origin": "LemuroidCores pinned binary collection; upstream update script uses mutable nightly downloads"
+    },
+    "fceumm": {
+      "candidate_source": "https://github.com/libretro/libretro-fceumm",
+      "license_reference": "GPLv2 (reference)",
+      "commercial_restriction": false,
+      "source_revision": null,
+      "status": "unverified",
+      "origin": "LemuroidCores pinned binary collection; upstream update script uses mutable nightly downloads"
+    },
+    "snes9x": {
+      "candidate_source": "https://github.com/libretro/snes9x",
+      "license_reference": "Non-commercial",
+      "commercial_restriction": true,
+      "source_revision": null,
+      "status": "unverified",
+      "origin": "LemuroidCores pinned binary collection; upstream update script uses mutable nightly downloads"
+    },
+    "genesis_plus_gx": {
+      "candidate_source": "https://github.com/libretro/Genesis-Plus-GX",
+      "license_reference": "Non-commercial",
+      "commercial_restriction": true,
+      "source_revision": null,
+      "status": "unverified",
+      "origin": "LemuroidCores pinned binary collection; upstream update script uses mutable nightly downloads"
+    },
+    "gambatte": {
+      "candidate_source": "https://github.com/libretro/gambatte-libretro",
+      "license_reference": "GPLv2 (reference)",
+      "commercial_restriction": false,
+      "source_revision": null,
+      "status": "unverified",
+      "origin": "LemuroidCores pinned binary collection; upstream update script uses mutable nightly downloads"
+    },
+    "mgba": {
+      "candidate_source": "https://github.com/mgba-emu/mgba",
+      "license_reference": "MPL 2.0 (reference)",
+      "commercial_restriction": false,
+      "source_revision": null,
+      "status": "unverified",
+      "origin": "LemuroidCores pinned binary collection; upstream update script uses mutable nightly downloads"
+    },
+    "mupen64plus_next_gles3": {
+      "candidate_source": "https://github.com/libretro/mupen64plus-libretro-nx",
+      "license_reference": "GPLv3 (reference)",
+      "commercial_restriction": false,
+      "source_revision": null,
+      "status": "unverified",
+      "origin": "LemuroidCores pinned binary collection; upstream update script uses mutable nightly downloads"
+    },
+    "pcsx_rearmed": {
+      "candidate_source": "https://github.com/libretro/pcsx_rearmed",
+      "license_reference": "GPLv2 (reference)",
+      "commercial_restriction": false,
+      "source_revision": null,
+      "status": "unverified",
+      "origin": "LemuroidCores pinned binary collection; upstream update script uses mutable nightly downloads"
+    },
+    "ppsspp": {
+      "candidate_source": "https://github.com/hrydgard/ppsspp",
+      "license_reference": "GPLv2 (reference)",
+      "commercial_restriction": false,
+      "source_revision": null,
+      "status": "unverified",
+      "origin": "LemuroidCores pinned binary collection; upstream update script uses mutable nightly downloads"
+    },
+    "fbneo": {
+      "candidate_source": "https://github.com/libretro/FBNeo",
+      "license_reference": "Non-commercial",
+      "commercial_restriction": true,
+      "source_revision": null,
+      "status": "unverified",
+      "origin": "LemuroidCores pinned binary collection; upstream update script uses mutable nightly downloads"
+    },
+    "mame2003_plus": {
+      "candidate_source": "https://github.com/libretro/mame2003-plus-libretro",
+      "license_reference": "MAME non-commercial",
+      "commercial_restriction": true,
+      "source_revision": null,
+      "status": "unverified",
+      "origin": "LemuroidCores pinned binary collection; upstream update script uses mutable nightly downloads"
+    },
+    "desmume": {
+      "candidate_source": "https://github.com/libretro/desmume",
+      "license_reference": "GPLv2 (reference)",
+      "commercial_restriction": false,
+      "source_revision": null,
+      "status": "unverified",
+      "origin": "LemuroidCores pinned binary collection; upstream update script uses mutable nightly downloads"
+    },
+    "melonds": {
+      "candidate_source": "https://github.com/JesseTG/melonds-ds",
+      "license_reference": "GPLv3 (reference; actual variant unverified)",
+      "commercial_restriction": false,
+      "source_revision": null,
+      "status": "unverified",
+      "origin": "LemuroidCores pinned binary collection; upstream update script uses mutable nightly downloads"
+    },
+    "handy": {
+      "candidate_source": "https://github.com/libretro/libretro-handy",
+      "license_reference": "zlib (reference)",
+      "commercial_restriction": false,
+      "source_revision": null,
+      "status": "unverified",
+      "origin": "LemuroidCores pinned binary collection; upstream update script uses mutable nightly downloads"
+    },
+    "mednafen_pce_fast": {
+      "candidate_source": "https://github.com/libretro/beetle-pce-fast-libretro",
+      "license_reference": "GPLv2 (reference)",
+      "commercial_restriction": false,
+      "source_revision": null,
+      "status": "unverified",
+      "origin": "LemuroidCores pinned binary collection; upstream update script uses mutable nightly downloads"
+    },
+    "prosystem": {
+      "candidate_source": "https://github.com/libretro/prosystem-libretro",
+      "license_reference": "GPLv2 (reference)",
+      "commercial_restriction": false,
+      "source_revision": null,
+      "status": "unverified",
+      "origin": "LemuroidCores pinned binary collection; upstream update script uses mutable nightly downloads"
+    },
+    "mednafen_ngp": {
+      "candidate_source": "https://github.com/libretro/beetle-ngp-libretro",
+      "license_reference": "GPLv2 (reference)",
+      "commercial_restriction": false,
+      "source_revision": null,
+      "status": "unverified",
+      "origin": "LemuroidCores pinned binary collection; upstream update script uses mutable nightly downloads"
+    },
+    "mednafen_wswan": {
+      "candidate_source": "https://github.com/libretro/beetle-wswan-libretro",
+      "license_reference": "GPLv2 (reference)",
+      "commercial_restriction": false,
+      "source_revision": null,
+      "status": "unverified",
+      "origin": "LemuroidCores pinned binary collection; upstream update script uses mutable nightly downloads"
+    },
+    "citra": {
+      "candidate_source": "https://github.com/libretro/citra",
+      "license_reference": "GPLv2 (reference)",
+      "commercial_restriction": false,
+      "source_revision": null,
+      "status": "unverified",
+      "origin": "LemuroidCores pinned binary collection; upstream update script uses mutable nightly downloads"
+    },
+    "dosbox_pure": {
+      "candidate_source": "https://github.com/schellingb/dosbox-pure",
+      "license_reference": "GPLv2 (reference)",
+      "commercial_restriction": false,
+      "source_revision": null,
+      "status": "unverified",
+      "origin": "LemuroidCores pinned binary collection; upstream update script uses mutable nightly downloads"
+    },
+    "play": {
+      "candidate_source": "https://github.com/jpd002/Play-",
+      "source_revision": "fcca0c4ad8dc6cbc4f182194a067247a9c564f7c",
+      "known_sha256": "089162b530d4f58094ff3cfb05132bc6aff674d22996c2dd74a2d8a82f7835d9",
+      "license_reference": "BSD-2-Clause",
+      "commercial_restriction": false,
+      "status": "partial",
+      "origin": "Checked-in ARM64 library; reported version 0.77-22-gfcca0c4; source and hash recorded, complete build provenance and dependency notices not verified"
+    },
+    "dolphin": {
+      "candidate_source": "https://github.com/libretro/dolphin",
+      "source_revision": null,
+      "license_reference": "GPLv2+ and individual component licenses",
+      "commercial_restriction": false,
+      "status": "unverified",
+      "origin": "Mutable Android ARM64 nightly; Sys archive from separate mutable asset URL"
+    }
+  }
+}
