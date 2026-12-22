@@ -109,6 +109,26 @@ internal object GameExitDiagnostics {
         }
     }
 
+    // True when the most recent game-process exit was a native crash whose
+    // recorded stage was Play! (PS2). Used to force PS2 safe mode next launch.
+    fun previousPlayNativeCrash(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < 30) return false
+        val manager = context.getSystemService(ActivityManager::class.java) ?: return false
+        val exit =
+            runCatching {
+                manager.getHistoricalProcessExitReasons(context.packageName, 0, 30)
+                    .orEmpty()
+                    .filter { it.processName == "${context.packageName}:game" }
+                    .maxByOrNull { it.timestamp }
+            }.getOrNull() ?: return false
+        val nativeCrash =
+            exit.reason == ApplicationExitInfo.REASON_CRASH_NATIVE ||
+                (exit.reason == ApplicationExitInfo.REASON_SIGNALED && exit.status == 11)
+        if (!nativeCrash) return false
+        val summary = exit.processStateSummary?.toString(Charsets.UTF_8).orEmpty()
+        return summary.contains("Play!")
+    }
+
     fun detail(
         context: Context,
         startedAt: Long,
