@@ -29,6 +29,25 @@ unrelated dependency upgrades until regression tests are available.
 - Bound the native audio scratch buffer, guard zero-input resampling, initialize
   underflow samples, and use the actual callback duration for audio PI control.
 
+## Phase 2: PS2 boot and video diagnostics
+
+- Phase 1 build #47 completed successfully. No PS2 device boot confirmation yet.
+- Match the Play! core's actual CRT output dimensions rather than permanently
+  assuming 640x448. Resize on the frontend before the next core frame.
+- Sample nine pixels on the shared color attachment after producer completion,
+  at most once per 120 callbacks after the first sample. Stop probing once a
+  nonblack sample is observed. This is a sparse diagnostic, not proof that an
+  entire frame is black or that the title is playable.
+- Report video callback count, audio sample-frame count and pixel status after
+  20 seconds without visible output. Pixel status: 0 not sampled, 1 all sampled
+  pixels dark, 2 nonblack sample, -1 readback failed. These are cumulative
+  counters, not FPS. Preserve the status in Android process-state summary.
+- Precreate the existing Play! data directory and directory-based memory cards
+  under app files; no migration, deletion or reset of existing saved data.
+- The core binary and Java VM bridge are unchanged. No new BIOS requirement.
+- Device acceptance: boot a verified compatible ISO, observe the actual title,
+  save in-game, exit and reload. A successful build alone is insufficient.
+
 ## Next work, in priority order
 
 1. Test a verified PS2 ISO at native resolution and a validated BIN. Capture

@@ -84,6 +84,14 @@
         [
           "    bool useDolphinGpuFences = false;",
           "    bool useDolphinGpuFences = false;\n    bool isPlayCore = false;"
+        ],
+        [
+          "    float getNominalFps() const { return nominalFps.load(); }",
+          "    float getNominalFps() const { return nominalFps.load(); }\n    int getPlayVideoProbe() const { return playVideoProbe.load(); }\n    unsigned getPlayAudioFrames() const { return playAudioFrames.load(); }"
+        ],
+        [
+          "    bool isPlayCore = false;",
+          "    bool isPlayCore = false;\n    std::atomic<int> playVideoProbe{0};\n    std::atomic<unsigned> playAudioFrames{0};\n    unsigned playProbeAt = 0;\n    unsigned playWidth = 0;\n    unsigned playHeight = 0;"
         ]
       ]
     },
@@ -177,6 +185,22 @@
         [
           "        if (data && width && height) submittedVideoFrames.fetch_add(1);",
           "        if (data && width && height) {\n            const auto count = submittedVideoFrames.fetch_add(1);\n            if (isPlayCore && count < 3) LOGI(\"Play! video callback %u: %u x %u\", count + 1, width, height);\n        }"
+        ],
+        [
+          "    nominalFps.store(60.0f);",
+          "    nominalFps.store(60.0f);\n    playVideoProbe.store(0);\n    playAudioFrames.store(0);\n    playProbeAt = 0;\n    playWidth = playHeight = 0;"
+        ],
+        [
+          "            if (useDolphinGpuFences) emulatedFrames.fetch_add(1, std::memory_order_relaxed);",
+          "            if (useDolphinGpuFences || isPlayCore) emulatedFrames.fetch_add(1, std::memory_order_relaxed);"
+        ],
+        [
+          "            sharedFrameAvailable = true;\n        }\n        // GLSurfaceView swaps",
+          "            sharedFrameAvailable = true;\n            if (isPlayCore) {\n                const auto count = submittedVideoFrames.load();\n                if (playVideoProbe.load() != 2 && count > 2 &&\n                    (playProbeAt == 0 || count - playProbeAt >= 120)) {\n                    playProbeAt = count;\n                    playVideoProbe.store(video->probeVisiblePixels());\n                    LOGI(\"Play! frame probe %d, video callbacks %u, audio frames %u\",\n                         playVideoProbe.load(), count, playAudioFrames.load());\n                }\n                // Play! reports actual CRT dimensions in video callbacks, not SET_GEOMETRY.\n                // Apply a changed target before the next core frame.\n                if (sharedFrameWidth != playWidth || sharedFrameHeight != playHeight) {\n                    playWidth = sharedFrameWidth;\n                    playHeight = sharedFrameHeight;\n                    video->updateRendererSize(playWidth, playHeight);\n                }\n            }\n        }\n        // GLSurfaceView swaps"
+        ],
+        [
+          "size_t LibretroDroid::handleAudioCallback(const int16_t *data, size_t frames) {",
+          "size_t LibretroDroid::handleAudioCallback(const int16_t *data, size_t frames) {\n    if (isPlayCore && data && frames) playAudioFrames.fetch_add(static_cast<unsigned>(frames));"
         ]
       ]
     },
@@ -194,6 +218,10 @@
         [
           "    void renderFrame();",
           "    bool prepareFrame() { return renderer->prepareFrame(); }\n    void renderFrame();"
+        ],
+        [
+          "    bool prepareFrame() { return renderer->prepareFrame(); }",
+          "    bool prepareFrame() { return renderer->prepareFrame(); }\n    int probeVisiblePixels() { return renderer->probeVisiblePixels(); }"
         ]
       ]
     },
@@ -224,6 +252,10 @@
         [
           "    uintptr_t getTexture() override;",
           "    bool prepareFrame() override;\n    uintptr_t getTexture() override;"
+        ],
+        [
+          "    bool prepareFrame() override;",
+          "    bool prepareFrame() override;\n    int probeVisiblePixels() override;"
         ]
       ]
     },
@@ -269,6 +301,10 @@
         [
           "    if (!sharedContext || !isDirty) return false;",
           "    if (!isDirty) return false;"
+        ],
+        [
+          "uintptr_t FramebufferRenderer::getTexture() {",
+          "// Called on the frontend EGL context only, after the producer has finished.\nint FramebufferRenderer::probeVisiblePixels() {\n    if (!framebuffer || !framebuffer->width || !framebuffer->height) return -1;\n    GLint previous = 0;\n    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &previous);\n    glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer->framebuffer);\n    int result = 1;\n    if (glCheckFramebufferStatus(GL_READ_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {\n        result = -1;\n    } else {\n        for (unsigned y = 1; y <= 3 && result == 1; ++y) {\n            for (unsigned x = 1; x <= 3 && result == 1; ++x) {\n                GLubyte pixel[4] = {};\n                glReadPixels(framebuffer->width * x / 4, framebuffer->height * y / 4,\n                             1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);\n                if (glGetError() != GL_NO_ERROR) result = -1;\n                else if (pixel[0] > 8 || pixel[1] > 8 || pixel[2] > 8) result = 2;\n            }\n        }\n    }\n    glBindFramebuffer(GL_READ_FRAMEBUFFER, previous);\n    return result;\n}\n\nuintptr_t FramebufferRenderer::getTexture() {"
         ]
       ]
     },
@@ -350,6 +386,10 @@
         [
           "JNIEXPORT jint JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_getSubmittedVideoFrames(",
           "JNIEXPORT jint JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_getEmulatedFrames(\n    JNIEnv* env, jclass obj\n) {\n    return static_cast<jint>(LibretroDroid::getInstance().getEmulatedFrames());\n}\n\nJNIEXPORT jfloat JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_getNominalFps(\n    JNIEnv* env, jclass obj\n) {\n    return LibretroDroid::getInstance().getNominalFps();\n}\n\nJNIEXPORT jint JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_getSubmittedVideoFrames("
+        ],
+        [
+          "JNIEXPORT jint JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_getEmulatedFrames(",
+          "JNIEXPORT jint JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_getPlayVideoProbe(\n    JNIEnv* env, jclass obj\n) {\n    return LibretroDroid::getInstance().getPlayVideoProbe();\n}\n\nJNIEXPORT jint JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_getPlayAudioFrames(\n    JNIEnv* env, jclass obj\n) {\n    return static_cast<jint>(LibretroDroid::getInstance().getPlayAudioFrames());\n}\n\nJNIEXPORT jint JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_getEmulatedFrames("
         ]
       ]
     },
@@ -359,6 +399,10 @@
         [
           "    virtual uintptr_t getFramebuffer() = 0;",
           "    virtual bool prepareFrame() { return false; }\n    virtual uintptr_t getFramebuffer() = 0;"
+        ],
+        [
+          "    virtual bool prepareFrame() { return false; }",
+          "    virtual bool prepareFrame() { return false; }\n    virtual int probeVisiblePixels() { return -1; }"
         ]
       ]
     },
@@ -372,6 +416,10 @@
         [
           "    public static native int getSubmittedVideoFrames();",
           "    public static native int getSubmittedVideoFrames();\n    public static native int getEmulatedFrames();\n    public static native float getNominalFps();"
+        ],
+        [
+          "    public static native float getNominalFps();",
+          "    public static native float getNominalFps();\n    public static native int getPlayVideoProbe();\n    public static native int getPlayAudioFrames();"
         ]
       ]
     },

@@ -260,14 +260,24 @@ class GameViewModelRetroGameView(
                 recordNativeStage("Play! initialized; waiting for native video")
                 repeat(40) {
                     delay(500)
-                    if (LibretroDroid.getSubmittedVideoFrames() > 2) {
-                        recordNativeStage("Play! submitted native video")
+                    if (LibretroDroid.getPlayVideoProbe() == 2) {
+                        recordNativeStage("Play! nonblack output detected")
                         return@launch
+                    }
+                    if (it % 4 == 3) {
+                        val video = LibretroDroid.getSubmittedVideoFrames()
+                        val audio = LibretroDroid.getPlayAudioFrames()
+                        val probe = LibretroDroid.getPlayVideoProbe()
+                        recordNativeStage("Play! video=$video audio=$audio probe=$probe")
                     }
                 }
                 if (lifecycle.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-                    recordNativeStage("Play! has not submitted video after 20 seconds")
-                    sideEffects.showToast(appContext.getString(R.string.ps2_no_video_warning))
+                    val video = LibretroDroid.getSubmittedVideoFrames()
+                    val audio = LibretroDroid.getPlayAudioFrames()
+                    val probe = LibretroDroid.getPlayVideoProbe()
+                    recordNativeStage("Play! video=$video audio=$audio probe=$probe")
+                    val message = appContext.getString(R.string.ps2_boot_diagnostic, video, audio, probe)
+                    sideEffects.showToast(message)
                 }
             } else {
                 result.getGLRetroEvents().filterIsInstance<GLRetroView.GLRetroEvents.FrameRendered>().first()

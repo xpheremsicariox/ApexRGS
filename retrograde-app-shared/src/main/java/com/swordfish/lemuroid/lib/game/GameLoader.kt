@@ -204,6 +204,14 @@ class GameLoader(
                 // Play! uses EXTERNAL_STORAGE for configuration and memory cards on Android.
                 val storage = File(context.filesDir, "play")
                 if (!storage.mkdirs() && !storage.isDirectory) throw GameLoaderException(GameLoaderError.Saves)
+                // Match Play!'s DefaultAppConfig and preserve its directory-based cards.
+                val data = File(storage, "Play Data Files")
+                for (name in listOf("vfs/mc0", "vfs/mc1", "vfs/rom0", "vfs/host", "vfs/hdd", "logs")) {
+                    val directory = File(data, name)
+                    if (!directory.mkdirs() && !directory.isDirectory) {
+                        throw GameLoaderException(GameLoaderError.Saves)
+                    }
+                }
                 Os.setenv("EXTERNAL_STORAGE", storage.absolutePath, true)
             }
             CoreID.DOLPHIN -> {
