@@ -91,6 +91,19 @@ interface GameDao {
         title: String,
     )
 
+    @Query(
+        """
+        UPDATE games SET systemId = 'gc', fileName = :fileName, title = :title, developer = NULL, coverFrontUrl = :cover
+        WHERE id = :id AND (systemId != 'gc' OR fileName != :fileName)
+        """,
+    )
+    fun correctGameCube(
+        id: Int,
+        fileName: String,
+        title: String,
+        cover: String,
+    )
+
     @Query("UPDATE games SET lastPlayedAt = :time WHERE id = :id")
     suspend fun markPlayed(
         id: Int,

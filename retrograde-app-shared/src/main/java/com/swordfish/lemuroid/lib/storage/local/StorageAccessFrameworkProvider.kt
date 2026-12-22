@@ -53,7 +53,21 @@ class StorageAccessFrameworkProvider(private val context: Context) : StorageProv
             // Document IDs may be opaque. Track folder names separately for platform detection.
             val directoryDocumentIds = ArrayDeque<Pair<String, String>>()
             val root = DocumentsContract.getTreeDocumentId(rootUri)
-            directoryDocumentIds.addLast(root to root)
+            val rootDocument = DocumentsContract.buildDocumentUriUsingTree(rootUri, root)
+            val displayName =
+                runCatching {
+                    context.contentResolver.query(
+                        rootDocument,
+                        arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+                        null,
+                        null,
+                        null,
+                    )?.use { cursor ->
+                        if (cursor.moveToFirst()) cursor.getString(0) else null
+                    }
+                }.getOrNull()
+            val rootPath = if (displayName.isNullOrBlank()) root else "$root/$displayName"
+            directoryDocumentIds.addLast(root to rootPath)
             val visited = mutableSetOf<String>()
             while (directoryDocumentIds.isNotEmpty()) {
                 val (directory, path) = directoryDocumentIds.removeFirst()

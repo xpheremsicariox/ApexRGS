@@ -16,12 +16,15 @@ internal object PlayStationFolders {
         if (isRetiredFolder(path)) return null
         val parent = path?.substringBeforeLast('/', "") ?: return null
         for (part in parent.split('/').asReversed()) {
+            val name = part.substringAfterLast(':').trim().lowercase()
             val id =
-                when (part.substringAfterLast(':').lowercase()) {
+                when (name) {
                     "ps1", "psx", "playstation", "playstation 1" -> SystemID.PSX
                     "ps2", "playstation 2" -> SystemID.PS2
                     "psp", "playstation portable" -> SystemID.PSP
-                    "gamecube", "game cube", "gc", "nintendo gamecube", "nintendo - gamecube" -> SystemID.GAMECUBE
+                    "gamecube", "game cube", "gc", "ngc", "nintendo gamecube", "nintendo - gamecube",
+                    "nintendo gamecube (gc)", "gamecube (gc)", "nintendo game cube",
+                    -> SystemID.GAMECUBE
                     "segacd", "sega cd", "mega cd", "mega-cd", "scd" -> SystemID.SEGACD
                     "sg-1000", "sg1000", "master system", "sms" -> SystemID.SMS
                     else -> continue

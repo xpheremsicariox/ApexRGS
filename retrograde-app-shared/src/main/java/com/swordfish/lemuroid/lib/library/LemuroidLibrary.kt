@@ -94,6 +94,7 @@ class LemuroidLibrary(
         val games = retrogradedb.gameDao()
         val known = games.selectIndexedGames(files.keys.toList()).associateBy { it.fileUri }
         val corrections = mutableMapOf<Int, Pair<SystemID, String>>()
+        val cubeCorrections = mutableMapOf<Int, Pair<String, String>>()
         val tracks = mutableListOf<DataFile>()
         val additions = mutableListOf<Pair<GroupedStorageFiles, Game>>()
         for ((uri, group) in files) {
@@ -101,23 +102,31 @@ class LemuroidLibrary(
             val file = group.primaryFile
             val folder = PlayStationFolders.systemForFile(file.path)
             val extension = file.extension.lowercase()
-            val plainCubeImage = extension == "gcm" || extension == "iso"
-            val checkCubeHeader = plainCubeImage && (folder == null || folder.id == SystemID.GAMECUBE)
-            val cubeDisc =
-                if (checkCubeHeader) {
+            val inspectCube = extension in setOf("iso", "gcm", "rvz", "tgc", "zip")
+            val cubeCandidate = inspectCube && (folder == null || folder.id == SystemID.GAMECUBE)
+            val cubeName =
+                if (cubeCandidate) {
                     try {
-                        provider.getInputStream(file.uri)?.let(GameCubeDisc::matches) == true
+                        provider.getInputStream(file.uri)?.let { input ->
+                            if (extension == "zip") {
+                                GameCubeDisc.firstZipGame(input)
+                            } else {
+                                file.name.takeIf { GameCubeDisc.matches(input, extension) }
+                            }
+                        }
                     } catch (e: IOException) {
                         Timber.w(e, "Cannot inspect GameCube disc header")
-                        false
+                        null
                     }
                 } else {
-                    false
+                    null
                 }
             val target =
-                if (cubeDisc) {
+                if (cubeName != null) {
                     SystemID.GAMECUBE
-                } else if (checkCubeHeader && (extension == "gcm" || folder?.id == SystemID.GAMECUBE)) {
+                } else if (cubeCandidate && (extension in setOf("gcm", "rvz", "tgc") ||
+                    folder?.id == SystemID.GAMECUBE)
+                ) {
                     null
                 } else {
                     PlayStationFolders.supportedSystem(folder, extension)
@@ -125,7 +134,9 @@ class LemuroidLibrary(
             val previous = known[uri]
             if (previous != null) {
                 group.dataFiles.mapTo(tracks) { convertIntoDataFile(previous.id, it, startedAtMs) }
-                if (target != null && target.dbname != previous.systemId) {
+                if (cubeName != null) {
+                    cubeCorrections[previous.id] = cubeName to cubeName.substringAfterLast('/').substringBeforeLast('.')
+                } else if (target != null && target.dbname != previous.systemId) {
                     corrections[previous.id] = target to file.extensionlessName
                 }
                 continue
@@ -133,11 +144,11 @@ class LemuroidLibrary(
 
             // Keep PS2 disc images out of the PS1 serial scanner and avoid reading large files.
             val game =
-                if (folder?.id == SystemID.PS2 || folder?.id == SystemID.GAMECUBE ||
-                    extension == "gcm" || cubeDisc
+                if (folder?.id == SystemID.PS2 || (folder?.id == SystemID.GAMECUBE && inspectCube) ||
+                    extension in setOf("gcm", "rvz", "tgc") || cubeName != null
                 ) {
                     if (target == null) continue
-                    gameFromFolder(file, target, startedAtMs)
+                    gameFromFolder(file.copy(name = cubeName ?: file.name), target, startedAtMs)
                 } else {
                     val detected = identifyGame(group, provider, metadata, startedAtMs)
                     if (target != null && detected?.systemId != target.dbname) {
@@ -154,11 +165,21 @@ class LemuroidLibrary(
         val ids = known.values.map { it.id }
         val stored = if (ids.isEmpty()) emptyList() else dataFiles.selectForGames(ids)
         val changed = changedDataFiles(ids, stored, tracks)
-        if (changed.isNotEmpty() || additions.isNotEmpty() || corrections.isNotEmpty()) {
+        if (changed.isNotEmpty() || additions.isNotEmpty() ||
+            corrections.isNotEmpty() || cubeCorrections.isNotEmpty()
+        ) {
             currentCoroutineContext().ensureActive()
             retrogradedb.runInTransaction {
                 corrections.forEach { (id, correction) ->
                     games.correctSystem(id, correction.first.dbname, correction.second)
+                }
+                cubeCorrections.forEach { (id, correction) ->
+                    games.correctGameCube(
+                        id,
+                        correction.first,
+                        correction.second,
+                        LibretroArtwork.boxArt("Nintendo - GameCube", correction.second),
+                    )
                 }
                 val pending = tracks.filterTo(mutableListOf()) { it.gameId in changed }
                 if (changed.isNotEmpty()) dataFiles.deleteForGames(changed)
@@ -181,12 +202,12 @@ class LemuroidLibrary(
     ) = Game(
         fileName = file.name,
         fileUri = file.uri.toString(),
-        title = file.extensionlessName,
+        title = file.extensionlessName.substringAfterLast('/'),
         systemId = system.dbname,
         developer = null,
         coverFrontUrl =
             if (system == SystemID.GAMECUBE) {
-                LibretroArtwork.boxArt("Nintendo - GameCube", file.extensionlessName)
+                LibretroArtwork.boxArt("Nintendo - GameCube", file.extensionlessName.substringAfterLast('/'))
             } else {
                 null
             },

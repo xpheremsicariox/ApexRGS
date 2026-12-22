@@ -21,6 +21,8 @@ class PlayStationFoldersTest {
         assertEquals(SystemID.PS2, detect("/ROMs/PS2/Game.cue"))
         assertEquals(SystemID.GAMECUBE, detect("/ROMs/GameCube/USA/Game.iso"))
         assertEquals(SystemID.GAMECUBE, detect("/ROMs/gc/Game.rvz"))
+        assertEquals(SystemID.GAMECUBE, detect("/ROMs/NGC/Game.rvz"))
+        assertEquals(SystemID.GAMECUBE, detect("/ROMs/Nintendo GameCube (GC)/Game.rvz"))
         assertEquals(SystemID.GAMECUBE, detect("/ROMs/Nintendo GameCube/Game.gcm"))
         assertNull(detect("/ROMs/GameCube/Game.wbfs"))
         assertNull(detect("/ROMs/PS3/PS3UPDAT.PUP"))

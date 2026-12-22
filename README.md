@@ -283,8 +283,11 @@ of the downloaded core. The current nightly is not pinned to a fixed version.
 Source: https://github.com/libretro/dolphin (GPL-2.0-or-later).
 
 Place your GameCube discs in a folder named `GameCube` or `gc`, and rescan.
-ISO/GCM images are checked for GameCube disc magic; RVZ, GCZ, CISO and TGC
-are accepted in a GameCube folder. Wii is not enabled. System files are installed
+ISO/GCM and RVZ images are detected from their disc headers, even outside a
+GameCube folder. TGC is detected from its container magic; GCZ and CISO require
+a recognized GameCube folder. A ZIP whose first file is a recognized GameCube
+disc is indexed and extracted on launch. Extract 7z/RAR archives before scanning.
+Wii is not enabled. System files are installed
 from the packaged Sys archive on first launch; memory cards remain in Dolphin's
 own save directory. Optional user-dumped regional IPL files may be placed in
 `saves/dolphin-emu/User/GC/USA/IPL.bin`, or the EUR/JAP

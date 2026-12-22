@@ -24,7 +24,7 @@ fun LemuroidSystemCard(
         }
 
     val subtitle =
-        remember(system.metaSystem.titleResId) {
+        remember(system.metaSystem.titleResId, system.count) {
             context.getString(
                 R.string.system_grid_details,
                 system.count.toString(),
