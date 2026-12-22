@@ -1,11 +1,11 @@
 <resources>
-    <color name="main_color">#00c64e</color>
-    <color name="main_color_light">#9de3aa</color>
+    <color name="main_color">#FF7185</color>
+    <color name="main_color_light">#FFC0CE</color>
 
     <!-- Generated using material color builder -->
-    <color name="md_theme_light_primary">#006E24</color>
+    <color name="md_theme_light_primary">#A02D48</color>
     <color name="md_theme_light_onPrimary">#FFFFFF</color>
-    <color name="md_theme_light_primaryContainer">#6AFF86</color>
+    <color name="md_theme_light_primaryContainer">#FFD3DA</color>
     <color name="md_theme_light_onPrimaryContainer">#002106</color>
     <color name="md_theme_light_secondary">#516350</color>
     <color name="md_theme_light_onSecondary">#FFFFFF</color>
@@ -20,21 +20,21 @@
     <color name="md_theme_light_onError">#FFFFFF</color>
     <color name="md_theme_light_onErrorContainer">#410001</color>
     <color name="md_theme_light_background">#FCFDF7</color>
-    <color name="md_theme_light_onBackground">#1A1C19</color>
+    <color name="md_theme_light_onBackground">#100E16</color>
     <color name="md_theme_light_surface">#FCFDF7</color>
-    <color name="md_theme_light_onSurface">#1A1C19</color>
+    <color name="md_theme_light_onSurface">#100E16</color>
     <color name="md_theme_light_surfaceVariant">#DEE5D9</color>
-    <color name="md_theme_light_onSurfaceVariant">#424840</color>
+    <color name="md_theme_light_onSurfaceVariant">#211D2B</color>
     <color name="md_theme_light_outline">#72796F</color>
     <color name="md_theme_light_inverseOnSurface">#F0F1EB</color>
     <color name="md_theme_light_inverseSurface">#2E312D</color>
-    <color name="md_theme_light_inversePrimary">#3EE266</color>
+    <color name="md_theme_light_inversePrimary">#FF7185</color>
     <color name="md_theme_light_shadow">#000000</color>
-    <color name="md_theme_light_primaryInverse">#3EE266</color>
-    <color name="md_theme_dark_primary">#3EE266</color>
-    <color name="md_theme_dark_onPrimary">#00390E</color>
-    <color name="md_theme_dark_primaryContainer">#005319</color>
-    <color name="md_theme_dark_onPrimaryContainer">#6AFF86</color>
+    <color name="md_theme_light_primaryInverse">#FF7185</color>
+    <color name="md_theme_dark_primary">#FF7185</color>
+    <color name="md_theme_dark_onPrimary">#100E16</color>
+    <color name="md_theme_dark_primaryContainer">#4A263B</color>
+    <color name="md_theme_dark_onPrimaryContainer">#FFD3DA</color>
     <color name="md_theme_dark_secondary">#B9CCB5</color>
     <color name="md_theme_dark_onSecondary">#243424</color>
     <color name="md_theme_dark_secondaryContainer">#3A4B39</color>
@@ -47,16 +47,16 @@
     <color name="md_theme_dark_errorContainer">#930006</color>
     <color name="md_theme_dark_onError">#680003</color>
     <color name="md_theme_dark_onErrorContainer">#FFDAD4</color>
-    <color name="md_theme_dark_background">#1A1C19</color>
-    <color name="md_theme_dark_onBackground">#E2E3DD</color>
-    <color name="md_theme_dark_surface">#1A1C19</color>
-    <color name="md_theme_dark_onSurface">#E2E3DD</color>
-    <color name="md_theme_dark_surfaceVariant">#424840</color>
-    <color name="md_theme_dark_onSurfaceVariant">#C1C9BD</color>
+    <color name="md_theme_dark_background">#100E16</color>
+    <color name="md_theme_dark_onBackground">#F9F4FF</color>
+    <color name="md_theme_dark_surface">#100E16</color>
+    <color name="md_theme_dark_onSurface">#F9F4FF</color>
+    <color name="md_theme_dark_surfaceVariant">#211D2B</color>
+    <color name="md_theme_dark_onSurfaceVariant">#C8BED2</color>
     <color name="md_theme_dark_outline">#8B9388</color>
-    <color name="md_theme_dark_inverseOnSurface">#1A1C19</color>
-    <color name="md_theme_dark_inverseSurface">#E2E3DD</color>
-    <color name="md_theme_dark_inversePrimary">#006E24</color>
+    <color name="md_theme_dark_inverseOnSurface">#100E16</color>
+    <color name="md_theme_dark_inverseSurface">#F9F4FF</color>
+    <color name="md_theme_dark_inversePrimary">#A02D48</color>
     <color name="md_theme_dark_shadow">#000000</color>
-    <color name="md_theme_dark_primaryInverse">#006E24</color>
+    <color name="md_theme_dark_primaryInverse">#A02D48</color>
 </resources>

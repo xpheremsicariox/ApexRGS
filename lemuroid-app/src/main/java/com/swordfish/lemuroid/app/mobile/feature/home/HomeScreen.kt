@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.systems.MetaSystemsViewModel
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.ApexRgsBrand
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidGameCard
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.rememberInterfacePreference
 import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
@@ -126,6 +127,7 @@ private fun HomeScreen(
                 .padding(top = 4.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        ApexRgsBrand(Modifier.padding(horizontal = 16.dp))
         LibraryToolbar(
             count = systems.sumOf { it.count },
             busy = state.indexInProgress,

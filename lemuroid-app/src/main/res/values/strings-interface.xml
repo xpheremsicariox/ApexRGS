@@ -34,4 +34,8 @@
     <string name="pause_quit_title">Quit this game?</string>
     <string name="pause_restart_title">Restart this game?</string>
     <string name="pause_progress">Unsaved progress may be lost.</string>
+    <string name="apexrgs_brand" translatable="false">ApexRGS</string>
+    <string name="apexrgs_credit" translatable="false">by Pherem Sicario</string>
+    <string name="apexrgs_about">About ApexRGS</string>
+    <string name="apexrgs_upstream_credit">Based on Lemuroid and Libretro. Thanks to the original developers and emulator core contributors.</string>
 </resources>

@@ -90,13 +90,13 @@ fun AppTheme(
     content: @Composable () -> Unit,
 ) {
     val selected = rememberAccent().value
-    val accent = Accent.values().firstOrNull { it.name == selected } ?: Accent.SKY
+    val accent = Accent.values().firstOrNull { it.name == selected } ?: Accent.CORAL
     val dynamicColor = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && accent == Accent.SYSTEM
     val colors =
         when {
             dynamicColor && darkTheme -> dynamicDarkColorScheme(LocalContext.current)
             dynamicColor && !darkTheme -> dynamicLightColorScheme(LocalContext.current)
-            darkTheme -> arcadeColors(if (accent == Accent.SYSTEM) Accent.SKY.color else accent.color)
+            darkTheme -> arcadeColors(if (accent == Accent.SYSTEM) Accent.CORAL.color else accent.color)
             else -> LightColorScheme
         }
 
@@ -125,9 +125,9 @@ fun AppTheme(
 }
 
 private fun arcadeColors(accent: Color): androidx.compose.material3.ColorScheme {
-    val ink = Color(0xFF080B12)
-    val panel = Color(0xFF151C2B)
-    val text = Color(0xFFF3F6FF)
+    val ink = Color(0xFF100E16)
+    val panel = Color(0xFF211D2B)
+    val text = Color(0xFFF9F4FF)
     val tint = lerp(ink, accent, 0.22f)
     return DarkColorScheme.copy(
         primary = accent,
@@ -145,12 +145,12 @@ private fun arcadeColors(accent: Color): androidx.compose.material3.ColorScheme 
         surfaceVariant = panel,
         onSurfaceVariant = Color(0xFFBBC6D7),
         surfaceTint = accent,
-        outline = Color(0xFF8794A9),
-        outlineVariant = Color(0xFF303B4E),
-        surfaceContainerLowest = Color(0xFF060810),
-        surfaceContainerLow = Color(0xFF101622),
+        outline = Color(0xFF93879F),
+        outlineVariant = Color(0xFF3A3148),
+        surfaceContainerLowest = Color(0xFF0C0A10),
+        surfaceContainerLow = Color(0xFF191521),
         surfaceContainer = panel,
-        surfaceContainerHigh = Color(0xFF1C2638),
-        surfaceContainerHighest = Color(0xFF273449),
+        surfaceContainerHigh = Color(0xFF2B2338),
+        surfaceContainerHighest = Color(0xFF382D49),
     )
 }

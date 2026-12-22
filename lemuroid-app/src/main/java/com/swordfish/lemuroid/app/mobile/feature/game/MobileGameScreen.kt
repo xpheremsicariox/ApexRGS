@@ -171,7 +171,11 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
 
                 if (isVisible) {
                     CompositionLocalProvider(
-                        LocalLemuroidPadTheme provides LemuroidPadTheme(touchControllerSettings.allowDiagonals),
+                        LocalLemuroidPadTheme provides
+                            LemuroidPadTheme(
+                                allowDiagonals = touchControllerSettings.allowDiagonals,
+                                controller = currentControllerConfig.touchControllerID,
+                            ),
                     ) {
                         if (!isLandscape) {
                             PadContainer(

@@ -10,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -22,12 +23,13 @@ fun LemuroidButtonForeground(
     pressed: State<Boolean>,
     label: (@Composable BoxWithConstraintsScope.() -> Unit),
     icon: (@Composable BoxWithConstraintsScope.() -> Unit),
+    faceColor: Color? = null,
 ) {
     val theme = LocalLemuroidPadTheme.current
 
     GlassSurface(
         modifier = modifier.fillMaxSize().padding(theme.foregroundPadding),
-        fillColor = theme.foregroundFill(pressed.value),
+        fillColor = theme.foregroundFill(pressed.value, faceColor),
         shadowColor = theme.level3Shadow,
         shadowWidth = theme.level3ShadowWidth,
         content = {
@@ -46,11 +48,15 @@ fun LemuroidButtonForeground(
     iconScale: Float = 0.5f,
     labelScale: Float = 1.0f,
 ) {
+    val theme = LocalLemuroidPadTheme.current
+    val color = theme.buttonColor(label, icon)
+    val tint = if (pressed.value) theme.icons(true) else color
     LemuroidButtonForeground(
         modifier = modifier,
         pressed = pressed,
-        label = { LemuroidButtonForegroundLabel(label, labelScale, pressed) },
-        icon = { LemuroidButtonForegroundIcon(icon, iconScale, pressed) },
+        label = { LemuroidButtonForegroundLabel(label, labelScale, tint) },
+        icon = { LemuroidButtonForegroundIcon(icon, iconScale, tint) },
+        faceColor = color,
     )
 }
 
@@ -58,7 +64,7 @@ fun LemuroidButtonForeground(
 private fun BoxWithConstraintsScope.LemuroidButtonForegroundIcon(
     icon: Int?,
     scale: Float,
-    pressedState: State<Boolean>,
+    tint: Color,
 ) {
     if (icon == null) return
 
@@ -66,7 +72,7 @@ private fun BoxWithConstraintsScope.LemuroidButtonForegroundIcon(
         modifier = Modifier.size(maxWidth * scale, maxHeight * scale),
         painter = painterResource(icon),
         contentDescription = "",
-        tint = LocalLemuroidPadTheme.current.icons(pressedState.value),
+        tint = tint,
     )
 }
 
@@ -74,7 +80,7 @@ private fun BoxWithConstraintsScope.LemuroidButtonForegroundIcon(
 private fun BoxWithConstraintsScope.LemuroidButtonForegroundLabel(
     label: String?,
     scale: Float,
-    pressedState: State<Boolean>,
+    tint: Color,
 ) {
     if (label == null) return
     val fontSize = minOf(maxHeight * 0.5f * scale, maxWidth / label.length * scale)
@@ -83,7 +89,7 @@ private fun BoxWithConstraintsScope.LemuroidButtonForegroundLabel(
         textAlign = TextAlign.Center,
         fontWeight = FontWeight.Bold,
         text = label,
-        color = LocalLemuroidPadTheme.current.icons(pressedState.value),
+        color = tint,
         fontSize = fontSize.textUnit(),
     )
 }

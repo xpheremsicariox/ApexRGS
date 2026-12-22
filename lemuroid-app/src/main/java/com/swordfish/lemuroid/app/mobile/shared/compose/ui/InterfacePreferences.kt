@@ -16,7 +16,7 @@ internal enum class Accent(val label: Int, val color: Color) {
     MINT(R.string.accent_mint, Color(0xFF60E8C0)),
     SKY(R.string.accent_sky, Color(0xFF82CAFF)),
     IRIS(R.string.accent_iris, Color(0xFFBBA6FF)),
-    CORAL(R.string.accent_coral, Color(0xFFFF9987)),
+    CORAL(R.string.accent_coral, Color(0xFFFF7185)),
     SYSTEM(R.string.accent_system, Color.Unspecified),
 }
 
@@ -64,4 +64,4 @@ internal fun rememberInterfacePreference(
 }
 
 @Composable
-internal fun rememberAccent() = rememberInterfacePreference("interface_accent", Accent.SKY.name)
+internal fun rememberAccent() = rememberInterfacePreference("interface_accent", Accent.CORAL.name)

@@ -105,12 +105,12 @@ android {
             isMinifyEnabled = true
             signingConfig = signingConfigs["release"]
             proguardFiles(getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro")
-            resValue("string", "lemuroid_name", "Apexroid")
+            resValue("string", "lemuroid_name", "ApexRGS")
         }
         getByName("debug") {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-DEBUG"
-            resValue("string", "lemuroid_name", "ApexroidDebug")
+            resValue("string", "lemuroid_name", "ApexRGS Debug")
         }
     }
 
