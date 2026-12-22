@@ -2,8 +2,6 @@ package com.swordfish.lemuroid.app.mobile.feature.settings.coreselection
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,19 +28,15 @@ fun CoresSelectionScreen(
     val indexingInProgress = viewModel.indexingInProgress.collectAsState(false).value
 
     LemuroidSettingsPage(modifier = modifier.fillMaxWidth()) {
-        ElevatedCard(
-            colors =
-                CardDefaults.elevatedCardColors(
-                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                ),
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp),
-        ) {
+        Text(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            text = stringResource(R.string.apexrgs_engine_selection_help),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        LemuroidCardSettingsGroup {
             Text(
                 modifier = Modifier.padding(16.dp),
-                text = stringResource(R.string.settings_core_selection_ds_info),
+                text = stringResource(R.string.apexrgs_ps2_engine_status),
                 style = MaterialTheme.typography.bodyMedium,
             )
         }

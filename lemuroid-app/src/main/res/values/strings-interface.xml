@@ -46,4 +46,6 @@
     <string name="apexrgs_license_error">Unable to open this bundled notice.</string>
     <string name="apexrgs_game_diagnostics">Last game diagnostics</string>
     <string name="apexrgs_game_diagnostics_hint">View and copy the last game startup stage and recent Android process exits, even if no crash screen appeared.</string>
+    <string name="apexrgs_engine_selection_help">Choose an emulator engine. Save inside the game before switching; save states may not transfer. For Nintendo DS, melonDS is recommended.</string>
+    <string name="apexrgs_ps2_engine_status">PlayStation 2\nPlay! — no BIOS required.\nARMSX2 — integration pending; requires a PS2 BIOS.</string>
 </resources>
