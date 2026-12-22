@@ -33,7 +33,7 @@ class GameCrashActivity : Activity() {
             isVisible = !messageDetail.isNullOrEmpty()
             setOnClickListener {
                 val clipboard = getSystemService(ClipboardManager::class.java)
-                clipboard.setPrimaryClip(ClipData.newPlainText("Apexroid crash report", messageDetail.orEmpty()))
+                clipboard.setPrimaryClip(ClipData.newPlainText("ApexRGS crash report", messageDetail.orEmpty()))
                 Toast.makeText(this@GameCrashActivity, R.string.game_crash_report_copied, Toast.LENGTH_SHORT).show()
             }
         }

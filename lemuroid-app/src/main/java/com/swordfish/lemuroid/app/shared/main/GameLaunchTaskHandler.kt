@@ -9,6 +9,7 @@ import android.os.Build
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.shared.game.BaseGameActivity
 import com.swordfish.lemuroid.app.shared.gamecrash.GameCrashActivity
+import com.swordfish.lemuroid.app.shared.gamecrash.GameExitDiagnostics
 import com.swordfish.lemuroid.app.shared.gamecrash.NativeCrashTrace
 import com.swordfish.lemuroid.app.shared.savesync.SaveSyncWork
 import com.swordfish.lemuroid.app.shared.storage.cache.CacheCleanerWork
@@ -28,6 +29,7 @@ class GameLaunchTaskHandler(
 
     fun handleGameStart(context: Context) {
         launchTime = System.currentTimeMillis()
+        GameExitDiagnostics.begin(context, launchTime)
         cancelBackgroundWork(context)
     }
 
@@ -37,89 +39,99 @@ class GameLaunchTaskHandler(
         resultCode: Int,
         data: Intent?,
     ) {
-        val startedAt = launchTime
+        val startedAt = launchTime.takeIf { it > 0L } ?: GameExitDiagnostics.startedAt(activity)
         launchTime = 0L
-        rescheduleBackgroundWork(activity.applicationContext)
+        runCatching { rescheduleBackgroundWork(activity.applicationContext) }
         when (resultCode) {
             Activity.RESULT_OK -> handleSuccessfulGameFinish(activity, enableRatingFlow, data)
             Activity.RESULT_CANCELED -> reportNativeExit(activity, startedAt)
             BaseGameActivity.RESULT_ERROR ->
                 handleUnsuccessfulGameFinish(
                     activity,
-                    data?.getStringExtra(BaseGameActivity.PLAY_GAME_RESULT_ERROR)!!,
-                    null,
+                    data?.getStringExtra(BaseGameActivity.PLAY_GAME_RESULT_ERROR)
+                        ?: activity.getString(R.string.game_process_exit_message),
+                    GameExitDiagnostics.detail(activity, startedAt),
                 )
             BaseGameActivity.RESULT_UNEXPECTED_ERROR ->
                 handleUnsuccessfulGameFinish(
                     activity,
                     activity.getString(R.string.lemuroid_crash_disclamer),
-                    data?.getStringExtra(BaseGameActivity.PLAY_GAME_RESULT_ERROR),
+                    listOfNotNull(
+                        data?.getStringExtra(BaseGameActivity.PLAY_GAME_RESULT_ERROR),
+                        GameExitDiagnostics.detail(activity, startedAt),
+                    ).joinToString("\n"),
                 )
         }
+        GameExitDiagnostics.clearLaunch(activity)
     }
 
     private suspend fun reportNativeExit(
         activity: Activity,
         startedAt: Long,
     ) {
-        if (Build.VERSION.SDK_INT < 30 || startedAt == 0L) return
-        val manager = activity.getSystemService(ActivityManager::class.java) ?: return
-        repeat(3) {
-            val exit =
-                withContext(Dispatchers.IO) {
-                    runCatching {
-                        manager.getHistoricalProcessExitReasons(activity.packageName, 0, 10)
-                            .firstOrNull { info ->
-                                info.processName == "${activity.packageName}:game" && info.timestamp >= startedAt
-                            }
-                    }.getOrNull()
-                }
-            if (exit != null) {
-                val crashReasons =
-                    listOf(
-                        ApplicationExitInfo.REASON_CRASH_NATIVE,
-                        ApplicationExitInfo.REASON_CRASH,
-                        ApplicationExitInfo.REASON_LOW_MEMORY,
-                        ApplicationExitInfo.REASON_ANR,
-                    )
-                if (exit.reason in crashReasons) {
-                    val nativeDetail =
+        // Android may return RESULT_CANCELED before its exit history is populated.
+        // Always report unexpected returns, even when no tombstone is available.
+        val fallback = GameExitDiagnostics.detail(activity, startedAt)
+        var detail = fallback
+        if (Build.VERSION.SDK_INT >= 30 && startedAt > 0L) {
+            val manager = activity.getSystemService(ActivityManager::class.java)
+            if (manager != null) {
+                for (attempt in 0 until 12) {
+                    val exit =
                         withContext(Dispatchers.IO) {
-                            if (Build.VERSION.SDK_INT >= 31 && exit.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) {
-                                runCatching { exit.traceInputStream?.use(NativeCrashTrace::summarize) }.getOrNull()
-                            } else {
-                                null
-                            }
+                            runCatching {
+                                manager.getHistoricalProcessExitReasons(activity.packageName, 0, 20)
+                                    .filter { info ->
+                                        info.processName == "${activity.packageName}:game" &&
+                                            info.timestamp >= startedAt
+                                    }.maxByOrNull { it.timestamp }
+                            }.getOrNull()
                         }
-                    val detail =
-                        buildString {
-                            append(
-                                activity.getString(
-                                    R.string.game_process_exit_detail,
-                                    exit.reason,
-                                    exit.status,
-                                    exit.description.orEmpty(),
-                                ),
-                            )
-                            append("\nDevice: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}")
-                            val stage = exit.processStateSummary?.toString(Charsets.UTF_8)
-                            if (!stage.isNullOrBlank()) append("\nStage: $stage")
-                            if (exit.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) {
-                                append("\n\n")
-                                append(nativeDetail ?: activity.getString(R.string.game_native_trace_unavailable))
+                    if (exit != null) {
+                        val nativeDetail =
+                            withContext(Dispatchers.IO) {
+                                if (Build.VERSION.SDK_INT >= 31 &&
+                                    exit.reason == ApplicationExitInfo.REASON_CRASH_NATIVE
+                                ) {
+                                    runCatching { exit.traceInputStream?.use(NativeCrashTrace::summarize) }.getOrNull()
+                                } else {
+                                    null
+                                }
                             }
-                        }
-                    if (!activity.isFinishing && !activity.isDestroyed) {
-                        handleUnsuccessfulGameFinish(
-                            activity,
-                            activity.getString(R.string.game_process_exit_message),
-                            detail,
-                        )
+                        detail =
+                            buildString {
+                                append(fallback)
+                                append("\n")
+                                append(
+                                    activity.getString(
+                                        R.string.game_process_exit_detail,
+                                        exit.reason,
+                                        exit.status,
+                                        exit.description.orEmpty(),
+                                    ),
+                                )
+                                val stage = exit.processStateSummary?.toString(Charsets.UTF_8)
+                                if (!stage.isNullOrBlank()) append("\nAndroid stage: $stage")
+                                append("\nPSS: ${exit.pss} KiB; RSS: ${exit.rss} KiB")
+                                if (exit.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) {
+                                    append("\n\n")
+                                    append(nativeDetail ?: activity.getString(R.string.game_native_trace_unavailable))
+                                }
+                            }
+                        break
                     }
+                    delay(250)
                 }
-                return
             }
-            delay(250)
+        }
+        withContext(Dispatchers.Main) {
+            if (!activity.isFinishing && !activity.isDestroyed) {
+                handleUnsuccessfulGameFinish(
+                    activity,
+                    activity.getString(R.string.game_process_exit_message),
+                    detail,
+                )
+            }
         }
     }
 
@@ -140,7 +152,11 @@ class GameLaunchTaskHandler(
         message: String,
         messageDetail: String?,
     ) {
-        GameCrashActivity.launch(activity, message, messageDetail)
+        activity.runOnUiThread {
+            if (!activity.isFinishing && !activity.isDestroyed) {
+                GameCrashActivity.launch(activity, message, messageDetail)
+            }
+        }
     }
 
     private suspend fun handleSuccessfulGameFinish(

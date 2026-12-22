@@ -18,6 +18,7 @@ import com.swordfish.lemuroid.app.shared.game.CheatCodes
 import com.swordfish.lemuroid.app.shared.game.CheatFormat
 import com.swordfish.lemuroid.app.shared.game.GameplaySmoothness
 import com.swordfish.lemuroid.app.shared.game.ShaderChooser
+import com.swordfish.lemuroid.app.shared.gamecrash.GameExitDiagnostics
 import com.swordfish.lemuroid.app.shared.rumble.RumbleManager
 import com.swordfish.lemuroid.app.shared.settings.GameVideoSettings
 import com.swordfish.lemuroid.app.shared.settings.GameViewport
@@ -289,6 +290,7 @@ class GameViewModelRetroGameView(
     }
 
     private fun recordNativeStage(stage: String) {
+        GameExitDiagnostics.record(appContext, stage)
         if (Build.VERSION.SDK_INT >= 30) {
             runCatching {
                 appContext.getSystemService(ActivityManager::class.java)
@@ -496,6 +498,7 @@ class GameViewModelRetroGameView(
 
     private fun handleRetroViewError(errorCode: Int) {
         Timber.e("Error in GLRetroView $errorCode")
+        recordNativeStage("Native view error: $errorCode")
         val gameLoaderError =
             when (errorCode) {
                 GLRetroView.ERROR_GL_NOT_COMPATIBLE -> GameLoaderError.GLIncompatible
