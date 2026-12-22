@@ -45,6 +45,15 @@ class BiosSettingsViewModel(private val biosManager: BiosManager) : ViewModel() 
         worker?.cancel()
     }
 
+    fun importFirmware(
+        context: Context,
+        uri: Uri,
+    ) {
+        transfer(context, R.string.firmware_invalid_any) {
+            biosManager.importFirmware { context.contentResolver.openInputStream(uri) }
+        }
+    }
+
     fun importPs1(
         context: Context,
         uri: Uri,

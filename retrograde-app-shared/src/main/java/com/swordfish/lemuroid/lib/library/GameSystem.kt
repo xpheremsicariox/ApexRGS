@@ -22,6 +22,7 @@ package com.swordfish.lemuroid.lib.library
 import androidx.annotation.StringRes
 import com.swordfish.lemuroid.lib.R
 import com.swordfish.lemuroid.lib.core.CoreVariable
+import com.swordfish.touchinput.radial.settings.TouchControllerID
 import java.util.Locale
 
 data class GameSystem(
@@ -44,7 +45,12 @@ data class GameSystem(
 
     companion object {
         private fun playStationCore(core: CoreID): SystemCoreConfig {
-            val pad = ControllerConfigs.PSX_DUALSHOCK.copy(libretroDescriptor = null, libretroId = 1)
+            val pad =
+                ControllerConfigs.PSX_DUALSHOCK.copy(
+                    touchControllerID = TouchControllerID.PS2_DUALSHOCK,
+                    libretroDescriptor = null,
+                    libretroId = 1,
+                )
             return SystemCoreConfig(
                 coreID = core,
                 controllerConfigs = hashMapOf(0 to arrayListOf(pad), 1 to arrayListOf(pad)),
@@ -226,7 +232,7 @@ data class GameSystem(
                                 ),
                         ),
                     ),
-                    uniqueExtensions = listOf("sms"),
+                    uniqueExtensions = listOf("sms", "sg"),
                 ),
                 GameSystem(
                     SystemID.GENESIS,
@@ -426,7 +432,7 @@ data class GameSystem(
                             scanBySimilarSerial = true,
                         ),
                     uniqueExtensions = listOf(),
-                    supportedExtensions = listOf("cue", "iso", "chd"),
+                    supportedExtensions = listOf("cue", "iso", "chd", "m3u"),
                 ),
                 GameSystem(
                     SystemID.GG,

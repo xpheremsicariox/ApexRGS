@@ -80,6 +80,7 @@ enum class TouchControllerID {
     WS_LANDSCAPE,
     WS_PORTRAIT,
     NINTENDO_3DS,
+    PS2_DUALSHOCK,
     ;
 
     class Config(
@@ -126,7 +127,7 @@ enum class TouchControllerID {
                         { modifier, settings -> PSXRight(modifier, settings) },
                     )
 
-                PSX_DUALSHOCK ->
+                PSX_DUALSHOCK, PS2_DUALSHOCK ->
                     Config(
                         { modifier, settings -> PSXDualShockLeft(modifier, settings) },
                         { modifier, settings -> PSXDualShockRight(modifier, settings) },

@@ -38,6 +38,9 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
         val marginY: Float = DEFAULT_MARGIN_Y,
         val right: Pad? = null,
         val allowDiagonals: Boolean = true,
+        val opacity: Float = 1f,
+        val comboFirst: Int? = null,
+        val comboSecond: Int? = null,
     ) {
         fun pad(side: Side): Pad {
             if (side == Side.RIGHT && right != null) return right

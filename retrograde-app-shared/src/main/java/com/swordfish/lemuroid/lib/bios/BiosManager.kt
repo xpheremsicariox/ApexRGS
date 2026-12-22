@@ -2,7 +2,6 @@ package com.swordfish.lemuroid.lib.bios
 
 import com.swordfish.lemuroid.common.files.safeDelete
 import com.swordfish.lemuroid.common.kotlin.associateByNotNull
-import com.swordfish.lemuroid.common.kotlin.writeToFile
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.library.db.entity.Game
@@ -17,7 +16,19 @@ import java.io.InputStream
 
 class BiosManager(private val directoriesManager: DirectoriesManager) {
     private val crcLookup = SUPPORTED_BIOS.associateByNotNull { it.externalCRC32 }
-    private val nameLookup = SUPPORTED_BIOS.associateByNotNull { it.externalName }
+    private val names =
+        SUPPORTED_BIOS.flatMap { listOfNotNull(it.libretroFileName, it.externalName) }
+            .map { it.lowercase() }.toSet()
+
+    suspend fun importFirmware(open: () -> InputStream?): Boolean =
+        withContext(Dispatchers.IO) {
+            importKnownFirmware(
+                directoriesManager.getSystemDirectory(),
+                SUPPORTED_BIOS,
+                open() ?: throw IOException("Cannot open firmware"),
+                manual = true,
+            )
+        }
 
     suspend fun importPs1Bios(open: () -> InputStream?): Boolean =
         withContext(Dispatchers.IO) {
@@ -42,30 +53,22 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
     ): List<String> {
         val regionalBiosFiles = coreConfig.regionalBIOSFiles
 
-        val gameLabels =
-            Regex("\\([A-Za-z]+\\)")
-                .findAll(game.title)
-                .map { it.value.drop(1).dropLast(1) }
-                .filter { it.isNotBlank() }
-                .toSet()
+        val system = directoriesManager.getSystemDirectory()
+        fun installed(name: String): Boolean {
+            val file = File(system, name)
+            return SUPPORTED_BIOS.filter { it.libretroFileName == name }.any { firmwareMatches(file, it) }
+        }
 
-        Timber.d("Found game labels: $gameLabels")
-
-        val requiredRegionalFiles =
-            gameLabels.intersect(regionalBiosFiles.keys)
-                .ifEmpty { regionalBiosFiles.keys }
-                .mapNotNull { regionalBiosFiles[it] }
-
-        Timber.d("Required regional files for game: $requiredRegionalFiles")
-
-        return (coreConfig.requiredBIOSFiles + requiredRegionalFiles)
-            .filter { !File(directoriesManager.getSystemDirectory(), it).exists() }
+        val regionalCandidates = regionalFirmwareCandidates(game.title, regionalBiosFiles)
+        val missingRegional = regionalCandidates.takeUnless { it.any(::installed) }.orEmpty()
+        return (coreConfig.requiredBIOSFiles.filterNot(::installed) + missingRegional).distinct()
     }
 
     fun deleteBiosBefore(timestampMs: Long) {
         Timber.i("Pruning old bios files")
         SUPPORTED_BIOS
             .map { File(directoriesManager.getSystemDirectory(), it.libretroFileName) }
+            .distinct()
             .filter {
                 it.lastModified() < normalizeTimestamp(timestampMs) &&
                     !Ps1Bios.isManual(it) &&
@@ -79,15 +82,15 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
 
     @Deprecated("Use the suspend variant")
     fun getBiosInfo(): BiosInfo {
-        val bios =
-            SUPPORTED_BIOS.groupBy {
-                File(directoriesManager.getSystemDirectory(), it.libretroFileName).exists()
-            }.withDefault { listOf() }
-
-        return BiosInfo(
-            bios.getValue(true),
-            bios.getValue(false),
-        )
+        val system = directoriesManager.getSystemDirectory()
+        val detected = mutableListOf<Bios>()
+        val missing = mutableListOf<Bios>()
+        SUPPORTED_BIOS.groupBy { it.libretroFileName }.values.forEach { variants ->
+            val file = File(system, variants.first().libretroFileName)
+            val match = variants.firstOrNull { firmwareMatches(file, it) }
+            if (match != null) detected.add(match) else missing.add(variants.first())
+        }
+        return BiosInfo(detected, missing)
     }
 
     suspend fun getBiosInfoAsync(): BiosInfo =
@@ -100,26 +103,17 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
         timestampMs: Long,
         openStream: () -> InputStream,
     ): Boolean {
-        val bios = findByCRC(storageFile) ?: findByName(storageFile) ?: return false
-
-        Timber.i("Importing bios file: $bios")
-
-        val biosFile = File(directoriesManager.getSystemDirectory(), bios.libretroFileName)
-        if (biosFile.exists() && biosFile.setLastModified(normalizeTimestamp(timestampMs))) {
-            Timber.d("Bios file already present. Updated last modification date.")
-        } else {
-            Timber.d("Bios file not available. Copying new file.")
-            openStream().writeToFile(biosFile)
-        }
-        return true
-    }
-
-    private fun findByCRC(storageFile: StorageFile): Bios? {
-        return crcLookup[storageFile.crc]
-    }
-
-    private fun findByName(storageFile: StorageFile): Bios? {
-        return nameLookup[storageFile.name]
+        val knownName = storageFile.name.lowercase() in names
+        val knownCrc = crcLookup.containsKey(storageFile.crc?.uppercase())
+        if (!knownName && !knownCrc) return false
+        if (storageFile.size > MAX_FIRMWARE_BYTES) return false
+        return importKnownFirmware(
+            directoriesManager.getSystemDirectory(),
+            SUPPORTED_BIOS,
+            openStream(),
+            manual = false,
+            timestamp = normalizeTimestamp(timestampMs),
+        )
     }
 
     private fun normalizeTimestamp(timestamp: Long) = (timestamp / 1000) * 1000
@@ -198,6 +192,78 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
                     "DC752F160044F2ED5FC1F4964DB2A095",
                     "PS2 2.00 PAL",
                     SystemID.PS2,
+                ),
+                Bios(
+                    "scph10000.bin",
+                    "ACF4730CEB38AC9D8C7D8E21F2614600",
+                    "PS2 1.00 NTSC-J",
+                    SystemID.PS2,
+                ),
+                Bios(
+                    "scph50000.bin",
+                    "00DA1B177096CFD2532C8FA22B43E667",
+                    "PS2 1.90 NTSC-J",
+                    SystemID.PS2,
+                ),
+                Bios(
+                    "scph50009.bin",
+                    "4D6A13F619E99A7065AA215682FA0FF3",
+                    "PS2 NTSC-C (China)",
+                    SystemID.PS2,
+                ),
+                Bios(
+                    "bios_CD_U.bin",
+                    "854B9150240A198070150E4566AE1290",
+                    "Sega CD USA (alternate revision)",
+                    SystemID.SEGACD,
+                ),
+                Bios(
+                    "gba_bios.bin",
+                    "A860E8C0B6D573D191E4EC7DB1B1E4F6",
+                    "Game Boy Advance BIOS",
+                    SystemID.GBA,
+                ),
+                Bios(
+                    "gb_bios.bin",
+                    "32FBBD84168D3482956EB3C5051637F5",
+                    "Game Boy boot ROM (mGBA)",
+                    SystemID.GB,
+                ),
+                Bios(
+                    "gbc_bios.bin",
+                    "DBFCE9DB9DEAA2567F6A84FDE55F9680",
+                    "Game Boy Color boot ROM (mGBA)",
+                    SystemID.GBC,
+                ),
+                Bios(
+                    "bios_MD.bin",
+                    "45E298905A08F9CFB38FD504CD6DBC84",
+                    "Mega Drive startup ROM (optional)",
+                    SystemID.GENESIS,
+                ),
+                Bios(
+                    "bios_E.sms",
+                    "840481177270D5642A14CA71EE72844C",
+                    "Master System Europe boot ROM",
+                    SystemID.SMS,
+                ),
+                Bios(
+                    "bios_U.sms",
+                    "840481177270D5642A14CA71EE72844C",
+                    "Master System USA boot ROM",
+                    SystemID.SMS,
+                ),
+                Bios(
+                    "bios_J.sms",
+                    "24A519C53F67B00640D0048EF7089105",
+                    "Master System Japan boot ROM",
+                    SystemID.SMS,
+                ),
+                Bios(
+                    "bios.gg",
+                    "672E104C3BE3A238301ACEFFC3B23FD6",
+                    "Game Gear boot ROM",
+                    SystemID.GG,
                 ),
                 Bios(
                     "lynxboot.img",

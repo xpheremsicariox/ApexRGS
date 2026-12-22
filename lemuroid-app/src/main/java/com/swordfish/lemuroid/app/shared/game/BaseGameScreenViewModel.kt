@@ -341,6 +341,13 @@ class BaseGameScreenViewModel(
         }
     }
 
+    fun setTouchCombo(
+        keys: Set<Int>,
+        pressed: Boolean,
+    ) {
+        touchControls.setTouchCombo(keys, pressed)
+    }
+
     fun handleVirtualInputEvent(events: List<InputEvent>) {
         touchControls.handleVirtualInputEvent(events)
     }

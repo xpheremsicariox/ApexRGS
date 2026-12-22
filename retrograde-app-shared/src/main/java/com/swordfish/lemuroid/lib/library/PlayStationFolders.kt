@@ -21,6 +21,8 @@ internal object PlayStationFolders {
                     "ps1", "psx", "playstation", "playstation 1" -> SystemID.PSX
                     "ps2", "playstation 2" -> SystemID.PS2
                     "psp", "playstation portable" -> SystemID.PSP
+                    "segacd", "sega cd", "mega cd", "mega-cd", "scd" -> SystemID.SEGACD
+                    "sg-1000", "sg1000", "master system", "sms" -> SystemID.SMS
                     else -> continue
                 }
             return GameSystem.findById(id.dbname)

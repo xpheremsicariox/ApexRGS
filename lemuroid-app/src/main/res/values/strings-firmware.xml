@@ -27,4 +27,11 @@
     <string name="game_crash_report_copied">Crash report copied.</string>
     <string name="game_native_trace_unavailable">Android did not provide a readable native backtrace.</string>
     <string name="ps2_no_video_warning">Play! has not produced video after 20 seconds. Check the ISO or try another PS2 game.</string>
+    <string name="firmware_pick_any">Import BIOS or firmware</string>
+    <string name="firmware_invalid_any">Unknown or invalid firmware. Use a verified dump from your own console.</string>
+    <string name="firmware_ps2_unused">Play! uses built-in PS2 system software. Imported PS2 BIOS files are stored only.</string>
+    <string name="firmware_catalog_hint">Imports are identified by checksum, not filename. Optional firmware may require a core setting.</string>
+    <string name="touch_opacity">Control opacity</string>
+    <string name="touch_combo_enable">Two-button shortcut</string>
+    <string name="touch_combo_hint">Choose two buttons. Hold the shortcut during play to hold both, then release.</string>
 </resources>

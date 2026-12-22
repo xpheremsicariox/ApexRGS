@@ -51,6 +51,8 @@ class GameViewModelTouchControls(
     private val hapticFeedbackMode = MutableStateFlow(HapticFeedbackMode.NONE)
 
     private var loadingMenuJob: Job? = null
+    private val heldTouchButtons = mutableSetOf<Int>()
+    private val heldComboButtons = mutableSetOf<Int>()
 
     override fun onCreate(owner: LifecycleOwner) {
         owner.launchOnState(Lifecycle.State.CREATED) {
@@ -63,6 +65,15 @@ class GameViewModelTouchControls(
                 hapticFeedbackMode.value = HapticFeedbackMode.parse(settingsManager.hapticFeedbackMode())
             }
         }
+    }
+
+    override fun onPause(owner: LifecycleOwner) {
+        val held = heldTouchButtons + heldComboButtons
+        heldTouchButtons.clear()
+        heldComboButtons.clear()
+        held.forEach { retroGameView.retroGameView?.sendKeyEvent(KeyEvent.ACTION_UP, it) }
+        loadingMenuJob?.cancel()
+        menuPressed.value = false
     }
 
     fun getTouchControlsSettings(
@@ -168,8 +179,26 @@ class GameViewModelTouchControls(
     }
 
     private fun handleVirtualInputButton(event: InputEvent.Button) {
-        val action = if (event.pressed) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP
-        retroGameView.retroGameView?.sendKeyEvent(action, event.id)
+        updateHeldButtons {
+            if (event.pressed) heldTouchButtons.add(event.id) else heldTouchButtons.remove(event.id)
+        }
+    }
+
+    fun setTouchCombo(
+        keys: Set<Int>,
+        pressed: Boolean,
+    ) {
+        updateHeldButtons {
+            if (pressed) heldComboButtons.addAll(keys) else heldComboButtons.removeAll(keys)
+        }
+    }
+
+    private fun updateHeldButtons(change: () -> Unit) {
+        val before = heldTouchButtons + heldComboButtons
+        change()
+        val after = heldTouchButtons + heldComboButtons
+        (before - after).forEach { retroGameView.retroGameView?.sendKeyEvent(KeyEvent.ACTION_UP, it) }
+        (after - before).forEach { retroGameView.retroGameView?.sendKeyEvent(KeyEvent.ACTION_DOWN, it) }
     }
 
     private fun handleVirtualInputDirection(

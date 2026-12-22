@@ -32,6 +32,7 @@ import com.swordfish.lemuroid.app.utils.android.settings.LemuroidCardSettingsGro
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsMenuLink
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsPage
 import com.swordfish.lemuroid.lib.bios.Bios
+import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.SystemID
 
 @Composable
@@ -70,13 +71,9 @@ private fun PlayStationSetup(
     ps2: List<Bios>,
 ) {
     val context = LocalContext.current.applicationContext
-    val ps1Picker =
+    val firmwarePicker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null) viewModel.importPs1(context, uri)
-        }
-    val ps2Picker =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null) viewModel.importPs2(context, uri)
+            if (uri != null) viewModel.importFirmware(context, uri)
         }
     val progress by viewModel.progress.collectAsState()
     val message by viewModel.message.collectAsState()
@@ -103,10 +100,10 @@ private fun PlayStationSetup(
             )
             OutlinedButton(
                 enabled = progress == null,
-                onClick = { ps1Picker.launch(arrayOf("*/*")) },
+                onClick = { firmwarePicker.launch(arrayOf("*/*")) },
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(stringResource(R.string.firmware_pick_ps1))
+                Text(stringResource(R.string.firmware_pick_any))
             }
             Text(stringResource(R.string.firmware_ps2), style = MaterialTheme.typography.titleMedium)
             Text(
@@ -117,14 +114,13 @@ private fun PlayStationSetup(
                 },
                 style = MaterialTheme.typography.bodyMedium,
             )
-            OutlinedButton(
-                enabled = progress == null,
-                onClick = { ps2Picker.launch(arrayOf("*/*")) },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.firmware_pick_ps2))
-            }
+            Text(
+                stringResource(R.string.firmware_ps2_unused),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Text(stringResource(R.string.firmware_builtin), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.firmware_catalog_hint), style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
@@ -140,19 +136,26 @@ private fun DetectedEntries(
     LemuroidCardSettingsGroup(
         title = { Text(text = stringResource(id = R.string.settings_bios_category_detected)) },
     ) {
-        detected.forEach { bios ->
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    BiosEntry(bios, true)
-                }
-                TextButton(
-                    enabled = progress == null,
-                    onClick = { pendingDelete = bios },
+        detected.groupBy { it.systemID }.forEach { (system, entries) ->
+            Text(
+                stringResource(GameSystem.findById(system.dbname).titleResId),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            entries.forEach { bios ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(stringResource(R.string.firmware_delete), color = MaterialTheme.colorScheme.error)
+                    Column(modifier = Modifier.weight(1f)) {
+                        BiosEntry(bios, true)
+                    }
+                    TextButton(
+                        enabled = progress == null,
+                        onClick = { pendingDelete = bios },
+                    ) {
+                        Text(stringResource(R.string.firmware_delete), color = MaterialTheme.colorScheme.error)
+                    }
                 }
             }
         }
@@ -187,8 +190,13 @@ private fun SupportedEntries(supported: List<Bios>) {
     LemuroidCardSettingsGroup(
         title = { Text(text = stringResource(id = R.string.settings_bios_category_not_detected)) },
     ) {
-        supported.forEach {
-            BiosEntry(it, false)
+        supported.groupBy { it.systemID }.forEach { (system, entries) ->
+            Text(
+                stringResource(GameSystem.findById(system.dbname).titleResId),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            entries.forEach { BiosEntry(it, false) }
         }
     }
 }

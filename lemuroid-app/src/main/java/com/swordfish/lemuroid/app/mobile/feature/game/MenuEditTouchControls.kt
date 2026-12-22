@@ -1,6 +1,7 @@
 package com.swordfish.lemuroid.app.mobile.feature.game
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -8,8 +9,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -67,6 +71,10 @@ internal fun MenuEditTouchControls(
                     PadSlider(R.string.touch_size, pad.scale) { edit { copy(scale = it) } }
                     PadSlider(R.string.touch_horizontal, pad.marginX) { edit { copy(marginX = it) } }
                     PadSlider(R.string.touch_vertical, pad.marginY) { edit { copy(marginY = it) } }
+                    PadSlider(R.string.touch_opacity, settings.opacity) {
+                        viewModel.updateTouchControllerSettings(settings.copy(opacity = it.coerceAtLeast(0.25f)))
+                    }
+                    TouchComboSettings(controllerConfig, settings, viewModel::updateTouchControllerSettings)
                     if (controllerConfig.allowTouchRotation) {
                         PadSlider(R.string.touch_rotation, pad.rotation) { edit { copy(rotation = it) } }
                     }
@@ -106,4 +114,70 @@ private fun PadSlider(
     val label = stringResource(labelId)
     Text(label, style = MaterialTheme.typography.labelLarge)
     Slider(value = value, onValueChange = onChange, modifier = Modifier.semantics { contentDescription = label })
+}
+
+@Composable
+private fun TouchComboSettings(
+    controllerConfig: ControllerConfig,
+    settings: Settings,
+    onChange: (Settings) -> Unit,
+) {
+    val buttons = touchComboButtons(controllerConfig.touchControllerID)
+    if (buttons.size < 2) return
+    val enabled =
+        settings.comboFirst?.let(buttons::containsKey) == true &&
+            settings.comboSecond?.let(buttons::containsKey) == true &&
+            settings.comboFirst != settings.comboSecond
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.touch_combo_enable), modifier = Modifier.weight(1f))
+        Switch(
+            checked = enabled,
+            onCheckedChange = {
+                onChange(
+                    if (it) {
+                        settings.copy(comboFirst = buttons.keys.first(), comboSecond = buttons.keys.elementAt(1))
+                    } else {
+                        settings.copy(comboFirst = null, comboSecond = null)
+                    },
+                )
+            },
+        )
+    }
+    if (enabled) {
+        Text(stringResource(R.string.touch_combo_hint), style = MaterialTheme.typography.bodySmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ComboPicker(buttons, settings.comboFirst, settings.comboSecond) {
+                onChange(settings.copy(comboFirst = it))
+            }
+            ComboPicker(buttons, settings.comboSecond, settings.comboFirst) {
+                onChange(settings.copy(comboSecond = it))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ComboPicker(
+    buttons: Map<Int, String>,
+    selected: Int?,
+    excluded: Int?,
+    onSelect: (Int) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(onClick = { expanded = true }) {
+            Text(selected?.let { buttons[it] }.orEmpty())
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            buttons.filterKeys { it != excluded }.forEach { (key, label) ->
+                DropdownMenuItem(
+                    text = { Text(label) },
+                    onClick = {
+                        expanded = false
+                        onSelect(key)
+                    },
+                )
+            }
+        }
+    }
 }
