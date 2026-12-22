@@ -116,13 +116,18 @@ enum class CoreID(
         "DosBox Pure",
         "libdosbox_pure_libretro_android.so",
     ),
+    DOLPHIN(
+        "dolphin",
+        "Dolphin",
+        "libdolphin_libretro_android.so",
+    ),
     ;
 
     val bundledInApp: Boolean
-        get() = this == PLAY
+        get() = this == PLAY || this == DOLPHIN
 
     val managesOwnSaves: Boolean
-        get() = this == PLAY
+        get() = this == PLAY || this == DOLPHIN
 
     companion object {
         fun getAssetManager(coreID: CoreID): AssetsManager {

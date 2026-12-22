@@ -44,6 +44,7 @@ enum class PerformanceProfile(
                 )
             CoreID.DESMUME -> listOf(CoreVariable("desmume_frameskip", "2"))
             CoreID.CITRA -> listOf(CoreVariable("citra_resolution_factor", "1x (Native)"))
+            CoreID.DOLPHIN -> listOf(CoreVariable("dolphin_efb_scale", "x1 (640 x 528)"))
             // melonDS already uses its threaded renderer. DeSmuME frameskip does not apply.
             else -> emptyList()
         }
@@ -54,11 +55,12 @@ enum class PerformanceProfile(
             CoreID.PPSSPP -> listOf(CoreVariable("ppsspp_internal_resolution", "960x544"))
             CoreID.DESMUME -> listOf(CoreVariable("desmume_frameskip", "0"))
             CoreID.CITRA -> listOf(CoreVariable("citra_resolution_factor", "2x"))
+            CoreID.DOLPHIN -> listOf(CoreVariable("dolphin_efb_scale", "x2 (1280 x 1056)"))
             else -> emptyList()
         }
 
     companion object {
-        val systems = listOf(SystemID.N64, SystemID.PSP, SystemID.NDS, SystemID.NINTENDO_3DS)
+        val systems = listOf(SystemID.N64, SystemID.PSP, SystemID.NDS, SystemID.NINTENDO_3DS, SystemID.GAMECUBE)
 
         fun preferenceKey(system: SystemID) = "performance_profile_${system.dbname}"
 

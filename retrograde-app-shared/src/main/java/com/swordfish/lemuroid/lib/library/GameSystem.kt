@@ -21,6 +21,7 @@ package com.swordfish.lemuroid.lib.library
 
 import androidx.annotation.StringRes
 import com.swordfish.lemuroid.lib.R
+import com.swordfish.lemuroid.lib.controller.ControllerConfig
 import com.swordfish.lemuroid.lib.core.CoreVariable
 import com.swordfish.touchinput.radial.settings.TouchControllerID
 import java.util.Locale
@@ -55,6 +56,36 @@ data class GameSystem(
                 coreID = core,
                 controllerConfigs = hashMapOf(0 to arrayListOf(pad), 1 to arrayListOf(pad)),
                 defaultSettings = listOf(CoreVariable("play_res_multi", "1x")),
+                statesSupported = false,
+                skipDuplicateFrames = false,
+                supportedOnlyArchitectures = setOf("arm64-v8a"),
+            )
+        }
+
+        private fun gameCubeCore(): SystemCoreConfig {
+            val pad =
+                ControllerConfig(
+                    name = "gamecube",
+                    displayName = R.string.controller_gamecube,
+                    touchControllerID = TouchControllerID.GAMECUBE,
+                    allowTouchRotation = true,
+                    libretroId = 1,
+                )
+            return SystemCoreConfig(
+                coreID = CoreID.DOLPHIN,
+                controllerConfigs =
+                    hashMapOf(
+                        0 to arrayListOf(pad),
+                        1 to arrayListOf(pad),
+                        2 to arrayListOf(pad),
+                        3 to arrayListOf(pad),
+                    ),
+                defaultSettings =
+                    listOf(
+                        CoreVariable("dolphin_renderer", "Hardware"),
+                        CoreVariable("dolphin_efb_scale", "x1 (640 x 528)"),
+                    ),
+                exposedSettings = listOf(ExposedSetting("dolphin_efb_scale", R.string.setting_gamecube_resolution)),
                 statesSupported = false,
                 skipDuplicateFrames = false,
                 supportedOnlyArchitectures = setOf("arm64-v8a"),
@@ -1271,6 +1302,22 @@ data class GameSystem(
                             scanByPathAndFilename = false,
                             scanByPathAndSupportedExtensions = true,
                         ),
+                ),
+                GameSystem(
+                    SystemID.GAMECUBE,
+                    "Nintendo - GameCube",
+                    R.string.game_system_title_gamecube,
+                    R.string.game_system_abbr_gamecube,
+                    listOf(gameCubeCore()),
+                    uniqueExtensions = listOf("gcm"),
+                    supportedExtensions = listOf("gcm", "iso", "rvz", "gcz", "ciso", "tgc"),
+                    scanOptions =
+                        ScanOptions(
+                            scanByFilename = false,
+                            scanByUniqueExtension = false,
+                            scanByPathAndSupportedExtensions = false,
+                        ),
+                    fastForwardSupport = false,
                 ),
                 GameSystem(
                     SystemID.NINTENDO_3DS,

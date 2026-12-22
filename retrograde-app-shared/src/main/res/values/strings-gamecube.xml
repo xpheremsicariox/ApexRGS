@@ -1,0 +1,6 @@
+<resources>
+    <string name="game_system_title_gamecube">Nintendo GameCube</string>
+    <string name="game_system_abbr_gamecube">GC</string>
+    <string name="controller_gamecube">GameCube controller</string>
+    <string name="setting_gamecube_resolution">Internal resolution</string>
+</resources>

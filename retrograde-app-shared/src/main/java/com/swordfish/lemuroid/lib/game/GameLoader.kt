@@ -171,6 +171,13 @@ class GameLoader(
                 if (!storage.mkdirs() && !storage.isDirectory) throw GameLoaderException(GameLoaderError.Saves)
                 Os.setenv("EXTERNAL_STORAGE", storage.absolutePath, true)
             }
+            CoreID.DOLPHIN -> {
+                try {
+                    DolphinSystemFiles.prepare(context, directoriesManager.getSystemDirectory())
+                } catch (e: Exception) {
+                    throw GameLoaderException(GameLoaderError.LoadCore, e)
+                }
+            }
             else -> Unit
         }
     }

@@ -13,7 +13,7 @@ object ShaderChooser {
         system: GameSystem,
     ): ShaderConfig {
         // Play! uses its own hardware renderer; keep the frontend pass simple during compatibility testing.
-        if (system.id == SystemID.PS2) return ShaderConfig.Default
+        if (system.id == SystemID.PS2 || system.id == SystemID.GAMECUBE) return ShaderConfig.Default
         Timber.i("Choosing shader for $video")
         video.hdQuality?.let { return getHDShaderForSystem(system, it) }
         return when (video.screenFilter) {
@@ -42,7 +42,7 @@ object ShaderChooser {
             SystemID.GG -> ShaderConfig.LCD
             SystemID.ATARI2600 -> ShaderConfig.CRT
             SystemID.PSX -> ShaderConfig.CRT
-            SystemID.PS2 -> ShaderConfig.Default
+            SystemID.PS2, SystemID.GAMECUBE -> ShaderConfig.Default
             SystemID.MAME2003PLUS -> ShaderConfig.CRT
             SystemID.ATARI7800 -> ShaderConfig.CRT
             SystemID.PC_ENGINE -> ShaderConfig.CRT
@@ -266,7 +266,7 @@ object ShaderChooser {
             SystemID.GG -> upscale8BitsMobile
             SystemID.ATARI2600 -> upscale8Bits
             SystemID.PSX -> upscale32Bits
-            SystemID.PS2 -> modern
+            SystemID.PS2, SystemID.GAMECUBE -> modern
             SystemID.MAME2003PLUS -> upscale32Bits
             SystemID.ATARI7800 -> upscale8Bits
             SystemID.PC_ENGINE -> upscale16Bits

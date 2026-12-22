@@ -129,7 +129,7 @@ class GameViewModelRetroGameView(
                 lowRam = lowRamDevice,
                 glesVersion = appContext.getGLSLVersion(),
             ).let {
-                if (system.id == SystemID.PS2) {
+                if (system.id == SystemID.PS2 || system.id == SystemID.GAMECUBE) {
                     it.copy(screenFilter = "smooth", hdQuality = null, immersiveMode = false)
                 } else {
                     it

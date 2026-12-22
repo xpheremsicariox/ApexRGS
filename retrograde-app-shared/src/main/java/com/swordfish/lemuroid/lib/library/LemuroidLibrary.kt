@@ -22,6 +22,7 @@ package com.swordfish.lemuroid.lib.library
 import com.swordfish.lemuroid.common.coroutines.batchWithSizeAndTime
 import com.swordfish.lemuroid.lib.bios.BiosManager
 import com.swordfish.lemuroid.lib.library.covers.CustomCoverManager
+import com.swordfish.lemuroid.lib.library.covers.LibretroArtwork
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.entity.DataFile
 import com.swordfish.lemuroid.lib.library.db.entity.Game
@@ -99,7 +100,28 @@ class LemuroidLibrary(
             currentCoroutineContext().ensureActive()
             val file = group.primaryFile
             val folder = PlayStationFolders.systemForFile(file.path)
-            val target = PlayStationFolders.supportedSystem(folder, file.extension)
+            val extension = file.extension.lowercase()
+            val plainCubeImage = extension == "gcm" || extension == "iso"
+            val checkCubeHeader = plainCubeImage && (folder == null || folder.id == SystemID.GAMECUBE)
+            val cubeDisc =
+                if (checkCubeHeader) {
+                    try {
+                        provider.getInputStream(file.uri)?.let(GameCubeDisc::matches) == true
+                    } catch (e: IOException) {
+                        Timber.w(e, "Cannot inspect GameCube disc header")
+                        false
+                    }
+                } else {
+                    false
+                }
+            val target =
+                if (cubeDisc) {
+                    SystemID.GAMECUBE
+                } else if (checkCubeHeader && (extension == "gcm" || folder?.id == SystemID.GAMECUBE)) {
+                    null
+                } else {
+                    PlayStationFolders.supportedSystem(folder, extension)
+                }
             val previous = known[uri]
             if (previous != null) {
                 group.dataFiles.mapTo(tracks) { convertIntoDataFile(previous.id, it, startedAtMs) }
@@ -111,7 +133,9 @@ class LemuroidLibrary(
 
             // Keep PS2 disc images out of the PS1 serial scanner and avoid reading large files.
             val game =
-                if (folder?.id == SystemID.PS2) {
+                if (folder?.id == SystemID.PS2 || folder?.id == SystemID.GAMECUBE ||
+                    extension == "gcm" || cubeDisc
+                ) {
                     if (target == null) continue
                     gameFromFolder(file, target, startedAtMs)
                 } else {
@@ -160,7 +184,12 @@ class LemuroidLibrary(
         title = file.extensionlessName,
         systemId = system.dbname,
         developer = null,
-        coverFrontUrl = null,
+        coverFrontUrl =
+            if (system == SystemID.GAMECUBE) {
+                LibretroArtwork.boxArt("Nintendo - GameCube", file.extensionlessName)
+            } else {
+                null
+            },
         lastIndexedAt = startedAtMs,
     )
 

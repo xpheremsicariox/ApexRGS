@@ -273,3 +273,23 @@ The compatibility renderer uses a native-resolution, unfiltered presentation pat
 explicit synchronization between shared EGL contexts, and retains the last submitted
 frame. If Play! submits no video for 20 seconds while the game is active, Apexroid
 shows a diagnostic warning. Game-specific compatibility is still limited by Play!.
+
+### Nintendo GameCube (experimental)
+
+Apexroid integrates the ARM64 Dolphin libretro core and its Sys files. CI runs
+`python3 tools/prepare-dolphin.py` before Gradle; do the same for local builds.
+The script downloads from the official Libretro buildbot and reports the SHA-256
+of the downloaded core. The current nightly is not pinned to a fixed version.
+Source: https://github.com/libretro/dolphin (GPL-2.0-or-later).
+
+Place your GameCube discs in a folder named `GameCube` or `gc`, and rescan.
+ISO/GCM images are checked for GameCube disc magic; RVZ, GCZ, CISO and TGC
+are accepted in a GameCube folder. Wii is not enabled. System files are installed
+from the packaged Sys archive on first launch; memory cards remain in Dolphin's
+own save directory. Optional user-dumped regional IPL files may be placed in
+`saves/dolphin-emu/User/GC/USA/IPL.bin`, or the EUR/JAP
+region directory. No copyrighted IPL is bundled. Most games do not require an IPL.
+GameCube controls include a C-stick, Z, full L/R and separate half-press L/R.
+Save states and fast-forward are disabled for the initial compatibility pass;
+in-game memory card saves are supported by Dolphin. Android gameplay still
+requires testing, especially GPU compatibility and performance on low-end devices.

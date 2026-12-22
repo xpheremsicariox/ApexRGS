@@ -35,6 +35,9 @@ internal fun touchComboButtons(id: TouchControllerID): Map<Int, String> {
     val playStation = mapOf(a to "○", b to "×", x to "△", y to "□", start to "Start", select to "Select")
     val dualShock = playStation + mapOf(l to "L1", r to "R1", l2 to "L2", r2 to "R2")
     val stickButtons = mapOf(KeyEvent.KEYCODE_BUTTON_THUMBL to "L3", KeyEvent.KEYCODE_BUTTON_THUMBR to "R3")
+    val cubeTriggers = mapOf(l2 to "L", r2 to "R", r to "Z")
+    val cubeAnalog = mapOf(KeyEvent.KEYCODE_BUTTON_THUMBL to "L half", KeyEvent.KEYCODE_BUTTON_THUMBR to "R half")
+    val cube = mapOf(a to "A", b to "B", x to "X", y to "Y", start to "Start") + cubeTriggers + cubeAnalog
     val sega = mapOf(y to "A", b to "B", a to "C", start to "Start")
     return when (id) {
         TouchControllerID.GB, TouchControllerID.NES -> two
@@ -50,6 +53,7 @@ internal fun touchComboButtons(id: TouchControllerID): Map<Int, String> {
         TouchControllerID.N64 -> mapOf(b to "A", y to "B", l2 to "Z", l to "L", r to "R", start to "Start")
         TouchControllerID.PSX -> playStation + mapOf(l to "L1", r to "R1", l2 to "L2", r2 to "R2")
         TouchControllerID.PSX_DUALSHOCK, TouchControllerID.PS2_DUALSHOCK -> dualShock + stickButtons
+        TouchControllerID.GAMECUBE -> cube
         TouchControllerID.PSP -> playStation + mapOf(l to "L", r to "R")
         else -> emptyMap()
     }

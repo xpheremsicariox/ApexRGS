@@ -19,3 +19,6 @@ local.properties
 release.jks
 /third_party/libretrodroid/
 /third_party/.libretrodroid-*/
+/lemuroid-app/src/main/jniLibs/arm64-v8a/libdolphin_libretro_android.so
+/lemuroid-app/src/main/assets/dolphin-sys.zip
+/lemuroid-app/src/main/assets/dolphin-sys.sha256

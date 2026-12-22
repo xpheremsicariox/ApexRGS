@@ -34,6 +34,9 @@ jobs:
         sdkmanager "ndk;26.1.10909125" "cmake;3.22.1" "platforms;android-33" "build-tools;34.0.0"
         python3 tools/prepare-libretrodroid.py
 
+    - name: Prepare GameCube core and system files
+      run: python3 tools/prepare-dolphin.py
+
     - name: Verify Play Android Java VM initialization entry point
       run: |
         readelf --dyn-syms --wide lemuroid-app/src/main/jniLibs/arm64-v8a/libplay_libretro_android.so |
@@ -54,15 +57,16 @@ jobs:
         apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
         "$apksigner" verify --verbose "$RUNNER_TEMP/Apexroid-debug.apk"
 
-    - name: Check PlayStation cores in the signed APK
+    - name: Check bundled native cores in the signed APK
       run: |
         set -eo pipefail
-        for core in pcsx_rearmed ppsspp play; do
+        for core in pcsx_rearmed ppsspp play dolphin; do
           library="lib/arm64-v8a/lib${core}_libretro_android.so"
           unzip -p "$RUNNER_TEMP/Apexroid-debug.apk" "$library" > "$RUNNER_TEMP/$core.so"
           readelf -h "$RUNNER_TEMP/$core.so" | grep 'Machine:.*AArch64'
           readelf --dyn-syms --wide "$RUNNER_TEMP/$core.so" | grep -E ' retro_load_game$'
         done
+        unzip -t "$RUNNER_TEMP/Apexroid-debug.apk" assets/dolphin-sys.zip assets/dolphin-sys.sha256
         cd "$RUNNER_TEMP"
         sha256sum --check <<'EOF'
         089162b530d4f58094ff3cfb05132bc6aff674d22996c2dd74a2d8a82f7835d9  play.so
