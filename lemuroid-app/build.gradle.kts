@@ -73,12 +73,13 @@ android {
             keepDebugSymbols += setOf("*/*/*_libretro_android.so")
             // Upstream LemuroidCores ships empty placeholders for these unsupported ABIs.
             // Do not package them as native libraries; retain all real emulator binaries.
-            excludes += setOf(
-                "**/armeabi-v7a/libcitra_libretro_android.so",
-                "**/x86/libcitra_libretro_android.so",
-                "**/x86_64/libcitra_libretro_android.so",
-                "**/x86_64/libppsspp_libretro_android.so",
-            )
+            excludes +=
+                setOf(
+                    "**/armeabi-v7a/libcitra_libretro_android.so",
+                    "**/x86/libcitra_libretro_android.so",
+                    "**/x86_64/libcitra_libretro_android.so",
+                    "**/x86_64/libppsspp_libretro_android.so",
+                )
             useLegacyPackaging = true
         }
         resources {
