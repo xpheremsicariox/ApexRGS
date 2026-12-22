@@ -1,6 +1,8 @@
 package com.swordfish.lemuroid.app.mobile.feature.game
 
 import android.graphics.RectF
+import android.os.SystemClock
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
@@ -12,7 +14,9 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -24,12 +28,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -37,16 +43,20 @@ import com.swordfish.lemuroid.app.shared.game.BaseGameScreenViewModel
 import com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelTouchControls.Companion.MENU_LOADING_ANIMATION_MILLIS
 import com.swordfish.lemuroid.app.shared.settings.HapticFeedbackMode
 import com.swordfish.lemuroid.lib.controller.ControllerConfig
+import com.swordfish.libretrodroid.LibretroDroid
 import com.swordfish.touchinput.controller.R
 import com.swordfish.touchinput.radial.LemuroidPadTheme
 import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
 import com.swordfish.touchinput.radial.sensors.TiltConfiguration
+import com.swordfish.touchinput.radial.settings.TouchControllerID
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
 import com.swordfish.touchinput.radial.ui.GlassSurface
 import com.swordfish.touchinput.radial.ui.LemuroidButtonPressFeedback
 import gg.padkit.PadKit
 import gg.padkit.config.HapticFeedbackType
 import gg.padkit.inputstate.InputState
+import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 
 @Composable
 fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
@@ -209,6 +219,9 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
 
         if (!isLoading) {
             GameQuickActions(viewModel, Modifier.align(Alignment.TopCenter))
+            if (currentControllerConfig?.touchControllerID == TouchControllerID.GAMECUBE) {
+                GameCubeSpeedIndicator(Modifier.align(Alignment.TopStart).displayCutoutPadding().padding(8.dp))
+            }
             if (touchControlsVisibleState.value && currentControllerConfig != null && touchControllerSettings != null) {
                 TouchComboButton(
                     viewModel,
@@ -263,4 +276,31 @@ private fun GameScreenRunningCentralMenu(
             MenuEditTouchControls(viewModel, controllerConfig, touchControllerSettings)
         }
     }
+}
+
+@Composable
+private fun GameCubeSpeedIndicator(modifier: Modifier = Modifier) {
+    val speed = remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(Unit) {
+        var lastFrames = LibretroDroid.getEmulatedFrames()
+        var lastTime = SystemClock.elapsedRealtime()
+        while (true) {
+            delay(2000)
+            val now = SystemClock.elapsedRealtime()
+            val frames = LibretroDroid.getEmulatedFrames()
+            val target = LibretroDroid.getNominalFps()
+            val elapsed = now - lastTime
+            if (frames > lastFrames && elapsed > 0 && target > 0) {
+                speed.value = ((frames - lastFrames) * 100000f / (elapsed * target)).roundToInt()
+            }
+            lastTime = now
+            lastFrames = frames
+        }
+    }
+    Text(
+        text = speed.value?.let { "Speed: $it%" } ?: "Measuring speed",
+        color = Color.White,
+        fontSize = 12.sp,
+        modifier = modifier.background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(6.dp)).padding(6.dp),
+    )
 }

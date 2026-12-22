@@ -68,6 +68,14 @@
         [
           "    bool sharedFrameAvailable = false;",
           "    bool sharedFrameAvailable = false;\n    bool useDolphinGpuFences = false;"
+        ],
+        [
+          "    unsigned getSubmittedVideoFrames() const { return submittedVideoFrames.load(); }",
+          "    unsigned getSubmittedVideoFrames() const { return submittedVideoFrames.load(); }\n    unsigned getEmulatedFrames() const { return emulatedFrames.load(); }\n    float getNominalFps() const { return nominalFps.load(); }"
+        ],
+        [
+          "    std::atomic<unsigned> submittedVideoFrames{0};",
+          "    std::atomic<unsigned> submittedVideoFrames{0};\n    std::atomic<unsigned> emulatedFrames{0};\n    std::atomic<float> nominalFps{60.0f};"
         ]
       ]
     },
@@ -137,6 +145,18 @@
         [
           "    resetGlobalVariables();\n\n    Environment::getInstance().initialize",
           "    resetGlobalVariables();\n    useDolphinGpuFences = soFilePath.find(\"dolphin_libretro\") != std::string::npos;\n\n    Environment::getInstance().initialize"
+        ],
+        [
+          "    submittedVideoFrames.store(0);",
+          "    submittedVideoFrames.store(0);\n    emulatedFrames.store(0);\n    nominalFps.store(60.0f);"
+        ],
+        [
+          "    fpsSync = std::make_unique<FPSSync>(system_av_info.timing.fps, screenRefreshRate);",
+          "    nominalFps.store(static_cast<float>(system_av_info.timing.fps));\n    fpsSync = std::make_unique<FPSSync>(system_av_info.timing.fps, screenRefreshRate, useDolphinGpuFences);"
+        ],
+        [
+          "        for (size_t i = 0; i < frames * frameSpeed; i++)\n            core->retro_run();\n        // Shared GL objects need explicit producer/consumer synchronization.",
+          "        for (size_t i = 0; i < frames * frameSpeed; i++) {\n            core->retro_run();\n            if (useDolphinGpuFences) emulatedFrames.fetch_add(1, std::memory_order_relaxed);\n        }\n        // Shared GL objects need explicit producer/consumer synchronization."
         ]
       ]
     },
@@ -282,6 +302,10 @@
         [
           "    LibretroDroid::getInstance().onSurfaceCreated();\n}",
           "    try {\n        LibretroDroid::getInstance().onSurfaceCreated();\n    } catch (const std::exception& exception) {\n        LOGE(\"Error creating native render surface: %s\", exception.what());\n        JavaUtils::throwRetroException(env, ERROR_GENERIC);\n    }\n}"
+        ],
+        [
+          "JNIEXPORT jint JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_getSubmittedVideoFrames(",
+          "JNIEXPORT jint JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_getEmulatedFrames(\n    JNIEnv* env, jclass obj\n) {\n    return static_cast<jint>(LibretroDroid::getInstance().getEmulatedFrames());\n}\n\nJNIEXPORT jfloat JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_getNominalFps(\n    JNIEnv* env, jclass obj\n) {\n    return LibretroDroid::getInstance().getNominalFps();\n}\n\nJNIEXPORT jint JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_getSubmittedVideoFrames("
         ]
       ]
     },
@@ -300,6 +324,10 @@
         [
           "    public static native void step(GLRetroView retroView);",
           "    public static native void step(GLRetroView retroView);\n    public static native int getSubmittedVideoFrames();"
+        ],
+        [
+          "    public static native int getSubmittedVideoFrames();",
+          "    public static native int getSubmittedVideoFrames();\n    public static native int getEmulatedFrames();\n    public static native float getNominalFps();"
         ]
       ]
     },
@@ -313,6 +341,32 @@
         [
           "    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {\n        LOGE(\"Error while creating framebuffer. Leaving!\");\n        throw std::runtime_error(\"Cannot create framebuffer\");\n    }",
           "    const auto status = glCheckFramebufferStatus(GL_FRAMEBUFFER);\n    if (status != GL_FRAMEBUFFER_COMPLETE) {\n        const auto error = glGetError();\n        LOGE(\"Framebuffer %u x %u incomplete: status=0x%x glError=0x%x depth=%d stencil=%d\",\n             width, height, status, error, includeDepth, includeStencil);\n        glBindFramebuffer(GL_FRAMEBUFFER, 0);\n        glBindTexture(GL_TEXTURE_2D, 0);\n        glBindRenderbuffer(GL_RENDERBUFFER, 0);\n        deleteFramebuffer(std::move(result));\n        throw std::runtime_error(\"Cannot create framebuffer\");\n    }"
+        ]
+      ]
+    },
+    {
+      "path": "libretrodroid/src/main/cpp/fpssync.h",
+      "replacements": [
+        [
+          "FPSSync(double contentRefreshRate, double screenRefreshRate);",
+          "FPSSync(double contentRefreshRate, double screenRefreshRate, bool catchUpVsync = false);"
+        ],
+        [
+          "    bool useVSync;",
+          "    bool useVSync;\n    bool catchUpVsync = false;"
+        ]
+      ]
+    },
+    {
+      "path": "libretrodroid/src/main/cpp/fpssync.cpp",
+      "replacements": [
+        [
+          "    if (useVSync) return 1;",
+          "    if (useVSync && !catchUpVsync) return 1;\n    if (catchUpVsync && useVSync) {\n        const auto now = std::chrono::steady_clock::now();\n        if (lastFrame == MIN_TIME) {\n            lastFrame = now;\n            return 1;\n        }\n        const auto elapsed = now - lastFrame;\n        // Allow small display timing jitter, but catch up a missed vsync.\n        const auto due = (elapsed + std::chrono::milliseconds(2)) / sampleInterval;\n        if (due <= 0) return 0;\n        const unsigned frames = due > 2 ? 2u : static_cast<unsigned>(due);\n        // Discard excessive debt instead of repeatedly overloading the device.\n        lastFrame = due > 2 ? now : lastFrame + sampleInterval * frames;\n        return frames;\n    }"
+        ],
+        [
+          "FPSSync::FPSSync(double contentRefreshRate, double screenRefreshRate) {",
+          "FPSSync::FPSSync(double contentRefreshRate, double screenRefreshRate, bool catchUpVsync) {\n    this->catchUpVsync = catchUpVsync;"
         ]
       ]
     }
