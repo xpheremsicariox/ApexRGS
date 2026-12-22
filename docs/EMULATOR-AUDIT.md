@@ -48,6 +48,23 @@ unrelated dependency upgrades until regression tests are available.
 - Device acceptance: boot a verified compatible ISO, observe the actual title,
   save in-game, exit and reload. A successful build alone is insufficient.
 
+## Phase 3: native lifecycle and graphics ownership
+
+- Phase 2 build #48 passed; PS2 device boot remains unverified.
+- Track initialized, loaded and hardware-context stages to avoid invalid unload calls.
+- Fail EGL switches explicitly instead of drawing in the wrong context. Bind the
+  shared core context offscreen for shutdown when the driver supports it.
+- Rebuild the software renderer on context recreation; hardware context loss
+  exits through the error path instead of reusing stale GL objects.
+- Use unique ownership of renderer objects and delete replaced shader programs.
+  Remaining GL resources are reclaimed by EGL context destruction.
+- Dispatch direct touch input to the GL thread. Queued calls propagate exceptions
+  and time out after five seconds rather than waiting forever; a running native
+  operation cannot be forcibly interrupted. Cleanup is attempted even after errors.
+- Regression required: exit, failed load, background/resume, rotation, screen lock,
+  software cores, Dolphin, Play! and in-game save persistence. Full hardware
+  context recovery and shutdown on drivers rejecting offscreen EGL remain unverified.
+
 ## Next work, in priority order
 
 1. Test a verified PS2 ISO at native resolution and a validated BIN. Capture

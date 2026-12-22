@@ -92,6 +92,10 @@
         [
           "    bool isPlayCore = false;",
           "    bool isPlayCore = false;\n    std::atomic<int> playVideoProbe{0};\n    std::atomic<unsigned> playAudioFrames{0};\n    unsigned playProbeAt = 0;\n    unsigned playWidth = 0;\n    unsigned playHeight = 0;"
+        ],
+        [
+          "    bool dirtyVideo = false;",
+          "    bool dirtyVideo = false;\n    bool coreInitialized = false;\n    bool gameLoaded = false;\n    bool hardwareContextReady = false;"
         ]
       ]
     },
@@ -201,6 +205,46 @@
         [
           "size_t LibretroDroid::handleAudioCallback(const int16_t *data, size_t frames) {",
           "size_t LibretroDroid::handleAudioCallback(const int16_t *data, size_t frames) {\n    if (isPlayCore && data && frames) playAudioFrames.fetch_add(static_cast<unsigned>(frames));"
+        ],
+        [
+          "    LOGD(\"Performing libretrodroid create\");",
+          "    LOGD(\"Performing libretrodroid create\");\n    if (core) throw std::runtime_error(\"Previous core session is still active\");\n    coreInitialized = gameLoaded = hardwareContextReady = false;"
+        ],
+        [
+          "    core->retro_init();",
+          "    core->retro_init();\n    coreInitialized = true;"
+        ],
+        [
+          "void LibretroDroid::afterGameLoad() {",
+          "void LibretroDroid::afterGameLoad() {\n    gameLoaded = true;"
+        ],
+        [
+          "    LOGD(\"Performing libretrodroid onSurfaceCreated\");",
+          "    std::lock_guard<std::mutex> lock(coreLock);\n    LOGD(\"Performing libretrodroid onSurfaceCreated\");\n    if (!core || !gameLoaded) throw std::runtime_error(\"No loaded game\");\n    if (video && video->ownsCurrentContext()) return;\n    if (video && Environment::getInstance().isUseHwAcceleration())\n        throw std::runtime_error(\"Hardware graphics context lost; reopen game\");"
+        ],
+        [
+          "            Environment::getInstance().getHwContextReset()();",
+          "            Environment::getInstance().getHwContextReset()();\n            hardwareContextReady = true;"
+        ],
+        [
+          "    if (Environment::getInstance().getHwContextDestroy() != nullptr) {\n        Environment::getInstance().getHwContextDestroy()();\n    }\n\n    core->retro_unload_game();\n    core->retro_deinit();",
+          "    if (audio) audio->stop();\n    {\n        SharedContext::Scope context(sharedContext.get(), SharedContext::Target::Core, true);\n        if (hardwareContextReady && eglGetCurrentContext() == EGL_NO_CONTEXT)\n            throw std::runtime_error(\"Hardware core shutdown has no valid GL context\");\n        if (hardwareContextReady && Environment::getInstance().getHwContextDestroy())\n            Environment::getInstance().getHwContextDestroy()();\n        hardwareContextReady = false;\n        if (gameLoaded) core->retro_unload_game();\n        gameLoaded = false;\n        if (coreInitialized) core->retro_deinit();\n        coreInitialized = false;\n    }"
+        ],
+        [
+          "    LOGD(\"Performing libretrodroid resume\");",
+          "    std::lock_guard<std::mutex> lock(coreLock);\n    LOGD(\"Performing libretrodroid resume\");\n    if (!gameLoaded || !fpsSync || !audio || !video) return;"
+        ],
+        [
+          "    LOGD(\"Performing libretrodroid pause\");\n    audio->stop();",
+          "    std::lock_guard<std::mutex> lock(coreLock);\n    LOGD(\"Performing libretrodroid pause\");\n    if (audio) audio->stop();"
+        ],
+        [
+          "    LOGD(\"Stepping into retro_run()\");",
+          "    if (!core || !gameLoaded || !video) return;\n    LOGD(\"Stepping into retro_run()\");"
+        ],
+        [
+          "    video->updateScreenSize(width, height);",
+          "    std::lock_guard<std::mutex> lock(coreLock);\n    if (video && width && height) video->updateScreenSize(width, height);"
         ]
       ]
     },
@@ -222,6 +266,18 @@
         [
           "    bool prepareFrame() { return renderer->prepareFrame(); }",
           "    bool prepareFrame() { return renderer->prepareFrame(); }\n    int probeVisiblePixels() { return renderer->probeVisiblePixels(); }"
+        ],
+        [
+          "#include <array>",
+          "#include <array>\n#include <memory>\n#include <EGL/egl.h>"
+        ],
+        [
+          "    VideoLayout& getLayout() { return videoLayout; }",
+          "    ~Video();\n    bool ownsCurrentContext() const { return ownerContext == eglGetCurrentContext(); }\n    VideoLayout& getLayout() { return videoLayout; }"
+        ],
+        [
+          "    Renderer* renderer;",
+          "    EGLContext ownerContext = eglGetCurrentContext();\n    std::unique_ptr<Renderer> renderer;"
         ]
       ]
     },
@@ -231,6 +287,26 @@
         [
           "            std::move(shaders)\n        );",
           "            std::move(shaders),\n            renderingOptions.sharedContext\n        );"
+        ],
+        [
+          "    shadersChain = {};\n\n    std::for_each",
+          "    for (const auto& shader : shadersChain) if (shader.gProgram) glDeleteProgram(shader.gProgram);\n    shadersChain.clear();\n\n    std::for_each"
+        ],
+        [
+          "        renderer = new FramebufferRenderer(",
+          "        renderer = std::make_unique<FramebufferRenderer>("
+        ],
+        [
+          "            renderer = new ImageRendererES3();",
+          "            renderer = std::make_unique<ImageRendererES3>();"
+        ],
+        [
+          "            renderer = new ImageRendererES2();",
+          "            renderer = std::make_unique<ImageRendererES2>();"
+        ],
+        [
+          "void Video::updateAspectRatio(float aspectRatio) {",
+          "Video::~Video() {\n    if (ownerContext != EGL_NO_CONTEXT && ownsCurrentContext()) {\n        for (const auto& shader : shadersChain) if (shader.gProgram) glDeleteProgram(shader.gProgram);\n    }\n}\n\nvoid Video::updateAspectRatio(float aspectRatio) {"
         ]
       ]
     },
@@ -516,16 +592,57 @@
           "        int32_t floorFrame = std::clamp(static_cast<int32_t>(integerPart), 0, inputFrames - 1);"
         ]
       ]
+    },
+    {
+      "path": "libretrodroid/src/main/java/com/swordfish/libretrodroid/GLRetroView.kt",
+      "replacements": [
+        [
+          "import com.swordfish.libretrodroid.KtUtils.awaitUninterruptibly\n",
+          ""
+        ],
+        [
+          "import java.util.concurrent.CountDownLatch",
+          "import java.util.concurrent.ExecutionException\nimport java.util.concurrent.FutureTask\nimport java.util.concurrent.TimeUnit\nimport java.util.concurrent.TimeoutException"
+        ],
+        [
+          "    private var isEmulationReady = false\n    private var isAborted = false",
+          "    @Volatile private var isEmulationReady = false\n    @Volatile private var isAborted = false\n    @Volatile private var isDestroyed = false"
+        ],
+        [
+          "    fun onDestroy() = catchExceptions {\n        LibretroDroid.destroy()\n        lifecycle = null\n    }",
+          "    fun onDestroy() {\n        if (isDestroyed) return\n        isDestroyed = true\n        isEmulationReady = false\n        try {\n            LibretroDroid.destroy()\n        } catch (e: Exception) {\n            Log.e(TAG_LOG, \"Native cleanup failed\", e)\n        } finally {\n            lifecycle = null\n        }\n    }"
+        ],
+        [
+          "            LibretroDroid.onTouchEvent(position.x, position.y)",
+          "            queueEvent { LibretroDroid.onTouchEvent(position.x, position.y) }"
+        ],
+        [
+          "        if (isGameLoaded) return@catchExceptions",
+          "        if (isGameLoaded) {\n            LibretroDroid.onSurfaceCreated()\n            return@catchExceptions\n        }"
+        ],
+        [
+          "            if (isAborted) return",
+          "            if (isAborted || isDestroyed) return"
+        ],
+        [
+          "        } catch (e: Exception) {\n            Log.e(TAG_LOG, \"Error in GLRetroView\", e)",
+          "        } catch (e: Exception) {\n            isAborted = true\n            Log.e(TAG_LOG, \"Error in GLRetroView\", e)"
+        ],
+        [
+          "        val latch = CountDownLatch(1)\n        var result: T? = null\n        queueEvent {\n            result = block()\n            latch.countDown()\n        }\n\n        latch.awaitUninterruptibly()\n        return result!!",
+          "        check(!isDestroyed && !isAborted) { \"Emulator session is closed\" }\n        val task = FutureTask<T> {\n            check(!isDestroyed && !isAborted) { \"Emulator session is closed\" }\n            block()\n        }\n        queueEvent(task)\n        try {\n            return task.get(5, TimeUnit.SECONDS)\n        } catch (e: TimeoutException) {\n            task.cancel(false)\n            throw IllegalStateException(\"Emulator thread did not respond\", e)\n        } catch (e: ExecutionException) {\n            throw e.cause ?: e\n        } catch (e: InterruptedException) {\n            task.cancel(false)\n            Thread.currentThread().interrupt()\n            throw e\n        }"
+        ]
+      ]
     }
   ],
   "additions": [
     {
       "path": "libretrodroid/src/main/cpp/sharedcontext.h",
-      "content": "#ifndef LIBRETRODROID_SHAREDCONTEXT_H\n#define LIBRETRODROID_SHAREDCONTEXT_H\n\n#include <EGL/egl.h>\n\nnamespace libretrodroid {\n\n// Both contexts are used on the renderer thread and share its current surface.\nclass SharedContext {\npublic:\n    SharedContext();\n    ~SharedContext();\n    enum class Target { Core, Frontend };\n\n    class Scope {\n    public:\n        Scope(SharedContext* sharedContext, Target target);\n        ~Scope();\n        Scope(const Scope&) = delete;\n        Scope& operator=(const Scope&) = delete;\n\n    private:\n        EGLDisplay display = EGL_NO_DISPLAY;\n        EGLContext previousContext = EGL_NO_CONTEXT;\n        EGLSurface drawSurface = EGL_NO_SURFACE;\n        EGLSurface readSurface = EGL_NO_SURFACE;\n    };\n\nprivate:\n    EGLDisplay display = EGL_NO_DISPLAY;\n    EGLContext frontend = EGL_NO_CONTEXT;\n    EGLContext core = EGL_NO_CONTEXT;\n};\n\n}\n#endif\n"
+      "content": "#ifndef LIBRETRODROID_SHAREDCONTEXT_H\n#define LIBRETRODROID_SHAREDCONTEXT_H\n\n#include <EGL/egl.h>\n\nnamespace libretrodroid {\n\n// Both contexts are used on the renderer thread and share its current surface.\nclass SharedContext {\npublic:\n    SharedContext();\n    ~SharedContext();\n    enum class Target { Core, Frontend };\n\n    class Scope {\n    public:\n        Scope(SharedContext* sharedContext, Target target, bool detached = false);\n        ~Scope();\n        Scope(const Scope&) = delete;\n        Scope& operator=(const Scope&) = delete;\n\n    private:\n        EGLDisplay display = EGL_NO_DISPLAY;\n        EGLContext previousContext = EGL_NO_CONTEXT;\n        EGLSurface drawSurface = EGL_NO_SURFACE;\n        EGLSurface readSurface = EGL_NO_SURFACE;\n    };\n\nprivate:\n    EGLDisplay display = EGL_NO_DISPLAY;\n    EGLContext frontend = EGL_NO_CONTEXT;\n    EGLContext core = EGL_NO_CONTEXT;\n    EGLSurface cleanupSurface = EGL_NO_SURFACE;\n};\n\n}\n#endif\n"
     },
     {
       "path": "libretrodroid/src/main/cpp/sharedcontext.cpp",
-      "content": "#include \"sharedcontext.h\"\n#include \"log.h\"\n\n#include <stdexcept>\n\nnamespace libretrodroid {\n\nSharedContext::SharedContext() {\n    display = eglGetCurrentDisplay();\n    frontend = eglGetCurrentContext();\n    EGLint configId, version, count;\n    EGLConfig config;\n    if (display == EGL_NO_DISPLAY || frontend == EGL_NO_CONTEXT ||\n        !eglQueryContext(display, frontend, EGL_CONFIG_ID, &configId) ||\n        !eglQueryContext(display, frontend, EGL_CONTEXT_CLIENT_VERSION, &version)) {\n        throw std::runtime_error(\"Cannot query the frontend EGL context\");\n    }\n    const EGLint configAttributes[] = {EGL_CONFIG_ID, configId, EGL_NONE};\n    auto result = eglChooseConfig(display, configAttributes, &config, 1, &count);\n    if (!result || count != 1) {\n        throw std::runtime_error(\"Cannot find the frontend EGL configuration\");\n    }\n    const EGLint contextAttributes[] = {EGL_CONTEXT_CLIENT_VERSION, version, EGL_NONE};\n    core = eglCreateContext(display, config, frontend, contextAttributes);\n    if (core == EGL_NO_CONTEXT) {\n        throw std::runtime_error(\"Cannot create the shared EGL context\");\n    }\n}\n\nSharedContext::~SharedContext() {\n    if (core != EGL_NO_CONTEXT) {\n        eglDestroyContext(display, core);\n    }\n}\n\nSharedContext::Scope::Scope(SharedContext* sharedContext, Target target) {\n    if (!sharedContext) return;\n    display = eglGetCurrentDisplay();\n    previousContext = eglGetCurrentContext();\n    if (display == EGL_NO_DISPLAY || previousContext == EGL_NO_CONTEXT) return;\n    drawSurface = eglGetCurrentSurface(EGL_DRAW);\n    readSurface = eglGetCurrentSurface(EGL_READ);\n    EGLContext nextContext = target == Target::Core ? sharedContext->core : sharedContext->frontend;\n    if (previousContext != nextContext &&\n        !eglMakeCurrent(sharedContext->display, drawSurface, readSurface, nextContext)) {\n        LOGE(\"Cannot switch to %s EGL context: 0x%x\",target == Target::Core ? \"core\" : \"frontend\", eglGetError());\n    }\n}\n\nSharedContext::Scope::~Scope() {\n    if (display != EGL_NO_DISPLAY &&\n        (eglGetCurrentContext() != previousContext ||\n         eglGetCurrentSurface(EGL_DRAW) != drawSurface ||\n         eglGetCurrentSurface(EGL_READ) != readSurface) &&\n        !eglMakeCurrent(display, drawSurface, readSurface, previousContext)) {\n        LOGE(\"Cannot restore EGL context\");\n    }\n}\n\n} // namespace libretrodroid\n"
+      "content": "#include \"sharedcontext.h\"\n#include \"log.h\"\n\n#include <stdexcept>\n\nnamespace libretrodroid {\n\nSharedContext::SharedContext() {\n    display = eglGetCurrentDisplay();\n    frontend = eglGetCurrentContext();\n    EGLint configId, version, count;\n    EGLConfig config;\n    if (display == EGL_NO_DISPLAY || frontend == EGL_NO_CONTEXT ||\n        !eglQueryContext(display, frontend, EGL_CONFIG_ID, &configId) ||\n        !eglQueryContext(display, frontend, EGL_CONTEXT_CLIENT_VERSION, &version)) {\n        throw std::runtime_error(\"Cannot query the frontend EGL context\");\n    }\n    const EGLint configAttributes[] = {EGL_CONFIG_ID, configId, EGL_NONE};\n    auto result = eglChooseConfig(display, configAttributes, &config, 1, &count);\n    if (!result || count != 1) {\n        throw std::runtime_error(\"Cannot find the frontend EGL configuration\");\n    }\n    const EGLint contextAttributes[] = {EGL_CONTEXT_CLIENT_VERSION, version, EGL_NONE};\n    core = eglCreateContext(display, config, frontend, contextAttributes);\n    if (core == EGL_NO_CONTEXT) {\n        throw std::runtime_error(\"Cannot create the shared EGL context\");\n    }\n    EGLint types = 0;\n    if (eglGetConfigAttrib(display, config, EGL_SURFACE_TYPE, &types) && (types & EGL_PBUFFER_BIT)) {\n        const EGLint attrs[] = {EGL_WIDTH, 1, EGL_HEIGHT, 1, EGL_NONE};\n        cleanupSurface = eglCreatePbufferSurface(display, config, attrs);\n    }\n}\n\nSharedContext::~SharedContext() {\n    if (core != EGL_NO_CONTEXT) {\n        eglDestroyContext(display, core);\n    }\n    if (cleanupSurface != EGL_NO_SURFACE) eglDestroySurface(display, cleanupSurface);\n}\n\nSharedContext::Scope::Scope(SharedContext* sharedContext, Target target, bool detached) {\n    if (!sharedContext) return;\n    display = sharedContext->display;\n    previousContext = eglGetCurrentContext();\n    drawSurface = eglGetCurrentSurface(EGL_DRAW);\n    readSurface = eglGetCurrentSurface(EGL_READ);\n    EGLContext next = target == Target::Core ? sharedContext->core : sharedContext->frontend;\n    if (previousContext == EGL_NO_CONTEXT && detached && target == Target::Core) {\n        if (!eglMakeCurrent(display, sharedContext->cleanupSurface, sharedContext->cleanupSurface, next))\n            throw std::runtime_error(\"Cannot bind offscreen core context\");\n        return;\n    }\n    if (eglGetCurrentDisplay() != display || previousContext == EGL_NO_CONTEXT ||\n        (previousContext != sharedContext->frontend && previousContext != sharedContext->core))\n        throw std::runtime_error(\"Invalid EGL context ownership\");\n    if (previousContext != next && !eglMakeCurrent(display, drawSurface, readSurface, next)) {\n        LOGE(\"Cannot switch EGL context: 0x%x\", eglGetError());\n        throw std::runtime_error(\"Cannot switch EGL context\");\n    }\n}\n\nSharedContext::Scope::~Scope() {\n    if (display != EGL_NO_DISPLAY &&\n        (eglGetCurrentContext() != previousContext ||\n         eglGetCurrentSurface(EGL_DRAW) != drawSurface ||\n         eglGetCurrentSurface(EGL_READ) != readSurface) &&\n        !eglMakeCurrent(display, drawSurface, readSurface, previousContext)) {\n        LOGE(\"Cannot restore EGL context\");\n    }\n}\n\n} // namespace libretrodroid\n"
     }
   ]
 }
