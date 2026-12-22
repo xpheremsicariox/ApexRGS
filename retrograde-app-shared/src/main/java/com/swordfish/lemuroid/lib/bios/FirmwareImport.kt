@@ -27,11 +27,13 @@ private fun firmwareHash(data: ByteArray) = MessageDigest.getInstance("MD5").dig
 internal fun firmwareMatches(
     file: File,
     bios: Bios,
-): Boolean =
-    file.isFile && runCatching {
+): Boolean {
+    if (!file.isFile) return false
+    return runCatching {
         val data = readFirmware(file.inputStream())
         data != null && firmwareHash(data).equals(bios.md5, ignoreCase = true)
     }.getOrDefault(false)
+}
 
 internal fun importKnownFirmware(
     system: File,

@@ -54,6 +54,7 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
         val regionalBiosFiles = coreConfig.regionalBIOSFiles
 
         val system = directoriesManager.getSystemDirectory()
+
         fun installed(name: String): Boolean {
             val file = File(system, name)
             return SUPPORTED_BIOS.filter { it.libretroFileName == name }.any { firmwareMatches(file, it) }
