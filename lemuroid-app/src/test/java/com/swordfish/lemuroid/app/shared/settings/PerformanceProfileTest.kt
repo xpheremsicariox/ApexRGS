@@ -33,7 +33,7 @@ class PerformanceProfileTest {
         assertEquals(quality, PerformanceProfile.resolve("quality", true))
         assertEquals(balanced, PerformanceProfile.resolve("balanced", false))
         val keys = PerformanceProfile.systems.map(PerformanceProfile::preferenceKey)
-        assertEquals(setOf("n64", "psp", "nds", "3ds").map { "performance_profile_$it" }.toSet(), keys.toSet())
+        assertEquals(setOf("n64", "psp", "nds", "3ds", "gc").map { "performance_profile_$it" }.toSet(), keys.toSet())
     }
 
     @Test
@@ -113,6 +113,15 @@ class PerformanceProfileTest {
         assertEquals("1x (Native)", speed.configure(citra).option("citra_resolution_factor"))
         assertEquals("2x", quality.configure(citra).option("citra_resolution_factor"))
         assertEquals("enabled", quality.configure(citra).option("citra_touch_touchscreen"))
+    }
+
+    @Test
+    fun dolphinProfilesUseSeparateResolutionSettings() {
+        val dolphin = config(CoreID.DOLPHIN, CoreVariable("dolphin_efb_scale", "x1 (640 x 528)"))
+        assertEquals("x1 (640 x 528)", speed.configure(dolphin).option("dolphin_efb_scale"))
+        assertEquals("x2 (1280 x 1056)", quality.configure(dolphin).option("dolphin_efb_scale"))
+        assertEquals("x1 (640 x 528)", dolphin.option("dolphin_efb_scale"))
+        assertEquals("performance_profile_gc", PerformanceProfile.preferenceKey(SystemID.GAMECUBE))
     }
 
     @Test
