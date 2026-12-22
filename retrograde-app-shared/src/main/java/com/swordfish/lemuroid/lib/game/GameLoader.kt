@@ -215,6 +215,17 @@ class GameLoader(
                 }
                 Os.setenv("EXTERNAL_STORAGE", storage.absolutePath, true)
             }
+            CoreID.ARMSX2 -> {
+                val system = directoriesManager.getSystemDirectory()
+                val root = File(system, "pcsx2")
+                val bios = File(root, "bios")
+                if (!bios.mkdirs() && !bios.isDirectory) {
+                    throw GameLoaderException(GameLoaderError.LoadCore)
+                }
+                if (!File(root, "resources/GameIndex.yaml").isFile) {
+                    throw GameLoaderException(GameLoaderError.LoadCore)
+                }
+            }
             CoreID.DOLPHIN -> {
                 try {
                     DolphinSystemFiles.prepare(context, directoriesManager.getSystemDirectory())

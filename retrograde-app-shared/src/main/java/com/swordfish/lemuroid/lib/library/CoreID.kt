@@ -56,6 +56,11 @@ enum class CoreID(
         "Play!",
         "libplay_libretro_android.so",
     ),
+    ARMSX2(
+        "armsx2",
+        "ARMSX2 (experimental)",
+        "libarmsx2_libretro_android.so",
+    ),
     PPSSPP(
         "ppsspp",
         "PPSSPP",
@@ -124,7 +129,7 @@ enum class CoreID(
     ;
 
     val bundledInApp: Boolean
-        get() = this == PLAY || this == DOLPHIN
+        get() = this == PLAY || this == DOLPHIN || this == ARMSX2
 
     val managesOwnSaves: Boolean
         get() = this == PLAY || this == DOLPHIN
