@@ -8,6 +8,7 @@ import java.io.File
 // Small, private cross-process breadcrumb. Never store ROM names, paths or game data.
 internal object GameExitDiagnostics {
     private fun launchFile(context: Context) = AtomicFile(File(context.filesDir, "game-launch-diagnostic"))
+
     private fun stageFile(context: Context) = AtomicFile(File(context.filesDir, "game-stage-diagnostic"))
 
     fun begin(
