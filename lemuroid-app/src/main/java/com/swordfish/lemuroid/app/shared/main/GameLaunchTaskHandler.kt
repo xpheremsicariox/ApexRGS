@@ -91,7 +91,8 @@ class GameLaunchTaskHandler(
                         val nativeDetail =
                             withContext(Dispatchers.IO) {
                                 if (Build.VERSION.SDK_INT >= 31 &&
-                                    exit.reason == ApplicationExitInfo.REASON_CRASH_NATIVE
+                                    (exit.reason == ApplicationExitInfo.REASON_CRASH_NATIVE ||
+                                        (exit.reason == ApplicationExitInfo.REASON_SIGNALED && exit.status == 11))
                                 ) {
                                     runCatching { exit.traceInputStream?.use(NativeCrashTrace::summarize) }.getOrNull()
                                 } else {
@@ -113,7 +114,9 @@ class GameLaunchTaskHandler(
                                 val stage = exit.processStateSummary?.toString(Charsets.UTF_8)
                                 if (!stage.isNullOrBlank()) append("\nAndroid stage: $stage")
                                 append("\nPSS: ${exit.pss} KiB; RSS: ${exit.rss} KiB")
-                                if (exit.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) {
+                                if (exit.reason == ApplicationExitInfo.REASON_CRASH_NATIVE ||
+                                    (exit.reason == ApplicationExitInfo.REASON_SIGNALED && exit.status == 11)
+                                ) {
                                     append("\n\n")
                                     append(nativeDetail ?: activity.getString(R.string.game_native_trace_unavailable))
                                 }

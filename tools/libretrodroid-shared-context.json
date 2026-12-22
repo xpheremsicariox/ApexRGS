@@ -249,6 +249,34 @@
         [
           "    video->updateScreenSize(width, height);",
           "    std::lock_guard<std::mutex> lock(coreLock);\n    if (video && width && height) video->updateScreenSize(width, height);"
+        ],
+        [
+          "void LibretroDroid::updateVariable(const Variable& variable) {\n    Environment",
+          "void LibretroDroid::updateVariable(const Variable& variable) {\n    // JNI settings calls can arrive while retro_run is reading the value's c_str().\n    std::lock_guard<std::mutex> lock(coreLock);\n    Environment"
+        ],
+        [
+          "std::vector<Variable> LibretroDroid::getVariables() {\n    return",
+          "std::vector<Variable> LibretroDroid::getVariables() {\n    std::lock_guard<std::mutex> lock(coreLock);\n    return"
+        ],
+        [
+          "std::vector<std::vector<struct Controller>> LibretroDroid::getControllers() {\n    return",
+          "std::vector<std::vector<struct Controller>> LibretroDroid::getControllers() {\n    std::lock_guard<std::mutex> lock(coreLock);\n    return"
+        ],
+        [
+          "void LibretroDroid::setControllerType(unsigned int port, unsigned int type) {\n    core->retro_set_controller_port_device(port, type);",
+          "void LibretroDroid::setControllerType(unsigned int port, unsigned int type) {\n    std::lock_guard<std::mutex> lock(coreLock);\n    if (core) core->retro_set_controller_port_device(port, type);"
+        ],
+        [
+          "        frames = std::min(requestedFrames, 2u);",
+          "        // Play! runs its own VM thread and GS mailbox. Avoid catch-up bursts while\n        // investigating startup crashes; other cores retain their existing pacing.\n        frames = std::min(requestedFrames, isPlayCore ? 1u : 2u);"
+        ],
+        [
+          "    if (video && video->prepareFrame()) {\n        sharedFrameAvailable = false;\n    }",
+          "    // On Play!, finish frontend reads before replacing shared texture attachments\n    // or switching back to the producer. Keep Dolphin's fence path unchanged.\n    if (sharedContext && isPlayCore) glFinish();\n    if (video && video->prepareFrame()) {\n        sharedFrameAvailable = false;\n    }"
+        ],
+        [
+          "        } else if (sharedContext && sharedFramePending) {\n            glFinish();",
+          "        } else if (sharedContext && (sharedFramePending || isPlayCore)) {\n            // A core may issue GL commands without submitting a video callback.\n            glFinish();"
         ]
       ]
     },

@@ -96,7 +96,10 @@ internal object GameExitDiagnostics {
             append("PSS: ${exit.pss} KiB; RSS: ${exit.rss} KiB\n")
             val summary = exit.processStateSummary?.toString(Charsets.UTF_8)
             if (!summary.isNullOrBlank()) append("Android stage: $summary\n")
-            if (Build.VERSION.SDK_INT >= 31 && exit.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) {
+            if (Build.VERSION.SDK_INT >= 31 &&
+                (exit.reason == ApplicationExitInfo.REASON_CRASH_NATIVE ||
+                    (exit.reason == ApplicationExitInfo.REASON_SIGNALED && exit.status == 11))
+            ) {
                 val trace = runCatching { exit.traceInputStream?.use(NativeCrashTrace::summarize) }.getOrNull()
                 append(trace ?: "Native backtrace unavailable")
                 append("\n")

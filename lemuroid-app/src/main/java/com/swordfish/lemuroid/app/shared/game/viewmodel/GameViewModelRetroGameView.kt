@@ -143,7 +143,9 @@ class GameViewModelRetroGameView(
         // Crackle-prone sessions keep the stable audio buffer; see GameplaySmoothness.
         val lowLatencyAudio =
             GameplaySmoothness.resolveLowLatencyAudio(
-                userEnabled = settingsManager.lowLatencyAudio() && system.id != SystemID.GAMECUBE,
+                userEnabled =
+                    settingsManager.lowLatencyAudio() &&
+                        system.id != SystemID.GAMECUBE && system.id != SystemID.PS2,
                 lowRamDevice = lowRamDevice,
                 speedProfile = video.profile == PerformanceProfile.SPEED,
             )
