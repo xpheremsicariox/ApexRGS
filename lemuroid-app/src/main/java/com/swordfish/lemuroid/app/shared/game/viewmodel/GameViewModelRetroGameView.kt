@@ -23,6 +23,7 @@ import com.swordfish.lemuroid.app.shared.rumble.RumbleManager
 import com.swordfish.lemuroid.app.shared.settings.GameVideoSettings
 import com.swordfish.lemuroid.app.shared.settings.GameViewport
 import com.swordfish.lemuroid.app.shared.settings.PerformanceProfile
+import com.swordfish.lemuroid.app.shared.settings.Ps2SafeMode
 import com.swordfish.lemuroid.app.utils.android.getGLSLVersion
 import com.swordfish.lemuroid.common.coroutines.MutableStateProperty
 import com.swordfish.lemuroid.common.coroutines.launchOnState
@@ -125,8 +126,21 @@ class GameViewModelRetroGameView(
         val autoSaveEnabled = settingsManager.autoSave()
         val activityManager = appContext.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val lowRamDevice = activityManager.isLowRamDevice
+        val memoryInfo = ActivityManager.MemoryInfo().also { activityManager.getMemoryInfo(it) }
+        val ps2SafeMode =
+            system.id == SystemID.PS2 &&
+                Ps2SafeMode.shouldForceSpeed(
+                    totalMemBytes = memoryInfo.totalMem,
+                    lowRamDevice = lowRamDevice,
+                    previousNativeCrash = GameExitDiagnostics.previousPlayNativeCrash(appContext),
+                )
+        if (ps2SafeMode) {
+            recordNativeStage("Play! safe mode: forcing SPEED profile")
+        }
         val video =
-            settingsManager.gameVideoSettings(system.id).resolve(
+            settingsManager.gameVideoSettings(system.id).let { settings ->
+                if (ps2SafeMode) settings.copy(profile = PerformanceProfile.SPEED) else settings
+            }.resolve(
                 lowRam = lowRamDevice,
                 glesVersion = appContext.getGLSLVersion(),
             ).let {
@@ -265,6 +279,12 @@ class GameViewModelRetroGameView(
                     delay(500)
                     if (LibretroDroid.getPlayVideoProbe() == 2) {
                         recordNativeStage("Play! nonblack output detected")
+                        // Heartbeat: a later native crash then reports how far
+                        // gameplay got instead of staying at first output.
+                        repeat(20) { beat ->
+                            delay(30_000)
+                            recordNativeStage("Play! running heartbeat ${beat + 1}")
+                        }
                         return@launch
                     }
                     if (it % 4 == 3) {
