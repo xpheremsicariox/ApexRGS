@@ -34,6 +34,10 @@
         [
           "        case RETRO_ENVIRONMENT_GET_RUMBLE_INTERFACE:",
           "        case RETRO_ENVIRONMENT_SET_HW_SHARED_CONTEXT:\n            LOGD(\"Called RETRO_ENVIRONMENT_SET_HW_SHARED_CONTEXT\");\n            useSharedContext = true;\n            return true;\n\n        case RETRO_ENVIRONMENT_GET_RUMBLE_INTERFACE:"
+        ],
+        [
+          "            gameGeometryHeight = geometry->base_height;\n            gameGeometryWidth = geometry->base_width;\n            gameGeometryAspectRatio = geometry->aspect_ratio;\n            gameGeometryUpdated = true;",
+          "            // A core can publish temporary zero dimensions while changing video modes.\n            // Never discard the last usable render target for an invalid geometry update.\n            if (!geometry->base_width || !geometry->base_height) {\n                LOGE(\"Ignoring invalid core geometry %u x %u\", geometry->base_width, geometry->base_height);\n                return false;\n            }\n            gameGeometryHeight = geometry->base_height;\n            gameGeometryWidth = geometry->base_width;\n            gameGeometryAspectRatio = geometry->aspect_ratio;\n            gameGeometryUpdated = true;"
         ]
       ],
       "append": "\n\nbool Environment::isUseSharedContext() const {\n    return useHWAcceleration && useSharedContext;\n}\n"
@@ -197,6 +201,10 @@
         [
           "    if (isDirty) {\n        initializeBuffers();\n        isDirty = false;\n    }\n}",
           "    if (isDirty && !sharedContext) {\n        initializeBuffers();\n        isDirty = false;\n    }\n}\n\nbool FramebufferRenderer::prepareFrame() {\n    if (!sharedContext || !isDirty) return false;\n    // Reallocate before the core draws, never while presenting its submitted texture.\n    initializeBuffers();\n    isDirty = false;\n    return true;\n}"
+        ],
+        [
+          "    if (this->width != width || this->height != height) {",
+          "    GLint maxTexture = 0, maxRenderbuffer = 0;\n    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTexture);\n    glGetIntegerv(GL_MAX_RENDERBUFFER_SIZE, &maxRenderbuffer);\n    if (!width || !height || maxTexture <= 0 ||\n        width > static_cast<unsigned>(maxTexture) || height > static_cast<unsigned>(maxTexture) ||\n        ((depth || stencil) && (maxRenderbuffer <= 0 ||\n          width > static_cast<unsigned>(maxRenderbuffer) || height > static_cast<unsigned>(maxRenderbuffer)))) {\n        LOGE(\"Ignoring unsupported framebuffer resize %u x %u (limits %d / %d)\",\n             width, height, maxTexture, maxRenderbuffer);\n        return;\n    }\n    if (this->width != width || this->height != height) {"
         ]
       ]
     },
@@ -258,6 +266,14 @@
         [
           "JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_step(",
           "JNIEXPORT jint JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_getSubmittedVideoFrames(\n    JNIEnv* env, jclass obj\n) {\n    return static_cast<jint>(LibretroDroid::getInstance().getSubmittedVideoFrames());\n}\n\nJNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_step("
+        ],
+        [
+          "    LibretroDroid::getInstance().step();\n\n    if (LibretroDroid::getInstance().requiresVideoRefresh()) {",
+          "    try {\n        LibretroDroid::getInstance().step();\n    } catch (const std::exception& exception) {\n        LOGE(\"Error during native rendering: %s\", exception.what());\n        JavaUtils::throwRetroException(env, ERROR_GENERIC);\n        return;\n    }\n\n    if (LibretroDroid::getInstance().requiresVideoRefresh()) {"
+        ],
+        [
+          "    LibretroDroid::getInstance().onSurfaceCreated();\n}",
+          "    try {\n        LibretroDroid::getInstance().onSurfaceCreated();\n    } catch (const std::exception& exception) {\n        LOGE(\"Error creating native render surface: %s\", exception.what());\n        JavaUtils::throwRetroException(env, ERROR_GENERIC);\n    }\n}"
         ]
       ]
     },
@@ -276,6 +292,19 @@
         [
           "    public static native void step(GLRetroView retroView);",
           "    public static native void step(GLRetroView retroView);\n    public static native int getSubmittedVideoFrames();"
+        ]
+      ]
+    },
+    {
+      "path": "libretrodroid/src/main/cpp/renderers/es3/es3utils.cpp",
+      "replacements": [
+        [
+          "    auto result = std::make_unique<Framebuffer>();\n    result->width = width;",
+          "    GLint maxTexture = 0, maxRenderbuffer = 0;\n    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTexture);\n    glGetIntegerv(GL_MAX_RENDERBUFFER_SIZE, &maxRenderbuffer);\n    if (!width || !height || maxTexture <= 0 ||\n        width > static_cast<unsigned>(maxTexture) || height > static_cast<unsigned>(maxTexture) ||\n        ((includeDepth || includeStencil) && (maxRenderbuffer <= 0 ||\n          width > static_cast<unsigned>(maxRenderbuffer) || height > static_cast<unsigned>(maxRenderbuffer)))) {\n        LOGE(\"Invalid framebuffer size %u x %u (limits %d / %d)\", width, height, maxTexture, maxRenderbuffer);\n        throw std::runtime_error(\"Invalid framebuffer dimensions\");\n    }\n    // A stencil request needs an attachment even if the core did not request depth.\n    includeDepth = includeDepth || includeStencil;\n    auto result = std::make_unique<Framebuffer>();\n    result->width = width;"
+        ],
+        [
+          "    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {\n        LOGE(\"Error while creating framebuffer. Leaving!\");\n        throw std::runtime_error(\"Cannot create framebuffer\");\n    }",
+          "    const auto status = glCheckFramebufferStatus(GL_FRAMEBUFFER);\n    if (status != GL_FRAMEBUFFER_COMPLETE) {\n        const auto error = glGetError();\n        LOGE(\"Framebuffer %u x %u incomplete: status=0x%x glError=0x%x depth=%d stencil=%d\",\n             width, height, status, error, includeDepth, includeStencil);\n        glBindFramebuffer(GL_FRAMEBUFFER, 0);\n        glBindTexture(GL_TEXTURE_2D, 0);\n        glBindRenderbuffer(GL_RENDERBUFFER, 0);\n        deleteFramebuffer(std::move(result));\n        throw std::runtime_error(\"Cannot create framebuffer\");\n    }"
         ]
       ]
     }

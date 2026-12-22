@@ -83,7 +83,7 @@ data class GameSystem(
                 defaultSettings =
                     listOf(
                         CoreVariable("dolphin_renderer", "Hardware"),
-                        CoreVariable("dolphin_efb_scale", "x1 (640 x 528)"),
+                        CoreVariable("dolphin_efb_scale", "1"),
                     ),
                 exposedSettings = listOf(ExposedSetting("dolphin_efb_scale", R.string.setting_gamecube_resolution)),
                 statesSupported = false,

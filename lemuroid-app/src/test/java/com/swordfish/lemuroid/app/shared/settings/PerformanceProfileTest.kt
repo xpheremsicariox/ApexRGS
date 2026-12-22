@@ -117,10 +117,10 @@ class PerformanceProfileTest {
 
     @Test
     fun dolphinProfilesUseSeparateResolutionSettings() {
-        val dolphin = config(CoreID.DOLPHIN, CoreVariable("dolphin_efb_scale", "x1 (640 x 528)"))
-        assertEquals("x1 (640 x 528)", speed.configure(dolphin).option("dolphin_efb_scale"))
-        assertEquals("x2 (1280 x 1056)", quality.configure(dolphin).option("dolphin_efb_scale"))
-        assertEquals("x1 (640 x 528)", dolphin.option("dolphin_efb_scale"))
+        val dolphin = config(CoreID.DOLPHIN, CoreVariable("dolphin_efb_scale", "1"))
+        assertEquals("1", speed.configure(dolphin).option("dolphin_efb_scale"))
+        assertEquals("2", quality.configure(dolphin).option("dolphin_efb_scale"))
+        assertEquals("1", dolphin.option("dolphin_efb_scale"))
         assertEquals("performance_profile_gc", PerformanceProfile.preferenceKey(SystemID.GAMECUBE))
     }
 

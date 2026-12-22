@@ -27,7 +27,14 @@ class CoreVariablesManager(private val sharedPreferences: Lazy<SharedPreferences
             } else {
                 defaultMap
             }
-        return convertMapToCoreVariables(defaults + custom)
+        val options = defaults + custom
+        if (systemCoreConfig.coreID == CoreID.DOLPHIN) {
+            val raw = options[DOLPHIN_SCALE].orEmpty().trim()
+            val scale = raw.removePrefix("x").takeWhile { it.isDigit() }.toIntOrNull()
+            // Migrate old display-label values and reject invalid or excessively large render targets.
+            return convertMapToCoreVariables(options + (DOLPHIN_SCALE to (scale?.coerceIn(1, 3) ?: 1).toString()))
+        }
+        return convertMapToCoreVariables(options)
     }
 
     private fun convertMapToCoreVariables(variablesMap: Map<String, String>): List<CoreVariable> {
@@ -63,6 +70,7 @@ class CoreVariablesManager(private val sharedPreferences: Lazy<SharedPreferences
         }
 
     companion object {
+        private const val DOLPHIN_SCALE = "dolphin_efb_scale"
         private const val PSP_AUTO = "ppsspp_auto_frameskip"
         private const val PSP_SKIP = "ppsspp_frameskip"
         private const val RETRO_OPTION_PREFIX = "cv"
