@@ -65,6 +65,26 @@ unrelated dependency upgrades until regression tests are available.
   software cores, Dolphin, Play! and in-game save persistence. Full hardware
   context recovery and shutdown on drivers rejecting offscreen EGL remain unverified.
 
+## Phase 4: frame scheduling and audio efficiency
+
+- Phase 3 build #49 passed; native device regression remains outstanding.
+- Bound non-vsync catch-up to two emulated ticks, dropping excess scheduler debt.
+  Reject invalid timing values, and reduce the display/core rate match tolerance
+  to 0.5 Hz to avoid treating mismatched refresh rates as identical.
+- Dolphin clock-based catch-up uses nominal audio timing rather than the old
+  display-rate correction. Other matched-rate cores retain that correction.
+- Bound the audio PI integral to avoid slow recovery after sustained underruns;
+  bypass interpolation for equal input/output frame counts.
+- Send repeatable frame notifications directly via the existing shared flow
+  instead of allocating a coroutine per frame. Busy subscribers can miss a
+  notification and receive a later one; surface creation events are unchanged.
+- Include PS2 in per-system and per-game performance selection. Speed uses 1x
+  and disables forced bilinear filtering; quality does not raise PS2 resolution.
+  Explicit supported core options still take precedence.
+- Benchmark actual emulation speed, sustained temperature, frame timing, audio
+  and memory use on device. These changes reduce avoidable overhead but do not
+  establish a particular speed increase or solve hardware performance limits.
+
 ## Next work, in priority order
 
 1. Test a verified PS2 ISO at native resolution and a validated BIN. Capture

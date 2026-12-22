@@ -530,6 +530,10 @@
         [
           "    bool useVSync;",
           "    bool useVSync;\n    bool catchUpVsync = false;"
+        ],
+        [
+          "    const double FPS_TOLERANCE = 5;",
+          "    const double FPS_TOLERANCE = 0.5;"
         ]
       ]
     },
@@ -543,6 +547,22 @@
         [
           "FPSSync::FPSSync(double contentRefreshRate, double screenRefreshRate) {",
           "FPSSync::FPSSync(double contentRefreshRate, double screenRefreshRate, bool catchUpVsync) {\n    this->catchUpVsync = catchUpVsync;"
+        ],
+        [
+          "#include <cmath>",
+          "#include <cmath>\n#include <algorithm>"
+        ],
+        [
+          "    auto frames = std::max((now - lastFrame) / sampleInterval, (long long) 1);\n    lastFrame = lastFrame + sampleInterval * frames;\n\n    return frames;",
+          "    const auto due = std::max((now - lastFrame) / sampleInterval, (long long) 1);\n    // The renderer can execute at most two ticks. Drop excess scheduling debt\n    // instead of counting ticks that were never executed.\n    const unsigned frames = due > 2 ? 2u : static_cast<unsigned>(due);\n    lastFrame = due > 2 ? now : lastFrame + sampleInterval * frames;\n    return frames;"
+        ],
+        [
+          "    this->contentRefreshRate = contentRefreshRate;\n    this->screenRefreshRate = screenRefreshRate;\n    this->useVSync = std::abs(contentRefreshRate - screenRefreshRate) < FPS_TOLERANCE;",
+          "    if (!std::isfinite(contentRefreshRate) || contentRefreshRate < 1.0 || contentRefreshRate > 1000.0)\n        contentRefreshRate = 60.0;\n    if (!std::isfinite(screenRefreshRate) || screenRefreshRate < 1.0)\n        screenRefreshRate = contentRefreshRate;\n    this->contentRefreshRate = contentRefreshRate;\n    this->screenRefreshRate = screenRefreshRate;\n    this->useVSync = std::abs(contentRefreshRate - screenRefreshRate) < FPS_TOLERANCE;"
+        ],
+        [
+          "    return useVSync ? contentRefreshRate / screenRefreshRate : 1.0;",
+          "    return useVSync && !catchUpVsync ? contentRefreshRate / screenRefreshRate : 1.0;"
         ]
       ]
     },
@@ -577,6 +597,14 @@
         [
           "    double dynamicBufferFactor = computeDynamicBufferConversionFactor(0.001 * numFrames);",
           "    if (!fifoBuffer || !temporaryAudioBuffer || !latencyTuner || numFrames <= 0) {\n        if (numFrames > 0) std::fill_n(reinterpret_cast<int16_t*>(audioData), numFrames * 2, int16_t(0));\n        return oboe::DataCallbackResult::Continue;\n    }\n    double dynamicBufferFactor = computeDynamicBufferConversionFactor(\n        static_cast<double>(numFrames) / oboeStream->getSampleRate());"
+        ],
+        [
+          "    errorIntegral += errorMeasure * dt;",
+          "    // Bound accumulated correction so audio recovers promptly after a long underrun.\n    errorIntegral = std::clamp(errorIntegral + errorMeasure * dt, -maxi / ki, maxi / ki);"
+        ],
+        [
+          "    double framesCapacityInBuffer = fifoBuffer->getBufferCapacityInFrames();",
+          "    double framesCapacityInBuffer = fifoBuffer->getBufferCapacityInFrames();\n    if (framesCapacityInBuffer <= 0) return 1.0;"
         ]
       ]
     },
@@ -590,6 +618,10 @@
         [
           "        int32_t floorFrame = integerPart;",
           "        int32_t floorFrame = std::clamp(static_cast<int32_t>(integerPart), 0, inputFrames - 1);"
+        ],
+        [
+          "    double outputTime = 0;",
+          "    if (inputFrames == sinkFrames) {\n        std::copy_n(source, inputFrames * 2, sink);\n        return;\n    }\n    double outputTime = 0;"
         ]
       ]
     },
@@ -631,6 +663,10 @@
         [
           "        val latch = CountDownLatch(1)\n        var result: T? = null\n        queueEvent {\n            result = block()\n            latch.countDown()\n        }\n\n        latch.awaitUninterruptibly()\n        return result!!",
           "        check(!isDestroyed && !isAborted) { \"Emulator session is closed\" }\n        val task = FutureTask<T> {\n            check(!isDestroyed && !isAborted) { \"Emulator session is closed\" }\n            block()\n        }\n        queueEvent(task)\n        try {\n            return task.get(5, TimeUnit.SECONDS)\n        } catch (e: TimeoutException) {\n            task.cancel(false)\n            throw IllegalStateException(\"Emulator thread did not respond\", e)\n        } catch (e: ExecutionException) {\n            throw e.cause ?: e\n        } catch (e: InterruptedException) {\n            task.cancel(false)\n            Thread.currentThread().interrupt()\n            throw e\n        }"
+        ],
+        [
+          "                lifecycle?.coroutineScope?.launch {\n                    retroGLEventsSubject.emit(GLRetroEvents.FrameRendered)\n                }",
+          "                // Frame notifications are repeatable; do not enqueue a coroutine\n                // every frame when a subscriber is temporarily busy.\n                retroGLEventsSubject.tryEmit(GLRetroEvents.FrameRendered)"
         ]
       ]
     }

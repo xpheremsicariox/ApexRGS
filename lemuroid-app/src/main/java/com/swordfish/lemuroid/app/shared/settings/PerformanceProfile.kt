@@ -42,6 +42,11 @@ enum class PerformanceProfile(
                     CoreVariable("ppsspp_texture_anisotropic_filtering", "disabled"),
                     CoreVariable("ppsspp_frame_duplication", "disabled"),
                 )
+            CoreID.PLAY ->
+                listOf(
+                    CoreVariable("play_res_multi", "1x"),
+                    CoreVariable("play_bilinear_filtering", "false"),
+                )
             CoreID.DESMUME -> listOf(CoreVariable("desmume_frameskip", "2"))
             CoreID.CITRA -> listOf(CoreVariable("citra_resolution_factor", "1x (Native)"))
             CoreID.DOLPHIN ->
@@ -67,7 +72,8 @@ enum class PerformanceProfile(
         }
 
     companion object {
-        val systems = listOf(SystemID.N64, SystemID.PSP, SystemID.NDS, SystemID.NINTENDO_3DS, SystemID.GAMECUBE)
+        val systems =
+            listOf(SystemID.N64, SystemID.PSP, SystemID.NDS, SystemID.NINTENDO_3DS, SystemID.GAMECUBE, SystemID.PS2)
 
         fun preferenceKey(system: SystemID) = "performance_profile_${system.dbname}"
 

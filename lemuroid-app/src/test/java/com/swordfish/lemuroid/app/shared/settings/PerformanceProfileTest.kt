@@ -33,7 +33,10 @@ class PerformanceProfileTest {
         assertEquals(quality, PerformanceProfile.resolve("quality", true))
         assertEquals(balanced, PerformanceProfile.resolve("balanced", false))
         val keys = PerformanceProfile.systems.map(PerformanceProfile::preferenceKey)
-        assertEquals(setOf("n64", "psp", "nds", "3ds", "gc").map { "performance_profile_$it" }.toSet(), keys.toSet())
+        assertEquals(
+            setOf("n64", "psp", "nds", "3ds", "gc", "ps2").map { "performance_profile_$it" }.toSet(),
+            keys.toSet(),
+        )
     }
 
     @Test
@@ -126,6 +129,16 @@ class PerformanceProfileTest {
         assertNull(quality.configure(dolphin).option("dolphin_cpu_clock_rate"))
         assertEquals("1", dolphin.option("dolphin_efb_scale"))
         assertEquals("performance_profile_gc", PerformanceProfile.preferenceKey(SystemID.GAMECUBE))
+    }
+
+    @Test
+    fun playSpeedUsesNativeResolutionWithoutChangingOtherProfiles() {
+        val play = config(CoreID.PLAY, CoreVariable("play_res_multi", "1x"))
+        assertEquals("1x", speed.configure(play).option("play_res_multi"))
+        assertEquals("false", speed.configure(play).option("play_bilinear_filtering"))
+        assertSame(play, balanced.configure(play))
+        assertSame(play, quality.configure(play))
+        assertEquals("performance_profile_ps2", PerformanceProfile.preferenceKey(SystemID.PS2))
     }
 
     @Test
