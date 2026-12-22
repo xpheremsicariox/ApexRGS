@@ -156,6 +156,14 @@
     <string name="cheats_invalid">Check the format and number of codes.</string>
     <string name="cheats_enabled">Enable codes</string>
     <string name="cheats_failed">The emulator could not apply the codes.</string>
+    <string name="cheat_manager_hint">Save named cheats for this game, up to %1$d code lines. Enable individual cheats and the master switch, then save and resume. Codes are game-version specific and may affect saves.</string>
+    <string name="cheat_manager_count">%1$d selected of %2$d saved</string>
+    <string name="cheat_add">Add cheat</string>
+    <string name="cheat_edit">Edit</string>
+    <string name="cheat_remove">Remove</string>
+    <string name="cheat_name">Cheat name</string>
+    <string name="cheat_empty">No cheats saved for this game.</string>
+    <string name="cheat_editor_hint">Paste one code per line. Keep related lines together. New cheats start disabled.</string>
     <string name="game_menu_save">Save</string>
     <string name="game_menu_load">Load</string>
     <string name="game_menu_restart">Restart</string>
