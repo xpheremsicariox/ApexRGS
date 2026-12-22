@@ -1,5 +1,7 @@
 package com.swordfish.lemuroid.app.shared.gamecrash
 
+import android.app.ActivityManager
+import android.app.ApplicationExitInfo
 import android.content.Context
 import android.os.Build
 import android.util.AtomicFile
@@ -11,11 +13,16 @@ internal object GameExitDiagnostics {
 
     private fun stageFile(context: Context) = AtomicFile(File(context.filesDir, "game-stage-diagnostic"))
 
+    private fun lastLaunchFile(context: Context) = AtomicFile(File(context.filesDir, "game-last-launch-diagnostic"))
+
+    private fun outcomeFile(context: Context) = AtomicFile(File(context.filesDir, "game-outcome-diagnostic"))
+
     fun begin(
         context: Context,
         timestamp: Long,
     ) {
         write(launchFile(context), timestamp.toString())
+        write(lastLaunchFile(context), timestamp.toString())
     }
 
     fun startedAt(context: Context): Long = read(launchFile(context))?.toLongOrNull() ?: 0L
@@ -29,6 +36,72 @@ internal object GameExitDiagnostics {
         stage: String,
     ) {
         write(stageFile(context), "${System.currentTimeMillis()}\n${stage.take(240)}")
+    }
+
+    fun outcome(
+        context: Context,
+        message: String,
+    ) {
+        write(outcomeFile(context), "${System.currentTimeMillis()}\n${message.take(240)}")
+    }
+
+    // Independent of Activity.onActivityResult, including an ordinary-looking return to the library.
+    // Called on Dispatchers.IO by Settings. Show recent exits separately rather than assuming a cause.
+    fun manualReport(context: Context): String =
+        buildString {
+            val startedAt = read(lastLaunchFile(context))?.toLongOrNull() ?: startedAt(context)
+            append("ApexRGS manual game diagnostics\n")
+            append("Device: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n")
+            append("ABI: ${Build.SUPPORTED_ABIS.joinToString()}\n")
+            append("Last launch timestamp: $startedAt\n")
+            val stage = read(stageFile(context))?.split("\n", limit = 2)
+            val stageTime = stage?.firstOrNull()?.toLongOrNull() ?: 0L
+            append("Last native stage: ${stage?.getOrNull(1) ?: "Not recorded"}\n")
+            append("Stage timestamp: $stageTime\n")
+            val outcome = read(outcomeFile(context))?.split("\n", limit = 2)
+            val outcomeTime = outcome?.firstOrNull()?.toLongOrNull() ?: 0L
+            if (outcomeTime > 0 && outcomeTime >= startedAt) {
+                append("Activity/service outcome: ${outcome?.getOrNull(1).orEmpty()}\n")
+            } else {
+                append("Activity/service outcome: not recorded for the last launch\n")
+            }
+            if (Build.VERSION.SDK_INT >= 30) {
+                appendRecentExits(context, startedAt)
+            } else {
+                append("Android process exit history requires Android 11 or later.\n")
+            }
+        }.trimEnd()
+
+    @androidx.annotation.RequiresApi(30)
+    private fun StringBuilder.appendRecentExits(
+        context: Context,
+        startedAt: Long,
+    ) {
+        val manager = context.getSystemService(ActivityManager::class.java)
+        val exits =
+            runCatching {
+                manager?.getHistoricalProcessExitReasons(context.packageName, 0, 30)
+                    .orEmpty()
+                    .filter { it.processName == "${context.packageName}:game" }
+                    .sortedByDescending { it.timestamp }
+                    .take(3)
+            }.getOrDefault(emptyList())
+        if (exits.isEmpty()) {
+            append("\nAndroid has no recent game-process exit record.\n")
+        }
+        exits.forEach { exit ->
+            val match = startedAt > 0 && exit.timestamp >= startedAt
+            append("\nExit timestamp: ${exit.timestamp} (since last launch: $match)\n")
+            append("Reason: ${exit.reason}, status: ${exit.status}\n")
+            append("PSS: ${exit.pss} KiB; RSS: ${exit.rss} KiB\n")
+            val summary = exit.processStateSummary?.toString(Charsets.UTF_8)
+            if (!summary.isNullOrBlank()) append("Android stage: $summary\n")
+            if (Build.VERSION.SDK_INT >= 31 && exit.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) {
+                val trace = runCatching { exit.traceInputStream?.use(NativeCrashTrace::summarize) }.getOrNull()
+                append(trace ?: "Native backtrace unavailable")
+                append("\n")
+            }
+        }
     }
 
     fun detail(

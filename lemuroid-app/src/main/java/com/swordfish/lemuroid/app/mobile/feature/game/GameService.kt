@@ -6,6 +6,7 @@ import android.content.pm.ServiceInfo
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import com.swordfish.lemuroid.app.mobile.shared.NotificationsManager
+import com.swordfish.lemuroid.app.shared.gamecrash.GameExitDiagnostics
 import dagger.android.DaggerService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +30,7 @@ class GameService : DaggerService() {
             withContext(Dispatchers.Main) {
                 ServiceCompat.stopForeground(this@GameService, ServiceCompat.STOP_FOREGROUND_REMOVE)
                 stopSelf()
+                GameExitDiagnostics.outcome(applicationContext, "GameService requested process exit (0)")
                 exitProcess(0)
             }
         }

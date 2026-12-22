@@ -44,4 +44,6 @@
     <string name="apexrgs_license_summary">GPLv3 frontend. Each emulator core retains its own license. Some cores restrict commercial use.</string>
     <string name="apexrgs_close">Close</string>
     <string name="apexrgs_license_error">Unable to open this bundled notice.</string>
+    <string name="apexrgs_game_diagnostics">Last game diagnostics</string>
+    <string name="apexrgs_game_diagnostics_hint">View and copy the last game startup stage and recent Android process exits, even if no crash screen appeared.</string>
 </resources>

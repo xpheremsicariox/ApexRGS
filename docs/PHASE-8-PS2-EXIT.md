@@ -17,3 +17,7 @@ Test on device: launch same PS2 title, wait for return, copy crash report
 and compare stage/Android exit reason. If the report remains absent, inspect
 activity-result delivery and process lifecycle; diagnostic changes alone do
 not fix Play! gameplay.
+
+## Phase 8.1 — independent report recovery
+
+The user retested after the crash-report update; PS2 still returned to the library with no report. Add Settings > About ApexRGS > Last game diagnostics, reading the persisted stage and recent Android game-process exit history directly. The last launch timestamp survives normal activity-result cleanup. Record explicit activity/service outcomes separately from native startup stages. No crash screen or activity callback is required to access the manual report. The PS2 root cause remains unconfirmed; do not change rendering defaults blindly.

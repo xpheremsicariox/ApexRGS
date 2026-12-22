@@ -3,6 +3,7 @@ package com.swordfish.lemuroid.app.shared.gamecrash
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Button
@@ -44,7 +45,7 @@ class GameCrashActivity : Activity() {
         private const val EXTRA_MESSAGE_DETAIL = "EXTRA_MESSAGE_DETAIL"
 
         fun launch(
-            activity: Activity,
+            activity: Context,
             message: String,
             messageDetail: String?,
         ) {

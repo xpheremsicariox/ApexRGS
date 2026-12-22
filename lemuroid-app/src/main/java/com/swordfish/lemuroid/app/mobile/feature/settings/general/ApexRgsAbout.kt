@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -21,8 +22,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.ApexRgsBrand
+import com.swordfish.lemuroid.app.shared.gamecrash.GameCrashActivity
+import com.swordfish.lemuroid.app.shared.gamecrash.GameExitDiagnostics
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidCardSettingsGroup
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsMenuLink
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val notices =
     listOf(
@@ -44,6 +50,7 @@ private val notices =
 internal fun ApexRgsAbout() {
     val context = LocalContext.current
     val uri = LocalUriHandler.current
+    val scope = rememberCoroutineScope()
     var showNotices by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<Pair<String, String>?>(null) }
 
@@ -60,6 +67,16 @@ internal fun ApexRgsAbout() {
         LemuroidSettingsMenuLink(
             title = { Text(stringResource(R.string.apexrgs_original)) },
             onClick = { uri.openUri("https://github.com/Swordfish90/Lemuroid") },
+        )
+        LemuroidSettingsMenuLink(
+            title = { Text(stringResource(R.string.apexrgs_game_diagnostics)) },
+            subtitle = { Text(stringResource(R.string.apexrgs_game_diagnostics_hint)) },
+            onClick = {
+                scope.launch {
+                    val report = withContext(Dispatchers.IO) { GameExitDiagnostics.manualReport(context) }
+                    GameCrashActivity.launch(context, context.getString(R.string.apexrgs_game_diagnostics), report)
+                }
+            },
         )
         LemuroidSettingsMenuLink(
             title = { Text(stringResource(R.string.apexrgs_licenses)) },

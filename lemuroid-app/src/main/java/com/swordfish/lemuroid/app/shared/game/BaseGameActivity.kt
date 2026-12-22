@@ -346,6 +346,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                 putExtra(PLAY_GAME_RESULT_LEANBACK, intent.getBooleanExtra(EXTRA_LEANBACK, false))
             }
 
+        GameExitDiagnostics.outcome(applicationContext, "Activity returned RESULT_OK")
         setResult(RESULT_OK, resultIntent)
         finishAndExitProcess()
     }
@@ -358,6 +359,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                 putExtra(PLAY_GAME_RESULT_ERROR, exception.message)
             }
 
+        GameExitDiagnostics.outcome(applicationContext, "Activity returned RESULT_UNEXPECTED_ERROR")
         setResult(RESULT_UNEXPECTED_ERROR, resultIntent)
         finishAndExitProcess()
     }
@@ -368,6 +370,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                 putExtra(PLAY_GAME_RESULT_ERROR, message)
             }
 
+        GameExitDiagnostics.outcome(applicationContext, "Activity returned RESULT_ERROR")
         setResult(RESULT_ERROR, resultIntent)
         finishAndExitProcess()
     }
