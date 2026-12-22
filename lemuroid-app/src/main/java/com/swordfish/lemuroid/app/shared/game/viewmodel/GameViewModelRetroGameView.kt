@@ -260,7 +260,7 @@ class GameViewModelRetroGameView(
                 recordNativeStage("Play! initialized; waiting for native video")
                 repeat(40) {
                     delay(500)
-                    if (LibretroDroid.getSubmittedVideoFrames() > 0) {
+                    if (LibretroDroid.getSubmittedVideoFrames() > 2) {
                         recordNativeStage("Play! submitted native video")
                         return@launch
                     }
@@ -519,6 +519,7 @@ class GameViewModelRetroGameView(
                 is GameLoaderError.Saves -> {
                     appContext.getString(R.string.game_loader_error_save)
                 }
+                GameLoaderError.InvalidPs2Disc -> appContext.getString(R.string.ps2_invalid_disc)
                 GameLoaderError.InsufficientSpace -> appContext.getString(R.string.game_loader_space)
                 is GameLoaderError.UnsupportedArchitecture -> {
                     appContext.getString(R.string.game_loader_error_unsupported_architecture)

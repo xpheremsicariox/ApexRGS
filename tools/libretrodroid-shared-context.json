@@ -38,6 +38,10 @@
         [
           "            gameGeometryHeight = geometry->base_height;\n            gameGeometryWidth = geometry->base_width;\n            gameGeometryAspectRatio = geometry->aspect_ratio;\n            gameGeometryUpdated = true;",
           "            // A core can publish temporary zero dimensions while changing video modes.\n            // Never discard the last usable render target for an invalid geometry update.\n            if (!geometry->base_width || !geometry->base_height) {\n                LOGE(\"Ignoring invalid core geometry %u x %u\", geometry->base_width, geometry->base_height);\n                return false;\n            }\n            gameGeometryHeight = geometry->base_height;\n            gameGeometryWidth = geometry->base_width;\n            gameGeometryAspectRatio = geometry->aspect_ratio;\n            gameGeometryUpdated = true;"
+        ],
+        [
+          "    rumbleStates.fill(libretrodroid::RumbleState {});",
+          "    rumbleStates.fill(libretrodroid::RumbleState {});\n    variables.clear();\n    controllers.clear();\n    dirtyVariables = false;"
         ]
       ],
       "append": "\n\nbool Environment::isUseSharedContext() const {\n    return useHWAcceleration && useSharedContext;\n}\n"
@@ -76,6 +80,10 @@
         [
           "    std::atomic<unsigned> submittedVideoFrames{0};",
           "    std::atomic<unsigned> submittedVideoFrames{0};\n    std::atomic<unsigned> emulatedFrames{0};\n    std::atomic<float> nominalFps{60.0f};"
+        ],
+        [
+          "    bool useDolphinGpuFences = false;",
+          "    bool useDolphinGpuFences = false;\n    bool isPlayCore = false;"
         ]
       ]
     },
@@ -157,6 +165,18 @@
         [
           "        for (size_t i = 0; i < frames * frameSpeed; i++)\n            core->retro_run();\n        // Shared GL objects need explicit producer/consumer synchronization.",
           "        for (size_t i = 0; i < frames * frameSpeed; i++) {\n            core->retro_run();\n            if (useDolphinGpuFences) emulatedFrames.fetch_add(1, std::memory_order_relaxed);\n        }\n        // Shared GL objects need explicit producer/consumer synchronization."
+        ],
+        [
+          "    if (sharedContext && video && video->prepareFrame()) {",
+          "    if (video && video->prepareFrame()) {"
+        ],
+        [
+          "    useDolphinGpuFences = soFilePath.find(\"dolphin_libretro\") != std::string::npos;",
+          "    useDolphinGpuFences = soFilePath.find(\"dolphin_libretro\") != std::string::npos;\n    isPlayCore = soFilePath.find(\"play_libretro\") != std::string::npos;"
+        ],
+        [
+          "        if (data && width && height) submittedVideoFrames.fetch_add(1);",
+          "        if (data && width && height) {\n            const auto count = submittedVideoFrames.fetch_add(1);\n            if (isPlayCore && count < 3) LOGI(\"Play! video callback %u: %u x %u\", count + 1, width, height);\n        }"
         ]
       ]
     },
@@ -233,6 +253,22 @@
         [
           "    if (this->width != width || this->height != height) {",
           "    GLint maxTexture = 0, maxRenderbuffer = 0;\n    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTexture);\n    glGetIntegerv(GL_MAX_RENDERBUFFER_SIZE, &maxRenderbuffer);\n    if (!width || !height || maxTexture <= 0 ||\n        width > static_cast<unsigned>(maxTexture) || height > static_cast<unsigned>(maxTexture) ||\n        ((depth || stencil) && (maxRenderbuffer <= 0 ||\n          width > static_cast<unsigned>(maxRenderbuffer) || height > static_cast<unsigned>(maxRenderbuffer)))) {\n        LOGE(\"Ignoring unsupported framebuffer resize %u x %u (limits %d / %d)\",\n             width, height, maxTexture, maxRenderbuffer);\n        return;\n    }\n    if (this->width != width || this->height != height) {"
+        ],
+        [
+          "    framebuffers = ES3Utils::buildShaderPasses(width, height, shaders);\n\n    ES3Utils::deleteFramebuffer(std::move(framebuffer));\n    framebuffer = ES3Utils::createFramebuffer(",
+          "    // Allocate the replacement before releasing the last working target.\n    auto nextFramebuffer = ES3Utils::createFramebuffer("
+        ],
+        [
+          "        stencil\n    );\n\n    if (sharedContext) {",
+          "        stencil\n    );\n    std::unique_ptr<ES3Utils::Framebuffers> nextPasses;\n    try {\n        nextPasses = ES3Utils::buildShaderPasses(width, height, shaders);\n    } catch (...) {\n        ES3Utils::deleteFramebuffer(std::move(nextFramebuffer));\n        throw;\n    }\n    for (auto& pass : *framebuffers) ES3Utils::deleteFramebuffer(std::move(pass));\n    framebuffers = std::move(nextPasses);\n    ES3Utils::deleteFramebuffer(std::move(framebuffer));\n    framebuffer = std::move(nextFramebuffer);\n\n    if (sharedContext) {"
+        ],
+        [
+          "    if (isDirty && !sharedContext) {\n        initializeBuffers();\n        isDirty = false;\n    }",
+          "    // Resize before retro_run; doing it here discards the just-rendered frame."
+        ],
+        [
+          "    if (!sharedContext || !isDirty) return false;",
+          "    if (!isDirty) return false;"
         ]
       ]
     },
@@ -281,6 +317,14 @@
         [
           "    retro_cheat_reset = (void (*)()) get_symbol(libHandle, \"retro_cheat_reset\");",
           "    // Play!'s libretro build starts a JNI-attached PS2VM thread during retro_init.\n    // Its Android standalone JNI_OnLoad normally initializes Framework::CJavaVM,\n    // but the libretro target omits that entry point and dlopen does not call it.\n    const auto fileName = soCorePath.substr(soCorePath.find_last_of('/') + 1);\n    if (fileName == \"libplay_libretro_android.so\" || fileName == \"play_libretro_android.so\") {\n        using SetJavaVM = void (*)(JavaVM*);\n        auto setter = reinterpret_cast<SetJavaVM>(\n            dlsym(libHandle, \"_ZN9Framework7CJavaVM9SetJavaVMEP7_JavaVM\"));\n        if (!setter) {\n            setter = reinterpret_cast<SetJavaVM>(\n                dlsym(libHandle, \"_ZN9Framework7CJavaVM9SetJavaVMEP7JavaVM_\"));\n        }\n        if (!androidJavaVM || !setter) {\n            LOGE(\"Play! Java VM initialization unavailable; refusing to start native thread\");\n            close();\n            throw std::runtime_error(\"Play! Java VM initialization unavailable\");\n        }\n        setter(androidJavaVM);\n        LOGD(\"Play! Android Java VM initialized before retro_init\");\n    }\n\n    retro_cheat_reset = (void (*)()) get_symbol(libHandle, \"retro_cheat_reset\");"
+        ],
+        [
+          "    open(soCorePath);",
+          "    try {\n        open(soCorePath);\n        if (retro_api_version() != RETRO_API_VERSION) {\n            throw std::runtime_error(\"Unsupported libretro API version\");\n        }\n    } catch (...) {\n        close();\n        throw;\n    }"
+        ],
+        [
+          "        LOGE(\"Cannot dlopen library, closing\");",
+          "        const char* error = dlerror();\n        LOGE(\"Cannot dlopen library: %s\", error ? error : \"unknown error\");"
         ]
       ]
     },
@@ -341,6 +385,14 @@
         [
           "    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {\n        LOGE(\"Error while creating framebuffer. Leaving!\");\n        throw std::runtime_error(\"Cannot create framebuffer\");\n    }",
           "    const auto status = glCheckFramebufferStatus(GL_FRAMEBUFFER);\n    if (status != GL_FRAMEBUFFER_COMPLETE) {\n        const auto error = glGetError();\n        LOGE(\"Framebuffer %u x %u incomplete: status=0x%x glError=0x%x depth=%d stencil=%d\",\n             width, height, status, error, includeDepth, includeStencil);\n        glBindFramebuffer(GL_FRAMEBUFFER, 0);\n        glBindTexture(GL_TEXTURE_2D, 0);\n        glBindRenderbuffer(GL_RENDERBUFFER, 0);\n        deleteFramebuffer(std::move(result));\n        throw std::runtime_error(\"Cannot create framebuffer\");\n    }"
+        ],
+        [
+          "    for (int i = 0; i < passes.size() - 1; ++i) {",
+          "    try {\n    for (size_t i = 0; i + 1 < passes.size(); ++i) {"
+        ],
+        [
+          "        result->push_back(std::move(data));\n    }\n\n    return result;",
+          "        result->push_back(std::move(data));\n    }\n    } catch (...) {\n        for (auto& pass : *result) deleteFramebuffer(std::move(pass));\n        throw;\n    }\n\n    return result;"
         ]
       ]
     },
@@ -367,6 +419,53 @@
         [
           "FPSSync::FPSSync(double contentRefreshRate, double screenRefreshRate) {",
           "FPSSync::FPSSync(double contentRefreshRate, double screenRefreshRate, bool catchUpVsync) {\n    this->catchUpVsync = catchUpVsync;"
+        ]
+      ]
+    },
+    {
+      "path": "libretrodroid/src/main/cpp/audio.h",
+      "replacements": [
+        [
+          "    std::unique_ptr<int16_t[]> temporaryAudioBuffer = nullptr;",
+          "    std::unique_ptr<int16_t[]> temporaryAudioBuffer = nullptr;\n    int32_t temporaryAudioCapacity = 0;"
+        ]
+      ]
+    },
+    {
+      "path": "libretrodroid/src/main/cpp/audio.cpp",
+      "replacements": [
+        [
+          "#include <memory>",
+          "#include <memory>\n#include <algorithm>"
+        ],
+        [
+          "        temporaryAudioBuffer = std::unique_ptr<int16_t[]>(new int16_t[audioBufferSize]);",
+          "        temporaryAudioCapacity = audioBufferSize;\n        temporaryAudioBuffer = std::unique_ptr<int16_t[]>(new int16_t[audioBufferSize]());"
+        ],
+        [
+          "    fifoBuffer->write(data, frames * 2);",
+          "    if (fifoBuffer && data && frames) fifoBuffer->write(data, frames * 2);"
+        ],
+        [
+          "    fifoBuffer->readNow(temporaryAudioBuffer.get(), currentFramesToSubmit * 2);\n\n    auto outputArray = reinterpret_cast<int16_t *>(audioData);\n    resampler.resample(temporaryAudioBuffer.get(), currentFramesToSubmit, outputArray, numFrames);",
+          "    auto outputArray = reinterpret_cast<int16_t *>(audioData);\n    // A large callback or fast-forward must not exceed the preallocated stereo buffer.\n    currentFramesToSubmit = std::clamp(currentFramesToSubmit, 0, temporaryAudioCapacity / 2);\n    if (currentFramesToSubmit == 0) {\n        std::fill_n(outputArray, numFrames * 2, int16_t(0));\n    } else {\n        std::fill_n(temporaryAudioBuffer.get(), currentFramesToSubmit * 2, int16_t(0));\n        fifoBuffer->readNow(temporaryAudioBuffer.get(), currentFramesToSubmit * 2);\n        resampler.resample(temporaryAudioBuffer.get(), currentFramesToSubmit, outputArray, numFrames);\n    }"
+        ],
+        [
+          "    double dynamicBufferFactor = computeDynamicBufferConversionFactor(0.001 * numFrames);",
+          "    if (!fifoBuffer || !temporaryAudioBuffer || !latencyTuner || numFrames <= 0) {\n        if (numFrames > 0) std::fill_n(reinterpret_cast<int16_t*>(audioData), numFrames * 2, int16_t(0));\n        return oboe::DataCallbackResult::Continue;\n    }\n    double dynamicBufferFactor = computeDynamicBufferConversionFactor(\n        static_cast<double>(numFrames) / oboeStream->getSampleRate());"
+        ]
+      ]
+    },
+    {
+      "path": "libretrodroid/src/main/cpp/resamplers/linearresampler.cpp",
+      "replacements": [
+        [
+          "    double outputTime = 0;",
+          "    if (sinkFrames <= 0) return;\n    if (inputFrames <= 0) {\n        std::fill_n(sink, sinkFrames * 2, int16_t(0));\n        return;\n    }\n    double outputTime = 0;"
+        ],
+        [
+          "        int32_t floorFrame = integerPart;",
+          "        int32_t floorFrame = std::clamp(static_cast<int32_t>(integerPart), 0, inputFrames - 1);"
         ]
       ]
     }

@@ -14,6 +14,8 @@ sealed class GameLoaderError {
 
     object LoadGame : GameLoaderError()
 
+    object InvalidPs2Disc : GameLoaderError()
+
     object Saves : GameLoaderError()
 
     object AutoState : GameLoaderError()

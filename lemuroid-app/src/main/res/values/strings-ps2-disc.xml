@@ -1,0 +1,3 @@
+<resources>
+    <string name="ps2_invalid_disc">This image is not a readable PlayStation 2 disc. Use a verified PS2 ISO, BIN, CUE, CHD, CSO or ISZ. PS1 discs and BIOS dumps cannot be launched as PS2 games.</string>
+</resources>

@@ -55,7 +55,12 @@ data class GameSystem(
             return SystemCoreConfig(
                 coreID = core,
                 controllerConfigs = hashMapOf(0 to arrayListOf(pad), 1 to arrayListOf(pad)),
-                defaultSettings = listOf(CoreVariable("play_res_multi", "1x")),
+                defaultSettings =
+                    listOf(
+                        CoreVariable("play_res_multi", "1x"),
+                        CoreVariable("play_presentation_mode", "Fit Screen"),
+                        CoreVariable("play_bilinear_filtering", "false"),
+                    ),
                 statesSupported = false,
                 skipDuplicateFrames = false,
                 supportedOnlyArchitectures = setOf("arm64-v8a"),

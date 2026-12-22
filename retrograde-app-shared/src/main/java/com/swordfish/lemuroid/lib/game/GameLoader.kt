@@ -125,7 +125,13 @@ class GameLoader(
                 // Wait until the save is readable before copying ROMs or opening virtual file descriptors.
                 val useVFS = systemCoreConfig.supportsLibretroVFS && directLoad
                 val dataFiles = retrogradeDatabase.dataFileDao().selectDataFilesForGame(game.id)
-                val gameFiles = lemuroidLibrary.getGameFiles(game, dataFiles, useVFS)
+                val originalFiles = lemuroidLibrary.getGameFiles(game, dataFiles, useVFS)
+                val gameFiles =
+                    if (systemCoreConfig.coreID == CoreID.PLAY && originalFiles is RomFiles.Standard) {
+                        preparePlayDisc(appContext, originalFiles)
+                    } else {
+                        originalFiles
+                    }
 
                 val coreVariables =
                     coreVariablesManager.getOptionsForCore(system.id, systemCoreConfig)
@@ -158,6 +164,35 @@ class GameLoader(
                 throw GameLoaderException(GameLoaderError.Generic)
             }
         }
+
+    private fun preparePlayDisc(
+        context: Context,
+        files: RomFiles.Standard,
+    ): RomFiles.Standard {
+        val primary = files.files.first()
+        val extension = primary.extension.lowercase()
+        if (extension !in Ps2DiscInspector.supportedExtensions) {
+            throw GameLoaderException(GameLoaderError.InvalidPs2Disc)
+        }
+        if (extension == "iso" || extension == "bin") {
+            val result = Ps2DiscInspector.inspect(primary)
+            if (result != Ps2DiscInspector.Result.PS2) {
+                throw GameLoaderException(GameLoaderError.InvalidPs2Disc)
+            }
+        }
+        if (extension != "bin") return files
+
+        // Play! dispatches disc loading by extension and does not accept a standalone BIN.
+        // An app-private alias lets its automatic sector detection read the original bytes.
+        val directory = File(context.cacheDir, "play-disc")
+        if (!directory.mkdirs() && !directory.isDirectory) {
+            throw GameLoaderException(GameLoaderError.LoadGame)
+        }
+        val alias = File(directory, "disc.iso")
+        alias.delete()
+        Os.symlink(primary.absolutePath, alias.absolutePath)
+        return RomFiles.Standard(listOf(alias) + files.files.drop(1))
+    }
 
     // This runs in the dedicated :game process before LibretroDroid loads the library.
     private fun prepareCore(
