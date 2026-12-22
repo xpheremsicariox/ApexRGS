@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v4
       with:
         submodules: recursive
 
@@ -31,7 +31,7 @@ jobs:
 
     - name: Prepare pinned LibretroDroid native frontend
       run: |
-        sdkmanager "ndk;26.1.10909125" "cmake;3.22.1" "platforms;android-33" "build-tools;34.0.0"
+        sdkmanager "ndk;26.1.10909125" "cmake;3.22.1" "platforms;android-33" "platforms;android-35" "build-tools;34.0.0"
         python3 tools/prepare-libretrodroid.py
 
     - name: Prepare GameCube core and system files
@@ -71,6 +71,20 @@ jobs:
         sha256sum --check <<'EOF'
         089162b530d4f58094ff3cfb05132bc6aff674d22996c2dd74a2d8a82f7835d9  play.so
         EOF
+
+    - name: Audit native APK compatibility and record exact core hashes
+      run: |
+        python3 tools/audit-native.py "$RUNNER_TEMP/Apexroid-debug.apk" \
+          --output "$RUNNER_TEMP/native-compatibility.json"
+        cat "$RUNNER_TEMP/native-compatibility.json" >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Upload native compatibility report
+      uses: actions/upload-artifact@v7
+      with:
+        name: native-compatibility
+        path: ${{ runner.temp }}/native-compatibility.json
+        if-no-files-found: error
+        retention-days: 7
 
     - name: Upload Apexroid debug APK
       uses: actions/upload-artifact@v7

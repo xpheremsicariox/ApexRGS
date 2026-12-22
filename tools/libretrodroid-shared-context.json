@@ -42,6 +42,10 @@
         [
           "    rumbleStates.fill(libretrodroid::RumbleState {});",
           "    rumbleStates.fill(libretrodroid::RumbleState {});\n    variables.clear();\n    controllers.clear();\n    dirtyVariables = false;"
+        ],
+        [
+          "    useHWAcceleration = true;\n    useDepth = hw_render_callback->depth;",
+          "    // Vulkan requires a separate frontend device/negotiation implementation.\n    // Never report a successful Vulkan context when only GLES is available.\n    if (!hw_render_callback || hw_render_callback->context_type == RETRO_HW_CONTEXT_VULKAN) {\n        LOGE(\"Unsupported hardware render context\");\n        return false;\n    }\n    useHWAcceleration = true;\n    useDepth = hw_render_callback->depth;"
         ]
       ],
       "append": "\n\nbool Environment::isUseSharedContext() const {\n    return useHWAcceleration && useSharedContext;\n}\n"

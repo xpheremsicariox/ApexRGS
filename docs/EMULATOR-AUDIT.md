@@ -85,6 +85,38 @@ unrelated dependency upgrades until regression tests are available.
   and memory use on device. These changes reduce avoidable overhead but do not
   establish a particular speed increase or solve hardware performance limits.
 
+## Phase 5: dependencies and native compatibility
+
+- Phase 4 build #50 passed. The bundled core submodule is pinned at
+  fee2e824525daa22bcf318f96127fe43fa8a15ad; the frontend is pinned separately.
+  Keep these tested inputs instead of replacing every core with mutable nightlies.
+- Build #50 Dolphin binary SHA-256 was
+  3a6b49762f841f73453d3d9bc1a9131ece29361502412abf02bb380013d3643f.
+  Debug downloads remain mutable. Release builds can set APEX_DOLPHIN_SHA256
+  to reject an unexpected binary. Record the actual APK library and asset hashes
+  in each build's native-compatibility report.
+- Report all packaged ELF load-segment alignments and dependencies, including
+  16 KiB readiness. Report-only for alignment until the legacy core set is
+  rebuilt. It is not certification on a 16 KiB device. Android reference:
+  https://developer.android.com/guide/practices/page-sizes
+- Downloaded cores are staged, checked for the running process ABI and ELF type,
+  and installed atomically. Prior core directories are retained.
+- Reject Vulkan hardware-render requests: Apexroid has a GLES/EGL frontend,
+  not the libretro Vulkan negotiation and presentation interfaces.
+- New PS2 alternatives are real Android ARM64 libretro candidates as of
+  2026-12-22: https://docs.libretro.com/library/pcee2/ and
+  https://docs.libretro.com/library/armsx2/. Both are listed in the official
+  Android ARM64 nightly directory. PCEE2 upstream d12ff5bd3e214909924ea3356815a7b24c5428b4
+  disables OpenGL on Android in the inspected core options source. It needs
+  Vulkan integration for hardware rendering, or separate software-path testing.
+  ARMSX2 documents a GLES 3.2 option and requires matching resources.
+  Both require user-provided PS2 BIOS in system/pcsx2/bios, unlike Play!.
+  LRPS2 is not a native ARM option according to its libretro documentation.
+- tools/audit-native.py --probe-ps2 downloads candidate libraries to temporary
+  storage for ELF/exports/dependency checks only; they are not bundled or exposed
+  in the game menu. Run before developing the corresponding graphics and BIOS
+  integration. No gameplay claims are made from a binary inspection.
+
 ## Next work, in priority order
 
 1. Test a verified PS2 ISO at native resolution and a validated BIN. Capture

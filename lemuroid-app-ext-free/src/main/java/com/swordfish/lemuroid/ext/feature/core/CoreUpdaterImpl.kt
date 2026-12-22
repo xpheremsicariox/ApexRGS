@@ -23,6 +23,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Build
+import android.os.Process
 import com.swordfish.lemuroid.common.files.safeDelete
 import com.swordfish.lemuroid.common.kotlin.writeToFile
 import com.swordfish.lemuroid.lib.core.CoreUpdater
@@ -37,6 +38,8 @@ import kotlinx.coroutines.withContext
 import retrofit2.Retrofit
 import timber.log.Timber
 import java.io.File
+import java.io.IOException
+import java.io.RandomAccessFile
 
 class CoreUpdaterImpl(
     private val directoriesManager: DirectoriesManager,
@@ -81,35 +84,32 @@ class CoreUpdaterImpl(
         Timber.i("Downloading core $coreID from github")
 
         val mainCoresDirectory = directoriesManager.getCoresDirectory()
+        val abi = processAbi()
         val coresDirectory =
-            File(mainCoresDirectory, CORES_VERSION).apply {
+            File(mainCoresDirectory, "$CORES_VERSION/$abi").apply {
                 mkdirs()
             }
 
         val libFileName = coreID.libretroFileName
         val destFile = File(coresDirectory, libFileName)
 
-        if (destFile.exists()) {
-            return destFile
-        }
-
-        runCatching {
-            deleteOutdatedCores(mainCoresDirectory, CORES_VERSION)
-        }
+        if (validNativeLibrary(destFile, abi)) return destFile
 
         val uri =
             baseUri.buildUpon()
                 .appendEncodedPath("raw/$CORES_VERSION/lemuroid_core_${coreID.coreName}/src/main/jniLibs/")
-                .appendPath(Build.SUPPORTED_ABIS.first())
+                .appendPath(abi)
                 .appendPath(libFileName)
                 .build()
 
+        val temporary = File.createTempFile(".core-", ".part", coresDirectory)
         try {
-            downloadFile(uri, destFile)
+            downloadFile(uri, temporary)
+            if (!validNativeLibrary(temporary, abi)) throw IOException("Invalid native core for $abi")
+            if (!temporary.renameTo(destFile)) throw IOException("Cannot install downloaded core")
             return destFile
-        } catch (e: Throwable) {
-            destFile.safeDelete()
-            throw e
+        } finally {
+            temporary.safeDelete()
         }
     }
 
@@ -124,7 +124,8 @@ class CoreUpdaterImpl(
             throw Exception(response.errorBody()?.string() ?: "Download error")
         }
 
-        response.body()?.writeToFile(destFile)
+        val body = response.body() ?: throw IOException("Empty core download")
+        body.use { it.writeToFile(destFile) }
     }
 
     private suspend fun findBundledLibrary(
@@ -134,15 +135,36 @@ class CoreUpdaterImpl(
         withContext(Dispatchers.IO) {
             File(context.applicationInfo.nativeLibraryDir)
                 .walkBottomUp()
-                .firstOrNull { it.name == coreID.libretroFileName }
+                .firstOrNull { it.isFile && it.name == coreID.libretroFileName }
         }
 
-    private fun deleteOutdatedCores(
-        mainCoresDirectory: File,
-        applicationVersion: String,
-    ) {
-        mainCoresDirectory.listFiles()
-            ?.filter { it.name != applicationVersion }
-            ?.forEach { it.deleteRecursively() }
+    private fun processAbi(): String {
+        val abis = if (Process.is64Bit()) Build.SUPPORTED_64_BIT_ABIS else Build.SUPPORTED_32_BIT_ABIS
+        return abis.firstOrNull() ?: throw IOException("No supported native ABI")
     }
+
+    private fun validNativeLibrary(
+        file: File,
+        abi: String,
+    ): Boolean =
+        runCatching {
+            val expected =
+                when (abi) {
+                    "arm64-v8a" -> 2 to 183
+                    "armeabi-v7a" -> 1 to 40
+                    "x86_64" -> 2 to 62
+                    "x86" -> 1 to 3
+                    else -> return false
+                }
+            if (!file.isFile || file.length() < 64) return false
+            RandomAccessFile(file, "r").use { input ->
+                val header = ByteArray(20)
+                input.readFully(header)
+                val magic = byteArrayOf(0x7f, 0x45, 0x4c, 0x46)
+                val machine = (header[18].toInt() and 255) or ((header[19].toInt() and 255) shl 8)
+                header.copyOfRange(0, 4).contentEquals(magic) &&
+                    header[4].toInt() == expected.first && header[5].toInt() == 1 &&
+                    header[16].toInt() == 3 && header[17].toInt() == 0 && machine == expected.second
+            }
+        }.getOrDefault(false)
 }

@@ -30,7 +30,10 @@ def main():
                  if pathlib.PurePosixPath(name).name == "dolphin_libretro_android.so"]
         if len(names) != 1:
             raise ValueError("Expected one Dolphin library")
-        binary = archive.read(names[0])
+        info = archive.getinfo(names[0])
+        if not 64 <= info.file_size <= 64 * 1024 * 1024:
+            raise ValueError("Unexpected uncompressed Dolphin core size")
+        binary = archive.read(info)
     if binary[:5] != b"\x7fELF\x02" or binary[5] != 1 or binary[18:20] != b"\xb7\x00":
         raise ValueError("Dolphin binary is not little-endian AArch64 ELF")
     core_path.write_bytes(binary)
@@ -38,7 +41,13 @@ def main():
     for symbol in ("retro_init", "retro_load_game", "retro_run", "retro_set_environment"):
         if not any(line.split()[-1:] == [symbol] and " UND " not in line for line in symbols.splitlines()):
             raise ValueError("Missing exported symbol: " + symbol)
-    print("Dolphin ARM64 SHA256:", hashlib.sha256(binary).hexdigest())
+    digest = hashlib.sha256(binary).hexdigest()
+    print("Dolphin ARM64 SHA256:", digest)
+    # Optional strict lock for release builds; debug nightlies remain explicitly mutable.
+    import os
+    expected = os.environ.get("APEX_DOLPHIN_SHA256")
+    if expected and digest != expected.lower():
+        raise ValueError("Dolphin binary changed from the requested release lock")
 
     assets = APP / "assets"
     assets.mkdir(parents=True, exist_ok=True)
@@ -67,7 +76,7 @@ def main():
     data = buffer.getvalue()
     (assets / "dolphin-sys.zip").write_bytes(data)
     (assets / "dolphin-sys.sha256").write_text(hashlib.sha256(data).hexdigest() + "\n")
-    print("Prepared", len(seen), "Dolphin system files")
+    print("Prepared", len(seen), "Dolphin system files; SHA256:", hashlib.sha256(data).hexdigest())
 
 
 if __name__ == "__main__":
