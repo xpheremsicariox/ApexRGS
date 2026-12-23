@@ -395,7 +395,7 @@ private fun DragHandle(
                         }
                         onUpdate(
                             current.edit(side) {
-                                copy(
+                                it.copy(
                                     offsetX = TouchControllerSettingsManager.clampOffsetX(newX),
                                     offsetY = TouchControllerSettingsManager.clampOffsetY(newY),
                                 )
