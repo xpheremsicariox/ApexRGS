@@ -133,7 +133,10 @@ subprojects {
                 ) {
                     if (result.resultType == TestResult.ResultType.FAILURE) {
                         val message =
-                            result.exception?.toString()?.replace("\n", " | ")?.take(900)
+                            result.exception
+                                ?.toString()
+                                ?.replace("\n", " | ")
+                                ?.take(900)
                         println(
                             "::error title=Unit test failure::" +
                                 "${testDescriptor.className}.${testDescriptor.name} $message",
