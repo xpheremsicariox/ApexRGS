@@ -95,12 +95,20 @@ class LocalStorageProvider(
     private fun getGameRom(game: Game): File {
         val gamePath = Uri.parse(game.fileUri).path
         val originalFile = File(gamePath)
-        if (!originalFile.extension.equals("zip", ignoreCase = true) || originalFile.name == game.fileName) {
+        val extension = originalFile.extension.lowercase()
+        if (extension !in setOf("zip", "7z") || originalFile.name == game.fileName) {
             return originalFile
         }
 
         val source =
-            RomSource(game.fileUri, game.fileName, originalFile.length(), originalFile.lastModified(), zipped = true)
+            RomSource(
+                game.fileUri,
+                game.fileName,
+                originalFile.length(),
+                originalFile.lastModified(),
+                zipped = extension == "zip",
+                sevenZip = extension == "7z",
+            )
         val cache = GameCache(File(context.cacheDir, LOCAL_STORAGE_CACHE_SUBFOLDER))
         return cache.prepare(listOf(source)) { originalFile.inputStream() }.single()
     }

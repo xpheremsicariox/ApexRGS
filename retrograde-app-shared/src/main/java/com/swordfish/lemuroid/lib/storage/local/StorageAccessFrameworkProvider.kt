@@ -142,7 +142,7 @@ class StorageAccessFrameworkProvider(private val context: Context) : StorageProv
     ): RomFiles {
         if (allowVirtualFiles && dataFiles.isNotEmpty()) return getGameRomFilesVirtual(game, dataFiles)
         val main = describeSource(game.fileUri, game.fileName, allowZip = dataFiles.isEmpty())
-        if (allowVirtualFiles && !main.zipped) return getGameRomFilesVirtual(game, dataFiles)
+        if (allowVirtualFiles && !main.zipped && !main.sevenZip) return getGameRomFilesVirtual(game, dataFiles)
 
         val sources = listOf(main) + dataFiles.map { describeSource(it.fileUri, it.fileName, allowZip = false) }
         val cache = GameCache(File(context.cacheDir, SAF_CACHE_SUBFOLDER))
@@ -176,6 +176,7 @@ class StorageAccessFrameworkProvider(private val context: Context) : StorageProv
                 it.optionalLong(DocumentsContract.Document.COLUMN_SIZE),
                 it.optionalLong(DocumentsContract.Document.COLUMN_LAST_MODIFIED),
                 allowZip && zip && displayName != name,
+                allowZip && displayName.endsWith(".7z", ignoreCase = true) && displayName != name,
             )
         }
     }
