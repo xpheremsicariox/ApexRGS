@@ -1,14 +1,15 @@
 package com.swordfish.touchinput.radial.layouts
 
 import android.view.KeyEvent
-import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
+import com.swordfish.touchinput.radial.controls.LemuroidControlButton
 import com.swordfish.touchinput.radial.controls.LemuroidControlCross
 import com.swordfish.touchinput.radial.controls.LemuroidControlFaceButtons
 import com.swordfish.touchinput.radial.layouts.shared.ComposeTouchLayouts
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryAnalogLeft
+import com.swordfish.touchinput.radial.layouts.shared.SecondaryAnalogRight
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonL
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonMenu
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonMenuPlaceholder
@@ -33,9 +34,14 @@ fun PadKitScope.Nintendo3DSLeft(
         primaryDial = { LemuroidControlCross(id = Id.DiscreteDirection(ComposeTouchLayouts.MOTION_SOURCE_DPAD)) },
         secondaryDials = {
             SecondaryButtonL()
+            LemuroidControlButton(
+                modifier = Modifier.radialPosition(90f),
+                id = Id.Key(KeyEvent.KEYCODE_BUTTON_L2),
+                label = "ZL",
+            )
             SecondaryButtonSelect(position = 2)
             SecondaryButtonMenuPlaceholder(settings)
-            SecondaryAnalogLeft()
+            SecondaryAnalogLeft(analogPress = false)
         },
     )
 }
@@ -68,12 +74,17 @@ fun PadKitScope.Nintendo3DSRight(
         },
         secondaryDials = {
             SecondaryButtonR()
+            LemuroidControlButton(
+                modifier = Modifier.radialPosition(90f),
+                id = Id.Key(KeyEvent.KEYCODE_BUTTON_R2),
+                label = "ZR",
+            )
             SecondaryButtonStart(position = 2)
-            Box(
-                modifier =
-                    Modifier
-                        .radialPosition(+80f - 180f)
-                        .radialScale(2.2f),
+            SecondaryAnalogRight(analogPress = false, scale = 2.2f)
+            LemuroidControlButton(
+                modifier = Modifier.radialPosition(-150f),
+                id = Id.Key(KeyEvent.KEYCODE_BUTTON_THUMBL),
+                label = "HOME",
             )
             SecondaryButtonMenu(settings)
         },

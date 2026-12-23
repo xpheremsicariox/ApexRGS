@@ -45,8 +45,44 @@ internal fun touchComboButtons(id: TouchControllerID): Map<Int, String> {
         TouchControllerID.SNES,
         TouchControllerID.MELONDS,
         TouchControllerID.DESMUME,
-        TouchControllerID.NINTENDO_3DS,
         -> four
+        TouchControllerID.NINTENDO_3DS ->
+            four + mapOf(l2 to "ZL", r2 to "ZR", KeyEvent.KEYCODE_BUTTON_THUMBL to "Home")
+        TouchControllerID.WS_LANDSCAPE ->
+            mapOf(
+                a to "A",
+                b to "B",
+                start to "Start",
+                select to "Rotate",
+                l to "Y4",
+                r to "Y2",
+                l2 to "Y3",
+                r2 to "Y1",
+            )
+        TouchControllerID.WS_PORTRAIT ->
+            mapOf(
+                l to "A",
+                r to "B",
+                start to "Start",
+                select to "Rotate",
+                x to "X2",
+                y to "X1",
+                a to "X3",
+                b to "X4",
+            )
+        TouchControllerID.ARCADE_4 ->
+            mapOf(b to "1", a to "2", y to "3", x to "4", start to "Start", select to "Coin")
+        TouchControllerID.ARCADE_6 ->
+            mapOf(
+                y to "1",
+                x to "2",
+                l to "3",
+                b to "4",
+                a to "5",
+                r to "6",
+                start to "Start",
+                select to "Coin",
+            )
         TouchControllerID.GENESIS_3 -> sega
         TouchControllerID.GENESIS_6 -> sega + mapOf(l to "X", x to "Y", r to "Z", select to "Mode")
         TouchControllerID.GG, TouchControllerID.SMS -> mapOf(b to "1", a to "2", start to "Start")

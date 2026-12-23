@@ -32,7 +32,7 @@ fun PadKitScope.Genesis6Left(
         modifier = modifier,
         primaryDial = { LemuroidControlCross(id = Id.DiscreteDirection(ComposeTouchLayouts.MOTION_SOURCE_DPAD)) },
         secondaryDials = {
-            SecondaryButtonSelect(position = 0)
+            SecondaryButtonSelect(position = 0, label = "MODE")
             SecondaryButtonStart(position = 1)
             SecondaryButtonMenuPlaceholder(settings)
         },
