@@ -88,7 +88,8 @@ jobs:
       run: |
         python3 tools/audit-native.py "$RUNNER_TEMP/ApexRGS-debug.apk" \
           --output "$RUNNER_TEMP/native-compatibility.json"
-        cat "$RUNNER_TEMP/native-compatibility.json" >> "$GITHUB_STEP_SUMMARY"
+        echo "### Native compatibility audit completed" >> "$GITHUB_STEP_SUMMARY"
+        echo "Download ApexRGS-debug.apk to install. Diagnostic reports are for developers only." >> "$GITHUB_STEP_SUMMARY"
 
     - name: Record build provenance and source snapshots
       run: |
