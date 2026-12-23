@@ -14,11 +14,15 @@ import gg.padkit.layouts.radial.secondarydials.LayoutRadialSecondaryDialsScope
 
 context(PadKitScope, LayoutRadialSecondaryDialsScope)
 @Composable
-fun SecondaryButtonSelect(position: Int = 0) {
+fun SecondaryButtonSelect(
+    position: Int = 0,
+    label: String? = null,
+) {
     LemuroidControlButton(
         modifier = Modifier.radialPosition(120f - 30f * position),
         id = Id.Key(KeyEvent.KEYCODE_BUTTON_SELECT),
-        icon = R.drawable.button_select,
+        label = label,
+        icon = if (label == null) R.drawable.button_select else null,
     )
 }
 
@@ -84,11 +88,15 @@ fun SecondaryButtonR() {
 
 context(PadKitScope, LayoutRadialSecondaryDialsScope)
 @Composable
-fun SecondaryButtonStart(position: Int = 0) {
+fun SecondaryButtonStart(
+    position: Int = 0,
+    label: String? = null,
+) {
     LemuroidControlButton(
         modifier = Modifier.radialPosition(60f + 30f * position),
         id = Id.Key(KeyEvent.KEYCODE_BUTTON_START),
-        icon = R.drawable.button_start,
+        label = label,
+        icon = if (label == null) R.drawable.button_start else null,
     )
 }
 
@@ -115,27 +123,33 @@ fun SecondaryButtonMenuPlaceholder(settings: TouchControllerSettingsManager.Sett
 
 context(PadKitScope, LayoutRadialSecondaryDialsScope)
 @Composable
-fun SecondaryAnalogLeft() {
+fun SecondaryAnalogLeft(
+    analogPress: Boolean = true,
+    scale: Float = 2.0f,
+) {
     LemuroidControlAnalog(
         modifier =
             Modifier
                 .radialPosition(-80f)
-                .radialScale(2.0f),
+                .radialScale(scale),
         id = Id.ContinuousDirection(ComposeTouchLayouts.MOTION_SOURCE_LEFT_STICK),
-        analogPressId = Id.Key(KeyEvent.KEYCODE_BUTTON_THUMBL),
+        analogPressId = if (analogPress) Id.Key(KeyEvent.KEYCODE_BUTTON_THUMBL) else null,
     )
 }
 
 context(PadKitScope, LayoutRadialSecondaryDialsScope)
 @Composable
-fun SecondaryAnalogRight() {
+fun SecondaryAnalogRight(
+    analogPress: Boolean = true,
+    scale: Float = 2.0f,
+) {
     LemuroidControlAnalog(
         modifier =
             Modifier
                 .radialPosition(+80f - 180f)
-                .radialScale(2.0f),
+                .radialScale(scale),
         id = Id.ContinuousDirection(ComposeTouchLayouts.MOTION_SOURCE_RIGHT_STICK),
-        analogPressId = Id.Key(KeyEvent.KEYCODE_BUTTON_THUMBR),
+        analogPressId = if (analogPress) Id.Key(KeyEvent.KEYCODE_BUTTON_THUMBR) else null,
     )
 }
 

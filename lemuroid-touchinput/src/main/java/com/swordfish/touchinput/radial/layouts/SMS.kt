@@ -57,7 +57,7 @@ fun PadKitScope.SMSRight(
             )
         },
         secondaryDials = {
-            SecondaryButtonStart()
+            SecondaryButtonStart(label = "PAUSE")
             SecondaryButtonMenu(settings)
         },
     )

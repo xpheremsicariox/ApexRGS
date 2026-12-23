@@ -32,7 +32,7 @@ fun PadKitScope.N64Left(
         modifier = modifier,
         primaryDial = { LemuroidControlCross(id = Id.DiscreteDirection(ComposeTouchLayouts.MOTION_SOURCE_DPAD)) },
         secondaryDials = {
-            SecondaryAnalogLeft()
+            SecondaryAnalogLeft(analogPress = false)
             SecondaryButtonL()
             LemuroidControlButton(
                 modifier = Modifier.radialPosition(60f),
