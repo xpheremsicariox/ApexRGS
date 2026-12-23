@@ -75,6 +75,8 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 )
             }
         val forceSideMargins = layoutMode.forceSideMargins(isLandscape)
+        val viewportInset =
+            if (isLandscape) maxWidth * layoutMode.viewportInsetFraction() else 0.dp
 
         LaunchedEffect(isLandscape) {
             val orientation =
@@ -178,14 +180,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                     modifier =
                         Modifier
                             .layoutId(GameScreenLayout.CONSTRAINTS_GAME_VIEW)
-                            .padding(
-                                horizontal =
-                                    if (isLandscape) {
-                                        maxWidth * layoutMode.viewportInsetFraction()
-                                    } else {
-                                        0.dp
-                                    },
-                            )
+                            .padding(horizontal = viewportInset)
                             .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Top))
                             .onGloballyPositioned { viewportPosition.value = it.boundsInRoot() },
                 )
