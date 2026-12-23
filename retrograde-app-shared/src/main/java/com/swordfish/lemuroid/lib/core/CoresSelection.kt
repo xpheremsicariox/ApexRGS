@@ -50,6 +50,7 @@ class CoresSelection(
         system: GameSystem,
         coreID: CoreID,
     ) = withContext(Dispatchers.IO) {
+        require(system.systemCoreConfigs.any { it.coreID == coreID }) { "Unsupported engine for ${system.id}" }
         sharedPreferences.edit()
             .putString(computeSystemPreferenceKey(system.id), coreID.coreName)
             .commit()
@@ -62,7 +63,8 @@ class CoresSelection(
     private fun getSelectedCoreConfigForSystem(system: GameSystem): Flow<SystemCoreConfig> {
         return getSelectedCoreNameForSystem(system)
             .map { coreName ->
-                system.systemCoreConfigs.first { it.coreID.coreName == coreName }
+                system.systemCoreConfigs.firstOrNull { it.coreID.coreName == coreName }
+                    ?: system.systemCoreConfigs.first()
             }
     }
 
