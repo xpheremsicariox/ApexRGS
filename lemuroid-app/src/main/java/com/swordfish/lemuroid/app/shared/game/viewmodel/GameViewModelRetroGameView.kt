@@ -88,6 +88,7 @@ class GameViewModelRetroGameView(
     }
 
     private var cheats: CheatCodes? = null
+    private var createdGameData: GameLoader.GameData? = null
     private var appliedCodes = emptyList<String>()
     private var gameSize = "100"
     private var alignment = "center"
@@ -226,8 +227,20 @@ class GameViewModelRetroGameView(
         lifecycle: LifecycleOwner,
     ): Pair<GameLoader.GameData, GLRetroView> {
         val currentState = gameState.value
+        if (currentState is GameState.Ready) {
+            // AndroidView can be recreated (rotation, resume, recomposition)
+            // after the first creation moved state Loaded -> Ready. Returning
+            // the existing view keeps that from crashing the session with
+            // IllegalStateException("Game is not loaded.").
+            val existingView = retroGameViewFlow.value
+            val existingData = createdGameData
+            if (existingView != null && existingData != null) {
+                return existingData to existingView
+            }
+        }
         if (currentState !is GameState.Loaded) throw IllegalStateException("Game is not loaded.")
 
+        createdGameData = currentState.gameData
         val game = currentState.gameData.game
         recordNativeStage("Preparing ${sessionCoreConfig.coreID.coreName} view")
         if (CheatFormat.forSystem(game.systemId) != null) {

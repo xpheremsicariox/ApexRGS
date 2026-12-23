@@ -188,14 +188,20 @@ class BaseGameScreenViewModel(
         return touchControls.getTouchHapticFeedbackMode()
     }
 
+    private var autoSaveRestoreStarted = false
+
     fun createRetroView(
         context: Context,
         lifecycle: LifecycleOwner,
     ): GLRetroView {
         val (gameData, result) = retroGameView.createRetroView(context, lifecycle)
-        viewModelScope.launch {
-            gameData.quickSaveData?.let {
-                saves.restoreAutoSaveAsync(it)
+        // View recreation returns the existing view; only restore once.
+        if (!autoSaveRestoreStarted) {
+            autoSaveRestoreStarted = true
+            viewModelScope.launch {
+                gameData.quickSaveData?.let {
+                    saves.restoreAutoSaveAsync(it)
+                }
             }
         }
         return result
