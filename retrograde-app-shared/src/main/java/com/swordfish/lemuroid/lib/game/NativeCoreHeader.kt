@@ -13,7 +13,11 @@ internal object NativeCoreHeader {
             RandomAccessFile(file, "r").use { input ->
                 val header = ByteArray(20)
                 input.readFully(header)
-                matches(header, abi)
+                if (!matches(header, abi)) return false
+                val minimumSize = if (header[4].toInt() == 2) 64L else 52L
+                if (input.length() < minimumSize) return false
+                input.seek(20)
+                input.readInt() == 0x01000000
             }
         }.getOrDefault(false)
 
@@ -33,6 +37,6 @@ internal object NativeCoreHeader {
         val machine = (header[18].toInt() and 255) or ((header[19].toInt() and 255) shl 8)
         return header.copyOfRange(0, 4).contentEquals(byteArrayOf(0x7f, 0x45, 0x4c, 0x46)) &&
             header[4].toInt() == expected.first && header[5].toInt() == 1 &&
-            header[16].toInt() == 3 && header[17].toInt() == 0 && machine == expected.second
+            header[6].toInt() == 1 && header[16].toInt() == 3 && header[17].toInt() == 0 && machine == expected.second
     }
 }

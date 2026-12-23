@@ -20,12 +20,35 @@ object DocumentFileParser {
         context: Context,
         baseStorageFile: BaseStorageFile,
     ): StorageFile {
+        if (baseStorageFile.extension.equals("7z", ignoreCase = true)) {
+            return parseSevenZip(context, baseStorageFile)
+        }
         return if (baseStorageFile.extension.equals("zip", ignoreCase = true)) {
             Timber.d("Detected zip file. ${baseStorageFile.name}")
             parseZipFile(context, baseStorageFile)
         } else {
             Timber.d("Detected standard file. ${baseStorageFile.name}")
             parseStandardFile(context, baseStorageFile)
+        }
+    }
+
+    private fun parseSevenZip(
+        context: Context,
+        file: BaseStorageFile,
+    ): StorageFile {
+        val input = context.contentResolver.openInputStream(file.uri) ?: throw IOException("Cannot open archive")
+        return SevenZipArchive.withArchive(context.cacheDir, input) { archive ->
+            val entries = archive.entries.filter { !it.isDirectory && it.hasStream() }
+            val entry = entries.singleOrNull() ?: throw IOException("Only single-game 7z archives are supported")
+            StorageFile(
+                entry.name,
+                entry.size,
+                if (entry.hasCrc) entry.crcValue.toStringCRC32() else null,
+                null,
+                file.uri,
+                file.path,
+                null,
+            )
         }
     }
 

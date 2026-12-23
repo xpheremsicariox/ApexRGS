@@ -47,6 +47,30 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
             deleteBiosFile(directoriesManager.getSystemDirectory(), SUPPORTED_BIOS, bios)
         }
 
+    fun prepareArmsx2Bios(): Boolean {
+        val system = directoriesManager.getSystemDirectory()
+        val destination = File(system, "pcsx2/bios")
+        if (!destination.mkdirs() && !destination.isDirectory) return false
+        val available =
+            SUPPORTED_BIOS.filter { it.systemID == SystemID.PS2 }
+                .filter { firmwareMatches(File(system, it.libretroFileName), it) }
+        for (bios in available) {
+            val source = File(system, bios.libretroFileName)
+            val target = File(destination, bios.libretroFileName)
+            if (firmwareMatches(target, bios)) continue
+            val temporary = File.createTempFile("bios-", ".part", destination)
+            try {
+                source.copyTo(temporary, overwrite = true)
+                if (!firmwareMatches(temporary, bios) || !temporary.renameTo(target)) {
+                    throw IOException("Cannot stage PS2 BIOS")
+                }
+            } finally {
+                temporary.delete()
+            }
+        }
+        return available.isNotEmpty()
+    }
+
     fun getMissingBiosFiles(
         coreConfig: SystemCoreConfig,
         game: Game,

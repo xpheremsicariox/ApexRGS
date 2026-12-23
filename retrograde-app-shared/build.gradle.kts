@@ -15,6 +15,8 @@ android {
 
 dependencies {
     testImplementation("junit:junit:4.13.2")
+    implementation("org.apache.commons:commons-compress:1.27.1")
+    implementation("org.tukaani:xz:1.10")
 
     implementation(project(":retrograde-util"))
     implementation(project(":lemuroid-touchinput"))

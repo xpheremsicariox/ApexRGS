@@ -16,6 +16,7 @@ internal data class RomSource(
     val size: Long,
     val modified: Long,
     val zipped: Boolean = false,
+    val sevenZip: Boolean = false,
 )
 
 /** Keep each game's files together so playlists and cue sheets still resolve their relative tracks. */
@@ -28,7 +29,7 @@ internal class GameCache(private val root: File) {
         if (!directory.mkdirs() && !directory.isDirectory) throw IOException("Cannot create game cache")
         return sources.map { source ->
             // A single-ROM archive can contain a folder. Never use an archive path as a destination.
-            val name = if (source.zipped) source.name.substringAfterLast('/') else source.name
+            val name = if (source.zipped || source.sevenZip) source.name.substringAfterLast('/') else source.name
             if (name.isBlank() || name == "." || name == ".." || '/' in name || '\\' in name) {
                 throw IOException("Invalid game file name")
             }
@@ -47,20 +48,20 @@ internal class GameCache(private val root: File) {
         // Include every source, as two discs can each contain a track named Track 01.bin.
         val digest = MessageDigest.getInstance("SHA-256")
         for (source in sources) {
-            val key = with(source) { "$uri\u0000$name\u0000$size\u0000$modified\u0000$zipped\u0000" }
+            val key = with(source) { "$uri\u0000$name\u0000$size\u0000$modified\u0000$zipped\u0000$sevenZip\u0000" }
             digest.update(key.toByteArray())
         }
         return digest.digest().toHexString()
     }
 
-    private fun RomSource.validLength(length: Long) = length > 0 && (zipped || size <= 0 || size == length)
+    private fun RomSource.validLength(length: Long) = length > 0 && (zipped || sevenZip || size <= 0 || size == length)
 
     private fun copyToCache(
         source: RomSource,
         target: File,
         open: (String) -> InputStream?,
     ) {
-        if (!source.zipped && source.size > 0 && source.size > root.usableSpace) {
+        if (!source.zipped && !source.sevenZip && source.size > 0 && source.size > root.usableSpace) {
             throw GameLoaderException(GameLoaderError.InsufficientSpace)
         }
         // Rename within one directory only after EOF, ZIP checksum verification and successful close.
@@ -70,7 +71,15 @@ internal class GameCache(private val root: File) {
             val copied =
                 input.use {
                     temporary.outputStream().use { output ->
-                        if (source.zipped) {
+                        if (source.sevenZip) {
+                            SevenZipArchive.withArchive(root, input) { archive ->
+                                val entry = archive.entries.singleOrNull { !it.isDirectory && it.name == source.name }
+                                    ?: throw IOException("Game not found in archive")
+                                archive.getInputStream(entry).use { stream ->
+                                    SevenZipArchive.copyBounded(stream, output, root.usableSpace)
+                                }
+                            }
+                        } else if (source.zipped) {
                             extractEntry(input, source.name, output)
                         } else {
                             input.copyTo(output, BUFFER_SIZE)
