@@ -10,6 +10,8 @@ internal fun armsx2Config(play: SystemCoreConfig): SystemCoreConfig =
     play.copy(
         coreID = CoreID.ARMSX2,
         defaultSettings = listOf(CoreVariable("armsx2_renderer", "OpenGL")),
+        exposedSettings = emptyList(),
+        exposedAdvancedSettings = emptyList(),
         statesSupported = false,
         skipDuplicateFrames = false,
     )
