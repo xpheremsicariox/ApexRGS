@@ -103,7 +103,7 @@ internal fun FeaturedGame(
             .padding(horizontal = 16.dp)
             .clip(RoundedCornerShape(24.dp))
             .background(gradient)
-            .border(BorderStroke(1.dp, colors.primary.copy(alpha = 0.55f)), RoundedCornerShape(24.dp)),
+            .border(BorderStroke(1.dp, colors.outlineVariant), RoundedCornerShape(24.dp)),
     ) {
         // A small contour pattern drawn at the panel size, with no extra bitmap or animation.
         Canvas(Modifier.matchParentSize()) {
@@ -113,7 +113,7 @@ internal fun FeaturedGame(
                 path.moveTo(x, size.height)
                 path.lineTo(x + size.width * 0.24f, size.height * 0.18f)
                 path.lineTo(x + size.width * 0.48f, size.height)
-                drawPath(path, colors.primary.copy(alpha = 0.15f), style = Stroke(1.dp.toPx()))
+                drawPath(path, colors.primary.copy(alpha = 0.06f), style = Stroke(1.dp.toPx()))
             }
         }
         val coverSize = (maxWidth * 0.36f).coerceAtMost(170.dp)

@@ -125,29 +125,29 @@ fun AppTheme(
 }
 
 private fun apexColors(accent: Color): androidx.compose.material3.ColorScheme {
-    // Apex style: true black panels, red accent, white text.
+    // Apex style: black dominant, red accents only, white text.
     val ink = Color(0xFF050505)
     val panel = Color(0xFF141414)
     val text = Color(0xFFFFFFFF)
-    val tint = lerp(ink, accent, 0.28f)
+    val tint = lerp(ink, accent, 0.10f)
     return DarkColorScheme.copy(
         primary = accent,
         onPrimary = text,
         primaryContainer = tint,
         onPrimaryContainer = text,
-        secondary = accent,
+        secondary = Color(0xFFB8B8B8),
         onSecondary = text,
-        secondaryContainer = tint,
-        onSecondaryContainer = accent,
+        secondaryContainer = panel,
+        onSecondaryContainer = text,
         background = ink,
         onBackground = text,
         surface = ink,
         onSurface = text,
         surfaceVariant = panel,
         onSurfaceVariant = Color(0xFFC9C9C9),
-        surfaceTint = accent,
+        surfaceTint = ink,
         outline = Color(0xFF8A8A8A),
-        outlineVariant = Color(0xFF3D1518),
+        outlineVariant = Color(0xFF2A2A2A),
         surfaceContainerLowest = Color(0xFF000000),
         surfaceContainerLow = Color(0xFF0D0D0D),
         surfaceContainer = panel,
