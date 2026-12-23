@@ -106,7 +106,8 @@ subprojects {
                 val dir = inputs.files.singleFile
                 val reports =
                     if (dir.exists()) {
-                        dir.walkTopDown()
+                        dir
+                            .walkTopDown()
                             .filter { it.name.startsWith("TEST-") && it.extension == "xml" }
                             .toList()
                     } else {
