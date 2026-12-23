@@ -77,18 +77,22 @@ class GameLoader(
 
                 val system = GameSystem.findById(game.systemId)
 
+                if (system.systemCoreConfigs.none { it.coreID == systemCoreConfig.coreID }) {
+                    throw GameLoaderException(GameLoaderError.LoadCore)
+                }
                 if (!isArchitectureSupported(systemCoreConfig)) {
                     throw GameLoaderException(GameLoaderError.UnsupportedArchitecture)
                 }
 
                 val systemDirectory = directoriesManager.getSystemDirectory()
-                prepareCore(appContext, systemCoreConfig.coreID)
 
                 val coreLibrary =
                     runCatching {
-                        findLibrary(appContext, systemCoreConfig.coreID)!!.absolutePath
+                        findLibrary(appContext, systemCoreConfig.coreID)?.absolutePath
+                            ?: throw GameLoaderException(GameLoaderError.LoadCore)
                     }.getOrElse { throw GameLoaderException(GameLoaderError.LoadCore) }
 
+                prepareCore(appContext, systemCoreConfig.coreID)
                 emit(LoadingState.LoadingGame)
 
                 val missingBiosFiles = biosManager.getMissingBiosFiles(systemCoreConfig, game)
@@ -170,7 +174,7 @@ class GameLoader(
         context: Context,
         files: RomFiles.Standard,
     ): RomFiles.Standard {
-        val primary = files.files.first()
+        val primary = files.files.firstOrNull() ?: throw GameLoaderException(GameLoaderError.LoadGame)
         val extension = primary.extension.lowercase()
         if (extension !in Ps2DiscInspector.supportedExtensions) {
             throw GameLoaderException(GameLoaderError.InvalidPs2Disc)
@@ -261,20 +265,17 @@ class GameLoader(
         val nativeDir = File(context.applicationInfo.nativeLibraryDir)
         val fileName = coreID.libretroFileName
         val bundled = File(nativeDir, fileName)
-        if (bundled.isFile && bundled.length() >= 64) return bundled
-        if (coreID.bundledInApp) return null
-
-        // Preserve bundled-core priority and avoid scanning unrelated app files for downloaded cores.
         val abis = if (Process.is64Bit()) Build.SUPPORTED_64_BIT_ABIS else Build.SUPPORTED_32_BIT_ABIS
         val abi = abis.firstOrNull() ?: return null
+        if (NativeCoreHeader.matches(bundled, abi)) return bundled
+        if (coreID.bundledInApp) return null
+
+        // Preserve bundled-core priority and restrict fallback to engine directories.
         val coresDirectory = directoriesManager.getCoresDirectory()
         val matching = File(coresDirectory, "1.17.0/$abi/$fileName")
         if (NativeCoreHeader.matches(matching, abi)) return matching
         return nativeDir.walkBottomUp().firstOrNull { it.name == fileName && NativeCoreHeader.matches(it, abi) }
             ?: coresDirectory.walkTopDown().firstOrNull { it.name == fileName && NativeCoreHeader.matches(it, abi) }
-            ?: context.filesDir.walkBottomUp().firstOrNull {
-                it.name == fileName && NativeCoreHeader.matches(it, abi)
-            }
     }
 
     @Suppress("ArrayInDataClass")
