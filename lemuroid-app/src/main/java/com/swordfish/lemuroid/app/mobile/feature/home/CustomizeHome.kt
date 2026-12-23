@@ -102,7 +102,7 @@ internal fun CustomizeHome(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(onClick = {
                     update(HomeLayout())
-                    accent.set(Accent.MINT.name)
+                    accent.set(Accent.APEX.name)
                 }) { Text(stringResource(R.string.interface_defaults)) }
                 Button(onClick = close) { Text(stringResource(R.string.interface_done)) }
             }

@@ -1,8 +1,18 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
-    <path android:fillColor="#FF8088C8" android:pathData="M24,3 L44,14 L44,35 L24,46 L4,35 L4,14 Z"/>
-    <path android:fillColor="#FF424A88" android:pathData="M4,14 L24,25 L24,46 L4,35 Z"/>
-    <path android:fillColor="#FF626BAF" android:pathData="M24,25 L44,14 L44,35 L24,46 Z"/>
-    <path android:fillColor="#FFFFFFFF" android:pathData="M24,9 L35,15 L24,21 L13,15 Z"/>
-    <path android:fillColor="#FF303858" android:pathData="M9,24 L19,29 L19,35 L9,30 Z"/>
+    android:width="200dp"
+    android:height="200dp"
+    android:viewportWidth="360"
+    android:viewportHeight="360">
+  <!-- GameCube controller: wing body, left stick, D-pad, A/B/X/Y and C-stick. -->
+  <path
+      android:fillColor="#FFFFFFFF"
+      android:fillType="evenOdd"
+      android:pathData="M72,108Q180,78 288,108Q332,128 326,208Q320,286 276,292Q246,294 226,246L134,246Q114,294 84,292Q40,286 34,208Q28,128 72,108Z
+M105,143a23,23 0,1 0,0.1 0Z
+M255,132a28,28 0,1 0,0.1 0Z
+M212,184a16,16 0,1 0,0.1 0Z
+M296,112a15,15 0,1 0,0.1 0Z
+M238,212a17,17 0,1 0,0.1 0Z
+M140,202h14v-14h16v14h14v16h-14v14h-16v-14h-14Z
+M168,128h24v10h-24Z"/>
 </vector>

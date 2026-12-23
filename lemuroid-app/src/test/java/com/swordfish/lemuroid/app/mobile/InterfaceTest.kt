@@ -4,6 +4,10 @@ import com.swordfish.lemuroid.app.mobile.feature.gamemenu.PauseAction
 import com.swordfish.lemuroid.app.mobile.feature.gamemenu.pauseActions
 import com.swordfish.lemuroid.app.mobile.feature.home.HomeLayout
 import com.swordfish.lemuroid.app.mobile.feature.home.HomeSection
+import com.swordfish.lemuroid.app.mobile.feature.home.controllerLabelRes
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.Accent
+import com.swordfish.lemuroid.app.mobile.shared.compose.ui.resolveAccent
+import com.swordfish.lemuroid.lib.library.MetaSystemID
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -55,5 +59,21 @@ class InterfaceTest {
             listOf(PauseAction.SPEED, PauseAction.CHEATS, PauseAction.LOAD),
             PauseAction.restore("SPEED,CHEATS,LOAD,AUDIO", PauseAction.values().toList()),
         )
+    }
+
+    @Test
+    fun apexRedIsDefaultAndLegacyCoralMigrates() {
+        assertEquals(Accent.APEX, resolveAccent(""))
+        assertEquals(Accent.APEX, resolveAccent("CORAL"))
+        assertEquals(Accent.APEX, resolveAccent("UNKNOWN"))
+        assertEquals(Accent.MINT, resolveAccent("MINT"))
+        assertEquals(Accent.SYSTEM, resolveAccent("SYSTEM"))
+    }
+
+    @Test
+    fun everySystemNamesItsOwnControllerStyle() {
+        val labels = MetaSystemID.values().map { controllerLabelRes(it) }
+        assertEquals(MetaSystemID.values().size, labels.toSet().size)
+        assertTrue(labels.all { it != 0 })
     }
 }

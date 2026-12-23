@@ -1,8 +1,11 @@
 package com.swordfish.lemuroid.app.mobile.feature.home
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -95,7 +98,12 @@ internal fun FeaturedGame(
     val colors = MaterialTheme.colorScheme
     val gradient = Brush.linearGradient(listOf(colors.primaryContainer, colors.surfaceContainerLowest))
     BoxWithConstraints(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(24.dp)).background(gradient),
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(gradient)
+            .border(BorderStroke(1.dp, colors.primary.copy(alpha = 0.55f)), RoundedCornerShape(24.dp)),
     ) {
         // A small contour pattern drawn at the panel size, with no extra bitmap or animation.
         Canvas(Modifier.matchParentSize()) {
@@ -187,23 +195,39 @@ internal fun SystemShortcuts(
                 Surface(
                     onClick = { open(info.metaSystem) },
                     shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Icon(
-                            painterResource(info.metaSystem.imageResId),
-                            contentDescription = null,
-                            modifier = Modifier.size(36.dp),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
+                        Box(
+                            modifier =
+                                Modifier
+                                    .size(56.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                painterResource(info.metaSystem.imageResId),
+                                contentDescription = null,
+                                modifier = Modifier.size(48.dp),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
                         Column {
                             Text(
                                 stringResource(info.metaSystem.titleResId),
                                 style = MaterialTheme.typography.titleSmall,
+                            )
+                            Text(
+                                stringResource(controllerLabelRes(info.metaSystem)),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
                             )
                             Text(
                                 pluralStringResource(R.plurals.hub_count, info.count, info.count),
@@ -217,3 +241,31 @@ internal fun SystemShortcuts(
         }
     }
 }
+
+/** The controller style each system actually uses, shown on its home card. */
+internal fun controllerLabelRes(system: MetaSystemID): Int =
+    when (system) {
+        MetaSystemID.NES -> R.string.controller_label_nes
+        MetaSystemID.SNES -> R.string.controller_label_snes
+        MetaSystemID.GENESIS -> R.string.controller_label_genesis
+        MetaSystemID.GB -> R.string.controller_label_gb
+        MetaSystemID.GBC -> R.string.controller_label_gbc
+        MetaSystemID.GBA -> R.string.controller_label_gba
+        MetaSystemID.N64 -> R.string.controller_label_n64
+        MetaSystemID.SMS -> R.string.controller_label_sms
+        MetaSystemID.PSP -> R.string.controller_label_psp
+        MetaSystemID.NDS -> R.string.controller_label_nds
+        MetaSystemID.GG -> R.string.controller_label_gg
+        MetaSystemID.ATARI2600 -> R.string.controller_label_atari2600
+        MetaSystemID.PSX -> R.string.controller_label_psx
+        MetaSystemID.PS2 -> R.string.controller_label_ps2
+        MetaSystemID.ARCADE -> R.string.controller_label_arcade
+        MetaSystemID.ATARI7800 -> R.string.controller_label_atari7800
+        MetaSystemID.LYNX -> R.string.controller_label_lynx
+        MetaSystemID.PC_ENGINE -> R.string.controller_label_pce
+        MetaSystemID.NGP -> R.string.controller_label_ngp
+        MetaSystemID.WS -> R.string.controller_label_ws
+        MetaSystemID.DOS -> R.string.controller_label_dos
+        MetaSystemID.NINTENDO_3DS -> R.string.controller_label_3ds
+        MetaSystemID.GAMECUBE -> R.string.controller_label_gamecube
+    }

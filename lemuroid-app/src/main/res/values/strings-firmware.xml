@@ -11,14 +11,14 @@
     <string name="firmware_builtin">PSP uses built-in system support. No firmware download is needed.</string>
     <string name="firmware_cancel">Cancel · %1$d%%</string>
     <string name="firmware_cancelled">Setup cancelled.</string>
-    <string name="firmware_saved">File saved in Apexroid.</string>
+    <string name="firmware_saved">File saved in ApexRGS.</string>
     <string name="firmware_invalid_ps1">Choose a supported 512 KiB PS1 BIOS dump. See the list below for supported versions.</string>
     <string name="firmware_invalid_ps2">Choose a supported 4 MiB PS2 BIOS dump from your own console. See the list below for supported versions.</string>
     <string name="firmware_failed">Could not save the file. Check the connection, file access and free space, then try again.</string>
     <string name="firmware_close_game">Close the running game before changing firmware.</string>
     <string name="firmware_delete">Delete</string>
     <string name="firmware_delete_title">Delete BIOS?</string>
-    <string name="firmware_delete_confirm">Remove %1$s from Apexroid? Games may need this BIOS. Original files are not deleted. A library rescan may import it again.</string>
+    <string name="firmware_delete_confirm">Remove %1$s from ApexRGS? Games may need this BIOS. Original files are not deleted. A library rescan may import it again.</string>
     <string name="firmware_deleted">BIOS deleted.</string>
     <string name="firmware_delete_failed">Could not delete this BIOS.</string>
     <string name="game_process_exit_message">The emulator stopped unexpectedly. Please share the details below.</string>

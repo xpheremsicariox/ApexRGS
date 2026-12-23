@@ -90,13 +90,13 @@ fun AppTheme(
     content: @Composable () -> Unit,
 ) {
     val selected = rememberAccent().value
-    val accent = Accent.values().firstOrNull { it.name == selected } ?: Accent.CORAL
+    val accent = resolveAccent(selected)
     val dynamicColor = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && accent == Accent.SYSTEM
     val colors =
         when {
             dynamicColor && darkTheme -> dynamicDarkColorScheme(LocalContext.current)
             dynamicColor && !darkTheme -> dynamicLightColorScheme(LocalContext.current)
-            darkTheme -> arcadeColors(if (accent == Accent.SYSTEM) Accent.CORAL.color else accent.color)
+            darkTheme -> apexColors(if (accent == Accent.SYSTEM) Accent.APEX.color else accent.color)
             else -> LightColorScheme
         }
 
@@ -124,18 +124,19 @@ fun AppTheme(
     }
 }
 
-private fun arcadeColors(accent: Color): androidx.compose.material3.ColorScheme {
-    val ink = Color(0xFF100E16)
-    val panel = Color(0xFF211D2B)
-    val text = Color(0xFFF9F4FF)
-    val tint = lerp(ink, accent, 0.22f)
+private fun apexColors(accent: Color): androidx.compose.material3.ColorScheme {
+    // Apex style: true black panels, red accent, white text.
+    val ink = Color(0xFF050505)
+    val panel = Color(0xFF141414)
+    val text = Color(0xFFFFFFFF)
+    val tint = lerp(ink, accent, 0.28f)
     return DarkColorScheme.copy(
         primary = accent,
-        onPrimary = ink,
+        onPrimary = text,
         primaryContainer = tint,
         onPrimaryContainer = text,
         secondary = accent,
-        onSecondary = ink,
+        onSecondary = text,
         secondaryContainer = tint,
         onSecondaryContainer = accent,
         background = ink,
@@ -143,14 +144,14 @@ private fun arcadeColors(accent: Color): androidx.compose.material3.ColorScheme 
         surface = ink,
         onSurface = text,
         surfaceVariant = panel,
-        onSurfaceVariant = Color(0xFFBBC6D7),
+        onSurfaceVariant = Color(0xFFC9C9C9),
         surfaceTint = accent,
-        outline = Color(0xFF93879F),
-        outlineVariant = Color(0xFF3A3148),
-        surfaceContainerLowest = Color(0xFF0C0A10),
-        surfaceContainerLow = Color(0xFF191521),
+        outline = Color(0xFF8A8A8A),
+        outlineVariant = Color(0xFF3D1518),
+        surfaceContainerLowest = Color(0xFF000000),
+        surfaceContainerLow = Color(0xFF0D0D0D),
         surfaceContainer = panel,
-        surfaceContainerHigh = Color(0xFF2B2338),
-        surfaceContainerHighest = Color(0xFF382D49),
+        surfaceContainerHigh = Color(0xFF1C1C1C),
+        surfaceContainerHighest = Color(0xFF262626),
     )
 }
