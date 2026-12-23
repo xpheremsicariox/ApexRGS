@@ -97,17 +97,6 @@ tasks {
 }
 
 // Temporary diagnostic: surface unit-test failures as CI annotations.
-gradle.buildFinished {
-    failure?.let { error ->
-        val chain =
-            generateSequence(error) { it.cause }
-                .joinToString(" <- ") { it.toString() }
-                .replace("\n", " | ")
-                .take(1500)
-        println("::error title=Build failure::$chain")
-    }
-}
-
 subprojects {
     tasks.withType<Test>().configureEach {
         testLogging {
