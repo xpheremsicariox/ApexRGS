@@ -17,6 +17,7 @@ import com.swordfish.libretrodroid.GLRetroView.Companion.MOTION_SOURCE_ANALOG_RI
 import com.swordfish.libretrodroid.GLRetroView.Companion.MOTION_SOURCE_DPAD
 import com.swordfish.touchinput.radial.layouts.shared.ComposeTouchLayouts
 import com.swordfish.touchinput.radial.settings.TouchControllerID
+import com.swordfish.touchinput.radial.settings.TouchControlIds
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
 import gg.padkit.inputevents.InputEvent
 import kotlinx.coroutines.CoroutineScope
@@ -43,6 +44,9 @@ class GameViewModelTouchControls(
     private val tilt: GameViewModelTilt,
     private val sideEffects: GameViewModelSideEffects,
     private val scope: CoroutineScope,
+    /** Identity of the current game; layouts save per game, never shared. */
+    private val gameKey: String? = null,
+    val gameTitle: String = "",
 ) : DefaultLifecycleObserver {
     private val touchControlId = MutableStateFlow(TouchControllerID.GB)
     private val screenOrientation = MutableStateFlow(TouchControllerSettingsManager.Orientation.PORTRAIT)
@@ -51,6 +55,8 @@ class GameViewModelTouchControls(
     private val hapticFeedbackMode = MutableStateFlow(HapticFeedbackMode.NONE)
 
     private var loadingMenuJob: Job? = null
+    @Volatile
+    private var currentSettings: TouchControllerSettingsManager.Settings? = null
     private val heldTouchButtons = mutableSetOf<Int>()
     private val heldComboButtons = mutableSetOf<Int>()
 
@@ -85,8 +91,59 @@ class GameViewModelTouchControls(
             screenOrientation,
         ) { touchControlId, orientation -> touchControlId to orientation }
             .flatMapLatest { (touchControlId, orientation) ->
-                touchControllerSettingsManager.observeSettings(touchControlId, orientation, density, insets)
+                touchControllerSettingsManager.observeSettings(
+                    touchControlId,
+                    orientation,
+                    density,
+                    insets,
+                    gameKey,
+                )
             }
+            .map { settings ->
+                currentSettings = settings
+                settings
+            }
+    }
+
+    fun getTouchControlPresets(): Flow<Map<String, TouchControllerSettingsManager.Settings>> {
+        return combine(touchControlId, screenOrientation) { id, orientation -> id to orientation }
+            .flatMapLatest { (id, orientation) ->
+                touchControllerSettingsManager.observePresets(id, orientation)
+            }
+    }
+
+    fun saveTouchControlPreset(
+        name: String,
+        settings: TouchControllerSettingsManager.Settings,
+    ) {
+        scope.launch {
+            touchControllerSettingsManager.savePreset(
+                touchControlId.value,
+                screenOrientation.value,
+                name,
+                settings,
+            )
+        }
+    }
+
+    fun deleteTouchControlPreset(name: String) {
+        scope.launch {
+            touchControllerSettingsManager.deletePreset(
+                touchControlId.value,
+                screenOrientation.value,
+                name,
+            )
+        }
+    }
+
+    fun duplicateTouchControlPreset(name: String) {
+        scope.launch {
+            touchControllerSettingsManager.duplicatePreset(
+                touchControlId.value,
+                screenOrientation.value,
+                name,
+            )
+        }
     }
 
     fun getTouchHapticFeedbackMode(): Flow<HapticFeedbackMode> {
@@ -99,15 +156,41 @@ class GameViewModelTouchControls(
                 touchControlId.value,
                 screenOrientation.value,
                 touchControllerSettings,
+                gameKey,
             )
         }
     }
 
+    /** Reset this game's layout; it falls back to the system default. */
     fun resetTouchControls() {
         scope.launch {
             touchControllerSettingsManager.resetSettings(
                 touchControlId.value,
                 screenOrientation.value,
+                gameKey,
+            )
+        }
+    }
+
+    /** Reset the per-system default layout (game layouts still override it). */
+    fun resetSystemTouchControls() {
+        scope.launch {
+            touchControllerSettingsManager.resetSettings(
+                touchControlId.value,
+                screenOrientation.value,
+                null,
+            )
+        }
+    }
+
+    /** Save the current layout as the per-system default for new games. */
+    fun saveTouchControlsAsSystemDefault(settings: TouchControllerSettingsManager.Settings) {
+        scope.launch {
+            touchControllerSettingsManager.storeSettings(
+                touchControlId.value,
+                screenOrientation.value,
+                settings,
+                null,
             )
         }
     }
@@ -129,7 +212,10 @@ class GameViewModelTouchControls(
     }
 
     fun handleVirtualInputEvent(events: List<InputEvent>) {
+        val settings = currentSettings
         events.forEach { event ->
+            if (settings != null && showEditControls.value) return@forEach
+            if (settings != null && isHiddenEvent(settings, event)) return@forEach
             when (event) {
                 is InputEvent.Button -> {
                     if (event.id == KeyEvent.KEYCODE_BUTTON_MODE) {
@@ -147,6 +233,27 @@ class GameViewModelTouchControls(
                     handleVirtualInputDirection(event.id, event.direction.x, -event.direction.y)
                 }
             }
+        }
+    }
+
+    private fun isHiddenEvent(
+        settings: TouchControllerSettingsManager.Settings,
+        event: InputEvent,
+    ): Boolean {
+        if (event is InputEvent.Button && event.id == KeyEvent.KEYCODE_BUTTON_MODE) return false
+        val controlId =
+            when (event) {
+                is InputEvent.Button -> TouchControlIds.key(event.id)
+                is InputEvent.DiscreteDirection -> TouchControlIds.cross(event.id)
+                is InputEvent.ContinuousDirection -> TouchControlIds.stick(event.id)
+            }
+        if (settings.isControlHidden(controlId)) return true
+        val leftHidden = settings.pad(TouchControllerSettingsManager.Side.LEFT).hidden
+        val rightHidden = settings.pad(TouchControllerSettingsManager.Side.RIGHT).hidden
+        return when (controlId) {
+            TouchControlIds.DPAD, TouchControlIds.LEFT_STICK -> leftHidden
+            TouchControlIds.C_BUTTONS, TouchControlIds.RIGHT_STICK -> rightHidden
+            else -> false
         }
     }
 
@@ -188,6 +295,10 @@ class GameViewModelTouchControls(
         keys: Set<Int>,
         pressed: Boolean,
     ) {
+        val settings = currentSettings
+        if (pressed && settings != null && keys.any { settings.isControlHidden(TouchControlIds.key(it)) }) {
+            return
+        }
         updateHeldButtons {
             if (pressed) heldComboButtons.addAll(keys) else heldComboButtons.removeAll(keys)
         }

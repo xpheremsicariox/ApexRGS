@@ -128,6 +128,8 @@ class BaseGameScreenViewModel(
             tilt,
             sideEffects,
             viewModelScope,
+            gameKey = "${game.systemId}|${game.fileUri}",
+            gameTitle = game.displayName(),
         )
     private val saves =
         GameViewModelSaves(
@@ -233,6 +235,35 @@ class BaseGameScreenViewModel(
     fun resetTouchControls() {
         touchControls.resetTouchControls()
     }
+
+    fun resetSystemTouchControls() {
+        touchControls.resetSystemTouchControls()
+    }
+
+    fun saveTouchControlsAsSystemDefault(settings: TouchControllerSettingsManager.Settings) {
+        touchControls.saveTouchControlsAsSystemDefault(settings)
+    }
+
+    fun getTouchControlPresets(): Flow<Map<String, TouchControllerSettingsManager.Settings>> {
+        return touchControls.getTouchControlPresets()
+    }
+
+    fun saveTouchControlPreset(
+        name: String,
+        settings: TouchControllerSettingsManager.Settings,
+    ) {
+        touchControls.saveTouchControlPreset(name, settings)
+    }
+
+    fun deleteTouchControlPreset(name: String) {
+        touchControls.deleteTouchControlPreset(name)
+    }
+
+    fun duplicateTouchControlPreset(name: String) {
+        touchControls.duplicateTouchControlPreset(name)
+    }
+
+    fun touchControlsGameTitle(): String = touchControls.gameTitle
 
     fun onScreenOrientationChanged(orientation: TouchControllerSettingsManager.Orientation) {
         touchControls.updateScreenOrientation(orientation)

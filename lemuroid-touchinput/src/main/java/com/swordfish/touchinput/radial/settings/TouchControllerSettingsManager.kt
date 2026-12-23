@@ -8,14 +8,18 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.max
 import androidx.core.content.edit
 import com.swordfish.lemuroid.common.compose.pxToDp
+import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
 class TouchControllerSettingsManager(private val sharedPreferences: SharedPreferences) {
@@ -26,10 +30,34 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
 
     enum class Side { BOTH, LEFT, RIGHT }
 
+    /**
+     * One hand's cluster. [offsetX]/[offsetY] are free-move offsets as a
+     * fraction of the screen (X: +right, Y: +up), on top of the preset
+     * position from the layout mode. [hidden] hides the whole cluster.
+     */
     @Serializable
-    data class Pad(val scale: Float, val rotation: Float, val marginX: Float, val marginY: Float)
+    data class Pad(
+        val scale: Float,
+        val rotation: Float,
+        val marginX: Float,
+        val marginY: Float,
+        val offsetX: Float = 0f,
+        val offsetY: Float = 0f,
+        val hidden: Boolean = false,
+    ) {
+        fun normalized(): Pad =
+            copy(
+                scale = scale.finiteOr(DEFAULT_SCALE).coerceIn(0f, 1f),
+                rotation = rotation.finiteOr(DEFAULT_ROTATION).coerceIn(-1f, 1f),
+                marginX = marginX.finiteOr(DEFAULT_MARGIN_X).coerceIn(0f, 1f),
+                marginY = marginY.finiteOr(DEFAULT_MARGIN_Y).coerceIn(0f, 1f),
+                offsetX = clampOffsetX(offsetX),
+                offsetY = clampOffsetY(offsetY),
+            )
+    }
 
     // Keep the original flat fields so existing layouts continue to apply to both hands.
+    // The flat fields are the left pad; [right] overrides the right pad when it differs.
     @Serializable
     data class Settings(
         val scale: Float = DEFAULT_SCALE,
@@ -41,10 +69,17 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
         val opacity: Float = 1f,
         val comboFirst: Int? = null,
         val comboSecond: Int? = null,
+        val offsetX: Float = 0f,
+        val offsetY: Float = 0f,
+        val hiddenLeft: Boolean = false,
+        /** Individual controls hidden in play, ids from [TouchControlIds]. */
+        val hiddenControls: Set<String> = emptySet(),
+        /** Hide every touch control in play (the menu button always stays). */
+        val hideAll: Boolean = false,
     ) {
         fun pad(side: Side): Pad {
             if (side == Side.RIGHT && right != null) return right
-            return Pad(scale, rotation, marginX, marginY)
+            return Pad(scale, rotation, marginX, marginY, offsetX, offsetY, hiddenLeft)
         }
 
         fun forRightHand(): Settings = if (right == null) this else withPads(right, right)
@@ -58,6 +93,26 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
             return withPads(
                 if (side == Side.RIGHT) left else change(left),
                 if (side == Side.LEFT) right else change(right),
+            ).normalized()
+        }
+
+        fun withControlHidden(
+            controlId: String,
+            hidden: Boolean,
+        ): Settings =
+            copy(
+                hiddenControls =
+                    if (hidden) hiddenControls + controlId else hiddenControls - controlId,
+            )
+
+        fun isControlHidden(controlId: String): Boolean = hideAll || controlId in hiddenControls
+
+        fun normalized(): Settings {
+            val left = pad(Side.LEFT).normalized()
+            val rightPad = pad(Side.RIGHT).normalized()
+            return withPads(left, rightPad).copy(
+                opacity = opacity.finiteOr(1f).coerceIn(0.25f, 1f),
+                hiddenControls = hiddenControls.filter { it.isNotBlank() }.toSet(),
             )
         }
 
@@ -69,6 +124,9 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
             rotation = left.rotation,
             marginX = left.marginX,
             marginY = left.marginY,
+            offsetX = left.offsetX,
+            offsetY = left.offsetY,
+            hiddenLeft = left.hidden,
             right = right.takeUnless { it == left },
         )
     }
@@ -89,12 +147,27 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
 
     private val writeMutex = Mutex()
     private val cachedSettings = mutableMapOf<String, MutableStateFlow<Settings?>>()
+    private val cachedPresets = mutableMapOf<String, MutableStateFlow<Map<String, Settings>>>()
 
+    private fun settingsFlow(key: String): MutableStateFlow<Settings?> =
+        cachedSettings.getOrPut(key) {
+            val current =
+                sharedPreferences.getString(key, null)
+                    ?.let { decodeSettings(it) }
+            MutableStateFlow(current)
+        }
+
+    /**
+     * Settings for [gameKey] when given, falling back to the per-system
+     * default, then to the built-in default. Editing writes only the game
+     * key, so one game's layout never bleeds into another game.
+     */
     fun observeSettings(
         touchControllerID: TouchControllerID,
         orientation: Orientation,
         density: Density,
         insets: WindowInsets,
+        gameKey: String? = null,
     ): Flow<Settings> {
         val paddings = computeInsetsPaddings(density, insets)
         val horizontalPadding =
@@ -110,31 +183,97 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
                 marginX = horizontalPadding.value / MAX_MARGINS,
                 marginY = verticalPadding.value / MAX_MARGINS,
             )
-        val settingsKey = getPreferenceString(touchControllerID, orientation)
-        val cachedStateFlow =
-            cachedSettings.getOrPut(settingsKey) {
-                val currentSettings =
-                    sharedPreferences.getString(settingsKey, null)
-                        ?.let { runCatching { Json.decodeFromString(Settings.serializer(), it) }.getOrNull() }
-
-                MutableStateFlow(currentSettings)
-            }
-        return cachedStateFlow.map { it ?: defaultSettings }
+        val systemFlow = settingsFlow(preferenceKey(touchControllerID, orientation, null))
+        if (gameKey == null) {
+            return systemFlow.map { resolveSettings(null, it, defaultSettings) }
+        }
+        val gameFlow = settingsFlow(preferenceKey(touchControllerID, orientation, gameKey))
+        return combine(gameFlow, systemFlow) { game, system ->
+            resolveSettings(game, system, defaultSettings)
+        }
     }
 
     suspend fun storeSettings(
         touchControllerID: TouchControllerID,
         orientation: Orientation,
         settings: Settings,
+        gameKey: String? = null,
     ) {
-        persist(getPreferenceString(touchControllerID, orientation), settings)
+        persist(preferenceKey(touchControllerID, orientation, gameKey), settings.normalized())
     }
 
+    /** Clears the game layout (falls back to system) or, with no [gameKey], the system default. */
     suspend fun resetSettings(
         touchControllerID: TouchControllerID,
         orientation: Orientation,
+        gameKey: String? = null,
     ) {
-        persist(getPreferenceString(touchControllerID, orientation), null)
+        persist(preferenceKey(touchControllerID, orientation, gameKey), null)
+    }
+
+    fun observePresets(
+        touchControllerID: TouchControllerID,
+        orientation: Orientation,
+    ): Flow<Map<String, Settings>> = presetsFlow(presetKey(touchControllerID, orientation))
+
+    suspend fun savePreset(
+        touchControllerID: TouchControllerID,
+        orientation: Orientation,
+        name: String,
+        settings: Settings,
+    ) {
+        val cleanName = name.trim()
+        if (cleanName.isEmpty()) return
+        updatePresets(touchControllerID, orientation) { it + (cleanName to settings.normalized()) }
+    }
+
+    suspend fun deletePreset(
+        touchControllerID: TouchControllerID,
+        orientation: Orientation,
+        name: String,
+    ) {
+        updatePresets(touchControllerID, orientation) { it - name }
+    }
+
+    suspend fun duplicatePreset(
+        touchControllerID: TouchControllerID,
+        orientation: Orientation,
+        name: String,
+    ) {
+        updatePresets(touchControllerID, orientation) { duplicatePresetMap(it, name) }
+    }
+
+    private fun presetsFlow(key: String): MutableStateFlow<Map<String, Settings>> =
+        cachedPresets.getOrPut(key) {
+            val current =
+                sharedPreferences.getString(key, null)
+                    ?.let { decodePresets(it) }
+                    ?: emptyMap()
+            MutableStateFlow(current)
+        }
+
+    private suspend fun updatePresets(
+        touchControllerID: TouchControllerID,
+        orientation: Orientation,
+        change: (Map<String, Settings>) -> Map<String, Settings>,
+    ) {
+        val key = presetKey(touchControllerID, orientation)
+        val cached = presetsFlow(key)
+        val updated = change(cached.value)
+        if (updated == cached.value) return
+        cached.value = updated
+        writeMutex.withLock {
+            if (cached.value != updated) return
+            withContext(Dispatchers.IO) {
+                sharedPreferences.edit {
+                    if (updated.isEmpty()) {
+                        remove(key)
+                    } else {
+                        putString(key, encodePresets(updated))
+                    }
+                }
+            }
+        }
     }
 
     private suspend fun persist(
@@ -169,12 +308,110 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
         const val MAX_SCALE = 1.5f
 
         const val MAX_MARGINS = 96f
-    }
 
-    private fun getPreferenceString(
-        controllerID: TouchControllerID,
-        orientation: Orientation,
-    ): String {
-        return "touch_controller_settings_${controllerID}_${orientation.ordinal}"
+        // Free-move limits: clusters can cross most of the screen but never
+        // be dragged fully off it.
+        const val MIN_OFFSET_X = -0.45f
+        const val MAX_OFFSET_X = 0.45f
+        const val MIN_OFFSET_Y = -0.05f
+        const val MAX_OFFSET_Y = 0.65f
+
+        fun clampOffsetX(value: Float): Float = value.finiteOr(0f).coerceIn(MIN_OFFSET_X, MAX_OFFSET_X)
+
+        fun clampOffsetY(value: Float): Float = value.finiteOr(0f).coerceIn(MIN_OFFSET_Y, MAX_OFFSET_Y)
+
+        /** Snap a free-move offset to a coarse grid when snap is on. */
+        fun snapOffset(value: Float): Float = (value / SNAP_STEP).let { kotlin.math.round(it) * SNAP_STEP }
+
+        private const val SNAP_STEP = 0.025f
+
+        fun resolveSettings(
+            game: Settings?,
+            system: Settings?,
+            default: Settings,
+        ): Settings = (game ?: system ?: default).normalized()
+
+        fun preferenceKey(
+            controllerID: TouchControllerID,
+            orientation: Orientation,
+            gameKey: String?,
+        ): String {
+            val base = "touch_controller_settings_${controllerID}_${orientation.ordinal}"
+            if (gameKey.isNullOrBlank()) return base
+            return "${base}_game_${hashKey(gameKey)}"
+        }
+
+        fun presetKey(
+            controllerID: TouchControllerID,
+            orientation: Orientation,
+        ): String = "touch_controller_presets_${controllerID}_${orientation.ordinal}"
+
+        /** Stable short hash so long file URIs stay out of preference keys. */
+        fun hashKey(gameKey: String): String =
+            MessageDigest.getInstance("SHA-256")
+                .digest(gameKey.toByteArray(Charsets.UTF_8))
+                .joinToString("") { "%02x".format(it) }
+                .take(32)
+
+        fun decodeSettings(raw: String): Settings? =
+            runCatching { Json.decodeFromString(Settings.serializer(), raw) }
+                .getOrNull()
+                ?.normalized()
+
+        fun encodePresets(presets: Map<String, Settings>): String =
+            Json.encodeToString(
+                MapSerializer(String.serializer(), Settings.serializer()),
+                presets.mapValues { it.value.normalized() },
+            )
+
+        fun decodePresets(raw: String): Map<String, Settings> =
+            runCatching {
+                Json.decodeFromString(
+                    MapSerializer(String.serializer(), Settings.serializer()),
+                    raw,
+                )
+            }.getOrNull()
+                ?.filterKeys { it.isNotBlank() }
+                ?.mapValues { it.value.normalized() }
+                ?: emptyMap()
+
+        fun duplicatePresetMap(
+            presets: Map<String, Settings>,
+            name: String,
+        ): Map<String, Settings> {
+            val original = presets[name] ?: return presets
+            var candidate = "$name copy"
+            var suffix = 2
+            while (candidate in presets) {
+                candidate = "$name copy $suffix"
+                suffix++
+            }
+            return presets + (candidate to original)
+        }
+
+        private fun Float.finiteOr(fallback: Float): Float = if (isFinite()) this else fallback
     }
+}
+
+/** Stable ids for individually hideable touch controls. */
+object TouchControlIds {
+    fun key(keyCode: Int): String = "key:$keyCode"
+
+    const val DPAD = "cross:dpad"
+    const val C_BUTTONS = "cross:cbuttons"
+    const val LEFT_STICK = "stick:left"
+    const val RIGHT_STICK = "stick:right"
+
+    /** Motion source ids from ComposeTouchLayouts, mapped to hide ids. */
+    fun cross(sourceId: Int): String =
+        when (sourceId) {
+            4 -> C_BUTTONS
+            else -> DPAD
+        }
+
+    fun stick(sourceId: Int): String =
+        when (sourceId) {
+            2 -> RIGHT_STICK
+            else -> LEFT_STICK
+        }
 }
