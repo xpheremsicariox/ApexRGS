@@ -37,14 +37,33 @@
     <string-array name="game_size_values" translatable="false">
         <item>100</item>
         <item>90</item>
+        <item>85</item>
         <item>80</item>
+        <item>75</item>
         <item>70</item>
+        <item>60</item>
+        <item>50</item>
     </string-array>
     <string-array name="game_size_labels" translatable="false">
         <item>100%</item>
         <item>90%</item>
+        <item>85%</item>
         <item>80%</item>
+        <item>75%</item>
         <item>70%</item>
+        <item>60%</item>
+        <item>50%</item>
+    </string-array>
+    <string name="pref_key_game_layout_mode" translatable="false">game_layout_mode</string>
+    <string-array name="game_layout_mode_values" translatable="false">
+        <item>full</item>
+        <item>compact</item>
+        <item>mini</item>
+    </string-array>
+    <string-array name="game_layout_mode_labels" translatable="false">
+        <item>@string/game_layout_full</item>
+        <item>@string/game_layout_compact</item>
+        <item>@string/game_layout_mini</item>
     </string-array>
     <string name="pref_key_viewport_alignment" translatable="false">viewport_alignment</string>
 

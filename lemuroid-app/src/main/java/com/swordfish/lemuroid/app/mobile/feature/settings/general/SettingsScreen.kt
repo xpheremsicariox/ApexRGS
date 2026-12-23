@@ -234,6 +234,17 @@ private fun GeneralSettings() {
         LemuroidSettingsList(
             state =
                 indexPreferenceState(
+                    R.string.pref_key_game_layout_mode,
+                    "full",
+                    stringListResource(R.array.game_layout_mode_values),
+                ),
+            title = { Text(stringResource(R.string.game_layout)) },
+            subtitle = { Text(stringResource(R.string.game_layout_hint)) },
+            items = stringListResource(R.array.game_layout_mode_labels),
+        )
+        LemuroidSettingsList(
+            state =
+                indexPreferenceState(
                     R.string.pref_key_viewport_alignment,
                     "center",
                     stringListResource(R.array.pref_key_viewport_alignment_values).toList(),

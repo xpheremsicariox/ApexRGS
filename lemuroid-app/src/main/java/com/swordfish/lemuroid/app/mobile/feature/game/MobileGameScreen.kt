@@ -41,8 +41,10 @@ import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.swordfish.lemuroid.app.shared.game.BaseGameScreenViewModel
 import com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelTouchControls.Companion.MENU_LOADING_ANIMATION_MILLIS
+import com.swordfish.lemuroid.app.shared.settings.GameLayoutMode
 import com.swordfish.lemuroid.app.shared.settings.HapticFeedbackMode
 import com.swordfish.lemuroid.lib.controller.ControllerConfig
+import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.libretrodroid.LibretroDroid
 import com.swordfish.touchinput.controller.R
 import com.swordfish.touchinput.radial.LemuroidPadTheme
@@ -62,6 +64,19 @@ import kotlin.math.roundToInt
 fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isLandscape = constraints.maxWidth > constraints.maxHeight
+        val screenContext = LocalContext.current
+        val layoutMode =
+            remember {
+                GameLayoutMode.parse(
+                    SharedPreferencesHelper.getSharedPreferences(screenContext).getString(
+                        screenContext.getString(com.swordfish.lemuroid.R.string.pref_key_game_layout_mode),
+                        "full",
+                    ),
+                )
+            }
+        val forceSideMargins = layoutMode.forceSideMargins(isLandscape)
+        val viewportInset =
+            if (isLandscape) maxWidth * layoutMode.viewportInsetFraction() else 0.dp
 
         LaunchedEffect(isLandscape) {
             val orientation =
@@ -157,7 +172,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 constraintSet =
                     GameScreenLayout.buildConstraintSet(
                         isLandscape,
-                        currentControllerConfig?.allowTouchOverlay ?: true,
+                        (currentControllerConfig?.allowTouchOverlay ?: true) && !forceSideMargins,
                         isVisible,
                     ),
             ) {
@@ -165,6 +180,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                     modifier =
                         Modifier
                             .layoutId(GameScreenLayout.CONSTRAINTS_GAME_VIEW)
+                            .padding(horizontal = viewportInset)
                             .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Top))
                             .onGloballyPositioned { viewportPosition.value = it.boundsInRoot() },
                 )
@@ -181,7 +197,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                             PadContainer(
                                 modifier = Modifier.layoutId(GameScreenLayout.CONSTRAINTS_BOTTOM_CONTAINER),
                             )
-                        } else if (!currentControllerConfig.allowTouchOverlay) {
+                        } else if (!currentControllerConfig.allowTouchOverlay || forceSideMargins) {
                             PadContainer(
                                 modifier = Modifier.layoutId(GameScreenLayout.CONSTRAINTS_LEFT_CONTAINER),
                             )
