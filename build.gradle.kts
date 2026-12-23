@@ -91,31 +91,13 @@ tasks {
     }
 }
 
-// TEMP diagnostic: surface compile errors as CI annotations (revert before merge).
-val diagGuard = ThreadLocal.withInitial { false }
-val diagListener =
-    org.gradle.api.logging.StandardOutputListener { chunk ->
-        if (!diagGuard.get()) {
-            chunk
-                .toString()
-                .lines()
-                .filter { it.contains("e: ") || it.contains("error:") }
-                .filterNot { it.contains("TEMP-DIAG") }
-                .forEach { line ->
-                    diagGuard.set(true)
-                    println("::error::TEMP-DIAG " + line.take(400))
-                    diagGuard.set(false)
-                }
-        }
-    }
-logging.addStandardOutputListener(diagListener)
-logging.addStandardErrorListener(diagListener)
+// TEMP diagnostic: surface failure causes as CI annotations (revert before merge).
 gradle.buildFinished {
     var cause: Throwable? = failure
     while (cause != null) {
         println(
             "::error::TEMP-DIAG-CAUSE " + cause.javaClass.name + ": " +
-                cause.message?.replace("\n", " | ")?.take(500),
+                cause.message?.replace("\n", " | ")?.take(800),
         )
         cause = cause.cause
     }
