@@ -66,23 +66,27 @@ internal object GameExitDiagnostics {
         previousStage: String,
     ): String {
         val message =
-            exception.message.orEmpty()
+            exception.message
+                .orEmpty()
                 .replace(Regex("""(/[^\s:]+)+"""), "<path>")
                 .replace("\n", " ")
                 .take(200)
         val frames =
-            exception.stackTrace.take(5).joinToString(" <- ") { frame ->
-                "${frame.className.substringAfterLast('.')}.${frame.methodName}:${frame.lineNumber}"
-            }
+            exception.stackTrace
+                .take(5)
+                .joinToString(" <- ") { frame ->
+                    "${frame.className.substringAfterLast('.')}.${frame.methodName}:${frame.lineNumber}"
+                }
         val cause =
-            exception.cause?.let { root ->
-                " cause=${root.javaClass.simpleName}: ${root.message.orEmpty().take(120)}"
-            }.orEmpty()
-        return (
+            exception.cause
+                ?.let { root ->
+                    " cause=${root.javaClass.simpleName}: ${root.message.orEmpty().take(120)}"
+                }.orEmpty()
+        val report =
             "Java error: ${exception.javaClass.name}: $message$cause " +
                 "thread=${Thread.currentThread().name} system=$systemInfo " +
                 "at $frames previousStage=$previousStage"
-            ).take(1200)
+        return report.take(1200)
     }
 
     // Independent of Activity.onActivityResult, including an ordinary-looking return to the library.
