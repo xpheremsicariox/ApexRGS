@@ -49,3 +49,9 @@ Phase 7 provenance: see docs/core-provenance.json and docs/LICENSE-COMPLIANCE.md
 Pinned native Oboe license: https://github.com/google/oboe/blob/b15f5e39c01a7ada306d959e5129620b145fb8b4/LICENSE
 Pinned Play! source license: https://github.com/jpd002/Play-/blob/fcca0c4ad8dc6cbc4f182194a067247a9c564f7c/License.txt
 Play-source-license.txt is the pinned source text; Play.txt is the previous notice.
+
+Online cheat catalog data (fetched on demand, not bundled): libretro-database
+`cht/` tree, https://github.com/libretro/libretro-database, licensed
+CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Fetched cheat
+lists are stored per game on device and shown with attribution in the cheat
+browser. ShareAlike applies to that catalog data, not to ApexRGS code.

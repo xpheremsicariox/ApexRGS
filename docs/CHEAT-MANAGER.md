@@ -1,27 +1,34 @@
-# Phase 5.7 — Cheat manager
+# Cheat Browser
 
-Open the in-game pause menu, choose Cheat codes, add a name and paste codes.
-Toggle individual entries and the master switch, save and resume. Edits/removals
-are staged until Save. Existing flat cheat lists migrate on first save; old
-enabled state is preserved. Codes remain per game URI and system. No online
-cheat database is downloaded. No game files are modified by the manager.
+Open the in-game pause menu, choose Cheat codes. **Find online** matches the
+game by indexed title / file name (the game entity has no hash or serial) and
+fetches that game's `.cht` file on demand from the official
+libretro-database repository (`cht/` tree, CC BY-SA 4.0, attribution shown in
+the browser and NOTICE.md). Nothing from the database is bundled; fetched
+lists are saved per game on device after tapping Save, so they work offline
+afterwards. **Import .cht** loads a catalog file from storage as the offline
+fallback, and manual add/edit (paste) remains available. Search, favorites,
+enable-shown (capped at 32 active cheats) and disable-all are in the browser.
+New catalog cheats start disabled; enabling the first cheat asks for
+confirmation because cheats can corrupt saves — make a save state first.
+Edits are staged until Save. No game files are modified.
 
-Supported formats: existing NES, SNES, GB/GBC and GBA, plus PS1 GameShark/
-Action Replay and Genesis/Mega Drive Game Genie and full-width Action Replay.
-PS1 multi-line groups are submitted together to PCSX ReARMed. Other cores
-retain per-line submission. Input syntax is checked, not the actual effect
-or compatibility with a game revision. New cheats start disabled. The total
-32-line / 1024-character limit is retained to bound native input.
+Supported systems (core cheat API + catalog format verified against
+libretro-database examples): NES (FCEUmm), SNES (Snes9x), GB/GBC (Gambatte),
+GBA (mGBA), Genesis/Mega Drive and Sega CD (Genesis Plus GX), Master System
+and Game Gear (Genesis Plus GX, Action Replay `00C3-181F` / Game Genie
+`XXX-XXX-XXX`), PS1 (PCSX ReARMed), Nintendo 64 (Mupen64Plus-Next GameShark),
+Nintendo DS (DeSmuME/melonDS Action Replay). Catalog codes are normalized
+from plus/semicolon-joined tokens; placeholder codes containing `?` are
+skipped. Catalogs hold up to 1000 entries per game; at most 32 cheats can be
+active at once. PSP, PS2 (Play! cheat implementation is empty), GameCube and
+3DS remain unsupported — no fake toggles.
 
-Source references: libretro/pcsx_rearmed frontend/libretro.c retro_cheat_set
-and libretro/Genesis-Plus-GX libretro/libretro.c decode_cheat/retro_cheat_set
-(51348f65738b0c75f4b8b4488fbc67645e3769af). Actual bundled-core behavior
-requires device testing; the exact older binary/source matching is outstanding.
-Play! at fcca0c4ad8dc6cbc4f182194a067247a9c564f7c has an empty cheat
-implementation, so PS2 is not exposed. PSP and GameCube remain unsupported
-by this manager pending core-specific investigation.
+Input syntax is checked, not the actual effect or compatibility with a game
+revision/region. A wrong-region set may do nothing or crash the game. Core
+reset removes active cheat definitions but cannot necessarily undo prior
+memory writes. Use backups.
 
-Build #56 passed before this phase. Test migration, adding/editing/removing,
-disabled/master state, conditional PS1 codes, per-game separation, resume,
-restart and save safety. Core reset removes active cheat definitions but
-cannot necessarily undo prior memory writes. Use backups.
+Device testing still required: online match hit rate with real ROM names,
+per-core in-game effect for the newly added systems (SMS/GG/Sega CD/N64/DS),
+and long catalog scrolling on phone.
