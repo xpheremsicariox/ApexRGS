@@ -9,7 +9,7 @@ import java.util.Locale
 
 enum class CheatFormat(val hint: String, private val pattern: Regex) {
     NES("Game Genie", Regex("[APZLGITYEOXUKSVN]{6}([APZLGITYEOXUKSVN]{2})?")),
-    SNES("Game Genie / Pro Action Replay", Regex("[0-9A-F]{4}-?[0-9A-F]{4}")),
+    SNES("Game Genie / Pro Action Replay", Regex("[0-9A-F]{4}-?[0-9A-F]{4}|[0-9A-F]{6}:[0-9A-F]{2}")),
     GB("Game Genie / GameShark", Regex("[0-9A-F]{3}-[0-9A-F]{3}(-[0-9A-F]{3})?|[0-9A-F]{8}")),
     GBA("GameShark / CodeBreaker", Regex("[0-9A-F]{8} [0-9A-F]{4}([0-9A-F]{4})?")),
     PSX("GameShark / Action Replay — 80012345 0001", Regex("[0-9A-F]{8} [0-9A-F]{4}")),
@@ -17,20 +17,78 @@ enum class CheatFormat(val hint: String, private val pattern: Regex) {
         "Game Genie / Action Replay — AAAA-AAAA / FFFFFF:0001",
         Regex("[ABCDEFGHJKLMNPRSTVWXYZ0123456789]{4}-[ABCDEFGHJKLMNPRSTVWXYZ0123456789]{4}|[0-9A-F]{6}:[0-9A-F]{4}"),
     ),
+    SMS(
+        "Action Replay / Game Genie — 00C3-181F / XXX-XXX-XXX",
+        Regex("[0-9A-F]{4}-[0-9A-F]{4}|[0-9A-F]{3}-[0-9A-F]{3}(-[0-9A-F]{3})?"),
+    ),
+    N64("GameShark — 80012345 0001", Regex("[0-9A-F]{8} [0-9A-F]{4}")),
+    NDS("Action Replay — 02012345 00000001", Regex("[0-9A-F]{8} [0-9A-F]{8}")),
     ;
 
-    fun parse(text: String): List<String>? {
-        if (text.length > MAX_LENGTH) return null
+    fun parse(
+        text: String,
+        maxLength: Int = MAX_LENGTH,
+        maxCodes: Int = MAX_CODES,
+    ): List<String>? {
+        if (text.length > maxLength) return null
         val codes =
             text.lines()
                 .map { it.trim().uppercase(Locale.ROOT).replace(Regex("[ \\t]+"), " ") }
                 .filter { it.isNotBlank() }
-        return codes.takeIf { it.size <= MAX_CODES && it.all(pattern::matches) }
+        return codes.takeIf { it.size <= maxCodes && it.all(pattern::matches) }
     }
+
+    /**
+     * Normalizes a libretro `.cht` code value into stored lines.
+     * Catalog codes join parts with `+` (older N64 files use `;`), and some
+     * systems store address and value as separate `+`-joined tokens.
+     */
+    fun normalizeCatalogCode(raw: String): List<String>? {
+        val tokens =
+            raw.split('+', ';')
+                .map { it.trim().uppercase(Locale.ROOT).replace(Regex("[ \\t]+"), " ") }
+                .filter { it.isNotBlank() }
+        if (tokens.isEmpty() || tokens.any { '?' in it }) return null
+        val lines =
+            when (this) {
+                PSX, N64 -> pairTokens(tokens, setOf(4))
+                GBA -> pairTokens(tokens, setOf(4, 8))
+                NDS -> pairTokens(tokens, setOf(8))
+                else -> tokens
+            } ?: return null
+        return parse(lines.joinToString("\n"), MAX_CATALOG_CODE_LENGTH, MAX_CATALOG_LINES)
+    }
+
+    private fun pairTokens(
+        tokens: List<String>,
+        valueLengths: Set<Int>,
+    ): List<String>? {
+        if (tokens.all { ' ' in it }) return tokens
+        if (tokens.any { ' ' in it } || tokens.size % 2 != 0) return null
+        val lines = mutableListOf<String>()
+        for (index in tokens.indices step 2) {
+            val address = tokens[index]
+            val value = tokens[index + 1]
+            if (address.length != 8 || value.length !in valueLengths) return null
+            lines.add("$address $value")
+        }
+        return lines
+    }
+
+    /** Converts stored lines into the single string handed to the core. */
+    fun toCoreCode(lines: List<String>): String =
+        if (this == GBA) {
+            // mGBA catalog codes are plus-joined address/value tokens.
+            lines.flatMap { it.split(' ') }.joinToString("+")
+        } else {
+            lines.joinToString("+")
+        }
 
     companion object {
         const val MAX_LENGTH = 1024
         const val MAX_CODES = 32
+        const val MAX_CATALOG_CODE_LENGTH = 8192
+        const val MAX_CATALOG_LINES = 512
 
         fun forSystem(system: String) =
             when (system) {
@@ -39,7 +97,10 @@ enum class CheatFormat(val hint: String, private val pattern: Regex) {
                 "gb", "gbc" -> GB
                 "gba" -> GBA
                 "psx" -> PSX
-                "md" -> GENESIS
+                "md", "scd" -> GENESIS
+                "sms", "gg" -> SMS
+                "n64" -> N64
+                "nds" -> NDS
                 else -> null
             }
     }
@@ -49,32 +110,82 @@ data class CheatEntry(
     val name: String,
     val code: String,
     val enabled: Boolean = false,
-)
+    val favorite: Boolean = false,
+    val source: String = SOURCE_MANUAL,
+) {
+    companion object {
+        const val SOURCE_MANUAL = "manual"
+        const val SOURCE_LIBRETRO = "libretro"
+        const val SOURCE_IMPORT = "import"
+    }
+}
 
 data class CheatLibrary(
     val enabled: Boolean = false,
     val entries: List<CheatEntry> = emptyList(),
 ) {
     fun isValid(format: CheatFormat): Boolean {
-        if (entries.size > CheatFormat.MAX_CODES) return false
-        if (entries.sumOf { it.code.length } > CheatFormat.MAX_LENGTH) return false
+        if (entries.size > MAX_ENTRIES) return false
         if (entries.any { it.name.isBlank() || it.name.length > MAX_NAME }) return false
-        val parsed = entries.map { format.parse(it.code) ?: return false }
-        return parsed.none { it.isEmpty() } && parsed.sumOf { it.size } <= CheatFormat.MAX_CODES
+        val parsed =
+            entries.map {
+                format.parse(it.code, CheatFormat.MAX_CATALOG_CODE_LENGTH, CheatFormat.MAX_CATALOG_LINES)
+                    ?: return false
+            }
+        if (parsed.any { it.isEmpty() }) return false
+        val active = entries.filter { it.enabled }
+        if (active.size > MAX_ENABLED) return false
+        return active.sumOf { it.code.length } <= MAX_ACTIVE_CHARS
     }
 
     fun active(format: CheatFormat): List<String> {
         if (!enabled || !isValid(format)) return emptyList()
-        return entries.filter { it.enabled }.flatMap { entry ->
-            val lines = checkNotNull(format.parse(entry.code))
-            // PCSX ReARMed expects conditional and following write lines in one cheat.
-            // Other existing cores retain their previously supported per-line submission.
-            if (format == CheatFormat.PSX) listOf(lines.joinToString("+")) else lines
+        return entries.filter { it.enabled }.map { entry ->
+            val lines =
+                checkNotNull(
+                    format.parse(entry.code, CheatFormat.MAX_CATALOG_CODE_LENGTH, CheatFormat.MAX_CATALOG_LINES),
+                )
+            format.toCoreCode(lines)
         }
     }
 
+    /** Adds catalog entries, keeping existing enabled/favorite state on duplicates. */
+    fun merge(incoming: List<CheatEntry>): CheatLibrary {
+        val known = entries.map { it.name.lowercase(Locale.ROOT) to it.code }.toMutableSet()
+        val merged = entries.toMutableList()
+        for (entry in incoming) {
+            if (merged.size >= MAX_ENTRIES) break
+            if (known.add(entry.name.lowercase(Locale.ROOT) to entry.code)) {
+                merged.add(entry.copy(enabled = false))
+            }
+        }
+        return copy(entries = merged)
+    }
+
+    /** Enables the given entry indexes in order, up to the active-cheat cap. */
+    fun enableIndexes(indexes: Collection<Int>): CheatLibrary {
+        var budget = MAX_ENABLED - entries.count { it.enabled }
+        if (budget <= 0) return this
+        val wanted = indexes.toSet()
+        val updated =
+            entries.mapIndexed { index, entry ->
+                if (index in wanted && !entry.enabled && budget > 0) {
+                    budget--
+                    entry.copy(enabled = true)
+                } else {
+                    entry
+                }
+            }
+        return copy(enabled = true, entries = updated)
+    }
+
+    fun disableAll(): CheatLibrary = copy(entries = entries.map { it.copy(enabled = false) })
+
     companion object {
-        const val MAX_NAME = 80
+        const val MAX_NAME = 160
+        const val MAX_ENTRIES = 1000
+        const val MAX_ENABLED = 32
+        const val MAX_ACTIVE_CHARS = 16384
 
         fun migrate(
             format: CheatFormat,
@@ -108,14 +219,20 @@ class CheatCodes(private val preferences: SharedPreferences, game: Game) {
         }
         // Never re-enable old codes if a newer saved library cannot be decoded.
         return runCatching {
-            require(stored.length <= 16384)
+            require(stored.length <= MAX_STORED_CHARS)
             val json = JSONObject(stored)
             val items = json.getJSONArray("entries")
-            require(items.length() <= CheatFormat.MAX_CODES)
+            require(items.length() <= CheatLibrary.MAX_ENTRIES)
             val entries =
                 (0 until items.length()).map { index ->
                     val entry = items.getJSONObject(index)
-                    CheatEntry(entry.getString("name"), entry.getString("code"), entry.getBoolean("enabled"))
+                    CheatEntry(
+                        entry.getString("name"),
+                        entry.getString("code"),
+                        entry.getBoolean("enabled"),
+                        entry.optBoolean("favorite", false),
+                        entry.optString("source", CheatEntry.SOURCE_MANUAL),
+                    )
                 }
             CheatLibrary(json.getBoolean("enabled"), entries).takeIf { it.isValid(currentFormat) }
                 ?: CheatLibrary()
@@ -129,12 +246,21 @@ class CheatCodes(private val preferences: SharedPreferences, game: Game) {
         require(library.isValid(currentFormat))
         val entries = JSONArray()
         library.entries.forEach { entry ->
-            val normalized = checkNotNull(currentFormat.parse(entry.code)).joinToString("\n")
+            val normalized =
+                checkNotNull(
+                    currentFormat.parse(
+                        entry.code,
+                        CheatFormat.MAX_CATALOG_CODE_LENGTH,
+                        CheatFormat.MAX_CATALOG_LINES,
+                    ),
+                ).joinToString("\n")
             entries.put(
                 JSONObject()
                     .put("name", entry.name.trim())
                     .put("code", normalized)
-                    .put("enabled", entry.enabled),
+                    .put("enabled", entry.enabled)
+                    .put("favorite", entry.favorite)
+                    .put("source", entry.source),
             )
         }
         val json = JSONObject().put("enabled", library.enabled).put("entries", entries)
@@ -143,5 +269,9 @@ class CheatCodes(private val preferences: SharedPreferences, game: Game) {
             remove(key)
             remove(enabledKey)
         }
+    }
+
+    private companion object {
+        const val MAX_STORED_CHARS = 1048576
     }
 }
