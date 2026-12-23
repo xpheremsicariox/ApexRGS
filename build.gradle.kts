@@ -98,7 +98,32 @@ tasks {
 
 // Temporary diagnostic: surface unit-test failures as CI annotations.
 subprojects {
+    val testReportDiagnostic =
+        tasks.register("testReportDiagnostic") {
+            val resultsDir = layout.buildDirectory.dir("test-results")
+            inputs.dir(resultsDir).optional(true)
+            doLast {
+                val dir = inputs.files.singleFile
+                val reports =
+                    if (dir.exists()) {
+                        dir.walkTopDown()
+                            .filter { it.name.startsWith("TEST-") && it.extension == "xml" }
+                            .toList()
+                    } else {
+                        emptyList()
+                    }
+                println("::warning title=Test diagnostic::reports=${reports.size} dir=$dir")
+                reports.forEach { report ->
+                    val text = report.readText()
+                    if (text.contains("<failure") || text.contains("<error")) {
+                        val summary = text.replace("\n", " | ").take(1400)
+                        println("::error title=Test report ${report.name}::$summary")
+                    }
+                }
+            }
+        }
     tasks.withType<Test>().configureEach {
+        finalizedBy(testReportDiagnostic)
         testLogging {
             exceptionFormat = TestExceptionFormat.FULL
             showExceptions = true
