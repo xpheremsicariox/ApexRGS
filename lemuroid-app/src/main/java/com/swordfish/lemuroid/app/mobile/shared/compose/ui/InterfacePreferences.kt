@@ -13,6 +13,7 @@ import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 
 internal enum class Accent(val label: Int, val color: Color) {
+    APEX(R.string.accent_apex, Color(0xFFFF2E2E)),
     MINT(R.string.accent_mint, Color(0xFF60E8C0)),
     SKY(R.string.accent_sky, Color(0xFF82CAFF)),
     IRIS(R.string.accent_iris, Color(0xFFBBA6FF)),
@@ -64,4 +65,11 @@ internal fun rememberInterfacePreference(
 }
 
 @Composable
-internal fun rememberAccent() = rememberInterfacePreference("interface_accent", Accent.CORAL.name)
+internal fun resolveAccent(selected: String): Accent =
+    when (selected) {
+        // Coral was the old pink default; Apex black/red replaces it.
+        Accent.CORAL.name -> Accent.APEX
+        else -> Accent.values().firstOrNull { it.name == selected } ?: Accent.APEX
+    }
+
+internal fun rememberAccent() = rememberInterfacePreference("interface_accent", Accent.APEX.name)

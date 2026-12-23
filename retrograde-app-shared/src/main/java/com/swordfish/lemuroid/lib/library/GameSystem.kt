@@ -48,6 +48,7 @@ data class GameSystem(
         private fun playStationCore(core: CoreID): SystemCoreConfig {
             val pad =
                 ControllerConfigs.PSX_DUALSHOCK.copy(
+                    displayName = R.string.controller_dualshock2,
                     touchControllerID = TouchControllerID.PS2_DUALSHOCK,
                     libretroDescriptor = null,
                     libretroId = 1,

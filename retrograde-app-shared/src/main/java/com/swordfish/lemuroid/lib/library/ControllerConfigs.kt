@@ -16,7 +16,7 @@ object ControllerConfigs {
     val ATARI_2600 =
         ControllerConfig(
             "default",
-            R.string.controller_default,
+            R.string.controller_atari2600,
             TouchControllerID.ATARI2600,
             mergeDPADAndLeftStickEvents = true,
             tiltConfigurations =
@@ -29,7 +29,7 @@ object ControllerConfigs {
     val NES =
         ControllerConfig(
             "default",
-            R.string.controller_default,
+            R.string.controller_nes,
             TouchControllerID.NES,
             mergeDPADAndLeftStickEvents = true,
             tiltConfigurations =
@@ -42,7 +42,7 @@ object ControllerConfigs {
     val SNES =
         ControllerConfig(
             "default",
-            R.string.controller_default,
+            R.string.controller_snes,
             TouchControllerID.SNES,
             mergeDPADAndLeftStickEvents = true,
             tiltConfigurations =
@@ -56,7 +56,7 @@ object ControllerConfigs {
     val SMS =
         ControllerConfig(
             "default",
-            R.string.controller_default,
+            R.string.controller_sms,
             TouchControllerID.SMS,
             mergeDPADAndLeftStickEvents = true,
             tiltConfigurations =
@@ -97,7 +97,7 @@ object ControllerConfigs {
     val GG =
         ControllerConfig(
             "default",
-            R.string.controller_default,
+            R.string.controller_gg,
             TouchControllerID.GG,
             mergeDPADAndLeftStickEvents = true,
             tiltConfigurations =
@@ -110,7 +110,7 @@ object ControllerConfigs {
     val GB =
         ControllerConfig(
             "default",
-            R.string.controller_default,
+            R.string.controller_gb,
             TouchControllerID.GB,
             mergeDPADAndLeftStickEvents = true,
             tiltConfigurations =
@@ -123,7 +123,7 @@ object ControllerConfigs {
     val GBA =
         ControllerConfig(
             "default",
-            R.string.controller_default,
+            R.string.controller_gba,
             TouchControllerID.GBA,
             mergeDPADAndLeftStickEvents = true,
             tiltConfigurations =
@@ -137,7 +137,7 @@ object ControllerConfigs {
     val N64 =
         ControllerConfig(
             "default",
-            R.string.controller_default,
+            R.string.controller_n64,
             TouchControllerID.N64,
             allowTouchRotation = true,
             tiltConfigurations =
@@ -186,7 +186,7 @@ object ControllerConfigs {
     val PSP =
         ControllerConfig(
             "default",
-            R.string.controller_default,
+            R.string.controller_psp,
             TouchControllerID.PSP,
             allowTouchRotation = true,
             tiltConfigurations =
@@ -253,7 +253,7 @@ object ControllerConfigs {
     val DESMUME =
         ControllerConfig(
             "default",
-            R.string.controller_default,
+            R.string.controller_ds,
             TouchControllerID.DESMUME,
             allowTouchOverlay = false,
             tiltConfigurations =
@@ -267,7 +267,7 @@ object ControllerConfigs {
     val MELONDS =
         ControllerConfig(
             "default",
-            R.string.controller_default,
+            R.string.controller_ds,
             TouchControllerID.MELONDS,
             mergeDPADAndLeftStickEvents = true,
             allowTouchOverlay = false,
@@ -282,7 +282,7 @@ object ControllerConfigs {
     val LYNX =
         ControllerConfig(
             "default",
-            R.string.controller_default,
+            R.string.controller_lynx,
             TouchControllerID.LYNX,
             mergeDPADAndLeftStickEvents = true,
             tiltConfigurations =
@@ -295,7 +295,7 @@ object ControllerConfigs {
     val ATARI7800 =
         ControllerConfig(
             "default",
-            R.string.controller_default,
+            R.string.controller_atari7800,
             TouchControllerID.ATARI7800,
             mergeDPADAndLeftStickEvents = true,
             tiltConfigurations =
@@ -308,7 +308,7 @@ object ControllerConfigs {
     val PCE =
         ControllerConfig(
             "default",
-            R.string.controller_default,
+            R.string.controller_pce,
             TouchControllerID.PCE,
             mergeDPADAndLeftStickEvents = true,
             tiltConfigurations =
@@ -322,7 +322,7 @@ object ControllerConfigs {
     val NGP =
         ControllerConfig(
             "default",
-            R.string.controller_default,
+            R.string.controller_ngp,
             TouchControllerID.NGP,
             mergeDPADAndLeftStickEvents = true,
             tiltConfigurations =
@@ -378,7 +378,7 @@ object ControllerConfigs {
     val NINTENDO_3DS =
         ControllerConfig(
             "default",
-            R.string.controller_default,
+            R.string.controller_3ds,
             TouchControllerID.NINTENDO_3DS,
             allowTouchOverlay = false,
             tiltConfigurations =

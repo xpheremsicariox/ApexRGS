@@ -2,19 +2,35 @@
 <resources>
     <string name="local_storage">Local Storage</string>
 
-    <string name="controller_arcade_4">Default (4 buttons)</string>
-    <string name="controller_arcade_6">Default (6 buttons)</string>
+    <string name="controller_arcade_4">Arcade stick (4 buttons)</string>
+    <string name="controller_arcade_6">Arcade stick (6 buttons)</string>
 
-    <string name="controller_genesis_3">Default (3 buttons)</string>
-    <string name="controller_genesis_6">Default (6 buttons)</string>
+    <string name="controller_genesis_3">Genesis pad (3 buttons)</string>
+    <string name="controller_genesis_6">Genesis pad (6 buttons)</string>
 
     <string name="controller_default">Default</string>
-    <string name="controller_dualshock">DualShock</string>
-    <string name="controller_standard">Standard</string>
-    <string name="controller_landscape">Landscape</string>
-    <string name="controller_portrait">Portrait</string>
+    <string name="controller_atari2600">Atari 2600 joystick</string>
+    <string name="controller_nes">NES controller</string>
+    <string name="controller_snes">SNES controller</string>
+    <string name="controller_sms">Master System pad</string>
+    <string name="controller_gg">Game Gear controls</string>
+    <string name="controller_gb">Game Boy controls</string>
+    <string name="controller_gba">Game Boy Advance controls</string>
+    <string name="controller_n64">Nintendo 64 controller</string>
+    <string name="controller_psp">PSP controls</string>
+    <string name="controller_ds">Nintendo DS controls</string>
+    <string name="controller_lynx">Atari Lynx controls</string>
+    <string name="controller_atari7800">Atari 7800 ProLine joystick</string>
+    <string name="controller_pce">PC Engine pad</string>
+    <string name="controller_ngp">Neo Geo Pocket controls</string>
+    <string name="controller_3ds">Nintendo 3DS controls</string>
+    <string name="controller_dualshock2">DualShock 2 (PS2)</string>
+    <string name="controller_dualshock">DualShock (PS1)</string>
+    <string name="controller_standard">PlayStation controller (standard)</string>
+    <string name="controller_landscape">WonderSwan (landscape)</string>
+    <string name="controller_portrait">WonderSwan (portrait)</string>
 
-    <string name="controller_dos_auto">Auto</string>
+    <string name="controller_dos_auto">Keyboard / mouse (auto)</string>
     <string name="controller_dos_mouse_left">Mouse with Left Stick</string>
     <string name="controller_dos_mouse_right">Mouse with Right Stick</string>
 

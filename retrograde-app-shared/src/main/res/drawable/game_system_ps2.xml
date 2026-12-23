@@ -1,6 +1,20 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="200dp" android:height="200dp"
-    android:viewportWidth="360" android:viewportHeight="360">
-    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
-        android:pathData="M103,55L201,26L263,55L263,287L165,325L103,294Z M115,68V286L158,307V90Z M173,90V305L250,276V67Z M126,97L145,106V117L126,108Z M126,125L145,134V145L126,136Z M182,118L240,99V108L182,127Z M182,135L240,116V125L182,144Z M182,152L240,133V142L182,161Z M182,169L240,150V159L182,178Z M182,186L240,167V176L182,195Z M182,203L240,184V193L182,212Z M182,220L240,201V210L182,229Z M182,237L240,218V227L182,246Z M182,254L240,235V244L182,263Z" />
+    android:width="200dp"
+    android:height="200dp"
+    android:viewportWidth="360"
+    android:viewportHeight="360">
+  <!-- DualShock 2: D-pad, triangle/circle/cross/square, twin sticks. -->
+  <path
+      android:fillColor="#FFFFFFFF"
+      android:fillType="evenOdd"
+      android:pathData="M78,104h204q44,0 52,66l10,92q3,34 -30,30q-26,-3 -44,-42l-8,-18H98l-8,18q-18,39 -44,42q-33,4 -30,-30l10,-92q8,-66 52,-66Z
+M86,150h16v-16h18v16h16v18h-16v16h-18v-16H86Z
+M258,128l16,26h-32Z
+M300,168a15,15 0,1 0,0.1 0Z
+M244,196l11,11 -11,11 -11,-11Z
+M202,168a15,15 0,1 0,0.1 0Z
+M128,216a22,22 0,1 0,0.1 0Z
+M232,216a22,22 0,1 0,0.1 0Z
+M158,158h18v9h-18Z
+M188,158h18v9h-18Z"/>
 </vector>
