@@ -45,8 +45,11 @@ jobs:
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
 
-    - name: Build debug APKs and run ktlint
-      run: ./gradlew assembleDebug ktlintCheck
+    - name: Check Kotlin formatting before compilation
+      run: ./gradlew ktlintCheck --continue
+
+    - name: Build debug APKs
+      run: ./gradlew assembleDebug
 
     - name: Test the library and bundled app
       run: ./gradlew :retrograde-app-shared:testDebugUnitTest :lemuroid-app:testFreeBundleDebugUnitTest

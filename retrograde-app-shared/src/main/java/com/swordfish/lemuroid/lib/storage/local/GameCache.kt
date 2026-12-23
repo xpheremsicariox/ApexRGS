@@ -73,8 +73,9 @@ internal class GameCache(private val root: File) {
                     temporary.outputStream().use { output ->
                         if (source.sevenZip) {
                             SevenZipArchive.withArchive(root, input) { archive ->
-                                val entry = archive.entries.singleOrNull { !it.isDirectory && it.name == source.name }
-                                    ?: throw IOException("Game not found in archive")
+                                val entry =
+                                    archive.entries.singleOrNull { !it.isDirectory && it.name == source.name }
+                                        ?: throw IOException("Game not found in archive")
                                 archive.getInputStream(entry).use { stream ->
                                     SevenZipArchive.copyBounded(stream, output, root.usableSpace)
                                 }
