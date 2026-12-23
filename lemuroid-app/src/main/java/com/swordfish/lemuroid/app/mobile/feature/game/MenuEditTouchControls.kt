@@ -1,20 +1,16 @@
 package com.swordfish.lemuroid.app.mobile.feature.game
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectDragGestures
+import android.view.KeyEvent
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -36,31 +33,30 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.shared.game.BaseGameScreenViewModel
 import com.swordfish.lemuroid.lib.controller.ControllerConfig
 import com.swordfish.touchinput.radial.settings.TouchControlIds
+import com.swordfish.touchinput.radial.settings.TouchControlOffset
 import com.swordfish.touchinput.radial.settings.TouchControllerID
-import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager.Pad
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager.Settings
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager.Side
 import com.swordfish.touchinput.controller.R as TouchR
 
 /**
- * Edit panel shown over the game. Drag handles live in [EditTouchDragHandles];
- * everything here saves automatically to the current game's layout.
+ * Edit controls overlay: a slim top toolbar that never covers the game,
+ * plus an optional expanded panel. Buttons themselves are the drag
+ * handles (tap to select, drag anywhere); while a button is being
+ * dragged the whole menu hides so the full screen stays visible.
+ * Everything saves automatically to the current game's layout.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -68,139 +64,279 @@ internal fun MenuEditTouchControls(
     viewModel: BaseGameScreenViewModel,
     controllerConfig: ControllerConfig,
     settings: Settings,
+    selectedControlId: String?,
+    dragging: Boolean,
     snap: Boolean,
     onSnapChange: (Boolean) -> Unit,
+    onUpdate: (Settings) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (dragging) {
+        Surface(
+            modifier = modifier.padding(top = 8.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+        ) {
+            Text(
+                stringResource(R.string.touch_release_to_finish),
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+            )
+        }
+        return
+    }
+
+    var expanded by remember { mutableStateOf(false) }
     var side by remember { mutableStateOf(Side.BOTH) }
     val pad = settings.pad(side)
+    val selectedLabel = selectedControlLabel(controllerConfig.touchControllerID, selectedControlId)
+    val selectedHidden = selectedControlId != null && settings.isControlHidden(selectedControlId)
+    val selectedIsMenu = selectedControlId == TouchControlIds.key(KeyEvent.KEYCODE_BUTTON_MODE)
 
-    fun edit(change: Pad.() -> Pad) = viewModel.updateTouchControllerSettings(settings.edit(side, change))
+    fun edit(change: Pad.() -> Pad) = onUpdate(settings.edit(side, change))
 
-    Card(
-        modifier =
-            modifier
-                .widthIn(max = 440.dp)
-                .fillMaxWidth()
-                .heightIn(max = 520.dp)
-                .padding(8.dp),
+    fun toggleSelectedHidden() {
+        val controlId = selectedControlId ?: return
+        if (selectedIsMenu) return
+        onUpdate(settings.withControlHidden(controlId, controlId !in settings.hiddenControls))
+    }
+
+    Column(
+        modifier = modifier.padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Text(
-                stringResource(R.string.touch_edit_title),
-                style = MaterialTheme.typography.titleMedium,
-            )
-            val gameTitle = viewModel.touchControlsGameTitle()
-            if (gameTitle.isNotBlank()) {
-                Text(
-                    stringResource(R.string.touch_edit_for_game, gameTitle),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            Text(
-                stringResource(R.string.touch_edit_drag_hint),
-                style = MaterialTheme.typography.bodySmall,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Side.entries.forEach { target ->
-                    val label =
-                        when (target) {
-                            Side.BOTH -> R.string.touch_both
-                            Side.LEFT -> R.string.touch_left
-                            Side.RIGHT -> R.string.touch_right
-                        }
-                    FilterChip(
-                        selected = side == target,
-                        onClick = { side = target },
-                        label = { Text(stringResource(label)) },
-                    )
-                }
-            }
-            Column(
-                Modifier
-                    .weight(1f, fill = false)
-                    .verticalScroll(rememberScrollState()),
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+            shadowElevation = 4.dp,
+        ) {
+            Row(
+                modifier =
+                    Modifier
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                PadSlider(R.string.touch_position_x, pad.offsetX, offsetXRange()) {
-                    edit { copy(offsetX = it) }
-                }
-                PadSlider(R.string.touch_position_y, pad.offsetY, offsetYRange()) {
-                    edit { copy(offsetY = it) }
-                }
-                PadSlider(R.string.touch_size, pad.scale) { edit { copy(scale = it) } }
-                PadSlider(R.string.touch_horizontal, pad.marginX) { edit { copy(marginX = it) } }
-                PadSlider(R.string.touch_vertical, pad.marginY) { edit { copy(marginY = it) } }
-                PadSlider(R.string.touch_opacity, settings.opacity) {
-                    viewModel.updateTouchControllerSettings(settings.copy(opacity = it.coerceAtLeast(0.25f)))
-                }
-                if (controllerConfig.allowTouchRotation) {
-                    PadSlider(R.string.touch_rotation, pad.rotation) { edit { copy(rotation = it) } }
-                }
-                SwitchRow(R.string.touch_snap, snap, onSnapChange)
-                SwitchRow(R.string.touch_hide_side, pad.hidden) { hidden ->
-                    edit { copy(hidden = hidden) }
-                }
-                SwitchRow(R.string.touch_hide_all, settings.hideAll) {
-                    viewModel.updateTouchControllerSettings(settings.copy(hideAll = it))
-                }
                 Text(
-                    stringResource(R.string.touch_hide_buttons),
+                    if (selectedLabel == null) {
+                        stringResource(R.string.touch_tap_button)
+                    } else {
+                        stringResource(R.string.touch_selected, selectedLabel)
+                    },
                     style = MaterialTheme.typography.labelLarge,
                 )
-                Text(
-                    stringResource(R.string.touch_hide_hint),
-                    style = MaterialTheme.typography.bodySmall,
+                if (selectedControlId != null && !selectedIsMenu) {
+                    FilterChip(
+                        selected = selectedHidden,
+                        onClick = { toggleSelectedHidden() },
+                        label = {
+                            Text(
+                                stringResource(
+                                    if (selectedHidden) {
+                                        R.string.touch_show_selected
+                                    } else {
+                                        R.string.touch_hide_selected
+                                    },
+                                    selectedLabel.orEmpty(),
+                                ),
+                            )
+                        },
+                    )
+                }
+                FilterChip(
+                    selected = snap,
+                    onClick = { onSnapChange(!snap) },
+                    label = { Text(stringResource(R.string.touch_snap)) },
                 )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    hideableControls(controllerConfig.touchControllerID).forEach { (controlId, label) ->
-                        FilterChip(
-                            selected = controlId in settings.hiddenControls,
-                            onClick = {
-                                viewModel.updateTouchControllerSettings(
-                                    settings.withControlHidden(
-                                        controlId,
-                                        controlId !in settings.hiddenControls,
-                                    ),
-                                )
-                            },
-                            label = { Text(label) },
-                        )
-                    }
-                }
-                TouchComboSettings(controllerConfig, settings, viewModel::updateTouchControllerSettings)
-                SwitchRow(R.string.touch_diagonals, settings.allowDiagonals) {
-                    viewModel.updateTouchControllerSettings(settings.copy(allowDiagonals = it))
-                }
-                PresetSettings(viewModel, settings)
-            }
-            FlowRow(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                TextButton(onClick = { viewModel.resetTouchControls() }) {
-                    Text(stringResource(R.string.touch_reset_game_layout))
-                }
-                TextButton(onClick = { viewModel.resetSystemTouchControls() }) {
-                    Text(stringResource(R.string.touch_reset_system_layout))
-                }
                 TextButton(
-                    onClick = { viewModel.saveTouchControlsAsSystemDefault(settings) },
+                    onClick = {
+                        onUpdate(
+                            settings
+                                .copy(hiddenControls = emptySet(), hideAll = false)
+                                .edit(Side.BOTH) { it.copy(hidden = false) },
+                        )
+                    },
                 ) {
-                    Text(stringResource(R.string.touch_save_system_default))
+                    Text(stringResource(R.string.touch_show_all))
+                }
+                TextButton(onClick = { expanded = !expanded }) {
+                    Text(
+                        stringResource(
+                            if (expanded) R.string.touch_less else R.string.touch_more,
+                        ),
+                    )
                 }
                 Button(onClick = { viewModel.showEditControls(false) }) {
                     Text(stringResource(TouchR.string.touch_customize_button_done))
                 }
             }
         }
+        if (expanded) {
+            Card(
+                modifier =
+                    Modifier
+                        .padding(top = 8.dp)
+                        .widthIn(max = 440.dp)
+                        .fillMaxWidth()
+                        .heightIn(max = 380.dp),
+            ) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.touch_edit_title),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    val gameTitle = viewModel.touchControlsGameTitle()
+                    if (gameTitle.isNotBlank()) {
+                        Text(
+                            stringResource(R.string.touch_edit_for_game, gameTitle),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    Text(
+                        stringResource(R.string.touch_edit_drag_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    if (selectedControlId != null) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (!selectedIsMenu) {
+                                FilterChip(
+                                    selected = selectedHidden,
+                                    onClick = { toggleSelectedHidden() },
+                                    label = {
+                                        Text(
+                                            stringResource(
+                                                if (selectedHidden) {
+                                                    R.string.touch_show_selected
+                                                } else {
+                                                    R.string.touch_hide_selected
+                                                },
+                                                selectedLabel.orEmpty(),
+                                            ),
+                                        )
+                                    },
+                                )
+                            }
+                            TextButton(
+                                onClick = {
+                                    onUpdate(
+                                        settings.withControlOffset(
+                                            selectedControlId,
+                                            TouchControlOffset(),
+                                        ),
+                                    )
+                                },
+                                enabled = !settings.offsetFor(selectedControlId).isZero(),
+                            ) {
+                                Text(stringResource(R.string.touch_reset_position))
+                            }
+                        }
+                    }
+                    TextButton(
+                        onClick = { onUpdate(settings.copy(controlOffsets = emptyMap())) },
+                        enabled = settings.controlOffsets.isNotEmpty(),
+                    ) {
+                        Text(stringResource(R.string.touch_reset_positions))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Side.entries.forEach { target ->
+                            val label =
+                                when (target) {
+                                    Side.BOTH -> R.string.touch_both
+                                    Side.LEFT -> R.string.touch_left
+                                    Side.RIGHT -> R.string.touch_right
+                                }
+                            FilterChip(
+                                selected = side == target,
+                                onClick = { side = target },
+                                label = { Text(stringResource(label)) },
+                            )
+                        }
+                    }
+                    PadSlider(R.string.touch_size, pad.scale) { edit { copy(scale = it) } }
+                    PadSlider(R.string.touch_opacity, settings.opacity) {
+                        onUpdate(settings.copy(opacity = it.coerceAtLeast(0.25f)))
+                    }
+                    if (controllerConfig.allowTouchRotation) {
+                        PadSlider(R.string.touch_rotation, pad.rotation) {
+                            edit { copy(rotation = it) }
+                        }
+                    }
+                    SwitchRow(R.string.touch_hide_side, pad.hidden) { hidden ->
+                        edit { copy(hidden = hidden) }
+                    }
+                    SwitchRow(R.string.touch_hide_all, settings.hideAll) {
+                        onUpdate(settings.copy(hideAll = it))
+                    }
+                    Text(
+                        stringResource(R.string.touch_hide_buttons),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    Text(
+                        stringResource(R.string.touch_hide_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        hideableControls(controllerConfig.touchControllerID).forEach { (controlId, label) ->
+                            FilterChip(
+                                selected = controlId in settings.hiddenControls,
+                                onClick = {
+                                    onUpdate(
+                                        settings.withControlHidden(
+                                            controlId,
+                                            controlId !in settings.hiddenControls,
+                                        ),
+                                    )
+                                },
+                                label = { Text(label) },
+                            )
+                        }
+                    }
+                    TouchComboSettings(controllerConfig, settings, onUpdate)
+                    SwitchRow(R.string.touch_diagonals, settings.allowDiagonals) {
+                        onUpdate(settings.copy(allowDiagonals = it))
+                    }
+                    PresetSettings(viewModel, settings, onUpdate)
+                    FlowRow(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        TextButton(onClick = { viewModel.resetTouchControls() }) {
+                            Text(stringResource(R.string.touch_reset_game_layout))
+                        }
+                        TextButton(onClick = { viewModel.resetSystemTouchControls() }) {
+                            Text(stringResource(R.string.touch_reset_system_layout))
+                        }
+                        TextButton(
+                            onClick = { viewModel.saveTouchControlsAsSystemDefault(settings) },
+                        ) {
+                            Text(stringResource(R.string.touch_save_system_default))
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
-private fun offsetXRange(): ClosedFloatingPointRange<Float> =
-    TouchControllerSettingsManager.MIN_OFFSET_X..TouchControllerSettingsManager.MAX_OFFSET_X
-
-private fun offsetYRange(): ClosedFloatingPointRange<Float> =
-    TouchControllerSettingsManager.MIN_OFFSET_Y..TouchControllerSettingsManager.MAX_OFFSET_Y
+/** Human label for the selected control, for the toolbar. */
+@Composable
+private fun selectedControlLabel(
+    controllerId: TouchControllerID,
+    controlId: String?,
+): String? {
+    if (controlId == null) return null
+    if (controlId == TouchControlIds.key(KeyEvent.KEYCODE_BUTTON_MODE)) {
+        return stringResource(R.string.touch_menu_button)
+    }
+    return hideableControls(controllerId).firstOrNull { it.first == controlId }?.second
+        ?: stringResource(R.string.touch_button)
+}
 
 /** Controls that can be hidden individually for this controller. */
 @Composable
@@ -247,6 +383,7 @@ private val RIGHT_STICK_CONTROLLERS =
 private fun PresetSettings(
     viewModel: BaseGameScreenViewModel,
     settings: Settings,
+    onUpdate: (Settings) -> Unit,
 ) {
     val presets by remember(viewModel) { viewModel.getTouchControlPresets() }
         .collectAsState(emptyMap())
@@ -283,7 +420,7 @@ private fun PresetSettings(
             Text(presetName)
             TextButton(
                 onClick = {
-                    presets[presetName]?.let(viewModel::updateTouchControllerSettings)
+                    presets[presetName]?.let(onUpdate)
                 },
             ) {
                 Text(stringResource(R.string.touch_preset_load))
@@ -311,109 +448,6 @@ private fun SwitchRow(
             modifier = Modifier.semantics { contentDescription = label },
             checked = checked,
             onCheckedChange = onCheckedChange,
-        )
-    }
-}
-
-/**
- * Large drag handles over each cluster, only present in edit mode so play
- * touches can never move controls by accident.
- */
-@Composable
-internal fun EditTouchDragHandles(
-    settings: Settings,
-    screenWidth: Dp,
-    screenHeight: Dp,
-    snap: Boolean,
-    onUpdate: (Settings) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Box(modifier = modifier.fillMaxSize()) {
-        DragHandle(
-            label = stringResource(R.string.touch_drag_left),
-            side = Side.LEFT,
-            settings = settings,
-            screenWidth = screenWidth,
-            screenHeight = screenHeight,
-            snap = snap,
-            onUpdate = onUpdate,
-            modifier = Modifier.align(Alignment.BottomStart),
-        )
-        DragHandle(
-            label = stringResource(R.string.touch_drag_right),
-            side = Side.RIGHT,
-            settings = settings,
-            screenWidth = screenWidth,
-            screenHeight = screenHeight,
-            snap = snap,
-            onUpdate = onUpdate,
-            modifier = Modifier.align(Alignment.BottomEnd),
-        )
-    }
-}
-
-@Composable
-private fun DragHandle(
-    label: String,
-    side: Side,
-    settings: Settings,
-    screenWidth: Dp,
-    screenHeight: Dp,
-    snap: Boolean,
-    onUpdate: (Settings) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val currentSettings by rememberUpdatedState(settings)
-    val pad = settings.pad(side)
-    val accent = MaterialTheme.colorScheme.primary
-    Box(
-        modifier =
-            modifier
-                .offset(
-                    x = screenWidth * pad.offsetX,
-                    y = -(screenHeight * pad.offsetY),
-                ).size(190.dp)
-                .padding(6.dp)
-                .background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
-                .border(2.dp, accent, RoundedCornerShape(20.dp))
-                .semantics { contentDescription = label }
-                .pointerInput(side, snap, screenWidth, screenHeight) {
-                    detectDragGestures { change, dragAmount ->
-                        change.consume()
-                        val current = currentSettings
-                        val currentPad = current.pad(side)
-                        // dragAmount is in pixels; offsets are screen fractions.
-                        var newX =
-                            currentPad.offsetX +
-                                dragAmount.x / (screenWidth.value * density)
-                        var newY =
-                            currentPad.offsetY -
-                                dragAmount.y / (screenHeight.value * density)
-                        if (snap) {
-                            newX = TouchControllerSettingsManager.snapOffset(newX)
-                            newY = TouchControllerSettingsManager.snapOffset(newY)
-                        }
-                        onUpdate(
-                            current.edit(side) {
-                                it.copy(
-                                    offsetX = TouchControllerSettingsManager.clampOffsetX(newX),
-                                    offsetY = TouchControllerSettingsManager.clampOffsetY(newY),
-                                )
-                            },
-                        )
-                    }
-                },
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        Text(
-            label,
-            color = Color.White,
-            style = MaterialTheme.typography.labelLarge,
-            modifier =
-                Modifier
-                    .padding(top = 10.dp)
-                    .background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(8.dp))
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
         )
     }
 }

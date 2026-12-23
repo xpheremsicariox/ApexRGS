@@ -31,7 +31,12 @@ fun LemuroidControlAnalog(
         return
     }
     Box(
-        modifier = modifier.padding(theme.padding).alpha(visibility.alphaFor(controlId)),
+        modifier =
+            modifier
+                .editableTouchControl(
+                    controlId,
+                ).padding(theme.padding)
+                .alpha(visibility.alphaFor(controlId)),
         contentAlignment = Alignment.Center,
     ) {
         ControlAnalog(

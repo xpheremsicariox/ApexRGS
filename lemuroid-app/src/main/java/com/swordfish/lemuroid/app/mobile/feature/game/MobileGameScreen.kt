@@ -32,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -105,7 +104,22 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 viewModel.getTouchControlsSettings(density, cutout)
             }.collectAsState(null)
 
-        val touchControllerSettings = touchControllerSettingsState.value
+        // Optimistic copy so rapid drag deltas never apply to a stale base.
+        var pendingSettings by remember {
+            mutableStateOf<TouchControllerSettingsManager.Settings?>(null)
+        }
+        var selectedControlId by remember { mutableStateOf<String?>(null) }
+        var draggingControl by remember { mutableStateOf(false) }
+        val rawTouchControllerSettings = touchControllerSettingsState.value
+        val touchControllerSettings = pendingSettings ?: rawTouchControllerSettings
+        LaunchedEffect(rawTouchControllerSettings, draggingControl) {
+            if (!draggingControl &&
+                pendingSettings != null &&
+                rawTouchControllerSettings != pendingSettings
+            ) {
+                pendingSettings = null
+            }
+        }
         val currentControllerConfig = controllerConfigState.value
 
         val tiltConfiguration = viewModel.getTiltConfiguration().collectAsState(TiltConfiguration.Disabled)
@@ -114,6 +128,31 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
         val tiltSimulatedControls = remember { derivedStateOf { tiltConfiguration.value.controlIds() } }
         val editControlsMode by viewModel.isEditControlShown().collectAsState(false)
         var snapDrag by remember { mutableStateOf(false) }
+
+        val updateTouchSettings: (TouchControllerSettingsManager.Settings) -> Unit = { next ->
+            pendingSettings = next
+            viewModel.updateTouchControllerSettings(next)
+        }
+        val moveControl: (String, Float, Float) -> Unit = { controlId, deltaX, deltaY ->
+            val base = pendingSettings ?: touchControllerSettings
+            base?.let { updateTouchSettings(it.withControlMoved(controlId, deltaX, deltaY, snapDrag)) }
+        }
+
+        fun touchVisibility(hideAll: Boolean): TouchControlVisibility {
+            val settings =
+                touchControllerSettings
+                    ?: return TouchControlVisibility(editMode = editControlsMode)
+            return TouchControlVisibility(
+                hiddenControls = settings.hiddenControls,
+                hideAll = hideAll,
+                editMode = editControlsMode,
+                controlOffsets = settings.controlOffsets,
+                selectedControlId = selectedControlId,
+                onSelectControl = { selectedControlId = it },
+                onMoveControl = moveControl,
+                onDragActiveChange = { draggingControl = it },
+            )
+        }
 
         val touchGamePads = currentControllerConfig?.getTouchControllerConfig()
         val leftGamePad = touchGamePads?.leftComposable
@@ -201,11 +240,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                                 controller = currentControllerConfig.touchControllerID,
                             ),
                         LocalTouchControlVisibility provides
-                            TouchControlVisibility(
-                                hiddenControls = touchControllerSettings.hiddenControls,
-                                hideAll = touchControllerSettings.hideAll,
-                                editMode = editControlsMode,
-                            ),
+                            touchVisibility(touchControllerSettings.hideAll),
                     ) {
                         val showPadContainers = !touchControllerSettings.hideAll || editControlsMode
                         if (!isLandscape && showPadContainers) {
@@ -235,11 +270,8 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                         if (!leftPad.hidden || editControlsMode) {
                             CompositionLocalProvider(
                                 LocalTouchControlVisibility provides
-                                    TouchControlVisibility(
-                                        hiddenControls = touchControllerSettings.hiddenControls,
-                                        hideAll =
-                                            touchControllerSettings.hideAll || leftPad.hidden,
-                                        editMode = editControlsMode,
+                                    touchVisibility(
+                                        touchControllerSettings.hideAll || leftPad.hidden,
                                     ),
                             ) {
                                 leftGamePad?.invoke(
@@ -261,11 +293,8 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                         // back into editing when everything else is hidden.
                         CompositionLocalProvider(
                             LocalTouchControlVisibility provides
-                                TouchControlVisibility(
-                                    hiddenControls = touchControllerSettings.hiddenControls,
-                                    hideAll =
-                                        touchControllerSettings.hideAll || rightPad.hidden,
-                                    editMode = editControlsMode,
+                                touchVisibility(
+                                    touchControllerSettings.hideAll || rightPad.hidden,
                                 ),
                         ) {
                             rightGamePad?.invoke(
@@ -300,7 +329,9 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 .value
 
         if (!isLoading) {
-            GameQuickActions(viewModel, Modifier.align(Alignment.TopCenter))
+            if (!editControlsMode) {
+                GameQuickActions(viewModel, Modifier.align(Alignment.TopCenter))
+            }
             if (currentControllerConfig?.touchControllerID == TouchControllerID.GAMECUBE) {
                 GameCubeSpeedIndicator(Modifier.align(Alignment.TopStart).displayCutoutPadding().padding(8.dp))
             }
@@ -325,32 +356,17 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             currentControllerConfig != null &&
             touchControllerSettings != null
         ) {
-            // Swallow game touches while editing; handles and panel sit on top.
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .pointerInput(Unit) {
-                            awaitPointerEventScope {
-                                while (true) {
-                                    awaitPointerEvent().changes.forEach { it.consume() }
-                                }
-                            }
-                        },
-            )
-            EditTouchDragHandles(
-                settings = touchControllerSettings,
-                screenWidth = maxWidth,
-                screenHeight = maxHeight,
-                snap = snapDrag,
-                onUpdate = viewModel::updateTouchControllerSettings,
-            )
+            // Buttons are their own drag handles in edit mode; game input
+            // is swallowed by the view model while editing.
             MenuEditTouchControls(
                 viewModel = viewModel,
                 controllerConfig = currentControllerConfig,
                 settings = touchControllerSettings,
+                selectedControlId = selectedControlId,
+                dragging = draggingControl,
                 snap = snapDrag,
                 onSnapChange = { snapDrag = it },
+                onUpdate = updateTouchSettings,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
         }

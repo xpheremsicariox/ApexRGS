@@ -33,7 +33,12 @@ fun LemuroidControlButton(
         return
     }
     ControlButton(
-        modifier = modifier.padding(theme.padding).alpha(visibility.alphaFor(controlId)),
+        modifier =
+            modifier
+                .editableTouchControl(
+                    controlId,
+                ).padding(theme.padding)
+                .alpha(visibility.alphaFor(controlId)),
         id = id,
         foreground = { LemuroidButtonForeground(pressed = it, icon = icon, label = label) },
         background = { LemuroidControlBackground() },
