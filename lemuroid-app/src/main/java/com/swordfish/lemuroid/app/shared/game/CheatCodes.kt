@@ -163,7 +163,7 @@ data class CheatLibrary(
     }
 
     /** Enables the given entry indexes in order, up to the active-cheat cap. */
-    fun enableIndexes(indexes: Collection<Int>): CheatLibrary {
+    fun enableIndexes(indexes: Iterable<Int>): CheatLibrary {
         var budget = MAX_ENABLED - entries.count { it.enabled }
         if (budget <= 0) return this
         val wanted = indexes.toSet()
