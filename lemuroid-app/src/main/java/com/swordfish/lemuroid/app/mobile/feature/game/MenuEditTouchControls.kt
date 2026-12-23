@@ -277,7 +277,7 @@ private fun PresetSettings(
     }
     presets.keys.sorted().forEach { presetName ->
         FlowRow(
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.Center,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(presetName)
