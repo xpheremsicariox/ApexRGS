@@ -6,13 +6,9 @@ data class GameViewport(val left: Float, val top: Float, val right: Float, val b
         size: String,
         alignment: String,
     ): GameViewport {
-        val scale =
-            when (size) {
-                "90" -> 0.9f
-                "80" -> 0.8f
-                "70" -> 0.7f
-                else -> return this
-            }
+        val percent = size.toIntOrNull() ?: return this
+        if (percent !in 50..99) return this
+        val scale = percent / 100f
         val dx = (right - left) * (1 - scale) / 2
         val dy = (bottom - top) * (1 - scale)
         val offset =

@@ -48,6 +48,11 @@
 
     <string name="game_size">Game image size</string>
     <string name="game_size_hint">Make room for controls or screen edges. Keeps the original proportions. Reopen the game to apply.</string>
+    <string name="game_layout">Game layout</string>
+    <string name="game_layout_hint">Compact centers the game between the controls in the black side margins, like SNES. Mini shrinks it further. Landscape only. Reopen the game to apply.</string>
+    <string name="game_layout_full">Full screen (controls overlay)</string>
+    <string name="game_layout_compact">Compact (controls in side margins)</string>
+    <string name="game_layout_mini">Mini (smaller, side margins)</string>
     <string name="settings_title_viewport_alignment">Viewport alignment</string>
 
     <string name="settings_title_immersive_mode">Immersive mode</string>
