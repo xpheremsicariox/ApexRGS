@@ -45,6 +45,46 @@ internal object GameExitDiagnostics {
         write(outcomeFile(context), "${System.currentTimeMillis()}\n${message.take(240)}")
     }
 
+    // Full Java-error breadcrumb: exception, message, top frames, thread and
+    // system/core when known. Paths are stripped so ROM locations never leak.
+    fun recordJavaError(
+        context: Context,
+        exception: Throwable,
+        systemInfo: String,
+    ) {
+        val previousStage =
+            read(stageFile(context))?.split("\n", limit = 2)?.getOrNull(1).orEmpty()
+        write(
+            stageFile(context),
+            "${System.currentTimeMillis()}\n${formatJavaError(exception, systemInfo, previousStage)}",
+        )
+    }
+
+    fun formatJavaError(
+        exception: Throwable,
+        systemInfo: String,
+        previousStage: String,
+    ): String {
+        val message =
+            exception.message.orEmpty()
+                .replace(Regex("""(/[^\s:]+)+"""), "<path>")
+                .replace("\n", " ")
+                .take(200)
+        val frames =
+            exception.stackTrace.take(5).joinToString(" <- ") { frame ->
+                "${frame.className.substringAfterLast('.')}.${frame.methodName}:${frame.lineNumber}"
+            }
+        val cause =
+            exception.cause?.let { root ->
+                " cause=${root.javaClass.simpleName}: ${root.message.orEmpty().take(120)}"
+            }.orEmpty()
+        return (
+            "Java error: ${exception.javaClass.name}: $message$cause " +
+                "thread=${Thread.currentThread().name} system=$systemInfo " +
+                "at $frames previousStage=$previousStage"
+            ).take(1200)
+    }
+
     // Independent of Activity.onActivityResult, including an ordinary-looking return to the library.
     // Called on Dispatchers.IO by Settings. Show recent exits separately rather than assuming a cause.
     fun manualReport(context: Context): String =
@@ -153,7 +193,7 @@ internal object GameExitDiagnostics {
     private fun read(file: AtomicFile): String? =
         runCatching {
             file.openRead().use { input ->
-                val bytes = ByteArray(1024)
+                val bytes = ByteArray(4096)
                 val count = input.read(bytes)
                 if (count > 0) bytes.decodeToString(0, count) else null
             }

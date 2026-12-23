@@ -353,7 +353,13 @@ abstract class BaseGameActivity : ImmersiveActivity() {
 
     private fun performUnexpectedErrorFinish(exception: Throwable) {
         Timber.e(exception, "Handling java exception in BaseGameActivity")
-        GameExitDiagnostics.record(applicationContext, "Java error: ${exception.javaClass.simpleName}")
+        val systemInfo =
+            if (::system.isInitialized && ::systemCoreConfig.isInitialized) {
+                "${system.id}/${systemCoreConfig.coreID.coreName}"
+            } else {
+                "unknown (before system init)"
+            }
+        GameExitDiagnostics.recordJavaError(applicationContext, exception, systemInfo)
         val resultIntent =
             Intent().apply {
                 putExtra(PLAY_GAME_RESULT_ERROR, exception.message)
