@@ -1,6 +1,7 @@
 package com.swordfish.lemuroid.app.shared.input
 
 import com.swordfish.touchinput.radial.settings.TouchControlIds
+import com.swordfish.touchinput.radial.settings.TouchControlOffset
 import com.swordfish.touchinput.radial.settings.TouchControlVisibility
 import com.swordfish.touchinput.radial.settings.TouchControllerID
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
@@ -178,5 +179,62 @@ class TouchLayoutTest {
         assertFalse(settings.hideAll)
         assertTrue(settings.hiddenControls.isEmpty())
         assertFalse(settings.pad(Side.LEFT).hidden)
+    }
+
+    @Test
+    fun singleButtonMoveClampsSnapsAndResets() {
+        val buttonA = TouchControlIds.key(96)
+        val buttonB = TouchControlIds.key(97)
+        var layout = Settings().withControlMoved(buttonA, 0.2f, -0.1f)
+        assertEquals(0.2f, layout.offsetFor(buttonA).x, 0.0001f)
+        assertEquals(-0.1f, layout.offsetFor(buttonA).y, 0.0001f)
+        // Moving A never moves B.
+        assertTrue(layout.offsetFor(buttonB).isZero())
+        // Dragging past the edge clamps on-screen.
+        layout = layout.withControlMoved(buttonA, 9f, -9f)
+        assertEquals(TouchControlOffset.MAX_CONTROL_OFFSET, layout.offsetFor(buttonA).x)
+        assertEquals(-TouchControlOffset.MAX_CONTROL_OFFSET, layout.offsetFor(buttonA).y)
+        // Snap rounds to the grid; NaN deltas are ignored.
+        val snapped = Settings().withControlMoved(buttonA, 0.043f, Float.NaN, snap = true)
+        assertEquals(0.05f, snapped.offsetFor(buttonA).x, 0.0001f)
+        assertEquals(0f, snapped.offsetFor(buttonA).y, 0.0001f)
+        // Resetting one button removes only its entry.
+        val reset = layout.withControlOffset(buttonA, TouchControlOffset())
+        assertTrue(reset.controlOffsets.isEmpty())
+        assertTrue(Settings().withControlMoved(buttonA, 0f, 0f).controlOffsets.isEmpty())
+    }
+
+    @Test
+    fun buttonOffsetsAndHiddenSurviveRestartPerGameLayout() {
+        val layout =
+            Settings()
+                .withControlMoved(TouchControlIds.key(96), -0.3f, 0.25f)
+                .withControlMoved(TouchControlIds.DPAD, 0.1f, 0.1f)
+                .withControlHidden(TouchControlIds.key(97), true)
+        val restored =
+            Json.decodeFromString(
+                Settings.serializer(),
+                Json.encodeToString(Settings.serializer(), layout),
+            )
+        assertEquals(layout, restored)
+        assertEquals(-0.3f, restored.offsetFor(TouchControlIds.key(96)).x, 0.0001f)
+        // A different game's layout has no offsets or hidden buttons.
+        assertTrue(Settings().controlOffsets.isEmpty())
+        assertFalse(Settings().isControlHidden(TouchControlIds.key(97)))
+        // Corrupt offsets normalize away instead of breaking the layout.
+        val corrupt =
+            Settings(
+                controlOffsets =
+                    mapOf(
+                        "" to TouchControlOffset(0.5f, 0.5f),
+                        TouchControlIds.key(96) to TouchControlOffset(Float.NaN, 9f),
+                    ),
+            ).normalized()
+        assertEquals(1, corrupt.controlOffsets.size)
+        assertEquals(0f, corrupt.offsetFor(TouchControlIds.key(96)).x, 0.0001f)
+        assertEquals(
+            TouchControlOffset.MAX_CONTROL_OFFSET,
+            corrupt.offsetFor(TouchControlIds.key(96)).y,
+        )
     }
 }

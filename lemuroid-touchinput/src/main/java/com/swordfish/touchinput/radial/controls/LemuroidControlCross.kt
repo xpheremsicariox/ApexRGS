@@ -40,7 +40,12 @@ fun LemuroidControlCross(
         return
     }
     ControlCross(
-        modifier = modifier.padding(theme.padding).alpha(visibility.alphaFor(controlId)),
+        modifier =
+            modifier
+                .editableTouchControl(
+                    controlId,
+                ).padding(theme.padding)
+                .alpha(visibility.alphaFor(controlId)),
         id = id,
         allowDiagonals = allowDiagonals,
         background = background,

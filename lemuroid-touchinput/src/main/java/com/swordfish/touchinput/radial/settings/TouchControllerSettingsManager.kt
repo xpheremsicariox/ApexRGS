@@ -78,6 +78,12 @@ class TouchControllerSettingsManager(
         val hiddenControls: Set<String> = emptySet(),
         /** Hide every touch control in play (the menu button always stays). */
         val hideAll: Boolean = false,
+        /**
+         * Per-button free-move offsets, ids from [TouchControlIds], as a
+         * fraction of the screen (X: +right, Y: +down) on top of the
+         * button's normal position. Missing id = normal position.
+         */
+        val controlOffsets: Map<String, TouchControlOffset> = emptyMap(),
     ) {
         fun pad(side: Side): Pad {
             if (side == Side.RIGHT && right != null) return right
@@ -109,12 +115,53 @@ class TouchControllerSettingsManager(
 
         fun isControlHidden(controlId: String): Boolean = hideAll || controlId in hiddenControls
 
+        fun offsetFor(controlId: String): TouchControlOffset =
+            controlOffsets[controlId]?.normalized() ?: TouchControlOffset()
+
+        /** Set one button's offset; a zero offset removes the entry. */
+        fun withControlOffset(
+            controlId: String,
+            offset: TouchControlOffset,
+        ): Settings {
+            val clean = offset.normalized()
+            return copy(
+                controlOffsets =
+                    if (clean.isZero()) {
+                        controlOffsets - controlId
+                    } else {
+                        controlOffsets + (controlId to clean)
+                    },
+            )
+        }
+
+        /** Drag one button by a screen-fraction delta, clamped on-screen. */
+        fun withControlMoved(
+            controlId: String,
+            deltaX: Float,
+            deltaY: Float,
+            snap: Boolean = false,
+        ): Settings {
+            val current = offsetFor(controlId)
+            var newX = current.x + deltaX.finiteOr(0f)
+            var newY = current.y + deltaY.finiteOr(0f)
+            if (snap) {
+                newX = snapOffset(newX)
+                newY = snapOffset(newY)
+            }
+            return withControlOffset(controlId, TouchControlOffset(newX, newY))
+        }
+
         fun normalized(): Settings {
             val left = pad(Side.LEFT).normalized()
             val rightPad = pad(Side.RIGHT).normalized()
             return withPads(left, rightPad).copy(
                 opacity = opacity.finiteOr(1f).coerceIn(0.25f, 1f),
                 hiddenControls = hiddenControls.filter { it.isNotBlank() }.toSet(),
+                controlOffsets =
+                    controlOffsets
+                        .filterKeys { it.isNotBlank() }
+                        .mapValues { it.value.normalized() }
+                        .filterValues { !it.isZero() },
             )
         }
 
@@ -395,6 +442,29 @@ class TouchControllerSettingsManager(
         }
 
         private fun Float.finiteOr(fallback: Float): Float = if (isFinite()) this else fallback
+    }
+}
+
+/**
+ * One button's free-move offset as a fraction of the screen
+ * (X: +right, Y: +down). Clamped so a button can cross the screen
+ * but never be dragged fully off it.
+ */
+@Serializable
+data class TouchControlOffset(
+    val x: Float = 0f,
+    val y: Float = 0f,
+) {
+    fun isZero(): Boolean = x == 0f && y == 0f
+
+    fun normalized(): TouchControlOffset =
+        TouchControlOffset(
+            x = if (x.isFinite()) x.coerceIn(-MAX_CONTROL_OFFSET, MAX_CONTROL_OFFSET) else 0f,
+            y = if (y.isFinite()) y.coerceIn(-MAX_CONTROL_OFFSET, MAX_CONTROL_OFFSET) else 0f,
+        )
+
+    companion object {
+        const val MAX_CONTROL_OFFSET = 0.75f
     }
 }
 

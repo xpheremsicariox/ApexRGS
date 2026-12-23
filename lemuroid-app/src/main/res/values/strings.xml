@@ -336,7 +336,7 @@
     <string name="touch_reset_layout">Reset layout</string>
     <string name="touch_edit_title">Edit controls</string>
     <string name="touch_edit_for_game">Layout for %1$s — saved for this game only</string>
-    <string name="touch_edit_drag_hint">Drag the left / right handles to move controls anywhere. Changes save automatically for this game.</string>
+    <string name="touch_edit_drag_hint">Tap a button to select it, then drag it anywhere. Use Hide to remove it in game. Changes save automatically for this game.</string>
     <string name="touch_drag_left">Drag left controls</string>
     <string name="touch_drag_right">Drag right controls</string>
     <string name="touch_position_x">Move left / right</string>
@@ -355,6 +355,18 @@
     <string name="touch_reset_game_layout">Reset this game</string>
     <string name="touch_reset_system_layout">Reset system default</string>
     <string name="touch_save_system_default">Use as system default</string>
+    <string name="touch_selected">Selected: %1$s</string>
+    <string name="touch_tap_button">Tap a button</string>
+    <string name="touch_hide_selected">Hide %1$s</string>
+    <string name="touch_show_selected">Show %1$s</string>
+    <string name="touch_show_all">Show all</string>
+    <string name="touch_more">More</string>
+    <string name="touch_less">Less</string>
+    <string name="touch_reset_position">Reset position</string>
+    <string name="touch_reset_positions">Reset all button positions</string>
+    <string name="touch_menu_button">Menu</string>
+    <string name="touch_release_to_finish">Release to finish</string>
+    <string name="touch_button">Button</string>
     <string name="touch_dpad">D-pad</string>
     <string name="touch_left_stick">Left stick</string>
     <string name="touch_right_stick">Right stick</string>
