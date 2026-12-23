@@ -16,8 +16,8 @@ import com.swordfish.libretrodroid.GLRetroView.Companion.MOTION_SOURCE_ANALOG_LE
 import com.swordfish.libretrodroid.GLRetroView.Companion.MOTION_SOURCE_ANALOG_RIGHT
 import com.swordfish.libretrodroid.GLRetroView.Companion.MOTION_SOURCE_DPAD
 import com.swordfish.touchinput.radial.layouts.shared.ComposeTouchLayouts
-import com.swordfish.touchinput.radial.settings.TouchControllerID
 import com.swordfish.touchinput.radial.settings.TouchControlIds
+import com.swordfish.touchinput.radial.settings.TouchControllerID
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
 import gg.padkit.inputevents.InputEvent
 import kotlinx.coroutines.CoroutineScope
@@ -55,6 +55,7 @@ class GameViewModelTouchControls(
     private val hapticFeedbackMode = MutableStateFlow(HapticFeedbackMode.NONE)
 
     private var loadingMenuJob: Job? = null
+
     @Volatile
     private var currentSettings: TouchControllerSettingsManager.Settings? = null
     private val heldTouchButtons = mutableSetOf<Int>()
@@ -85,8 +86,8 @@ class GameViewModelTouchControls(
     fun getTouchControlsSettings(
         density: Density,
         insets: WindowInsets,
-    ): Flow<TouchControllerSettingsManager.Settings?> {
-        return combine(
+    ): Flow<TouchControllerSettingsManager.Settings?> =
+        combine(
             touchControlId,
             screenOrientation,
         ) { touchControlId, orientation -> touchControlId to orientation }
@@ -98,19 +99,16 @@ class GameViewModelTouchControls(
                     insets,
                     gameKey,
                 )
-            }
-            .map { settings ->
+            }.map { settings ->
                 currentSettings = settings
                 settings
             }
-    }
 
-    fun getTouchControlPresets(): Flow<Map<String, TouchControllerSettingsManager.Settings>> {
-        return combine(touchControlId, screenOrientation) { id, orientation -> id to orientation }
+    fun getTouchControlPresets(): Flow<Map<String, TouchControllerSettingsManager.Settings>> =
+        combine(touchControlId, screenOrientation) { id, orientation -> id to orientation }
             .flatMapLatest { (id, orientation) ->
                 touchControllerSettingsManager.observePresets(id, orientation)
             }
-    }
 
     fun saveTouchControlPreset(
         name: String,
@@ -146,9 +144,7 @@ class GameViewModelTouchControls(
         }
     }
 
-    fun getTouchHapticFeedbackMode(): Flow<HapticFeedbackMode> {
-        return hapticFeedbackMode
-    }
+    fun getTouchHapticFeedbackMode(): Flow<HapticFeedbackMode> = hapticFeedbackMode
 
     fun updateTouchControllerSettings(touchControllerSettings: TouchControllerSettingsManager.Settings) {
         scope.launch {
@@ -199,17 +195,17 @@ class GameViewModelTouchControls(
         screenOrientation.value = orientation
     }
 
-    fun isTouchControllerVisible(): Flow<Boolean> {
-        return inputs.getEnabledInputDevices()
+    fun isTouchControllerVisible(): Flow<Boolean> =
+        inputs
+            .getEnabledInputDevices()
             .map { it.isEmpty() }
-    }
 
-    fun getTouchControllerConfig(): Flow<ControllerConfig> {
-        return inputs.getControllerConfigState()
+    fun getTouchControllerConfig(): Flow<ControllerConfig> =
+        inputs
+            .getControllerConfigState()
             .map { it[0] }
             .filterNotNull()
             .distinctUntilChanged()
-    }
 
     fun handleVirtualInputEvent(events: List<InputEvent>) {
         val settings = currentSettings
@@ -273,13 +269,9 @@ class GameViewModelTouchControls(
         }
     }
 
-    fun isMenuPressed(): Flow<Boolean> {
-        return menuPressed
-    }
+    fun isMenuPressed(): Flow<Boolean> = menuPressed
 
-    fun isEditControlsShown(): Flow<Boolean> {
-        return showEditControls
-    }
+    fun isEditControlsShown(): Flow<Boolean> = showEditControls
 
     fun showEditControls(show: Boolean) {
         showEditControls.value = show

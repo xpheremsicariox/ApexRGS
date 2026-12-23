@@ -244,9 +244,8 @@ class BaseGameScreenViewModel(
         touchControls.saveTouchControlsAsSystemDefault(settings)
     }
 
-    fun getTouchControlPresets(): Flow<Map<String, TouchControllerSettingsManager.Settings>> {
-        return touchControls.getTouchControlPresets()
-    }
+    fun getTouchControlPresets(): Flow<Map<String, TouchControllerSettingsManager.Settings>> =
+        touchControls.getTouchControlPresets()
 
     fun saveTouchControlPreset(
         name: String,

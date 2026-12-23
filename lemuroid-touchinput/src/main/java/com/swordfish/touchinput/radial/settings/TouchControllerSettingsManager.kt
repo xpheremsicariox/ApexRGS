@@ -8,7 +8,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.max
 import androidx.core.content.edit
 import com.swordfish.lemuroid.common.compose.pxToDp
-import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,8 +20,11 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import java.security.MessageDigest
 
-class TouchControllerSettingsManager(private val sharedPreferences: SharedPreferences) {
+class TouchControllerSettingsManager(
+    private val sharedPreferences: SharedPreferences,
+) {
     enum class Orientation {
         PORTRAIT,
         LANDSCAPE,
@@ -152,7 +154,8 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
     private fun settingsFlow(key: String): MutableStateFlow<Settings?> =
         cachedSettings.getOrPut(key) {
             val current =
-                sharedPreferences.getString(key, null)
+                sharedPreferences
+                    .getString(key, null)
                     ?.let { decodeSettings(it) }
             MutableStateFlow(current)
         }
@@ -246,7 +249,8 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
     private fun presetsFlow(key: String): MutableStateFlow<Map<String, Settings>> =
         cachedPresets.getOrPut(key) {
             val current =
-                sharedPreferences.getString(key, null)
+                sharedPreferences
+                    .getString(key, null)
                     ?.let { decodePresets(it) }
                     ?: emptyMap()
             MutableStateFlow(current)
@@ -348,7 +352,8 @@ class TouchControllerSettingsManager(private val sharedPreferences: SharedPrefer
 
         /** Stable short hash so long file URIs stay out of preference keys. */
         fun hashKey(gameKey: String): String =
-            MessageDigest.getInstance("SHA-256")
+            MessageDigest
+                .getInstance("SHA-256")
                 .digest(gameKey.toByteArray(Charsets.UTF_8))
                 .joinToString("") { "%02x".format(it) }
                 .take(32)

@@ -372,8 +372,7 @@ private fun DragHandle(
                 .offset(
                     x = screenWidth * pad.offsetX,
                     y = -(screenHeight * pad.offsetY),
-                )
-                .size(190.dp)
+                ).size(190.dp)
                 .padding(6.dp)
                 .background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
                 .border(2.dp, accent, RoundedCornerShape(20.dp))

@@ -72,13 +72,14 @@ fun LemuroidControlFaceButtons(
     val theme = LocalLemuroidPadTheme.current
     val visibility = LocalTouchControlVisibility.current
     val visibleAnchors =
-        primaryAnchors.mapNotNull { anchor ->
-            val buttons =
-                anchor.buttons
-                    .filterNot { visibility.isGone(TouchControlIds.key(it.value)) }
-                    .toPersistentSet()
-            if (buttons.isEmpty()) null else anchor.copy(buttons = buttons)
-        }.toPersistentList()
+        primaryAnchors
+            .mapNotNull { anchor ->
+                val buttons =
+                    anchor.buttons
+                        .filterNot { visibility.isGone(TouchControlIds.key(it.value)) }
+                        .toPersistentSet()
+                if (buttons.isEmpty()) null else anchor.copy(buttons = buttons)
+            }.toPersistentList()
     if (visibleAnchors.isEmpty()) {
         Box(modifier = modifier.run { if (applyPadding) padding(theme.padding) else modifier })
         return
