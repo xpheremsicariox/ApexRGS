@@ -64,7 +64,6 @@ internal fun rememberInterfacePreference(
     return setting
 }
 
-@Composable
 internal fun resolveAccent(selected: String): Accent =
     when (selected) {
         // Coral was the old pink default; Apex black/red replaces it.
@@ -72,4 +71,5 @@ internal fun resolveAccent(selected: String): Accent =
         else -> Accent.values().firstOrNull { it.name == selected } ?: Accent.APEX
     }
 
+@Composable
 internal fun rememberAccent() = rememberInterfacePreference("interface_accent", Accent.APEX.name)
