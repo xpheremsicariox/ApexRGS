@@ -90,3 +90,30 @@ tasks {
         delete(buildDir)
     }
 }
+
+// TEMP diagnostic: surface compile errors as annotations (revert before merge).
+val diagGuard = ThreadLocal.withInitial { false }
+val diagListener =
+    org.gradle.api.logging.StandardOutputListener { chunk ->
+        if (!diagGuard.get()) {
+            chunk
+                .toString()
+                .lines()
+                .filter { it.contains("e: ") || it.contains("error:") }
+                .filterNot { it.contains("TEMP-DIAG") }
+                .forEach { line ->
+                    diagGuard.set(true)
+                    println("::error::TEMP-DIAG " + line.take(500))
+                    diagGuard.set(false)
+                }
+        }
+    }
+logging.addStandardOutputListener(diagListener)
+logging.addStandardErrorListener(diagListener)
+gradle.buildFinished {
+    var cause: Throwable? = failure
+    while (cause != null) {
+        println("::error::TEMP-DIAG " + cause.javaClass.name + ": " + cause.message?.replace("\n", " | "))
+        cause = cause.cause
+    }
+}

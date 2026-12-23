@@ -6,7 +6,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
+import com.swordfish.touchinput.radial.settings.LocalTouchControlVisibility
+import com.swordfish.touchinput.radial.settings.TouchControlIds
 import com.swordfish.touchinput.radial.ui.LemuroidButtonForeground
 import com.swordfish.touchinput.radial.ui.LemuroidControlBackground
 import gg.padkit.PadKitScope
@@ -21,8 +24,14 @@ fun LemuroidControlAnalog(
     id: Id.ContinuousDirection,
 ) {
     val theme = LocalLemuroidPadTheme.current
+    val visibility = LocalTouchControlVisibility.current
+    val controlId = TouchControlIds.stick(id.value)
+    if (visibility.isGone(controlId)) {
+        Box(modifier = modifier.padding(theme.padding))
+        return
+    }
     Box(
-        modifier = modifier.padding(theme.padding),
+        modifier = modifier.padding(theme.padding).alpha(visibility.alphaFor(controlId)),
         contentAlignment = Alignment.Center,
     ) {
         ControlAnalog(
