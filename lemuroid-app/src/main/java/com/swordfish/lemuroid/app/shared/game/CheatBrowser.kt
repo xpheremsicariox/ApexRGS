@@ -57,7 +57,7 @@ object CheatCatalogParser {
     ): String {
         val cleaned =
             raw.orEmpty()
-                .replace('\\', '›')
+                .replace("\\", " › ")
                 .replace(Regex("\\s+"), " ")
                 .trim(' ', '›')
         return cleaned.ifBlank { "Cheat ${index + 1}" }.take(CheatLibrary.MAX_NAME)
