@@ -18,9 +18,16 @@ class ControllerSpecTest {
     fun pspHasEveryGameplayControl() {
         assertEquals(
             setOf(
-                "D-pad", "Analog nub",
-                "Triangle", "Circle", "Cross", "Square",
-                "L", "R", "Select", "Start",
+                "D-pad",
+                "Analog nub",
+                "Triangle",
+                "Circle",
+                "Cross",
+                "Square",
+                "L",
+                "R",
+                "Select",
+                "Start",
             ),
             ControllerSpec.controls.getValue(TouchControllerID.PSP),
         )
@@ -36,8 +43,18 @@ class ControllerSpecTest {
     fun wonderSwanHasBothPadsInBothOrientations() {
         val expected =
             setOf(
-                "X1", "X2", "X3", "X4", "Y1", "Y2", "Y3", "Y4",
-                "A", "B", "Start", "Rotate",
+                "X1",
+                "X2",
+                "X3",
+                "X4",
+                "Y1",
+                "Y2",
+                "Y3",
+                "Y4",
+                "A",
+                "B",
+                "Start",
+                "Rotate",
             )
         assertEquals(expected, ControllerSpec.controls.getValue(TouchControllerID.WS_LANDSCAPE))
         assertEquals(expected, ControllerSpec.controls.getValue(TouchControllerID.WS_PORTRAIT))
