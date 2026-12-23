@@ -1,4 +1,9 @@
 import com.android.build.gradle.BaseExtension
+import org.gradle.api.tasks.testing.Test
+import org.gradle.api.tasks.testing.TestDescriptor
+import org.gradle.api.tasks.testing.TestListener
+import org.gradle.api.tasks.testing.TestResult
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 
 buildscript {
     repositories {
@@ -88,5 +93,43 @@ subprojects {
 tasks {
     "clean"(Delete::class) {
         delete(buildDir)
+    }
+}
+
+// Temporary diagnostic: surface unit-test failures as CI annotations.
+subprojects {
+    tasks.withType<Test>().configureEach {
+        testLogging {
+            exceptionFormat = TestExceptionFormat.FULL
+            showExceptions = true
+            showCauses = true
+            showStackTraces = true
+        }
+        addTestListener(
+            object : TestListener {
+                override fun beforeSuite(suite: TestDescriptor) = Unit
+
+                override fun afterSuite(
+                    suite: TestDescriptor,
+                    result: TestResult,
+                ) = Unit
+
+                override fun beforeTest(testDescriptor: TestDescriptor) = Unit
+
+                override fun afterTest(
+                    testDescriptor: TestDescriptor,
+                    result: TestResult,
+                ) {
+                    if (result.resultType == TestResult.ResultType.FAILURE) {
+                        val message =
+                            result.exception?.toString()?.replace("\n", " | ")?.take(900)
+                        println(
+                            "::error title=Unit test failure::" +
+                                "${testDescriptor.className}.${testDescriptor.name} $message",
+                        )
+                    }
+                }
+            },
+        )
     }
 }
