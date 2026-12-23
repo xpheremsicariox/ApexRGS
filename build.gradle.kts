@@ -90,3 +90,12 @@ tasks {
         delete(buildDir)
     }
 }
+
+// TEMP diagnostic: surface failure causes as annotations (revert before merge).
+gradle.buildFinished {
+    var cause: Throwable? = failure
+    while (cause != null) {
+        println("::error::TEMP-DIAG " + cause.javaClass.name + ": " + cause.message?.replace("\n", " | "))
+        cause = cause.cause
+    }
+}
