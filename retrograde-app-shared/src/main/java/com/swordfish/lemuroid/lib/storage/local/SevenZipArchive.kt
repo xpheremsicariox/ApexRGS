@@ -19,7 +19,10 @@ internal object SevenZipArchive {
                     copyBounded(source, output, directory.usableSpace)
                 }
             }
-            return SevenZFile.builder().setFile(temporary).setMaxMemoryLimitKiB(65536).get().use(action)
+            // commons-compress 1.27 has no setMaxMemoryLimitKiB (added in 1.28);
+            // its setMaxMemoryLimitKb divides the argument by 1024, so pass bytes
+            // for a 64 MiB limit.
+            return SevenZFile.builder().setFile(temporary).setMaxMemoryLimitKb(64 * 1024 * 1024).get().use(action)
         } finally {
             temporary.delete()
         }
