@@ -44,7 +44,6 @@ dependencies {
     implementation(deps.libs.kotlin.serialization)
     implementation(deps.libs.kotlin.serializationJson)
 
-
     implementation(kotlin(deps.libs.kotlin.stdlib))
 
     kapt(deps.libs.androidx.lifecycle.processor)
