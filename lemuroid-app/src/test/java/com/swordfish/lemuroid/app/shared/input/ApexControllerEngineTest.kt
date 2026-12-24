@@ -5,7 +5,6 @@ import com.swordfish.touchinput.apex.ApexControlKind
 import com.swordfish.touchinput.apex.ApexEvent
 import com.swordfish.touchinput.apex.ApexGeometry
 import com.swordfish.touchinput.apex.ApexInputEngine
-import com.swordfish.touchinput.apex.ApexMotionMapper
 import com.swordfish.touchinput.apex.ApexMotionSource
 import com.swordfish.touchinput.apex.ApexSpecs
 import com.swordfish.touchinput.apex.ApexStickMath
@@ -182,11 +181,11 @@ class ApexControllerEngineTest {
     fun floatingStickBaseIsWhereThumbLandsFixedIsCenter() {
         val id = TouchControllerID.PSP
         val geometries = listOf(geometry(id, "apex:stick:nub", 100f, 520f))
-        val floating = ApexInputEngine(ApexSpecs.controls(id), floatingSticks = true)
+        val floating = ApexInputEngine(ApexSpecs.controls(id), floatingLeftStick = true)
         floating.onDown(1L, 130f, 500f, geometries, emptySet())
         assertEquals(130f to 500f, floating.stickBase("apex:stick:nub"))
 
-        val fixed = ApexInputEngine(ApexSpecs.controls(id), floatingSticks = false)
+        val fixed = ApexInputEngine(ApexSpecs.controls(id), floatingLeftStick = false)
         fixed.onDown(1L, 130f, 500f, geometries, emptySet())
         assertEquals(100f to 520f, fixed.stickBase("apex:stick:nub"))
     }
@@ -233,27 +232,30 @@ class ApexControllerEngineTest {
     }
 
     @Test
-    fun motionMapperDeadzoneCalibrationAndRelease() {
-        // Neutral hold angle calibrated at (0.2, -0.1): holding there is zero.
-        assertEquals(
-            0f to 0f,
-            ApexMotionMapper.map(0.2f, -0.1f, 0.2f, -0.1f, 0.12f, 1f),
-        )
-        // Inside deadzone around neutral: still zero (release/neutral).
-        assertEquals(
-            0f to 0f,
-            ApexMotionMapper.map(0.25f, -0.05f, 0.2f, -0.1f, 0.12f, 1f),
-        )
-        // Tilt right past deadzone moves +x; sensitivity scales it.
-        val gentle = ApexMotionMapper.map(0.7f, -0.1f, 0.2f, -0.1f, 0.12f, 1f)
-        val strong = ApexMotionMapper.map(0.7f, -0.1f, 0.2f, -0.1f, 0.12f, 2f)
-        assertTrue(gentle.first > 0f && gentle.second == 0f)
-        assertTrue(strong.first > gentle.first)
-        assertTrue(strong.first <= 1f)
-        // Motion defaults off; stick style defaults fixed visible.
-        // Floating pop-up stick is a separate opt-in, not motion.
-        assertEquals("off", Settings().motionStick)
-        assertFalse(Settings().floatingSticks)
+    fun joystickStyleDefaultsFixedAndFloatingIsPerStick() {
+        // Default: fixed visible joysticks, no floating pop-up.
+        assertFalse(Settings().floatingLeftStick)
+        assertFalse(Settings().floatingRightStick)
+
+        val id = TouchControllerID.PSX_DUALSHOCK
+        val geometries =
+            listOf(
+                geometry(id, "apex:stick:left", 100f, 520f),
+                geometry(id, "apex:stick:right", 700f, 520f),
+            )
+        // Left floating pop-up, right fixed: bases follow that choice.
+        val engine =
+            ApexInputEngine(
+                ApexSpecs.controls(id),
+                floatingLeftStick = true,
+                floatingRightStick = false,
+            )
+        engine.onDown(1L, 140f, 490f, geometries, emptySet())
+        assertEquals(140f to 490f, engine.stickBase("apex:stick:left"))
+        engine.onDown(2L, 740f, 490f, geometries, emptySet())
+        assertEquals(700f to 520f, engine.stickBase("apex:stick:right"))
+        engine.releaseAll()
+        assertTrue(engine.pressedControlIds().isEmpty())
     }
 
     @Test

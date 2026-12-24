@@ -19,7 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -40,8 +39,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.constraintlayout.compose.ConstraintLayout
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.swordfish.lemuroid.app.shared.game.BaseGameScreenViewModel
 import com.swordfish.lemuroid.app.shared.settings.GameLayoutMode
@@ -152,19 +149,6 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
 
         val localContext = LocalContext.current
         val lifecycle = LocalLifecycleOwner.current
-        var resumed by remember { mutableStateOf(true) }
-        DisposableEffect(lifecycle) {
-            val observer =
-                LifecycleEventObserver { _, event ->
-                    when (event) {
-                        Lifecycle.Event.ON_RESUME -> resumed = true
-                        Lifecycle.Event.ON_PAUSE -> resumed = false
-                        else -> Unit
-                    }
-                }
-            lifecycle.lifecycle.addObserver(observer)
-            onDispose { lifecycle.lifecycle.removeObserver(observer) }
-        }
         val fullScreenPosition = remember { mutableStateOf<Rect?>(null) }
         val viewportPosition = remember { mutableStateOf<Rect?>(null) }
 
@@ -239,7 +223,6 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 onDragActiveChange = { draggingControl = it },
                 onEvents = { viewModel.handleVirtualInputEvent(it) },
                 pressHaptics = hapticFeedbackMode.value != HapticFeedbackMode.NONE,
-                resumed = resumed,
                 modifier = Modifier.fillMaxSize(),
             )
         }

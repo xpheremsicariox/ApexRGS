@@ -21,7 +21,6 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToUpOrCanceled
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
@@ -29,7 +28,6 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.sp
-import com.swordfish.touchinput.radial.sensors.TiltSensor
 import com.swordfish.touchinput.radial.settings.TouchControllerID
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
 import kotlin.math.hypot
@@ -76,23 +74,15 @@ fun apexVisibleControls(
     settings: TouchControllerSettingsManager.Settings,
 ): List<ApexControl> = controls.filter { !settings.apexHidden(it) }
 
-/** Motion tilt -> stick vector with neutral hold angle, deadzone, sensitivity. */
-object ApexMotionMapper {
-    fun map(
-        rawX: Float,
-        rawYDown: Float,
-        neutralX: Float,
-        neutralYDown: Float,
-        deadzone: Float,
-        sensitivity: Float,
-    ): Pair<Float, Float> =
-        ApexStickMath.process(
-            rawX - neutralX,
-            rawYDown - neutralYDown,
-            deadzone,
-            sensitivity,
-        )
-}
+private fun isFloatingStick(
+    control: ApexControl,
+    settings: TouchControllerSettingsManager.Settings,
+): Boolean =
+    when (control.motionSource) {
+        ApexMotionSource.LEFT_STICK -> settings.floatingLeftStick
+        ApexMotionSource.RIGHT_STICK -> settings.floatingRightStick
+        else -> false
+    }
 
 /**
  * Apex Controller Engine renderer + touch handling for every system.
@@ -112,15 +102,14 @@ fun ApexController(
     onDragActiveChange: (Boolean) -> Unit,
     onEvents: (List<ApexEvent>) -> Unit,
     pressHaptics: Boolean,
-    /** False when paused/menu open: motion auto-disables and releases. */
-    resumed: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val controls = remember(controllerId) { ApexSpecs.controls(controllerId) }
     val engine = remember(controllerId) { ApexInputEngine(controls) }
     engine.mirrorStickToDpad = settings.mirrorStickToDpad
     engine.allowDiagonals = settings.allowDiagonals
-    engine.floatingSticks = settings.floatingSticks
+    engine.floatingLeftStick = settings.floatingLeftStick
+    engine.floatingRightStick = settings.floatingRightStick
     engine.deadzone = settings.stickDeadzone
     engine.sensitivity = settings.stickSensitivity
 
@@ -146,102 +135,6 @@ fun ApexController(
         onDispose {
             val events = engine.releaseAll()
             if (events.isNotEmpty()) currentOnEvents(events)
-        }
-    }
-
-    // Motion control (optional, default off): gyro/rotation-vector tilt
-    // drives the chosen stick. Auto-disabled in edit mode and on pause
-    // (menu open), axes release to neutral, sensor absence is a no-op here
-    // and a message in the edit menu.
-    val motionContext = LocalContext.current
-    val tiltSensor = remember(motionContext) { TiltSensor(motionContext) }
-    val motionSource =
-        when (settings.motionStick) {
-            "left" ->
-                controls
-                    .firstOrNull {
-                        it.kind == ApexControlKind.STICK &&
-                            it.motionSource == ApexMotionSource.LEFT_STICK
-                    }?.motionSource
-            "right" ->
-                controls
-                    .firstOrNull {
-                        it.kind == ApexControlKind.STICK &&
-                            it.motionSource == ApexMotionSource.RIGHT_STICK
-                    }?.motionSource
-            else -> null
-        }
-    var motionNeutral by remember(controllerId) { mutableStateOf(0f to 0f) }
-    var motionCalibratePending by remember(controllerId) { mutableStateOf(true) }
-    LaunchedEffect(settings.motionCalibrateNonce) {
-        if (settings.motionCalibrateNonce > 0) motionCalibratePending = true
-    }
-    val motionActive = motionSource != null && !editMode && resumed && tiltSensor.isAvailable()
-    LaunchedEffect(motionActive, motionSource, settings.mirrorStickToDpad) {
-        if (!motionActive || motionSource == null) {
-            // Release/neutral: clear axes (and mirrored D-pad) on disable,
-            // edit, pause/menu, or source switch.
-            val release = mutableListOf<ApexEvent>()
-            release += ApexEvent.Direction(ApexMotionSource.LEFT_STICK, 0f, 0f)
-            release += ApexEvent.Direction(ApexMotionSource.RIGHT_STICK, 0f, 0f)
-            if (settings.mirrorStickToDpad) {
-                release += ApexEvent.Direction(ApexMotionSource.DPAD, 0f, 0f)
-            }
-            currentOnEvents(release)
-            return@LaunchedEffect
-        }
-        var lastSent: Pair<Float, Float>? = null
-        tiltSensor.getTiltEvents(0.5f).collect { values ->
-            if (values.size < 2) return@collect
-            val rawX = values[0]
-            val rawYDown = -values[1]
-            if (motionCalibratePending) {
-                motionNeutral = rawX to rawYDown
-                motionCalibratePending = false
-            }
-            val mapped =
-                ApexMotionMapper.map(
-                    rawX,
-                    rawYDown,
-                    motionNeutral.first,
-                    motionNeutral.second,
-                    settings.motionDeadzone,
-                    settings.motionSensitivity,
-                )
-            val previous = lastSent
-            val changed =
-                previous == null ||
-                    kotlin.math.abs(mapped.first - previous.first) > 0.01f ||
-                    kotlin.math.abs(mapped.second - previous.second) > 0.01f
-            if (changed) {
-                lastSent = mapped
-                val events =
-                    mutableListOf<ApexEvent>(
-                        ApexEvent.Direction(motionSource, mapped.first, mapped.second),
-                    )
-                if (motionSource == ApexMotionSource.LEFT_STICK &&
-                    settings.mirrorStickToDpad &&
-                    controls.any {
-                        it.kind == ApexControlKind.DPAD &&
-                            it.motionSource == ApexMotionSource.DPAD
-                    }
-                ) {
-                    val discrete =
-                        ApexStickMath.discreteDirection(
-                            mapped.first,
-                            mapped.second,
-                            settings.allowDiagonals,
-                            threshold = 0.35f,
-                        )
-                    events +=
-                        ApexEvent.Direction(
-                            ApexMotionSource.DPAD,
-                            discrete.first,
-                            discrete.second,
-                        )
-                }
-                currentOnEvents(events)
-            }
         }
     }
 
@@ -480,10 +373,10 @@ fun ApexController(
                         // Floating pop-up style: stick appears where the
                         // thumb touches, invisible until then. Edit mode
                         // always shows it so it can be moved/hidden.
-                        if (settings.floatingSticks && !editMode && !isPressed) continue
+                        if (isFloatingStick(control, settings) && !editMode && !isPressed) continue
                         val base = engine.stickBase(control.id)
                         val baseCenter =
-                            if (base != null && settings.floatingSticks) {
+                            if (base != null && isFloatingStick(control, settings)) {
                                 Offset(base.first, base.second)
                             } else {
                                 center

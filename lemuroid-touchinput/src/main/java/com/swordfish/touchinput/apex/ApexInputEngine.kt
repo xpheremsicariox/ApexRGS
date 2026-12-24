@@ -72,14 +72,15 @@ object ApexStickMath {
  * Each pointer id owns one control, so stick + shoulder + face button can
  * be held at the same time. Buttons slide (moving a finger onto another
  * button transfers the press), the D-pad slides through 8 directions, and
- * sticks are floating (base where the thumb lands) unless [floatingSticks]
- * is off.
+ * sticks are fixed visible by default, or floating pop-up (base where
+ * the thumb touches) per stick when enabled in settings.
  */
 class ApexInputEngine(
     private val controls: List<ApexControl>,
     var mirrorStickToDpad: Boolean = true,
     var allowDiagonals: Boolean = true,
-    var floatingSticks: Boolean = true,
+    var floatingLeftStick: Boolean = false,
+    var floatingRightStick: Boolean = false,
     var deadzone: Float = 0.15f,
     var sensitivity: Float = 1f,
 ) {
@@ -144,7 +145,7 @@ class ApexInputEngine(
         }
         val baseX: Float
         val baseY: Float
-        if (control.kind == ApexControlKind.STICK && floatingSticks) {
+        if (control.kind == ApexControlKind.STICK && isFloating(control)) {
             baseX = x
             baseY = y
         } else {
@@ -195,7 +196,7 @@ class ApexInputEngine(
         // Floating pop-up sticks appear on touch, so a tap there is just
         // grabbing the stick, never a hidden button press.
         val pressKey = pointer.control.stickPressKey
-        if (pointer.control.kind == ApexControlKind.STICK && pressKey != null && !floatingSticks) {
+        if (pointer.control.kind == ApexControlKind.STICK && pressKey != null && !isFloating(pointer.control)) {
             val moved = hypot(x - pointer.downX, y - pointer.downY)
             val centerDistance = hypot(pointer.downX - pointer.baseX, pointer.downY - pointer.baseY)
             val quickTap = nowMs == 0L || nowMs - pointer.downTimeMs <= 350L
@@ -220,6 +221,13 @@ class ApexInputEngine(
         pointers.clear()
         return diffEvents()
     }
+
+    private fun isFloating(control: ApexControl): Boolean =
+        when (control.motionSource) {
+            ApexMotionSource.LEFT_STICK -> floatingLeftStick
+            ApexMotionSource.RIGHT_STICK -> floatingRightStick
+            else -> false
+        }
 
     private fun hitTest(
         x: Float,

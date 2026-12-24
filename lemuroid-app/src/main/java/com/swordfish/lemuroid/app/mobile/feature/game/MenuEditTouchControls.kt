@@ -35,7 +35,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -47,7 +46,6 @@ import com.swordfish.touchinput.apex.ApexControlKind
 import com.swordfish.touchinput.apex.ApexMotionSource
 import com.swordfish.touchinput.apex.ApexSpecs
 import com.swordfish.touchinput.apex.apexHidden
-import com.swordfish.touchinput.radial.sensors.TiltSensor
 import com.swordfish.touchinput.radial.settings.TouchControlOffset
 import com.swordfish.touchinput.radial.settings.TouchControllerID
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager.Pad
@@ -92,8 +90,6 @@ internal fun MenuEditTouchControls(
 
     var expanded by remember { mutableStateOf(false) }
     var side by remember { mutableStateOf(Side.BOTH) }
-    val context = LocalContext.current
-    val motionSensorAvailable = remember(context) { TiltSensor(context).isAvailable() }
     val pad = settings.pad(side)
     val selectedLabel = selectedControlLabel(controllerConfig.touchControllerID, selectedControlId)
     val selectedControl =
@@ -322,94 +318,34 @@ internal fun MenuEditTouchControls(
                     SwitchRow(R.string.touch_diagonals, settings.allowDiagonals) {
                         onUpdate(settings.copy(allowDiagonals = it))
                     }
-                    SwitchRow(R.string.touch_floating_sticks, settings.floatingSticks) {
-                        onUpdate(settings.copy(floatingSticks = it))
-                    }
                     if (ApexSpecs.supportsStickDpadMirror(controllerConfig.touchControllerID)) {
                         SwitchRow(R.string.touch_mirror_stick, settings.mirrorStickToDpad) {
                             onUpdate(settings.copy(mirrorStickToDpad = it))
                         }
                     }
-                    Text(
-                        stringResource(R.string.touch_motion_title),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                    val motionControls = ApexSpecs.controls(controllerConfig.touchControllerID)
-                    val hasLeftStick =
-                        motionControls.any {
+                    val stickControls = ApexSpecs.controls(controllerConfig.touchControllerID)
+                    if (stickControls.any {
                             it.kind == ApexControlKind.STICK &&
                                 it.motionSource == ApexMotionSource.LEFT_STICK
                         }
-                    val hasRightStick =
-                        motionControls.any {
+                    ) {
+                        SwitchRow(R.string.touch_floating_left_stick, settings.floatingLeftStick) {
+                            onUpdate(settings.copy(floatingLeftStick = it))
+                        }
+                    }
+                    if (stickControls.any {
                             it.kind == ApexControlKind.STICK &&
                                 it.motionSource == ApexMotionSource.RIGHT_STICK
                         }
-                    val motionAvailable = motionSensorAvailable
-                    if (!motionAvailable) {
-                        Text(
-                            stringResource(R.string.touch_motion_unavailable),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    } else if (!hasLeftStick && !hasRightStick) {
-                        Text(
-                            stringResource(R.string.touch_motion_no_stick),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    } else {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            FilterChip(
-                                selected = settings.motionStick == "off",
-                                onClick = { onUpdate(settings.copy(motionStick = "off")) },
-                                label = { Text(stringResource(R.string.touch_motion_off)) },
-                            )
-                            if (hasLeftStick) {
-                                FilterChip(
-                                    selected = settings.motionStick == "left",
-                                    onClick = { onUpdate(settings.copy(motionStick = "left")) },
-                                    label = { Text(stringResource(R.string.touch_motion_left)) },
-                                )
-                            }
-                            if (hasRightStick) {
-                                FilterChip(
-                                    selected = settings.motionStick == "right",
-                                    onClick = { onUpdate(settings.copy(motionStick = "right")) },
-                                    label = { Text(stringResource(R.string.touch_motion_right)) },
-                                )
-                            }
-                            TextButton(
-                                onClick = {
-                                    onUpdate(
-                                        settings.copy(
-                                            motionCalibrateNonce =
-                                                settings.motionCalibrateNonce + 1,
-                                        ),
-                                    )
-                                },
-                                enabled = settings.motionStick != "off",
-                            ) {
-                                Text(stringResource(R.string.touch_motion_calibrate))
-                            }
-                        }
-                        Text(
-                            stringResource(R.string.touch_motion_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        PadSlider(
-                            R.string.touch_motion_sensitivity,
-                            settings.motionSensitivity,
-                            0.5f..2f,
-                        ) {
-                            onUpdate(settings.copy(motionSensitivity = it))
-                        }
-                        PadSlider(
-                            R.string.touch_motion_deadzone,
-                            settings.motionDeadzone,
-                            0f..0.4f,
-                        ) {
-                            onUpdate(settings.copy(motionDeadzone = it))
+                    ) {
+                        SwitchRow(R.string.touch_floating_right_stick, settings.floatingRightStick) {
+                            onUpdate(settings.copy(floatingRightStick = it))
                         }
                     }
+                    Text(
+                        stringResource(R.string.touch_floating_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                     PadSlider(R.string.touch_deadzone, settings.stickDeadzone, 0f..0.4f) {
                         onUpdate(settings.copy(stickDeadzone = it))
                     }

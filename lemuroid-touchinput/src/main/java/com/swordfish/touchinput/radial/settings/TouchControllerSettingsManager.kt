@@ -87,25 +87,18 @@ class TouchControllerSettingsManager(
         /** Per-control size multiplier (Apex engine), 0.6..1.8. */
         val controlScales: Map<String, Float> = emptyMap(),
         /**
-         * Apex engine stick style: false = fixed visible stick (default,
-         * controls are seen), true = floating pop-up stick that appears
-         * where the thumb touches. Separate from motion tilt control.
+         * Apex joystick style per stick: false = fixed visible joystick
+         * (default, base seen, thumb moves knob), true = floating pop-up
+         * joystick that appears where the thumb touches that side.
          */
-        val floatingSticks: Boolean = false,
+        val floatingLeftStick: Boolean = false,
+        val floatingRightStick: Boolean = false,
         /** Apex engine: left stick also sends D-pad directions. */
         val mirrorStickToDpad: Boolean = true,
         /** Apex engine: radial stick deadzone, 0..0.4. */
         val stickDeadzone: Float = 0.15f,
         /** Apex engine: stick sensitivity multiplier, 0.5..2. */
         val stickSensitivity: Float = 1f,
-        /** Motion control target stick: "off", "left" or "right". Default off. */
-        val motionStick: String = "off",
-        /** Motion sensitivity multiplier, 0.5..2. */
-        val motionSensitivity: Float = 1f,
-        /** Motion deadzone, 0..0.4. */
-        val motionDeadzone: Float = 0.12f,
-        /** Increment to recalibrate motion neutral hold angle. */
-        val motionCalibrateNonce: Int = 0,
     ) {
         fun pad(side: Side): Pad {
             if (side == Side.RIGHT && right != null) return right
@@ -208,10 +201,6 @@ class TouchControllerSettingsManager(
                         .filterValues { it != 1f },
                 stickDeadzone = stickDeadzone.finiteOr(0.15f).coerceIn(0f, 0.4f),
                 stickSensitivity = stickSensitivity.finiteOr(1f).coerceIn(0.5f, 2f),
-                motionStick = motionStick.takeIf { it == "left" || it == "right" } ?: "off",
-                motionSensitivity = motionSensitivity.finiteOr(1f).coerceIn(0.5f, 2f),
-                motionDeadzone = motionDeadzone.finiteOr(0.12f).coerceIn(0f, 0.4f),
-                motionCalibrateNonce = motionCalibrateNonce.coerceAtLeast(0),
             )
         }
 
