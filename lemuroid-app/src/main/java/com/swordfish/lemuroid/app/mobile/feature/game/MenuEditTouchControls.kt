@@ -429,7 +429,7 @@ internal fun MenuEditTouchControls(
                                     R.string.touch_size,
                                     settings.pad(Side.BOTH).scale,
                                 ) { value ->
-                                    onUpdate(settings.edit(Side.BOTH) { copy(scale = value) })
+                                    onUpdate(settings.edit(Side.BOTH) { it.copy(scale = value) })
                                 }
                                 PadSlider(R.string.touch_opacity, settings.opacity) {
                                     onUpdate(settings.copy(opacity = it.coerceAtLeast(0.25f)))

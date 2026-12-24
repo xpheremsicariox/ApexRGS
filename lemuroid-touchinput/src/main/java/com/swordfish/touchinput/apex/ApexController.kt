@@ -18,7 +18,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.changedToUpOrCanceled
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -475,7 +475,7 @@ fun ApexController(
                                                     change.consume()
                                                 }
                                             }
-                                            change.changedToUpOrCanceled() -> {
+                                            change.changedToUp() -> {
                                                 if (pointerId == editPointerId) {
                                                     editPointerId = null
                                                     editControlId = null
@@ -504,7 +504,7 @@ fun ApexController(
                                                         currentGeometries,
                                                         currentHidden,
                                                     )
-                                                change.changedToUpOrCanceled() ->
+                                                change.changedToUp() ->
                                                     engine.onUp(pointerId, x, y, change.uptimeMillis)
                                                 else -> emptyList()
                                             }
