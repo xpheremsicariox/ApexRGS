@@ -182,9 +182,9 @@ class GameViewModelRetroGameView(
         // library row selected, container, source scheme and load route.
         loadDiagnostic =
             "system=${game.systemId} core=${sessionCoreConfig.coreID.coreName} " +
-                "ext=${game.fileName.substringAfterLast('.', "none").lowercase()} " +
-                "source=${game.fileUri.substringBefore(':', "unknown")} " +
-                "directLoad=$directLoad ps2SafeMode=$ps2SafeMode"
+            "ext=${game.fileName.substringAfterLast('.', "none").lowercase()} " +
+            "source=${game.fileUri.substringBefore(':', "unknown")} " +
+            "directLoad=$directLoad ps2SafeMode=$ps2SafeMode"
         recordNativeStage("Loading $loadDiagnostic")
 
         val hasMicrophonePermission =
