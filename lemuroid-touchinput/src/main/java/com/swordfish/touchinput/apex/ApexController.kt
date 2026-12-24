@@ -88,9 +88,11 @@ private val SkinDark = PadSkin(Color(0xE61B1B20), ApexWhite)
 private val SkinApex = PadSkin(Color(0xE61E1E24), ApexWhite)
 private val ApexEdge = Color(0xFF6E1A22)
 
-// Menu button tokens: black pill, restrained red ring + glyph.
-private val MenuButtonFill = Color(0xE6141418)
-private val MenuButtonLabel = Color(0xFFE5484D)
+// Menu button tokens: navy disc, blue glyph, matching the blue
+// rail menu it opens. Controller skin stays black/red.
+private val MenuButtonFill = Color(0xE6122A44)
+private val MenuButtonLabel = Color(0xFF8FBEFF)
+private val EditSelectedFill = Color(0xFF2E7CD6)
 private val SkinGrey = PadSkin(Color(0xE63A3A42), ApexWhite)
 
 private fun consoleSkin(
@@ -259,42 +261,6 @@ private val GhostKnob = Color(0xFFA8ADB5)
 private val GhostAccent = Color(0xFF2E9BFF)
 private val PlayStationSymbols = setOf("△", "○", "×", "□")
 
-/** Shoulders and system keys render as wide pills, like real pads. */
-private val PillLabels =
-    setOf(
-        "L",
-        "R",
-        "L1",
-        "L2",
-        "R1",
-        "R2",
-        "ZL",
-        "ZR",
-        "L½",
-        "R½",
-        "L soft",
-        "R soft",
-        "SELECT",
-        "START",
-        "L3",
-        "R3",
-        "MODE",
-        "HOME",
-        "PAUSE",
-        "COIN",
-        "RESET",
-        "RUN",
-        "OPTION",
-        "MIC",
-        "LID",
-        "ROTATE",
-        "DIFF A",
-        "DIFF B",
-        "OPT 1",
-        "OPT 2",
-        "⌨",
-    )
-
 /** Stick knob color per system (C-stick yellow, Circle Pad light...). */
 private fun knobColor(
     controllerId: TouchControllerID,
@@ -391,23 +357,17 @@ fun ApexController(
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val widthPx = constraints.maxWidth.toFloat()
         val heightPx = constraints.maxHeight.toFloat()
-        val portrait = heightPx > widthPx
         val densityValue = density.density
-
-        // Portrait screens are narrow: shrink pads a little so the
-        // diamond/shoulders fit the width instead of overlapping.
-        val portraitFactor =
-            if (portrait) {
-                (widthPx / densityValue / 420f).coerceIn(0.72f, 1f)
-            } else {
-                1f
-            }
+        val widthDp = widthPx / densityValue
+        val heightDp = heightPx / densityValue
 
         fun geometryFor(control: ApexControl): ApexGeometry {
             // Each side reads its own pad scale, so the Size slider on
             // Both/Left/Right resizes exactly those controls, live.
             // Center controls (select/start/menu) follow the left pad,
-            // which Both also writes.
+            // which Both also writes. All bounds math (fit-to-screen,
+            // portrait anchor remap, pill extents, edge margin) lives
+            // in ApexLayoutMath and is unit-tested at phone sizes.
             val sideScale =
                 when {
                     control.anchorX < 0.35f ->
@@ -416,34 +376,25 @@ fun ApexController(
                         currentSettings.pad(TouchControllerSettingsManager.Side.RIGHT).scale
                     else -> currentSettings.scale
                 }
-            val scaleFactor =
-                (0.75f + 0.75f * sideScale.coerceIn(0f, 1f)) *
-                    currentSettings.scaleFor(control.id) * portraitFactor
-            val radius = control.sizeDp / 2f * scaleFactor * densityValue
             val offset = currentSettings.apexOffset(control)
-            val anchorY =
-                when {
-                    control.isMenu -> control.anchorY
-                    portrait -> 0.50f + control.anchorY * 0.46f
-                    else -> control.anchorY
-                }
-            // Keep the whole control on screen with a small edge
-            // margin: face diamond / D-pad defaults sat exactly on
-            // the edge and read as clipped.
-            val marginPx = 6f * densityValue
-            val centerX =
-                ((control.anchorX + offset.first) * widthPx + control.offsetXDp * densityValue)
-                    .coerceIn(
-                        radius + marginPx,
-                        (widthPx - radius - marginPx).coerceAtLeast(radius + marginPx),
-                    )
-            val centerY =
-                ((anchorY + offset.second) * heightPx + control.offsetYDp * densityValue)
-                    .coerceIn(
-                        radius + marginPx,
-                        (heightPx - radius - marginPx).coerceAtLeast(radius + marginPx),
-                    )
-            return ApexGeometry(control, centerX, centerY, radius)
+            val bounds =
+                ApexLayoutMath.bounds(
+                    control = control,
+                    widthDp = widthDp,
+                    heightDp = heightDp,
+                    padScale = sideScale,
+                    controlScale = currentSettings.scaleFor(control.id),
+                    offsetX = offset.first,
+                    offsetY = offset.second,
+                )
+            return ApexGeometry(
+                control = control,
+                centerX = bounds.centerXDp * densityValue,
+                centerY = bounds.centerYDp * densityValue,
+                radiusPx = bounds.radiusDp * densityValue,
+                halfWidthPx = bounds.halfWidthDp * densityValue,
+                halfHeightPx = bounds.halfHeightDp * densityValue,
+            )
         }
 
         val geometries = controls.map { geometryFor(it) }
@@ -464,6 +415,9 @@ fun ApexController(
                         awaitPointerEventScope {
                             var editPointerId: Long? = null
                             var editControlId: String? = null
+                            var editDownX = 0f
+                            var editDownY = 0f
+                            var editDragging = false
                             var lastX = 0f
                             var lastY = 0f
                             while (true) {
@@ -475,38 +429,67 @@ fun ApexController(
                                     if (editMode) {
                                         when {
                                             change.pressed && !change.previousPressed -> {
+                                                // Hit the drawn shape: pill
+                                                // extents for pills, disc
+                                                // for the rest, nearest
+                                                // normalized distance wins
+                                                // where controls are close.
                                                 val hit =
                                                     currentGeometries
                                                         .filter { it.control.id !in currentHidden }
-                                                        .filter {
-                                                            hypot(x - it.centerX, y - it.centerY) <=
-                                                                it.radiusPx * 1.3f
-                                                        }.minByOrNull {
-                                                            hypot(x - it.centerX, y - it.centerY)
-                                                        }
+                                                        .map { geometry ->
+                                                            val nx =
+                                                                (x - geometry.centerX) /
+                                                                    (geometry.halfWidthPx * 1.25f)
+                                                            val ny =
+                                                                (y - geometry.centerY) /
+                                                                    (geometry.halfHeightPx * 1.45f)
+                                                            geometry to (nx * nx + ny * ny)
+                                                        }.filter { it.second <= 1f }
+                                                        .minByOrNull { it.second }
+                                                        ?.first
                                                 if (hit != null) {
                                                     editPointerId = pointerId
                                                     editControlId = hit.control.id
+                                                    editDownX = x
+                                                    editDownY = y
+                                                    editDragging = false
                                                     lastX = x
                                                     lastY = y
+                                                    // Select on tap; the
+                                                    // menu/toolbar only
+                                                    // hides once a real
+                                                    // drag starts, so a
+                                                    // tap to select does
+                                                    // not blank the edit UI.
                                                     currentOnSelect(hit.control.id)
-                                                    currentOnDrag(true)
                                                     change.consume()
                                                 }
                                             }
                                             change.pressed && change.positionChanged() -> {
                                                 if (pointerId == editPointerId && editControlId != null) {
-                                                    val dx = (x - lastX) / widthPx
-                                                    val dy = (y - lastY) / heightPx
+                                                    if (!editDragging &&
+                                                        hypot(x - editDownX, y - editDownY) >
+                                                        10f * densityValue
+                                                    ) {
+                                                        editDragging = true
+                                                        currentOnDrag(true)
+                                                    }
+                                                    if (editDragging) {
+                                                        val dx = (x - lastX) / widthPx
+                                                        val dy = (y - lastY) / heightPx
+                                                        if (dx != 0f || dy != 0f) {
+                                                            currentOnMove(
+                                                                controls.first {
+                                                                    it.id == editControlId
+                                                                },
+                                                                dx,
+                                                                dy,
+                                                            )
+                                                        }
+                                                    }
                                                     lastX = x
                                                     lastY = y
-                                                    if (dx != 0f || dy != 0f) {
-                                                        currentOnMove(
-                                                            controls.first { it.id == editControlId },
-                                                            dx,
-                                                            dy,
-                                                        )
-                                                    }
                                                     change.consume()
                                                 }
                                             }
@@ -514,7 +497,10 @@ fun ApexController(
                                                 if (pointerId == editPointerId) {
                                                     editPointerId = null
                                                     editControlId = null
-                                                    currentOnDrag(false)
+                                                    if (editDragging) {
+                                                        editDragging = false
+                                                        currentOnDrag(false)
+                                                    }
                                                     change.consume()
                                                 }
                                             }
@@ -587,12 +573,24 @@ fun ApexController(
             }
             val opacity = settings.opacity.coerceIn(0.25f, 1f)
             val pressed = engine.pressedControlIds()
-            for (geometry in geometries) {
+            // Wells/crosses under buttons: a stick well drawn after
+            // the face buttons painted over their lower edge and
+            // read as cut off. Menu disc last, always on top.
+            val drawOrder =
+                geometries.sortedBy { geometry ->
+                    when {
+                        geometry.control.isMenu -> 3
+                        geometry.control.kind == ApexControlKind.BUTTON -> 2
+                        geometry.control.kind == ApexControlKind.DPAD -> 1
+                        else -> 0
+                    }
+                }
+            for (geometry in drawOrder) {
                 val control = geometry.control
                 if (settings.apexHidden(control)) continue
                 val alpha = opacity
                 val center = Offset(geometry.centerX, geometry.centerY)
-                val radius = geometry.radiusPx * if (editMode && control.id == selectedControlId) 1.12f else 1f
+                val radius = geometry.radiusPx * if (editMode && control.id == selectedControlId) 1.08f else 1f
                 val isPressed = control.id in pressed
                 val selected = editMode && control.id == selectedControlId
                 val skinMode = settings.skin
@@ -614,14 +612,18 @@ fun ApexController(
                         val skin = buttonSkin(controllerId, control, skinMode)
                         val fill =
                             when {
-                                selected || isPressed ->
-                                    if (ghost) GhostAccent else ApexRed
+                                selected -> EditSelectedFill
+                                isPressed -> if (ghost) GhostAccent else ApexRed
                                 else -> skin.fill
                             }
-                        if (control.label in PillLabels || control.isMenu) {
+                        if (ApexLayoutMath.isPill(control)) {
                             // Shoulder / system pill, wider than tall.
-                            val pillWidth = radius * 1.7f
-                            val pillHeight = radius * 0.82f
+                            // Extents come from ApexLayoutMath so the
+                            // drawn pill is exactly the tested bounds.
+                            val selectedScale =
+                                if (editMode && control.id == selectedControlId) 1.08f else 1f
+                            val pillWidth = geometry.halfWidthPx * 2f * selectedScale
+                            val pillHeight = geometry.halfHeightPx * 2f * selectedScale
                             drawRoundRect(
                                 color =
                                     if (ghost) {
@@ -654,11 +656,12 @@ fun ApexController(
                             drawLabel(
                                 labelCache,
                                 textMeasurer = textMeasurer,
-                                label = if (control.isMenu) "≡" else control.label,
+                                label = control.label,
                                 center = center,
-                                radius = radius * if (control.isMenu) 0.72f else 0.52f,
+                                radius = radius * 0.52f,
                                 alpha = labelAlpha,
                                 color = if (isPressed || selected) ApexWhite else skin.label,
+                                maxWidthPx = pillWidth - 8f * densityValue,
                             )
                         } else {
                             // Layered disc: dark bezel, console-colored
@@ -696,6 +699,7 @@ fun ApexController(
                                 radius = radius,
                                 alpha = labelAlpha,
                                 color = if (isPressed || selected) ApexWhite else skin.label,
+                                maxWidthPx = radius * 1.55f,
                             )
                         }
                     }
@@ -705,7 +709,7 @@ fun ApexController(
                         val isCButtons = control.label == "C buttons"
                         val crossFill =
                             when {
-                                selected -> if (ghost) GhostAccent else ApexRed
+                                selected -> EditSelectedFill
                                 ghost -> GhostFill
                                 isCButtons &&
                                     skinMode == TouchControllerSettingsManager.SKIN_CONSOLE ->
@@ -778,16 +782,6 @@ fun ApexController(
                                     },
                             )
                         }
-                        if (control.label != "D-pad") {
-                            drawLabel(
-                                labelCache,
-                                textMeasurer = textMeasurer,
-                                label = control.label,
-                                center = Offset(center.x, center.y + radius + 14f * densityValue),
-                                radius = radius * 0.5f,
-                                alpha = labelAlpha,
-                            )
-                        }
                     }
                     ApexControlKind.STICK -> {
                         // Floating pop-up style: stick appears where the
@@ -843,7 +837,9 @@ fun ApexController(
                                 baseCenter.y + vector.second * radius * 0.55f,
                             )
                         val knobFill =
-                            if (isPressed || selected) {
+                            if (selected) {
+                                EditSelectedFill
+                            } else if (isPressed) {
                                 if (ghost) GhostAccent else ApexRed
                             } else {
                                 knobColor(controllerId, control, skinMode)
@@ -930,9 +926,18 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLabel(
     radius: Float,
     alpha: Float,
     color: Color = ApexWhite,
+    maxWidthPx: Float = Float.MAX_VALUE,
 ) {
     if (label.isBlank()) return
-    val fontSize = (radius * 0.62f / density).coerceIn(9f, 26f)
+    // Shrink long legends (SELECT, L soft, OPTION) to fit their pill
+    // instead of spilling past its edges at enlarged font scales.
+    val byWidth =
+        if (maxWidthPx.isFinite()) {
+            (maxWidthPx / density) / (label.length * 0.60f)
+        } else {
+            Float.MAX_VALUE
+        }
+    val fontSize = minOf(radius * 0.62f / density, byWidth).coerceIn(7f, 26f)
     val layout =
         cache.getOrPut("$label|$fontSize") {
             textMeasurer.measure(

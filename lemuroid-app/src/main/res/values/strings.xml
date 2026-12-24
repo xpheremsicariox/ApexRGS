@@ -380,7 +380,12 @@
     <string name="apex_menu_macros">Macros</string>
     <string name="apex_menu_ff_unsupported">Not supported by this core</string>
     <string name="apex_menu_drag_controls">Collapse &amp; drag controls</string>
-    <string name="apex_menu_drag_controls_hint">Collapse the panel, then drag any button. Tap the gamepad icon to bring settings back.</string>
+    <string name="apex_menu_drag_controls_hint">Drag any button to move it. Tap a button to select it, then use the toolbar on top to resize or hide it.</string>
+    <string name="apex_menu_more">More</string>
+    <string name="apex_edit_tap_select">Tap a button</string>
+    <string name="apex_edit_panel">Panel</string>
+    <string name="apex_edit_size_down">Size \u2212</string>
+    <string name="apex_edit_size_up">Size +</string>
     <string name="apex_menu_game_rumble">Game rumble</string>
     <string name="apex_menu_game_rumble_hint">Allow the game to send rumble</string>
     <string name="apex_menu_phone_vibration">Phone vibration</string>

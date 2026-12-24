@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -73,6 +74,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -103,18 +105,22 @@ import java.util.Date
 import java.util.Locale
 import com.swordfish.touchinput.controller.R as TouchR
 
-// Menu color tokens, Mike's pick: black/red, not bleeding
-// everywhere. Charcoal/black surfaces dominate; red is accent only
-// (selected rail/chip outline, toggle/slider active, changed dot,
-// Done). No red card/row backgrounds, body text white/grey.
-private val ApexPanelColor = Color(0xF2131317)
-private val ApexRailColor = Color(0xF20A0A0D)
-private val ApexCardColor = Color(0xFF1E1E24)
-private val ApexChipColor = Color(0xFF141419)
-private val ApexAccent = Color(0xFFE5484D)
+// Menu color tokens: back to the blue/navy reference palette at
+// Mike's call ("go back to that blue"). Deep navy panel, darker
+// navy rail, lighter navy cards, blue accent for selected rail /
+// chips / toggles / sliders / Done. Red survives only as the small
+// changed-from-default dot and destructive actions. The controller
+// skin stays Apex black/red; only the menu is blue.
+private val ApexPanelColor = Color(0xF20F2438)
+private val ApexRailColor = Color(0xF20B1C2E)
+private val ApexCardColor = Color(0xFF1B3049)
+private val ApexChipColor = Color(0xFF132A42)
+private val ApexAccent = Color(0xFF64A8FF)
+private val ApexDanger = Color(0xFFE5484D)
+private val ApexBolt = Color(0xFFFFC94D)
 private val ApexGreen = Color(0xFF69F0AE)
-private val ApexSecondaryText = Color(0xFF9A9AA5)
-private val ApexDivider = Color(0xFF2E2E36)
+private val ApexSecondaryText = Color(0xFF9FB3C8)
+private val ApexDivider = Color(0xFF2A4560)
 
 private fun controllerDisplayName(id: TouchControllerID): String =
     when (id) {
@@ -303,15 +309,19 @@ internal fun MenuEditTouchControls(
         } else {
             tab = next
             fixGroup = null
-            controllerSub = null
+            // Reopening Controller from the edit toolbar/rail returns
+            // to the Edit page, not the Controller root.
+            if (next != ApexRailTab.CONTROLLER) {
+                controllerSub = null
+            }
         }
     }
 
     @Composable
-    fun Header() {
+    fun Header(layout: ApexMenuLayout) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             val cover = viewModel.menuCoverUrl
             if (cover != null) {
@@ -321,7 +331,7 @@ internal fun MenuEditTouchControls(
                     contentScale = ContentScale.Crop,
                     modifier =
                         Modifier
-                            .size(40.dp)
+                            .size(layout.headerCoverDp.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(ApexCardColor),
                 )
@@ -329,7 +339,7 @@ internal fun MenuEditTouchControls(
                 Box(
                     modifier =
                         Modifier
-                            .size(40.dp)
+                            .size(layout.headerCoverDp.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(ApexCardColor),
                     contentAlignment = Alignment.Center,
@@ -338,7 +348,7 @@ internal fun MenuEditTouchControls(
                         Icons.Default.SportsEsports,
                         contentDescription = null,
                         tint = ApexAccent,
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }
@@ -363,11 +373,32 @@ internal fun MenuEditTouchControls(
                         color = ApexSecondaryText,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
+                        maxLines = 1,
                         modifier =
                             Modifier
                                 .border(1.dp, ApexDivider, RoundedCornerShape(6.dp))
                                 .padding(horizontal = 5.dp, vertical = 2.dp),
                     )
+                    // Changed-from-default marker inline: the old
+                    // third header row ("Set by the game database /
+                    // Changed from default (n)") overflowed the panel
+                    // width and clipped. Dot + count cannot overflow;
+                    // the title ellipsizes to make room.
+                    val changed = viewModel.menuChangedCoreOptions
+                    if (changed > 0) {
+                        Box(
+                            Modifier
+                                .size(7.dp)
+                                .background(ApexDanger, CircleShape),
+                        )
+                        Text(
+                            "\u25c6$changed",
+                            color = Color(0xFFB388FF),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                        )
+                    }
                 }
                 Text(
                     "${viewModel.menuSystemLabel} · ${viewModel.menuCoreName} · " +
@@ -377,47 +408,12 @@ internal fun MenuEditTouchControls(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    val changed = viewModel.menuChangedCoreOptions
-                    Box(
-                        Modifier
-                            .size(7.dp)
-                            .background(
-                                if (changed > 0) Color(0xFFE5484D) else ApexSecondaryText,
-                                CircleShape,
-                            ),
-                    )
-                    if (changed > 0) {
-                        Text(
-                            "\u25c6",
-                            color = Color(0xFFB388FF),
-                            fontSize = 9.sp,
-                        )
-                        Text(
-                            stringResource(R.string.apex_menu_database_marker),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = ApexSecondaryText,
-                        )
-                    }
-                    Text(
-                        if (changed > 0) {
-                            stringResource(R.string.apex_menu_changed_default, changed)
-                        } else {
-                            stringResource(R.string.apex_menu_core_defaults)
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ApexSecondaryText,
-                    )
-                }
             }
             Button(
                 onClick = { viewModel.showEditControls(false) },
                 contentPadding =
                     androidx.compose.foundation.layout.PaddingValues(
-                        horizontal = 14.dp,
+                        horizontal = 12.dp,
                         vertical = 0.dp,
                     ),
                 colors =
@@ -425,9 +421,12 @@ internal fun MenuEditTouchControls(
                         containerColor = ApexAccent,
                         contentColor = Color.White,
                     ),
-                modifier = Modifier.height(34.dp),
+                modifier = Modifier.height(36.dp),
             ) {
-                Text(stringResource(TouchR.string.touch_customize_button_done))
+                Text(
+                    stringResource(TouchR.string.touch_customize_button_done),
+                    maxLines = 1,
+                )
             }
         }
     }
@@ -683,13 +682,23 @@ internal fun MenuEditTouchControls(
                     color = ApexSecondaryText,
                     fontSize = 12.sp,
                 )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    (0 until 7).forEach { slot ->
-                        ApexChip(
-                            selected = slot == selectedSlot,
-                            onClick = { selectedSlot = slot },
-                            label = { Text((slot + 1).toString()) },
-                        )
+                BoxWithConstraints {
+                    val slotWidth =
+                        minOf(40.dp, (maxWidth - 24.dp) / 7).coerceAtLeast(22.dp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        (0 until 7).forEach { slot ->
+                            ApexChip(
+                                selected = slot == selectedSlot,
+                                onClick = { selectedSlot = slot },
+                                fixedWidth = slotWidth,
+                                label = {
+                                    Text(
+                                        (slot + 1).toString(),
+                                        maxLines = 1,
+                                    )
+                                },
+                            )
+                        }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -707,7 +716,11 @@ internal fun MenuEditTouchControls(
                             ),
                         modifier = Modifier.weight(1f),
                     ) {
-                        Text(stringResource(R.string.apex_menu_save_state))
+                        Text(
+                            stringResource(R.string.apex_menu_save_state),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                     Button(
                         onClick = {
@@ -726,7 +739,11 @@ internal fun MenuEditTouchControls(
                             ),
                         modifier = Modifier.weight(1f),
                     ) {
-                        Text(stringResource(R.string.apex_menu_load_state))
+                        Text(
+                            stringResource(R.string.apex_menu_load_state),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
                 ActionRow(stringResource(R.string.quick_save)) {
@@ -1149,7 +1166,13 @@ internal fun MenuEditTouchControls(
                 stringResource(R.string.apex_menu_edit_layout),
                 stringResource(R.string.apex_menu_edit_layout_hint),
                 chevron = true,
-            ) { controllerSub = ControllerSub.EDIT }
+            ) {
+                // Straight to the pad: panel collapses, edit toolbar
+                // floats on top, every control is tappable/draggable.
+                // The Edit page stays one tap away via Panel.
+                controllerSub = ControllerSub.EDIT
+                tab = null
+            }
             ActionRow(
                 stringResource(R.string.apex_menu_skins),
                 stringResource(R.string.apex_menu_skins_hint),
@@ -1317,13 +1340,23 @@ internal fun MenuEditTouchControls(
                     hideableControls(controllerConfig.touchControllerID).forEach { (_, label) ->
                         Row(
                             Modifier.fillMaxWidth().padding(vertical = 3.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Text(label, color = Color.White, fontSize = 13.sp)
+                            Text(
+                                label,
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
                             Text(
                                 controllerDisplayName(controllerConfig.touchControllerID),
                                 color = ApexSecondaryText,
                                 fontSize = 12.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
                             )
                         }
                     }
@@ -1523,14 +1556,14 @@ internal fun MenuEditTouchControls(
     }
 
     @Composable
-    fun Panel(panelWidth: androidx.compose.ui.unit.Dp) {
+    fun Panel(layout: ApexMenuLayout) {
         Surface(
             modifier =
                 Modifier
-                    .width(panelWidth)
+                    .width(layout.panelWidthDp.dp)
                     .fillMaxHeight()
                     .consumeMenuTouches(),
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(16.dp),
             color = ApexPanelColor,
             contentColor = Color.White,
             shadowElevation = 8.dp,
@@ -1538,18 +1571,18 @@ internal fun MenuEditTouchControls(
             Column(
                 Modifier
                     .fillMaxSize()
-                    .padding(start = 10.dp, end = 10.dp, top = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 // Header (and Done) fixed: never scrolls away, either
                 // orientation, however short the screen is.
-                Header()
+                Header(layout)
                 Box(Modifier.weight(1f)) {
                     Column(
                         Modifier
                             .fillMaxWidth()
                             .verticalScroll(panelScroll)
-                            .padding(bottom = 28.dp),
+                            .padding(bottom = 36.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         when (tab) {
@@ -1561,20 +1594,39 @@ internal fun MenuEditTouchControls(
                             null -> Unit
                         }
                     }
-                    // Scroll cue: fade at the panel foot while more rows sit
-                    // below, so a cut row never reads as the end of the tab.
+                    // Scroll cue: fade + "More" pill while rows sit
+                    // below, so a sliced row never reads as cut off
+                    // or as the end of the tab. Bottom scroll padding
+                    // lets the last row clear the pill.
                     if (panelScroll.canScrollForward) {
                         Box(
                             Modifier
                                 .align(Alignment.BottomCenter)
                                 .fillMaxWidth()
-                                .height(26.dp)
+                                .height(30.dp)
                                 .background(
                                     androidx.compose.ui.graphics.Brush.verticalGradient(
                                         listOf(Color.Transparent, ApexPanelColor),
                                     ),
                                 ),
                         )
+                        Surface(
+                            modifier =
+                                Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(bottom = 2.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            color = ApexCardColor,
+                            contentColor = ApexSecondaryText,
+                        ) {
+                            Text(
+                                "\u2304  " + stringResource(R.string.apex_menu_more),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier =
+                                    Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -1582,44 +1634,232 @@ internal fun MenuEditTouchControls(
     }
 
     @Composable
-    fun Rail() {
+    fun Rail(layout: ApexMenuLayout) {
         Column(
             modifier =
                 Modifier
-                    .width(60.dp)
+                    .width(layout.railWidthDp.dp)
                     .fillMaxHeight()
-                    .background(ApexRailColor, RoundedCornerShape(18.dp))
-                    .padding(vertical = 8.dp)
+                    .background(ApexRailColor, RoundedCornerShape(16.dp))
+                    .padding(vertical = 6.dp)
                     .consumeMenuTouches(),
-            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Top),
+            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.Top),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             RailItem(
                 Icons.Default.Menu,
                 R.string.apex_menu_play,
                 tab == ApexRailTab.PLAY,
+                layout.railItemDp,
             ) { selectTab(ApexRailTab.PLAY) }
             RailItem(
                 Icons.Default.Monitor,
                 R.string.apex_menu_display,
                 tab == ApexRailTab.DISPLAY,
+                layout.railItemDp,
             ) { selectTab(ApexRailTab.DISPLAY) }
             RailItem(
                 Icons.Default.Build,
                 R.string.apex_menu_fixes,
                 tab == ApexRailTab.FIXES,
+                layout.railItemDp,
             ) { selectTab(ApexRailTab.FIXES) }
             RailItem(
                 Icons.Default.FlashOn,
                 R.string.apex_menu_performance,
                 tab == ApexRailTab.PERFORMANCE,
-                accent = ApexAccent,
+                layout.railItemDp,
+                accent = ApexBolt,
             ) { selectTab(ApexRailTab.PERFORMANCE) }
             RailItem(
                 Icons.Default.SportsEsports,
                 R.string.apex_menu_controller,
                 tab == ApexRailTab.CONTROLLER,
+                layout.railItemDp,
             ) { selectTab(ApexRailTab.CONTROLLER) }
+        }
+    }
+
+    /**
+     * Floating edit toolbar shown while the panel is collapsed in
+     * Edit mode: the whole pad stays visible and draggable, and the
+     * actions that used to hide inside the panel (hide/show, resize,
+     * snap, reset, back to panel, done) sit on top. Tapping a button
+     * selects it (blue fill); dragging moves only that button.
+     */
+    @OptIn(ExperimentalLayoutApi::class)
+    @Composable
+    fun EditToolbar(landscape: Boolean) {
+        Surface(
+            modifier =
+                Modifier
+                    .padding(
+                        // Clear the shoulder stack on the left and
+                        // the rail on whichever side it sits.
+                        start =
+                            when {
+                                landscape -> 176.dp
+                                menuOnRight -> 8.dp
+                                else -> 72.dp
+                            },
+                        end = if (menuOnRight) 72.dp else 8.dp,
+                        top = 6.dp,
+                    ).consumeMenuTouches(),
+            shape = RoundedCornerShape(16.dp),
+            color = ApexPanelColor,
+            contentColor = Color.White,
+            shadowElevation = 8.dp,
+        ) {
+            FlowRow(
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    selectedLabel ?: stringResource(R.string.apex_edit_tap_select),
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier =
+                        Modifier
+                            .widthIn(max = 150.dp)
+                            .padding(top = 6.dp, end = 2.dp),
+                )
+                if (selectedControlId != null && !selectedIsMenu) {
+                    ApexChip(
+                        selected = selectedHidden,
+                        onClick = { toggleSelectedHidden() },
+                        label = {
+                            Text(
+                                stringResource(
+                                    if (selectedHidden) {
+                                        R.string.touch_show_selected
+                                    } else {
+                                        R.string.touch_hide_selected
+                                    },
+                                    selectedLabel.orEmpty(),
+                                ),
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                            )
+                        },
+                    )
+                    ApexChip(
+                        selected = false,
+                        onClick = {
+                            onUpdate(
+                                settings.withControlScale(
+                                    selectedControlId,
+                                    settings.scaleFor(selectedControlId) - 0.1f,
+                                ),
+                            )
+                        },
+                        label = {
+                            Text(
+                                stringResource(R.string.apex_edit_size_down),
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                            )
+                        },
+                    )
+                    Text(
+                        "${(settings.scaleFor(selectedControlId) * 100).toInt()}%",
+                        color = ApexAccent,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                    ApexChip(
+                        selected = false,
+                        onClick = {
+                            onUpdate(
+                                settings.withControlScale(
+                                    selectedControlId,
+                                    settings.scaleFor(selectedControlId) + 0.1f,
+                                ),
+                            )
+                        },
+                        label = {
+                            Text(
+                                stringResource(R.string.apex_edit_size_up),
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                            )
+                        },
+                    )
+                    ApexChip(
+                        selected = false,
+                        onClick = {
+                            onUpdate(
+                                settings.withControlOffset(
+                                    selectedControlId,
+                                    TouchControlOffset(),
+                                ),
+                            )
+                        },
+                        enabled = !settings.offsetFor(selectedControlId).isZero(),
+                        label = {
+                            Text(
+                                stringResource(R.string.touch_reset_position),
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                            )
+                        },
+                    )
+                }
+                ApexChip(
+                    selected = snap,
+                    onClick = { onSnapChange(!snap) },
+                    label = {
+                        Text(
+                            stringResource(R.string.touch_snap),
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                        )
+                    },
+                )
+                ApexChip(
+                    selected = false,
+                    onClick = {
+                        onUpdate(
+                            settings
+                                .copy(hiddenControls = emptySet(), hideAll = false)
+                                .edit(Side.BOTH) { it.copy(hidden = false) },
+                        )
+                    },
+                    label = {
+                        Text(
+                            stringResource(R.string.touch_show_all),
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                        )
+                    },
+                )
+                ApexChip(
+                    selected = false,
+                    onClick = { tab = ApexRailTab.CONTROLLER },
+                    label = {
+                        Text(
+                            stringResource(R.string.apex_edit_panel),
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                        )
+                    },
+                )
+                ApexChip(
+                    selected = true,
+                    onClick = { viewModel.showEditControls(false) },
+                    label = {
+                        Text(
+                            stringResource(TouchR.string.touch_customize_button_done),
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                        )
+                    },
+                )
+            }
         }
     }
 
@@ -1631,35 +1871,27 @@ internal fun MenuEditTouchControls(
                 .padding(horizontal = 6.dp, vertical = 6.dp),
         contentAlignment = if (menuOnRight) Alignment.CenterEnd else Alignment.CenterStart,
     ) {
-        val landscape = maxWidth > maxHeight
-        // Panel ~50% landscape so the game and left pad stay visible
-        // on a ~360dp-tall phone; rail separate.
-        val panelWidth =
-            if (landscape) {
-                (maxWidth * 0.50f).coerceAtMost(560.dp)
-            } else {
-                // Portrait: 82% alone overflowed a 360dp-wide phone
-                // once the 60dp rail + gap + padding were added, so
-                // the rail clipped off the edge. Cap by what fits.
-                (maxWidth * 0.82f)
-                    .coerceAtMost(maxWidth - 78.dp)
-                    .coerceAtMost(560.dp)
-            }
+        val layout = ApexMenuLayoutMath.compute(maxWidth.value, maxHeight.value)
         Row(
             modifier = Modifier.fillMaxHeight(),
             horizontalArrangement =
                 Arrangement.spacedBy(
-                    6.dp,
+                    layout.gapDp.dp,
                     if (menuOnRight) Alignment.End else Alignment.Start,
                 ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (menuOnRight) {
-                if (tab != null) Panel(panelWidth)
-                Rail()
+                if (tab != null) Panel(layout)
+                Rail(layout)
             } else {
-                Rail()
-                if (tab != null) Panel(panelWidth)
+                Rail(layout)
+                if (tab != null) Panel(layout)
+            }
+        }
+        if (tab == null && controllerSub == ControllerSub.EDIT) {
+            Box(Modifier.align(Alignment.TopStart)) {
+                EditToolbar(landscape = maxWidth > maxHeight)
             }
         }
     }
@@ -1706,7 +1938,7 @@ internal fun MenuEditTouchControls(
                             viewModel.requestFinish()
                         },
                     ) {
-                        Text(stringResource(R.string.game_menu_quit), color = ApexAccent)
+                        Text(stringResource(R.string.game_menu_quit), color = ApexDanger)
                     }
                 },
             )
@@ -1729,7 +1961,7 @@ internal fun MenuEditTouchControls(
                     ) {
                         Text(
                             stringResource(R.string.apex_menu_delete_progress),
-                            color = ApexAccent,
+                            color = ApexDanger,
                         )
                     }
                 },
@@ -1793,6 +2025,7 @@ private fun RailItem(
     icon: ImageVector,
     labelId: Int,
     selected: Boolean,
+    itemDp: Float = 48f,
     accent: Color = ApexAccent,
     onClick: () -> Unit,
 ) {
@@ -1800,7 +2033,7 @@ private fun RailItem(
     Box(
         modifier =
             Modifier
-                .size(50.dp)
+                .size(itemDp.dp)
                 .clickable(onClick = onClick)
                 .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
@@ -1808,7 +2041,7 @@ private fun RailItem(
         Box(
             modifier =
                 Modifier
-                    .size(44.dp)
+                    .size((itemDp - 6f).dp)
                     .background(
                         if (selected) accent.copy(alpha = 0.14f) else Color.Transparent,
                         RoundedCornerShape(12.dp),
@@ -1825,7 +2058,7 @@ private fun RailItem(
                 icon,
                 contentDescription = label,
                 tint = if (selected) accent else ApexSecondaryText,
-                modifier = Modifier.size(23.dp),
+                modifier = Modifier.size(if (itemDp < 46f) 20.dp else 23.dp),
             )
         }
     }
@@ -1841,7 +2074,7 @@ private fun MenuCard(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .background(ApexCardColor, RoundedCornerShape(14.dp))
+                .background(ApexCardColor, RoundedCornerShape(12.dp))
                 .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -1886,7 +2119,7 @@ private fun ActionRow(
                     subtitle,
                     color = ApexSecondaryText,
                     fontSize = 12.sp,
-                    maxLines = 2,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -1934,7 +2167,13 @@ private fun SwitchRow(
                 fontWeight = FontWeight.Medium,
             )
             if (subtitle != null) {
-                Text(subtitle, color = ApexSecondaryText, fontSize = 12.sp)
+                Text(
+                    subtitle,
+                    color = ApexSecondaryText,
+                    fontSize = 12.sp,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
         Switch(
@@ -1987,17 +2226,21 @@ private fun ChipRow(
         if (subtitle != null) {
             Text(subtitle, color = ApexSecondaryText, fontSize = 12.sp)
         }
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp),
-        ) {
-            options.forEachIndexed { index, label ->
-                ApexChip(
-                    selected = index == selectedIndex,
-                    onClick = { onSelect(index) },
-                    enabled = enabled,
-                    label = { Text(label, fontSize = 12.sp) },
-                )
+        BoxWithConstraints {
+            val chipMax = maxWidth
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                options.forEachIndexed { index, label ->
+                    ApexChip(
+                        selected = index == selectedIndex,
+                        onClick = { onSelect(index) },
+                        enabled = enabled,
+                        maxWidth = chipMax,
+                        label = { Text(label, fontSize = 12.sp) },
+                    )
+                }
             }
         }
     }
@@ -2009,12 +2252,20 @@ private fun ApexChip(
     selected: Boolean,
     onClick: () -> Unit,
     enabled: Boolean = true,
+    maxWidth: Dp = 220.dp,
+    fixedWidth: Dp? = null,
     label: @Composable () -> Unit,
 ) {
     Box(
         modifier =
             Modifier
-                .clip(RoundedCornerShape(10.dp))
+                .then(
+                    if (fixedWidth != null) {
+                        Modifier.width(fixedWidth)
+                    } else {
+                        Modifier.widthIn(max = maxWidth)
+                    },
+                ).clip(RoundedCornerShape(10.dp))
                 .background(
                     when {
                         selected -> ApexAccent.copy(alpha = 0.16f)
@@ -2028,7 +2279,10 @@ private fun ApexChip(
                     },
                     RoundedCornerShape(10.dp),
                 ).clickable(enabled = enabled, onClick = onClick)
-                .padding(horizontal = 10.dp, vertical = 5.dp),
+                .padding(
+                    horizontal = if (fixedWidth != null) 4.dp else 10.dp,
+                    vertical = 6.dp,
+                ),
         contentAlignment = Alignment.Center,
     ) {
         Surface(color = Color.Transparent) {
@@ -2071,6 +2325,7 @@ private fun SliderRow(
                 color = Color.White,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
+                modifier = Modifier.weight(1f).padding(end = 8.dp),
             )
             Text(
                 valueLabel
@@ -2082,6 +2337,7 @@ private fun SliderRow(
                 color = ApexAccent,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
             )
         }
         if (subtitle != null) {
@@ -2185,7 +2441,13 @@ private fun PresetSettings(
             verticalArrangement = Arrangement.Center,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(presetName, color = Color.White)
+            Text(
+                presetName,
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 170.dp),
+            )
             TextButton(onClick = { presets[presetName]?.let(onUpdate) }) {
                 Text(stringResource(R.string.touch_preset_load))
             }
@@ -2233,11 +2495,15 @@ private fun TouchComboSettings(
             color = ApexSecondaryText,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ComboPicker(buttons, settings.comboFirst, settings.comboSecond) {
-                onChange(settings.copy(comboFirst = it))
+            Box(Modifier.weight(1f)) {
+                ComboPicker(buttons, settings.comboFirst, settings.comboSecond) {
+                    onChange(settings.copy(comboFirst = it))
+                }
             }
-            ComboPicker(buttons, settings.comboSecond, settings.comboFirst) {
-                onChange(settings.copy(comboSecond = it))
+            Box(Modifier.weight(1f)) {
+                ComboPicker(buttons, settings.comboSecond, settings.comboFirst) {
+                    onChange(settings.copy(comboSecond = it))
+                }
             }
         }
     }
@@ -2252,8 +2518,16 @@ private fun ComboPicker(
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        OutlinedButton(onClick = { expanded = true }) {
-            Text(selected?.let { buttons[it] }.orEmpty(), color = Color.White)
+        OutlinedButton(
+            onClick = { expanded = true },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                selected?.let { buttons[it] }.orEmpty(),
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             buttons.filterKeys { it != excluded }.forEach { (key, label) ->

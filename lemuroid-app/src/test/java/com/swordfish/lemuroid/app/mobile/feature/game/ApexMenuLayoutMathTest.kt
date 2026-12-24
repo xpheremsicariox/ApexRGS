@@ -1,0 +1,91 @@
+package com.swordfish.lemuroid.app.mobile.feature.game
+
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Menu fit proof at phone sizes: panel + rail + header + chips +
+ * save slots inside the available safe area (screen minus 6dp outer
+ * padding; safe-drawing insets only shrink the available box, which
+ * the math takes as input). Mike's phone class is 800x360dp
+ * landscape / 360x800dp portrait; shorter and narrower variants
+ * cover gesture-bar insets and enlarged display sizes.
+ */
+class ApexMenuLayoutMathTest {
+    private val screens =
+        listOf(
+            800f to 360f,
+            711f to 320f,
+            640f to 360f,
+            360f to 800f,
+            320f to 640f,
+        )
+
+    @Test
+    fun panelAndRailFitAvailableWidth() {
+        for ((width, height) in screens) {
+            val availableWidth = width - 12f
+            val availableHeight = height - 12f
+            val layout = ApexMenuLayoutMath.compute(availableWidth, availableHeight)
+            assertTrue(
+                "total ${layout.totalWidthDp} > available $availableWidth at ${width}x$height",
+                layout.totalWidthDp <= availableWidth + 0.01f,
+            )
+            assertTrue(
+                "rail ${layout.railHeightDp} > available $availableHeight at ${width}x$height",
+                layout.railHeightDp <= availableHeight + 0.01f,
+            )
+            assertTrue("panel too narrow at ${width}x$height", layout.panelWidthDp >= 220f)
+        }
+    }
+
+    @Test
+    fun headerAndContentViewportFitHeight() {
+        for ((width, height) in screens) {
+            val availableHeight = height - 12f
+            val layout = ApexMenuLayoutMath.compute(width - 12f, availableHeight)
+            assertTrue(
+                "header+viewport overflow at ${width}x$height",
+                8f + layout.headerHeightDp + 6f + layout.contentViewportDp + 8f <=
+                    availableHeight + 0.01f,
+            )
+            // Enough scroll viewport to show several dense rows even
+            // on the shortest landscape screen.
+            assertTrue(
+                "viewport ${layout.contentViewportDp} too short at ${width}x$height",
+                layout.contentViewportDp >= 200f,
+            )
+            assertTrue(
+                "cover ${layout.headerCoverDp} exceeds header at ${width}x$height",
+                layout.headerCoverDp <= layout.headerHeightDp,
+            )
+        }
+    }
+
+    @Test
+    fun chipsAndSaveSlotsFitCardWidth() {
+        for ((width, height) in screens) {
+            val layout = ApexMenuLayoutMath.compute(width - 12f, height - 12f)
+            assertTrue(
+                "chip max ${layout.chipMaxDp} > card ${layout.cardContentDp}",
+                layout.chipMaxDp <= layout.cardContentDp + 0.01f,
+            )
+            val slotsTotal = layout.slotChipDp * 7f + 24f
+            assertTrue(
+                "save slots $slotsTotal > card ${layout.cardContentDp} at ${width}x$height",
+                slotsTotal <= layout.cardContentDp + 0.01f,
+            )
+            assertTrue(
+                "slot chip ${layout.slotChipDp} too small to tap at ${width}x$height",
+                layout.slotChipDp >= 24f,
+            )
+            // Header: cover + gap + minimum title column + Done fits
+            // the panel content width (title ellipsizes above that).
+            val headerFixed = layout.headerCoverDp + 8f + 72f + 8f + 62f
+            assertTrue(
+                "header fixed $headerFixed > panel content ${layout.panelContentDp}",
+                headerFixed <= layout.panelContentDp + 0.01f,
+            )
+        }
+    }
+}

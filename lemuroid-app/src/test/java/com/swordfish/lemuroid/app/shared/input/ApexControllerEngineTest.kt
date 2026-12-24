@@ -5,6 +5,7 @@ import com.swordfish.touchinput.apex.ApexControlKind
 import com.swordfish.touchinput.apex.ApexEvent
 import com.swordfish.touchinput.apex.ApexGeometry
 import com.swordfish.touchinput.apex.ApexInputEngine
+import com.swordfish.touchinput.apex.ApexLayoutMath
 import com.swordfish.touchinput.apex.ApexMotionSource
 import com.swordfish.touchinput.apex.ApexSpecs
 import com.swordfish.touchinput.apex.ApexStickMath
@@ -85,14 +86,15 @@ class ApexControllerEngineTest {
         // center + spacing + radius must stay inside the edge margin.
         val controlStick = cube.single { it.label == "Control stick" }
         val cStick = cube.single { it.label == "C-stick" }
-        assertTrue(controlStick.sizeDp - cStick.sizeDp <= 12f)
+        assertTrue(controlStick.sizeDp - cStick.sizeDp <= 8f)
         val faceA = cube.single { it.id == "apex:btn:face-right" }
         assertTrue(faceA.anchorX * 800f + faceA.offsetXDp + faceA.sizeDp / 2f < 794f)
-        // Menu pill out of top-center on every system.
+        // Menu button out of top-center on every system, 44dp tap
+        // target, clear of the right shoulder stack.
         TouchControllerID.entries.forEach { id ->
             val menu = ApexSpecs.controls(id).single { it.isMenu }
-            assertTrue("$id menu x", menu.anchorX > 0.65f)
-            assertTrue("$id menu size", menu.sizeDp <= 40f)
+            assertTrue("$id menu x", menu.anchorX in 0.65f..0.80f)
+            assertTrue("$id menu size", menu.sizeDp in 40f..44f)
         }
 
         val dos = ApexSpecs.controls(TouchControllerID.DOS)
@@ -374,5 +376,129 @@ class ApexControllerEngineTest {
         assertEquals("console", migrated.copy(skin = "console").normalized().skin)
         // Legacy Console was an explicit choice, never a default: kept.
         assertEquals("console", Settings(skin = "console").normalized().skin)
+    }
+
+    @Test
+    fun defaultControlsStayInsideSafeAreaAtPhoneSizes() {
+        // Mike's phone class: 800x360dp landscape (1600x720 @2.0),
+        // plus shorter/narrower variants and both portrait sizes.
+        // Bounds are the drawn shape (pill width included), default
+        // pad scale, no saved offsets: nothing may touch an edge.
+        val sizes =
+            listOf(
+                800f to 360f,
+                711f to 320f,
+                640f to 360f,
+                360f to 800f,
+                320f to 640f,
+            )
+        for (id in TouchControllerID.entries) {
+            for ((width, height) in sizes) {
+                for (control in ApexSpecs.controls(id)) {
+                    val bounds = ApexLayoutMath.bounds(control, width, height)
+                    assertTrue(
+                        "$id ${control.id} left ${bounds.leftDp} at ${width}x$height",
+                        bounds.leftDp >= 4f,
+                    )
+                    assertTrue(
+                        "$id ${control.id} top ${bounds.topDp} at ${width}x$height",
+                        bounds.topDp >= 4f,
+                    )
+                    assertTrue(
+                        "$id ${control.id} right ${bounds.rightDp} at ${width}x$height",
+                        bounds.rightDp <= width - 4f,
+                    )
+                    assertTrue(
+                        "$id ${control.id} bottom ${bounds.bottomDp} at ${width}x$height",
+                        bounds.bottomDp <= height - 4f,
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun defaultButtonsDoNotOverlapEachOther() {
+        // Button-vs-button drawn bounds may touch but never
+        // substantially overlap, landscape or portrait. (Stick wells
+        // and D-pad crosses are underlays drawn beneath buttons.)
+        val sizes = listOf(800f to 360f, 640f to 360f, 360f to 800f, 320f to 640f)
+        for (id in TouchControllerID.entries) {
+            for ((width, height) in sizes) {
+                val buttons =
+                    ApexSpecs
+                        .controls(id)
+                        .filter { it.kind == ApexControlKind.BUTTON }
+                        .map { ApexLayoutMath.bounds(it, width, height) }
+                for (i in buttons.indices) {
+                    for (j in i + 1 until buttons.size) {
+                        val a = buttons[i]
+                        val b = buttons[j]
+                        val overlapW =
+                            minOf(a.rightDp, b.rightDp) - maxOf(a.leftDp, b.leftDp)
+                        val overlapH =
+                            minOf(a.bottomDp, b.bottomDp) - maxOf(a.topDp, b.topDp)
+                        assertFalse(
+                            "$id ${a.control.id} overlaps ${b.control.id} " +
+                                "by ${overlapW}x$overlapH at ${width}x$height",
+                            overlapW > 4f && overlapH > 4f,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun portraitDiamondKeepsItsShapeAndMenuClearsShoulders() {
+        // Portrait used to clamp the right face button on top of the
+        // diamond center; spacing must survive the anchor remap.
+        val ps = ApexSpecs.controls(TouchControllerID.PSX_DUALSHOCK)
+
+        fun boundsOf(
+            controls: List<com.swordfish.touchinput.apex.ApexControl>,
+            controlId: String,
+            width: Float,
+            height: Float,
+        ) = ApexLayoutMath.bounds(controls.single { it.id == controlId }, width, height)
+        val top = boundsOf(ps, "apex:btn:face-top", 360f, 800f)
+        val right = boundsOf(ps, "apex:btn:face-right", 360f, 800f)
+        val left = boundsOf(ps, "apex:btn:face-left", 360f, 800f)
+        assertTrue(
+            "portrait diamond squashed: right-top dx=${right.centerXDp - top.centerXDp}",
+            right.centerXDp - top.centerXDp >= 38f,
+        )
+        assertTrue(
+            "portrait diamond squashed: top-left dx=${top.centerXDp - left.centerXDp}",
+            top.centerXDp - left.centerXDp >= 38f,
+        )
+        // Menu disc clear of the right shoulder pills in landscape.
+        for (
+        id in
+        listOf(
+            TouchControllerID.PSX_DUALSHOCK,
+            TouchControllerID.GAMECUBE,
+            TouchControllerID.NINTENDO_3DS,
+            TouchControllerID.DOS,
+        )
+        ) {
+            val controls = ApexSpecs.controls(id)
+            val menu = boundsOf(controls, "apex:btn:menu", 800f, 360f)
+            val shoulders =
+                controls
+                    .filter { it.id in setOf("apex:btn:r2", "apex:btn:zr", "apex:btn:r-half") }
+                    .map { ApexLayoutMath.bounds(it, 800f, 360f) }
+            shoulders.forEach { shoulder ->
+                assertTrue(
+                    "$id menu overlaps ${shoulder.control.id}",
+                    menu.rightDp <= shoulder.leftDp + 2f ||
+                        menu.bottomDp <= shoulder.topDp + 2f,
+                )
+            }
+        }
+        // Default spec dp is rendered dp at default pad scale.
+        assertEquals(1f, ApexLayoutMath.padScaleFactor(0.5f), 0.001f)
+        assertEquals(1f, ApexLayoutMath.fitScale(800f, 360f), 0.001f)
+        assertTrue(ApexLayoutMath.fitScale(640f, 360f) < 1f)
     }
 }

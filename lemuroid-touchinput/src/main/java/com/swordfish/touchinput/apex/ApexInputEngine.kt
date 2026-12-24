@@ -11,6 +11,8 @@ data class ApexGeometry(
     val centerX: Float,
     val centerY: Float,
     val radiusPx: Float,
+    val halfWidthPx: Float = radiusPx,
+    val halfHeightPx: Float = radiusPx,
 )
 
 object ApexStickMath {
