@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -29,6 +30,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -44,6 +47,7 @@ import com.swordfish.lemuroid.app.shared.game.viewmodel.ApexRailTab
 import com.swordfish.lemuroid.app.shared.settings.GameLayoutMode
 import com.swordfish.lemuroid.app.shared.settings.HapticFeedbackMode
 import com.swordfish.lemuroid.app.utils.android.settings.booleanPreferenceState
+import com.swordfish.lemuroid.app.utils.android.settings.indexPreferenceState
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.libretrodroid.LibretroDroid
 import com.swordfish.touchinput.apex.ApexControl
@@ -56,7 +60,51 @@ import kotlin.math.roundToInt
 
 @Composable
 fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    val osdColorState =
+        indexPreferenceState(
+            "apex_osd_color",
+            "green",
+            listOf("green", "white", "blue", "yellow"),
+        )
+    val osdPositionState =
+        indexPreferenceState(
+            "apex_osd_position",
+            "top_left",
+            listOf("top_left", "top_right", "top_center", "bottom_left"),
+        )
+    // 0 Auto (hide with physical pad), 1 Always, 2 Off, 3 Auto-hide.
+    val touchModeState =
+        indexPreferenceState(
+            "apex_touch_controls_mode",
+            "auto",
+            listOf("auto", "always", "off", "auto_hide"),
+        )
+    var lastTouchAt by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    var nowTick by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    LaunchedEffect(touchModeState.value) {
+        lastTouchAt = SystemClock.elapsedRealtime()
+        while (touchModeState.value == 3) {
+            delay(500)
+            nowTick = SystemClock.elapsedRealtime()
+        }
+    }
+    BoxWithConstraints(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .pointerInput(touchModeState.value) {
+                    if (touchModeState.value != 3) return@pointerInput
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            if (event.changes.any { it.pressed && !it.previousPressed }) {
+                                lastTouchAt = SystemClock.elapsedRealtime()
+                                nowTick = lastTouchAt
+                            }
+                        }
+                    }
+                },
+    ) {
         val isLandscape = constraints.maxWidth > constraints.maxHeight
         val screenContext = LocalContext.current
         val layoutMode =
@@ -244,7 +292,21 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
         // Apex Controller Engine: one overlay for every system. Controls
         // sit at the screen edges; touches that miss every control are not
         // consumed, so the game view (DS/3DS touch) stays reachable.
-        if (isVisible && currentControllerConfig != null && touchControllerSettings != null) {
+        val overlayVisible =
+            touchControllerSettings != null &&
+                currentControllerConfig != null &&
+                (
+                    editControlsMode ||
+                        when (touchModeState.value) {
+                            1 -> true
+                            2 -> false
+                            3 ->
+                                touchControlsVisibleState.value &&
+                                    nowTick - lastTouchAt < 5000
+                            else -> touchControlsVisibleState.value
+                        }
+                )
+        if (overlayVisible && currentControllerConfig != null && touchControllerSettings != null) {
             ApexController(
                 controllerId = currentControllerConfig.touchControllerID,
                 settings = touchControllerSettings,
@@ -273,16 +335,48 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 GameQuickActions(viewModel, Modifier.align(Alignment.TopCenter))
             }
             if (showFpsOsd.value) {
-                FpsSpeedOsd(
-                    Modifier
-                        .align(Alignment.TopStart)
-                        .windowInsetsPadding(WindowInsets.statusBars)
-                        .displayCutoutPadding()
-                        .padding(
-                            top = 8.dp,
-                            start = if (isLandscape) 104.dp else 12.dp,
-                        ),
-                )
+                // Default top-left inset clear of the trigger stack;
+                // position/color come from the rail Game tab.
+                val osdColor =
+                    listOf(
+                        Color(0xFF69F0AE),
+                        Color.White,
+                        Color(0xFF64B5F6),
+                        Color(0xFFFFD54F),
+                    )[osdColorState.value.coerceIn(0, 3)]
+                val osdModifier =
+                    when (osdPositionState.value) {
+                        1 ->
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .windowInsetsPadding(WindowInsets.statusBars)
+                                .displayCutoutPadding()
+                                .padding(
+                                    top = 8.dp,
+                                    end = if (isLandscape) 150.dp else 12.dp,
+                                )
+                        2 ->
+                            Modifier
+                                .align(Alignment.TopCenter)
+                                .windowInsetsPadding(WindowInsets.statusBars)
+                                .displayCutoutPadding()
+                                .padding(top = 52.dp)
+                        3 ->
+                            Modifier
+                                .align(Alignment.BottomStart)
+                                .displayCutoutPadding()
+                                .padding(start = 12.dp, bottom = 12.dp)
+                        else ->
+                            Modifier
+                                .align(Alignment.TopStart)
+                                .windowInsetsPadding(WindowInsets.statusBars)
+                                .displayCutoutPadding()
+                                .padding(
+                                    top = 8.dp,
+                                    start = if (isLandscape) 150.dp else 12.dp,
+                                )
+                    }
+                FpsSpeedOsd(osdModifier, osdColor)
             }
             if (
                 touchControlsVisibleState.value &&
@@ -318,6 +412,12 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 onUpdate = updateTouchSettings,
                 showFpsOsd = showFpsOsd.value,
                 onShowFpsOsdChange = { showFpsOsd.value = it },
+                osdColorIndex = osdColorState.value,
+                onOsdColorChange = { osdColorState.value = it },
+                osdPositionIndex = osdPositionState.value,
+                onOsdPositionChange = { osdPositionState.value = it },
+                touchModeIndex = touchModeState.value,
+                onTouchModeChange = { touchModeState.value = it },
                 initialTab = railInitialTab,
                 openCount = railOpenCount,
                 onTabChange = { tab ->
@@ -354,7 +454,10 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
  * against the core's nominal rate. Toggle in Performance tab.
  */
 @Composable
-private fun FpsSpeedOsd(modifier: Modifier = Modifier) {
+private fun FpsSpeedOsd(
+    modifier: Modifier = Modifier,
+    color: Color = Color(0xFF69F0AE),
+) {
     val osd = remember { mutableStateOf<Pair<Int, Int>?>(null) }
     LaunchedEffect(Unit) {
         var lastFrames = LibretroDroid.getEmulatedFrames()
@@ -383,11 +486,11 @@ private fun FpsSpeedOsd(modifier: Modifier = Modifier) {
     osd.value?.let { (fps, speed) ->
         Text(
             text = "$fps FPS  $speed%",
-            color = Color.White,
-            fontSize = 12.sp,
+            color = color,
+            fontSize = 11.sp,
             modifier =
                 modifier
-                    .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
+                    .background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
                     .padding(horizontal = 6.dp, vertical = 3.dp),
         )
     }

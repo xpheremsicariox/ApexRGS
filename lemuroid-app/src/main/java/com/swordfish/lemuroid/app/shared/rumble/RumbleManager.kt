@@ -46,8 +46,12 @@ class RumbleManager(
         if (vibrator == null || !vibrator.hasVibrator()) return null
         val adjustable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && vibrator.hasAmplitudeControl()
         return RumbleOutput(adjustable, vibrator::cancel) { amplitude ->
+            // Rail-menu vibration strength scales every rumble event.
+            val scaled =
+                (amplitude * settingsManager.vibrationStrengthValue() / 100)
+                    .coerceIn(1, 255)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && adjustable) {
-                vibrator.vibrate(VibrationEffect.createOneShot(MAX_RUMBLE_DURATION_MS, amplitude))
+                vibrator.vibrate(VibrationEffect.createOneShot(MAX_RUMBLE_DURATION_MS, scaled))
             } else {
                 vibrator.vibrate(MAX_RUMBLE_DURATION_MS)
             }

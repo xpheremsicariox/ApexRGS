@@ -400,19 +400,23 @@ object ApexSpecs {
                     "X",
                     "Y",
                     centerX = 0.90f,
-                    centerY = 0.48f,
-                    spacingDp = 52f,
+                    centerY = 0.52f,
+                    spacingDp = 50f,
                     size = 50f,
                 ),
             )
             add(stick("c", "C-stick", ApexMotionSource.RIGHT_STICK, 0.87f, 0.84f, size = 88f))
-            add(btn("l", "L", KeyEvent.KEYCODE_BUTTON_L2, 0.06f, 0.13f, size = 54f))
-            add(btn("l-half", "L soft", KeyEvent.KEYCODE_BUTTON_THUMBL, 0.16f, 0.13f, size = 50f))
-            add(btn("r", "R", KeyEvent.KEYCODE_BUTTON_R2, 0.94f, 0.13f, size = 54f))
-            add(btn("r-half", "R soft", KeyEvent.KEYCODE_BUTTON_THUMBR, 0.84f, 0.13f, size = 50f))
-            add(btn("z", "Z", KeyEvent.KEYCODE_BUTTON_R1, 0.925f, 0.28f, size = 54f))
+            // Stacked trigger pills like the PlayStation shoulders:
+            // soft (analog) pill above the full-click pill, labels fit.
+            add(btn("l-half", "L soft", KeyEvent.KEYCODE_BUTTON_THUMBL, 0.07f, 0.09f, size = 46f))
+            add(btn("l", "L", KeyEvent.KEYCODE_BUTTON_L2, 0.08f, 0.20f, size = 54f))
+            add(btn("r-half", "R soft", KeyEvent.KEYCODE_BUTTON_THUMBR, 0.93f, 0.09f, size = 46f))
+            add(btn("r", "R", KeyEvent.KEYCODE_BUTTON_R2, 0.92f, 0.20f, size = 54f))
+            // Z sits left of the face diamond, clear of X (top button).
+            add(btn("z", "Z", KeyEvent.KEYCODE_BUTTON_R1, 0.83f, 0.30f, size = 48f))
             add(btn("start", "START", KeyEvent.KEYCODE_BUTTON_START, 0.60f, 0.93f, size = 46f))
-            add(menu())
+            // Menu top-center, clear of the R trigger stack.
+            add(menu(x = 0.50f, y = 0.09f))
         }
 
     private fun nintendo3ds(): List<ApexControl> =

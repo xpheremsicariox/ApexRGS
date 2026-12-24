@@ -255,6 +255,8 @@ private val PillLabels =
         "ZR",
         "L½",
         "R½",
+        "L soft",
+        "R soft",
         "SELECT",
         "START",
         "L3",
@@ -728,7 +730,6 @@ fun ApexController(
                                         ),
                                 )
                             }
-                            if (ghost && !editMode) continue
                             drawLabel(
                                 textMeasurer = textMeasurer,
                                 label = arrow,
@@ -869,7 +870,7 @@ fun ApexController(
                                 control.label.startsWith("Right") -> "R"
                                 else -> ""
                             }
-                        if (knobLabel.isNotEmpty() && !(ghost && !editMode)) {
+                        if (knobLabel.isNotEmpty()) {
                             drawLabel(
                                 textMeasurer = textMeasurer,
                                 label = knobLabel,

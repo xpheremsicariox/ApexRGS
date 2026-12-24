@@ -1,7 +1,10 @@
 package com.swordfish.lemuroid.app.mobile.feature.game
 
+import android.content.Intent
+import android.os.Build
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +17,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -34,8 +38,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -52,30 +54,39 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.shared.game.ApexFixGroup
+import com.swordfish.lemuroid.app.shared.game.ApexMenuCoreOption
+import com.swordfish.lemuroid.app.shared.game.ApexMenuCoreOptions
 import com.swordfish.lemuroid.app.shared.game.BaseGameScreenViewModel
 import com.swordfish.lemuroid.app.shared.game.viewmodel.ApexRailTab
 import com.swordfish.lemuroid.app.utils.android.settings.booleanPreferenceState
 import com.swordfish.lemuroid.app.utils.android.settings.indexPreferenceState
+import com.swordfish.lemuroid.app.utils.android.settings.intPreferenceState
 import com.swordfish.lemuroid.lib.controller.ControllerConfig
+import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.touchinput.apex.ApexControlKind
 import com.swordfish.touchinput.apex.ApexMotionSource
 import com.swordfish.touchinput.apex.ApexSpecs
@@ -87,15 +98,23 @@ import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager.P
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager.Settings
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager.Side
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import com.swordfish.touchinput.controller.R as TouchR
 
-private val ApexPanelColor = Color(0xF21C1E22)
-private val ApexAccent = Color(0xFF2E9BFF)
-private val ApexSecondaryText = Color(0xFF9AA0A6)
-private val ApexDivider = Color(0xFF2C2F36)
-private val ApexRailCircle = Color(0xCC23262B)
+// Reference-menu navy palette: deep navy panel, lighter navy cards,
+// blue outline selection, yellow performance accent.
+private val ApexPanelColor = Color(0xF214273F)
+private val ApexRailColor = Color(0xF2112138)
+private val ApexCardColor = Color(0xFF1B3049)
+private val ApexChipColor = Color(0xFF10233A)
+private val ApexAccent = Color(0xFF3D9BFF)
+private val ApexYellow = Color(0xFFFFC531)
+private val ApexGreen = Color(0xFF69F0AE)
+private val ApexSecondaryText = Color(0xFF93A7BC)
+private val ApexDivider = Color(0xFF24405E)
 
-/** Factual pad name for the panel header. No logos, just the layout. */
 private fun controllerDisplayName(id: TouchControllerID): String =
     when (id) {
         TouchControllerID.GB -> "Game Boy pad"
@@ -125,19 +144,25 @@ private fun controllerDisplayName(id: TouchControllerID): String =
         TouchControllerID.WS_LANDSCAPE, TouchControllerID.WS_PORTRAIT -> "WonderSwan pad"
     }
 
+private enum class ControllerSub {
+    SKINS,
+    HOTKEYS,
+    ANALOG,
+    MAPPING,
+    EDIT,
+    PRESETS,
+}
+
 /**
- * Primary in-game menu: right-side icon rail (Game / Display / Fixes /
- * Performance / Controller) with a large rounded panel, per-game
- * header, chips, toggles and sliders, opened by touch ≡ or quick
- * actions on the Game tab (Edit Controls from the old dialog lands on
- * Controller). Every control calls a real view-model or settings
- * action; core-specific renderer/fix rows open the old dialog as a
- * core-options surface instead of faking switches the core cannot
- * honor. Tapping the active rail icon collapses the panel; collapsed
- * from Controller, buttons can still be dragged full-screen, while
- * every other tab leaves controls behind the panel untouched. While a
- * button is being dragged the whole menu hides. Everything saves
- * automatically to the current game's layout.
+ * Primary in-game menu matching the reference setup Mike supplied:
+ * navy right-side panel (~42% landscape) plus separate navy rail
+ * strip, dense scrollable cards, chips/toggles/sliders, per-game
+ * header, Fixes/Controller submenus. Every row is wired to a real
+ * frontend or core setting; rows a core cannot honor are disabled
+ * with the reason, never fake toggles. Core options render inline
+ * grouped Display/Performance/Fixes. Tapping the active rail icon
+ * collapses to rail only; collapsed from Controller edit, buttons
+ * drag full-screen. While dragging the menu hides.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -152,24 +177,36 @@ internal fun MenuEditTouchControls(
     onUpdate: (Settings) -> Unit,
     showFpsOsd: Boolean = true,
     onShowFpsOsdChange: (Boolean) -> Unit = {},
+    osdColorIndex: Int = 0,
+    onOsdColorChange: (Int) -> Unit = {},
+    osdPositionIndex: Int = 0,
+    onOsdPositionChange: (Int) -> Unit = {},
+    touchModeIndex: Int = 0,
+    onTouchModeChange: (Int) -> Unit = {},
     initialTab: ApexRailTab = ApexRailTab.PLAY,
     openCount: Int = 0,
     onTabChange: (ApexRailTab?) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    // Keyed by opening: every ≡/quick-action/Edit-Controls open starts
-    // on its initial tab, never the stale tab from last time. Null is
-    // the collapsed-panel state (rail only).
     var tab by remember(openCount, initialTab) {
         mutableStateOf<ApexRailTab?>(initialTab)
     }
     LaunchedEffect(tab) { onTabChange(tab) }
+    LaunchedEffect(openCount) { viewModel.refreshRailMenuData() }
     val panelScroll = remember(tab) { ScrollState(0) }
     var side by remember { mutableStateOf(Side.BOTH) }
     var confirmAction by remember { mutableStateOf<String?>(null) }
-    var slotLoadMode by remember { mutableStateOf(false) }
+    var selectedSlot by remember { mutableIntStateOf(0) }
     var muted by remember { mutableStateOf(!viewModel.soundEnabled) }
+    var fixGroup by remember(openCount) { mutableStateOf<ApexFixGroup?>(null) }
+    var controllerSub by remember(openCount) { mutableStateOf<ControllerSub?>(null) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val prefs = remember(context) { SharedPreferencesHelper.getSharedPreferences(context) }
+    var menuOnRight by remember(openCount) {
+        mutableStateOf(prefs.getString("apex_quick_menu_side", "right") != "left")
+    }
+
     val layoutModeState =
         indexPreferenceState(
             R.string.pref_key_game_layout_mode,
@@ -179,17 +216,51 @@ internal fun MenuEditTouchControls(
     val rumbleState = booleanPreferenceState(R.string.pref_key_enable_rumble, false)
     val deviceRumbleState =
         booleanPreferenceState(R.string.pref_key_enable_device_rumble, false)
+    val vibrationStrength = intPreferenceState("apex_vibration_strength", 100)
+    val performanceModeState =
+        booleanPreferenceState(R.string.pref_key_performance_mode, false)
+    val profileState =
+        indexPreferenceState(
+            viewModel.menuPerformanceProfileKey,
+            "inherit",
+            listOf("inherit", "speed", "balanced", "quality"),
+        )
+    val hdModeState = booleanPreferenceState(R.string.pref_key_hd_mode, false)
+    val hdQualityState =
+        intPreferenceState(stringResource(R.string.pref_key_hd_mode_quality), 1)
+    val immersiveState =
+        booleanPreferenceState(R.string.pref_key_enable_immersive_mode, false)
+    val shaderValues = stringArrayResource(R.array.pref_key_shader_filter_values).toList()
+    val shaderLabels = stringArrayResource(R.array.pref_key_shader_filter_display_names).toList()
+    val shaderState =
+        indexPreferenceState(R.string.pref_key_shader_filter, "auto", shaderValues)
+    val gameSizeValues = stringArrayResource(R.array.game_size_values).toList()
+    val gameSizeState =
+        indexPreferenceState(R.string.pref_key_game_size, "100", gameSizeValues)
+    val alignmentState =
+        indexPreferenceState(
+            R.string.pref_key_viewport_alignment,
+            "center",
+            listOf("top", "center", "bottom"),
+        )
+
+    val coreOptions by viewModel.railCoreOptions.collectAsState()
+    val coreOptionsLoading by viewModel.railCoreOptionsLoading.collectAsState()
+    val diskState by viewModel.railDiskState.collectAsState()
+    val slotDates by viewModel.railSlotDates.collectAsState()
+    val physicalPads by viewModel.railPhysicalPads.collectAsState()
+    val gpuRenderer by viewModel.railGpuRenderer.collectAsState()
+    val fastForward by viewModel.fastForward.collectAsState()
+    val ffSpeed by viewModel.fastForwardSpeed.collectAsState()
+    val frameLimit by viewModel.frameLimit.collectAsState()
     val isPs2 = controllerConfig.touchControllerID == TouchControllerID.PS2_DUALSHOCK
-    val isMultiDisk =
-        controllerConfig.touchControllerID == TouchControllerID.PSX ||
-            controllerConfig.touchControllerID == TouchControllerID.PSX_DUALSHOCK
 
     if (dragging) {
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Surface(
                 modifier = Modifier.padding(top = 7.dp, bottom = 2.dp),
                 shape = RoundedCornerShape(16.dp),
-                color = ApexPanelColor.copy(alpha = 0.85f),
+                color = ApexPanelColor.copy(alpha = 0.9f),
                 contentColor = Color.White,
             ) {
                 Text(
@@ -216,7 +287,6 @@ internal fun MenuEditTouchControls(
     fun toggleSelectedHidden() {
         val control = selectedControl ?: return
         if (selectedIsMenu) return
-        // Clear any migrated legacy entry so the Apex id is authoritative.
         val withoutLegacy =
             control.legacyId?.let {
                 settings.copy(hiddenControls = settings.hiddenControls - it)
@@ -224,704 +294,1174 @@ internal fun MenuEditTouchControls(
         onUpdate(withoutLegacy.withControlHidden(control.id, !selectedHidden))
     }
 
-    // Core-options rows only: close the rail, then the old dialog
-    // shows renderer/texture/filter/core options and swap disc. It is
-    // no longer the primary menu touch ≡ opens.
-    fun openCoreOptions() {
-        viewModel.showEditControls(false)
-        viewModel.openCoreOptionsMenu()
+    fun selectTab(next: ApexRailTab) {
+        if (tab == next) {
+            tab = null
+        } else {
+            tab = next
+            fixGroup = null
+            controllerSub = null
+        }
     }
 
-    // Right-side panel only, like the reference setup: landscape
-    // panel takes about half the width (Controller tab narrower and
-    // more translucent so the pad stays visible), portrait wider.
-    // Safe-drawing insets keep panel and rail clear of the status
-    // bar, cutout and gesture bar.
+    @Composable
+    fun Header() {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            val cover = viewModel.menuCoverUrl
+            if (cover != null) {
+                AsyncImage(
+                    model = cover,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier =
+                        Modifier
+                            .size(52.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(ApexCardColor),
+                )
+            } else {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(52.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(ApexCardColor),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Default.SportsEsports,
+                        contentDescription = null,
+                        tint = ApexAccent,
+                        modifier = Modifier.size(28.dp),
+                    )
+                }
+            }
+            Column(Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        viewModel
+                            .touchControlsGameTitle()
+                            .ifBlank { stringResource(R.string.touch_edit_title) },
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Text(
+                        viewModel.menuFormat,
+                        color = ApexSecondaryText,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier =
+                            Modifier
+                                .border(1.dp, ApexDivider, RoundedCornerShape(6.dp))
+                                .padding(horizontal = 5.dp, vertical = 2.dp),
+                    )
+                }
+                Text(
+                    "${viewModel.menuSystemLabel} · ${viewModel.menuCoreName} · " +
+                        controllerDisplayName(controllerConfig.touchControllerID),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ApexSecondaryText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    val changed = viewModel.menuChangedCoreOptions
+                    Box(
+                        Modifier
+                            .size(7.dp)
+                            .background(
+                                if (changed > 0) Color(0xFFE5484D) else ApexSecondaryText,
+                                CircleShape,
+                            ),
+                    )
+                    Text(
+                        if (changed > 0) {
+                            stringResource(R.string.apex_menu_changed_default, changed)
+                        } else {
+                            stringResource(R.string.apex_menu_core_defaults)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ApexSecondaryText,
+                    )
+                }
+            }
+            Button(
+                onClick = { viewModel.showEditControls(false) },
+                colors =
+                    ButtonDefaults.buttonColors(
+                        containerColor = ApexAccent,
+                        contentColor = Color.White,
+                    ),
+                modifier = Modifier.height(38.dp),
+            ) {
+                Text(stringResource(TouchR.string.touch_customize_button_done))
+            }
+        }
+    }
+
+    @Composable
+    fun OsdRows() {
+        SwitchRow(
+            stringResource(R.string.apex_menu_fps_osd),
+            checked = showFpsOsd,
+        ) { onShowFpsOsdChange(it) }
+        ChipRow(
+            stringResource(R.string.apex_menu_osd_color),
+            listOf(
+                stringResource(R.string.apex_menu_osd_green),
+                stringResource(R.string.apex_menu_osd_white),
+                stringResource(R.string.apex_menu_osd_blue),
+                stringResource(R.string.apex_menu_osd_yellow),
+            ),
+            osdColorIndex,
+            onOsdColorChange,
+        )
+        ChipRow(
+            stringResource(R.string.apex_menu_stats_position),
+            listOf(
+                stringResource(R.string.apex_menu_pos_top_left),
+                stringResource(R.string.apex_menu_pos_top_right),
+                stringResource(R.string.apex_menu_pos_top_center),
+                stringResource(R.string.apex_menu_pos_bottom_left),
+            ),
+            osdPositionIndex,
+            onOsdPositionChange,
+        )
+    }
+
+    @Composable
+    fun SpeedRows() {
+        if (viewModel.supportsFastForward) {
+            SwitchRow(
+                stringResource(R.string.apex_menu_frame_limit),
+                stringResource(R.string.apex_menu_frame_limit_hint),
+                frameLimit,
+            ) { viewModel.setFrameLimit(it) }
+            SwitchRow(
+                stringResource(R.string.game_menu_fast_forward),
+                checked = fastForward,
+            ) { viewModel.setFastForward(it) }
+            ChipRow(
+                stringResource(R.string.apex_menu_ff_speed),
+                listOf("2x", "3x", "4x", "8x"),
+                listOf(2, 3, 4, 8).indexOf(ffSpeed).coerceAtLeast(0),
+            ) { viewModel.setFastForwardSpeed(listOf(2, 3, 4, 8)[it]) }
+        } else {
+            DisabledRow(
+                stringResource(R.string.game_menu_fast_forward),
+                stringResource(R.string.apex_menu_ff_unsupported),
+            )
+        }
+    }
+
+    @Composable
+    fun CoreOptionRows(options: List<ApexMenuCoreOption>) {
+        if (coreOptionsLoading && options.isEmpty()) {
+            Text(
+                stringResource(R.string.apex_menu_loading_options),
+                style = MaterialTheme.typography.bodySmall,
+                color = ApexSecondaryText,
+            )
+        }
+        options.forEach { option ->
+            if (option.isBoolean) {
+                SwitchRow(
+                    option.title,
+                    checked = option.current == "enabled",
+                ) { enabled ->
+                    viewModel.setRailCoreOption(
+                        option.key,
+                        if (enabled) "enabled" else "disabled",
+                    )
+                }
+            } else {
+                ChipRow(
+                    option.title,
+                    option.values.map { it.second },
+                    option.values
+                        .indexOfFirst { it.first == option.current }
+                        .coerceAtLeast(0),
+                ) { index ->
+                    viewModel.setRailCoreOption(option.key, option.values[index].first)
+                }
+            }
+        }
+    }
+
+    @Composable
+    fun PlayTab() {
+        MenuCard {
+            if (viewModel.hasMultiDisk && diskState.second > 1) {
+                Text(
+                    stringResource(R.string.apex_menu_swap_disc),
+                    color = Color.White,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                )
+                Text(
+                    stringResource(R.string.apex_menu_swap_disc_hint),
+                    color = ApexSecondaryText,
+                    fontSize = 12.sp,
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    (0 until diskState.second).forEach { disc ->
+                        ApexChip(
+                            selected = disc == diskState.first,
+                            onClick = { viewModel.changeRailDisk(disc) },
+                            label = {
+                                Text(
+                                    stringResource(
+                                        R.string.apex_menu_disc_number,
+                                        disc + 1,
+                                    ),
+                                )
+                            },
+                        )
+                    }
+                }
+            } else {
+                DisabledRow(
+                    stringResource(R.string.apex_menu_swap_disc),
+                    stringResource(R.string.apex_menu_single_disc),
+                )
+            }
+            ActionRow(
+                stringResource(R.string.apex_menu_capture),
+                stringResource(R.string.apex_menu_capture_hint),
+            ) { viewModel.saveScreenshotToGallery() }
+            ActionRow(
+                stringResource(R.string.apex_menu_report),
+                stringResource(R.string.apex_menu_report_hint),
+            ) {
+                scope.launch {
+                    val report = viewModel.diagnosticsText()
+                    val intent =
+                        Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, "ApexRGS problem report")
+                            putExtra(Intent.EXTRA_TEXT, report)
+                        }
+                    context.startActivity(Intent.createChooser(intent, null))
+                }
+            }
+            ActionRow(
+                stringResource(R.string.game_menu_restart),
+                stringResource(R.string.apex_menu_restart_hint),
+            ) { confirmAction = "restart" }
+            ActionRow(
+                stringResource(R.string.apex_menu_close_game),
+                stringResource(R.string.apex_menu_close_hint),
+            ) { confirmAction = "quit" }
+        }
+        MenuCard(stringResource(R.string.apex_menu_on_screen)) {
+            SpeedRows()
+            OsdRows()
+            ChipRow(
+                stringResource(R.string.apex_menu_quick_side),
+                listOf(
+                    stringResource(R.string.apex_menu_left),
+                    stringResource(R.string.apex_menu_right),
+                ),
+                if (menuOnRight) 1 else 0,
+            ) { index ->
+                menuOnRight = index == 1
+                prefs
+                    .edit()
+                    .putString("apex_quick_menu_side", if (menuOnRight) "right" else "left")
+                    .apply()
+            }
+        }
+        MenuCard(stringResource(R.string.apex_menu_load_manage_saves)) {
+            if (viewModel.supportsQuickSave) {
+                val slotDate = slotDates.getOrNull(selectedSlot)
+                Text(
+                    stringResource(R.string.apex_menu_slot, selectedSlot + 1),
+                    color = Color.White,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                )
+                Text(
+                    if (slotDate == null) {
+                        stringResource(R.string.apex_menu_slot_empty)
+                    } else {
+                        SimpleDateFormat("MMM d, yyyy HH:mm", Locale.getDefault())
+                            .format(Date(slotDate))
+                    },
+                    color = ApexSecondaryText,
+                    fontSize = 12.sp,
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    (0 until 7).forEach { slot ->
+                        ApexChip(
+                            selected = slot == selectedSlot,
+                            onClick = { selectedSlot = slot },
+                            label = { Text((slot + 1).toString()) },
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                viewModel.saveSlot(selectedSlot)
+                                viewModel.refreshRailMenuData()
+                            }
+                        },
+                        colors =
+                            ButtonDefaults.buttonColors(
+                                containerColor = ApexCardColor,
+                                contentColor = Color.White,
+                            ),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(stringResource(R.string.apex_menu_save_state))
+                    }
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                viewModel.loadSlot(selectedSlot)
+                                viewModel.showEditControls(false)
+                            }
+                        },
+                        enabled = slotDate != null,
+                        colors =
+                            ButtonDefaults.buttonColors(
+                                containerColor = ApexCardColor,
+                                contentColor = ApexAccent,
+                                disabledContainerColor = ApexChipColor,
+                                disabledContentColor = ApexSecondaryText,
+                            ),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(stringResource(R.string.apex_menu_load_state))
+                    }
+                }
+                ActionRow(stringResource(R.string.quick_save)) {
+                    viewModel.saveQuickSave()
+                }
+                ActionRow(
+                    stringResource(R.string.quick_load),
+                    enabled = viewModel.hasQuickSave.collectAsState().value,
+                ) { confirmAction = "quickload" }
+            } else {
+                Text(
+                    stringResource(R.string.apex_menu_no_states),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ApexSecondaryText,
+                )
+            }
+        }
+    }
+
+    @Composable
+    fun DisplayTab() {
+        MenuCard(stringResource(R.string.apex_menu_renderer)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ApexChip(
+                    selected = true,
+                    onClick = {},
+                    label = { Text(stringResource(R.string.apex_menu_renderer_opengl)) },
+                )
+                ApexChip(
+                    selected = false,
+                    onClick = {},
+                    enabled = false,
+                    label = { Text(stringResource(R.string.apex_menu_renderer_vulkan)) },
+                )
+                ApexChip(
+                    selected = false,
+                    onClick = {},
+                    enabled = false,
+                    label = { Text(stringResource(R.string.apex_menu_renderer_software)) },
+                )
+            }
+            Text(
+                stringResource(R.string.apex_menu_not_in_core),
+                style = MaterialTheme.typography.bodySmall,
+                color = ApexSecondaryText,
+            )
+        }
+        MenuCard(stringResource(R.string.apex_menu_gpu_driver)) {
+            Text(
+                gpuRenderer ?: Build.MODEL,
+                color = Color.White,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp,
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    stringResource(R.string.apex_menu_gpu_hint),
+                    color = ApexSecondaryText,
+                    fontSize = 12.sp,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    stringResource(R.string.apex_menu_gpu_active),
+                    color = ApexGreen,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier =
+                        Modifier
+                            .border(1.dp, ApexGreen, RoundedCornerShape(8.dp))
+                            .padding(horizontal = 7.dp, vertical = 3.dp),
+                )
+            }
+        }
+        MenuCard(stringResource(R.string.apex_menu_core_display)) {
+            val options = ApexMenuCoreOptions.displayOptions(coreOptions)
+            CoreOptionRows(options)
+            if (!coreOptionsLoading && options.isEmpty()) {
+                Text(
+                    stringResource(R.string.apex_menu_no_core_options),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ApexSecondaryText,
+                )
+            }
+        }
+        MenuCard(stringResource(R.string.apex_menu_screen_filter)) {
+            ChipRow(
+                stringResource(R.string.apex_menu_screen_filter),
+                stringResource(R.string.apex_menu_screen_filter_hint),
+                shaderLabels,
+                shaderState.value.coerceAtLeast(0),
+                enabled = !performanceModeState.value && !hdModeState.value,
+            ) { shaderState.value = it }
+            SwitchRow(
+                stringResource(R.string.apex_menu_hd_mode),
+                stringResource(R.string.apex_menu_screen_filter_hint),
+                hdModeState.value,
+                enabled = !performanceModeState.value,
+            ) { hdModeState.value = it }
+            if (hdModeState.value) {
+                ChipRow(
+                    stringResource(R.string.apex_menu_hd_quality),
+                    listOf(
+                        stringResource(R.string.apex_menu_low),
+                        stringResource(R.string.apex_menu_medium),
+                        stringResource(R.string.apex_menu_high),
+                    ),
+                    hdQualityState.value.coerceIn(0, 2),
+                ) { hdQualityState.value = it }
+            }
+            SwitchRow(
+                stringResource(R.string.apex_menu_immersive),
+                stringResource(R.string.apex_menu_screen_filter_hint),
+                immersiveState.value,
+                enabled = !performanceModeState.value,
+            ) { immersiveState.value = it }
+        }
+        MenuCard(stringResource(R.string.apex_menu_display_mode)) {
+            ChipRow(
+                stringResource(R.string.apex_menu_display_mode),
+                stringResource(R.string.apex_menu_display_mode_hint),
+                listOf(
+                    stringResource(R.string.apex_menu_layout_full),
+                    stringResource(R.string.apex_menu_layout_compact),
+                    stringResource(R.string.apex_menu_layout_mini),
+                ),
+                layoutModeState.value.coerceAtLeast(0),
+            ) { layoutModeState.value = it }
+            ChipRow(
+                stringResource(R.string.apex_menu_game_size),
+                stringResource(R.string.apex_menu_display_mode_hint),
+                gameSizeValues.map { "$it%" },
+                gameSizeState.value.coerceAtLeast(0),
+            ) { gameSizeState.value = it }
+            ChipRow(
+                stringResource(R.string.apex_menu_alignment),
+                stringResource(R.string.apex_menu_display_mode_hint),
+                listOf(
+                    stringResource(R.string.apex_menu_align_top),
+                    stringResource(R.string.apex_menu_align_center),
+                    stringResource(R.string.apex_menu_align_bottom),
+                ),
+                alignmentState.value.coerceAtLeast(0),
+            ) { alignmentState.value = it }
+        }
+        MenuCard(stringResource(R.string.apex_menu_overlay)) {
+            SliderRow(
+                stringResource(R.string.touch_size),
+                settings.pad(Side.BOTH).scale,
+                0f..1f,
+                formatPercent = true,
+            ) { value ->
+                onUpdate(settings.edit(Side.BOTH) { it.copy(scale = value) })
+            }
+            SliderRow(
+                stringResource(R.string.touch_opacity),
+                settings.opacity,
+                0.25f..1f,
+                formatPercent = true,
+            ) { onUpdate(settings.copy(opacity = it.coerceAtLeast(0.25f))) }
+        }
+    }
+
+    @Composable
+    fun FixesTab() {
+        val group = fixGroup
+        if (group == null) {
+            MenuCard(
+                stringResource(R.string.apex_menu_fixes_for_game, coreOptions.size),
+            ) {
+                ApexFixGroup.entries.forEach { entry ->
+                    val count = ApexMenuCoreOptions.fixOptions(coreOptions, entry).size
+                    ActionRow(
+                        fixGroupTitle(entry),
+                        if (count > 0) "$count" else null,
+                        chevron = true,
+                    ) { fixGroup = entry }
+                }
+            }
+            MenuCard {
+                ActionRow(stringResource(R.string.touch_reset_game_layout)) {
+                    viewModel.resetTouchControls()
+                }
+                ActionRow(
+                    stringResource(R.string.game_menu_restart),
+                    stringResource(R.string.apex_menu_restart_hint),
+                ) { confirmAction = "restart" }
+            }
+        } else {
+            ActionRow(
+                "‹  " + stringResource(R.string.apex_menu_back),
+                fixGroupTitle(group),
+            ) { fixGroup = null }
+            MenuCard(fixGroupTitle(group)) {
+                val options = ApexMenuCoreOptions.fixOptions(coreOptions, group)
+                CoreOptionRows(options)
+                if (isPs2 && group == ApexFixGroup.RECOMPILER) {
+                    DisabledRow(
+                        stringResource(R.string.apex_menu_ee_cycle),
+                        stringResource(R.string.apex_menu_play_core_no_ee),
+                    )
+                    DisabledRow(
+                        stringResource(R.string.apex_menu_mtvu),
+                        stringResource(R.string.apex_menu_play_core_no_ee),
+                    )
+                    DisabledRow(
+                        stringResource(R.string.apex_menu_iop_thread),
+                        stringResource(R.string.apex_menu_play_core_no_ee),
+                    )
+                    DisabledRow(
+                        stringResource(R.string.apex_menu_recompiler),
+                        stringResource(R.string.apex_menu_play_core_no_ee),
+                    )
+                } else if (!coreOptionsLoading && options.isEmpty()) {
+                    Text(
+                        stringResource(R.string.apex_menu_no_fixes_group),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ApexSecondaryText,
+                    )
+                }
+            }
+        }
+    }
+
+    @Composable
+    fun PerformanceTab() {
+        MenuCard {
+            SwitchRow(
+                stringResource(R.string.apex_menu_auto_tuning),
+                stringResource(R.string.apex_menu_auto_tuning_hint),
+                performanceModeState.value,
+            ) { performanceModeState.value = it }
+            ChipRow(
+                stringResource(R.string.apex_menu_profile),
+                stringResource(R.string.apex_menu_profile_hint),
+                listOf(
+                    stringResource(R.string.apex_menu_profile_inherit),
+                    stringResource(R.string.apex_menu_profile_speed),
+                    stringResource(R.string.apex_menu_profile_balanced),
+                    stringResource(R.string.apex_menu_profile_quality),
+                ),
+                profileState.value.coerceAtLeast(0),
+            ) { profileState.value = it }
+        }
+        MenuCard(stringResource(R.string.apex_menu_performance)) {
+            SpeedRows()
+            SwitchRow(
+                stringResource(R.string.apex_menu_mute_audio),
+                stringResource(R.string.apex_menu_mute_hint),
+                muted,
+            ) {
+                muted = it
+                viewModel.setGameAudio(!it)
+            }
+        }
+        MenuCard(stringResource(R.string.apex_menu_core_performance)) {
+            val options = ApexMenuCoreOptions.performanceOptions(coreOptions)
+            CoreOptionRows(options)
+            if (isPs2) {
+                DisabledRow(
+                    stringResource(R.string.apex_menu_ee_cycle),
+                    stringResource(R.string.apex_menu_play_core_no_ee),
+                )
+                DisabledRow(
+                    stringResource(R.string.apex_menu_mtvu),
+                    stringResource(R.string.apex_menu_play_core_no_ee),
+                )
+                DisabledRow(
+                    stringResource(R.string.apex_menu_iop_thread),
+                    stringResource(R.string.apex_menu_play_core_no_ee),
+                )
+                DisabledRow(
+                    stringResource(R.string.apex_menu_recompiler),
+                    stringResource(R.string.apex_menu_play_core_no_ee),
+                )
+            } else if (!coreOptionsLoading && options.isEmpty()) {
+                Text(
+                    stringResource(R.string.apex_menu_no_perf_options),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ApexSecondaryText,
+                )
+            }
+        }
+        MenuCard(stringResource(R.string.apex_menu_stats)) {
+            OsdRows()
+        }
+    }
+
+    @Composable
+    fun ControllerMain() {
+        MenuCard(stringResource(R.string.apex_menu_on_screen_controls)) {
+            ChipRow(
+                stringResource(R.string.apex_menu_on_screen_controls),
+                stringResource(R.string.apex_menu_controls_hint),
+                listOf(
+                    stringResource(R.string.apex_menu_controls_auto),
+                    stringResource(R.string.apex_menu_controls_always),
+                    stringResource(R.string.apex_menu_controls_off),
+                    stringResource(R.string.apex_menu_controls_autohide),
+                ),
+                touchModeIndex,
+                onTouchModeChange,
+            )
+        }
+        MenuCard(stringResource(R.string.settings_title_enable_rumble)) {
+            SwitchRow(
+                stringResource(R.string.apex_menu_game_rumble),
+                stringResource(R.string.apex_menu_game_rumble_hint),
+                rumbleState.value,
+            ) { rumbleState.value = it }
+            SwitchRow(
+                stringResource(R.string.apex_menu_phone_vibration),
+                stringResource(R.string.apex_menu_phone_vibration_hint),
+                deviceRumbleState.value,
+            ) { deviceRumbleState.value = it }
+            SliderRow(
+                stringResource(R.string.apex_menu_vibration_strength),
+                vibrationStrength.value.toFloat(),
+                0f..100f,
+                valueLabel = "${vibrationStrength.value}%",
+                subtitle = stringResource(R.string.apex_menu_vibration_hint),
+            ) { vibrationStrength.value = it.toInt() }
+            Text(
+                stringResource(R.string.apex_menu_rumble_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = ApexSecondaryText,
+            )
+        }
+        MenuCard {
+            ActionRow(
+                stringResource(R.string.apex_menu_skins),
+                stringResource(R.string.apex_menu_skins_hint),
+                chevron = true,
+            ) { controllerSub = ControllerSub.SKINS }
+            ActionRow(
+                stringResource(R.string.apex_menu_hotkeys),
+                stringResource(R.string.apex_menu_hotkeys_hint),
+                chevron = true,
+            ) { controllerSub = ControllerSub.HOTKEYS }
+            ActionRow(
+                stringResource(R.string.apex_menu_analog_sticks),
+                stringResource(R.string.apex_menu_analog_hint),
+                chevron = true,
+            ) { controllerSub = ControllerSub.ANALOG }
+            ActionRow(
+                stringResource(R.string.apex_menu_mapping),
+                physicalPads.firstOrNull()
+                    ?: stringResource(R.string.apex_menu_mapping_none),
+                chevron = true,
+            ) { controllerSub = ControllerSub.MAPPING }
+            ActionRow(
+                stringResource(R.string.apex_menu_edit_layout),
+                stringResource(R.string.apex_menu_edit_layout_hint),
+                chevron = true,
+            ) { controllerSub = ControllerSub.EDIT }
+            ActionRow(
+                stringResource(R.string.apex_menu_presets_reset),
+                stringResource(R.string.apex_menu_presets_hint),
+                chevron = true,
+            ) { controllerSub = ControllerSub.PRESETS }
+        }
+    }
+
+    @Composable
+    fun ControllerSubPage(sub: ControllerSub) {
+        val title =
+            when (sub) {
+                ControllerSub.SKINS -> stringResource(R.string.apex_menu_skins)
+                ControllerSub.HOTKEYS -> stringResource(R.string.apex_menu_hotkeys)
+                ControllerSub.ANALOG -> stringResource(R.string.apex_menu_analog_sticks)
+                ControllerSub.MAPPING -> stringResource(R.string.apex_menu_mapping)
+                ControllerSub.EDIT -> stringResource(R.string.apex_menu_edit_layout)
+                ControllerSub.PRESETS -> stringResource(R.string.apex_menu_presets_reset)
+            }
+        ActionRow("‹  " + stringResource(R.string.apex_menu_back), title) {
+            controllerSub = null
+        }
+        when (sub) {
+            ControllerSub.SKINS ->
+                MenuCard(title) {
+                    ChipRow(
+                        stringResource(R.string.apex_menu_skin),
+                        controllerDisplayName(controllerConfig.touchControllerID),
+                        listOf(
+                            stringResource(R.string.apex_menu_skin_ghost),
+                            stringResource(R.string.apex_menu_skin_console),
+                            stringResource(R.string.apex_menu_skin_apex),
+                        ),
+                        listOf(
+                            TouchControllerSettingsManager.SKIN_GHOST,
+                            TouchControllerSettingsManager.SKIN_CONSOLE,
+                            TouchControllerSettingsManager.SKIN_APEX,
+                        ).indexOf(settings.skin).coerceAtLeast(0),
+                    ) { index ->
+                        onUpdate(
+                            settings.copy(
+                                skin =
+                                    listOf(
+                                        TouchControllerSettingsManager.SKIN_GHOST,
+                                        TouchControllerSettingsManager.SKIN_CONSOLE,
+                                        TouchControllerSettingsManager.SKIN_APEX,
+                                    )[index],
+                            ),
+                        )
+                    }
+                    SliderRow(
+                        stringResource(R.string.touch_size),
+                        settings.pad(Side.BOTH).scale,
+                        0f..1f,
+                        formatPercent = true,
+                    ) { value ->
+                        onUpdate(settings.edit(Side.BOTH) { it.copy(scale = value) })
+                    }
+                    SliderRow(
+                        stringResource(R.string.touch_opacity),
+                        settings.opacity,
+                        0.25f..1f,
+                        formatPercent = true,
+                    ) { onUpdate(settings.copy(opacity = it.coerceAtLeast(0.25f))) }
+                }
+            ControllerSub.HOTKEYS ->
+                MenuCard(title) {
+                    Text(
+                        stringResource(R.string.apex_menu_hotkeys_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ApexSecondaryText,
+                    )
+                    TouchComboSettings(controllerConfig, settings, onUpdate)
+                }
+            ControllerSub.ANALOG ->
+                MenuCard(title) {
+                    SwitchRow(
+                        stringResource(R.string.touch_diagonals),
+                        checked = settings.allowDiagonals,
+                    ) { onUpdate(settings.copy(allowDiagonals = it)) }
+                    if (ApexSpecs.supportsStickDpadMirror(controllerConfig.touchControllerID)) {
+                        SwitchRow(
+                            stringResource(R.string.touch_mirror_stick),
+                            checked = settings.mirrorStickToDpad,
+                        ) { onUpdate(settings.copy(mirrorStickToDpad = it)) }
+                    }
+                    val stickControls = ApexSpecs.controls(controllerConfig.touchControllerID)
+                    if (stickControls.any {
+                            it.kind == ApexControlKind.STICK &&
+                                it.motionSource == ApexMotionSource.LEFT_STICK
+                        }
+                    ) {
+                        SwitchRow(
+                            stringResource(R.string.touch_floating_left_stick),
+                            checked = settings.floatingLeftStick,
+                        ) { onUpdate(settings.copy(floatingLeftStick = it)) }
+                    }
+                    if (stickControls.any {
+                            it.kind == ApexControlKind.STICK &&
+                                it.motionSource == ApexMotionSource.RIGHT_STICK
+                        }
+                    ) {
+                        SwitchRow(
+                            stringResource(R.string.touch_floating_right_stick),
+                            checked = settings.floatingRightStick,
+                        ) { onUpdate(settings.copy(floatingRightStick = it)) }
+                    }
+                    Text(
+                        stringResource(R.string.touch_floating_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ApexSecondaryText,
+                    )
+                    SliderRow(
+                        stringResource(R.string.touch_deadzone),
+                        settings.stickDeadzone,
+                        0f..0.4f,
+                        formatPercent = true,
+                    ) { onUpdate(settings.copy(stickDeadzone = it)) }
+                    SliderRow(
+                        stringResource(R.string.touch_sensitivity),
+                        settings.stickSensitivity,
+                        0.5f..2f,
+                        valueLabel = "%.2fx".format(settings.stickSensitivity),
+                    ) { onUpdate(settings.copy(stickSensitivity = it)) }
+                }
+            ControllerSub.MAPPING ->
+                MenuCard(title) {
+                    if (physicalPads.isEmpty()) {
+                        Text(
+                            stringResource(R.string.apex_menu_mapping_none),
+                            color = Color.White,
+                            fontSize = 14.sp,
+                        )
+                    } else {
+                        physicalPads.forEach { padName ->
+                            Text(padName, color = Color.White, fontSize = 14.sp)
+                        }
+                    }
+                    Text(
+                        stringResource(R.string.apex_menu_mapping_touch),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ApexSecondaryText,
+                    )
+                    HorizontalDivider(color = ApexDivider)
+                    hideableControls(controllerConfig.touchControllerID).forEach { (_, label) ->
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(label, color = Color.White, fontSize = 13.sp)
+                            Text(
+                                controllerDisplayName(controllerConfig.touchControllerID),
+                                color = ApexSecondaryText,
+                                fontSize = 12.sp,
+                            )
+                        }
+                    }
+                }
+            ControllerSub.EDIT ->
+                MenuCard(title) {
+                    Text(
+                        stringResource(R.string.apex_menu_drag_controls_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ApexSecondaryText,
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ApexChip(
+                            selected = false,
+                            onClick = { tab = null },
+                            label = {
+                                Text(stringResource(R.string.apex_menu_drag_controls))
+                            },
+                        )
+                        ApexChip(
+                            selected = snap,
+                            onClick = { onSnapChange(!snap) },
+                            label = { Text(stringResource(R.string.touch_snap)) },
+                        )
+                        ApexChip(
+                            selected = false,
+                            onClick = {
+                                onUpdate(
+                                    settings
+                                        .copy(hiddenControls = emptySet(), hideAll = false)
+                                        .edit(Side.BOTH) { it.copy(hidden = false) },
+                                )
+                            },
+                            label = { Text(stringResource(R.string.touch_show_all)) },
+                        )
+                        if (selectedControlId != null && !selectedIsMenu) {
+                            ApexChip(
+                                selected = selectedHidden,
+                                onClick = { toggleSelectedHidden() },
+                                label = {
+                                    Text(
+                                        stringResource(
+                                            if (selectedHidden) {
+                                                R.string.touch_show_selected
+                                            } else {
+                                                R.string.touch_hide_selected
+                                            },
+                                            selectedLabel.orEmpty(),
+                                        ),
+                                    )
+                                },
+                            )
+                        }
+                    }
+                    if (selectedLabel != null && selectedControlId != null) {
+                        Text(
+                            stringResource(R.string.touch_selected, selectedLabel),
+                            color = Color.White,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp,
+                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            TextButton(
+                                onClick = {
+                                    onUpdate(
+                                        settings.withControlOffset(
+                                            selectedControlId,
+                                            TouchControlOffset(),
+                                        ),
+                                    )
+                                },
+                                enabled = !settings.offsetFor(selectedControlId).isZero(),
+                            ) {
+                                Text(stringResource(R.string.touch_reset_position))
+                            }
+                            TextButton(
+                                onClick = {
+                                    onUpdate(settings.copy(controlOffsets = emptyMap()))
+                                },
+                                enabled = settings.controlOffsets.isNotEmpty(),
+                            ) {
+                                Text(stringResource(R.string.touch_reset_positions))
+                            }
+                        }
+                        SliderRow(
+                            stringResource(R.string.touch_button_size),
+                            settings.scaleFor(selectedControlId),
+                            0.6f..1.8f,
+                            formatPercent = true,
+                        ) {
+                            onUpdate(settings.withControlScale(selectedControlId, it))
+                        }
+                    }
+                    ChipRow(
+                        stringResource(R.string.touch_size),
+                        listOf(
+                            stringResource(R.string.touch_both),
+                            stringResource(R.string.touch_left),
+                            stringResource(R.string.touch_right),
+                        ),
+                        Side.entries.indexOf(side),
+                    ) { side = Side.entries[it] }
+                    SliderRow(
+                        stringResource(R.string.touch_size),
+                        pad.scale,
+                        0f..1f,
+                        formatPercent = true,
+                    ) { value -> edit { copy(scale = value) } }
+                    SliderRow(
+                        stringResource(R.string.touch_opacity),
+                        settings.opacity,
+                        0.25f..1f,
+                        formatPercent = true,
+                    ) { onUpdate(settings.copy(opacity = it.coerceAtLeast(0.25f))) }
+                    if (controllerConfig.allowTouchRotation) {
+                        SliderRow(
+                            stringResource(R.string.touch_rotation),
+                            pad.rotation,
+                            0f..1f,
+                            formatPercent = true,
+                        ) { value -> edit { copy(rotation = value) } }
+                    }
+                    SwitchRow(
+                        stringResource(R.string.touch_hide_side),
+                        checked = pad.hidden,
+                    ) { hidden -> edit { copy(hidden = hidden) } }
+                    SwitchRow(
+                        stringResource(R.string.touch_hide_all),
+                        checked = settings.hideAll,
+                    ) { onUpdate(settings.copy(hideAll = it)) }
+                    Text(
+                        stringResource(R.string.touch_hide_buttons),
+                        color = Color.White,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.sp,
+                    )
+                    Text(
+                        stringResource(R.string.touch_hide_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ApexSecondaryText,
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        hideableControls(controllerConfig.touchControllerID)
+                            .forEach { (controlId, label) ->
+                                val control =
+                                    ApexSpecs
+                                        .controls(controllerConfig.touchControllerID)
+                                        .firstOrNull { it.id == controlId }
+                                val hidden =
+                                    control?.let { settings.apexHidden(it) } ?: false
+                                ApexChip(
+                                    selected = hidden,
+                                    onClick = {
+                                        val withoutLegacy =
+                                            control?.legacyId?.let {
+                                                settings.copy(
+                                                    hiddenControls =
+                                                        settings.hiddenControls - it,
+                                                )
+                                            } ?: settings
+                                        onUpdate(
+                                            withoutLegacy.withControlHidden(controlId, !hidden),
+                                        )
+                                    },
+                                    label = { Text(label) },
+                                )
+                            }
+                    }
+                }
+            ControllerSub.PRESETS ->
+                MenuCard(title) {
+                    PresetSettings(viewModel, settings, onUpdate)
+                    FlowRow(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        TextButton(onClick = { viewModel.resetTouchControls() }) {
+                            Text(stringResource(R.string.touch_reset_game_layout))
+                        }
+                        TextButton(onClick = { viewModel.resetSystemTouchControls() }) {
+                            Text(stringResource(R.string.touch_reset_system_layout))
+                        }
+                        TextButton(
+                            onClick = { viewModel.saveTouchControlsAsSystemDefault(settings) },
+                        ) {
+                            Text(stringResource(R.string.touch_save_system_default))
+                        }
+                    }
+                }
+        }
+    }
+
+    @Composable
+    fun ControllerTab() {
+        val sub = controllerSub
+        if (sub == null) ControllerMain() else ControllerSubPage(sub)
+    }
+
+    @Composable
+    fun Panel(panelWidth: androidx.compose.ui.unit.Dp) {
+        Surface(
+            modifier =
+                Modifier
+                    .width(panelWidth)
+                    .fillMaxHeight()
+                    .consumeMenuTouches(),
+            shape = RoundedCornerShape(18.dp),
+            color = ApexPanelColor,
+            contentColor = Color.White,
+            shadowElevation = 8.dp,
+        ) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(panelScroll)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Header()
+                when (tab) {
+                    ApexRailTab.PLAY -> PlayTab()
+                    ApexRailTab.DISPLAY -> DisplayTab()
+                    ApexRailTab.FIXES -> FixesTab()
+                    ApexRailTab.PERFORMANCE -> PerformanceTab()
+                    ApexRailTab.CONTROLLER -> ControllerTab()
+                    null -> Unit
+                }
+            }
+        }
+    }
+
+    @Composable
+    fun Rail() {
+        Column(
+            modifier =
+                Modifier
+                    .width(58.dp)
+                    .fillMaxHeight()
+                    .background(ApexRailColor, RoundedCornerShape(18.dp))
+                    .padding(vertical = 12.dp)
+                    .consumeMenuTouches(),
+            verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Top),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            RailItem(
+                Icons.Default.Menu,
+                R.string.apex_menu_play,
+                tab == ApexRailTab.PLAY,
+            ) { selectTab(ApexRailTab.PLAY) }
+            RailItem(
+                Icons.Default.Image,
+                R.string.apex_menu_display,
+                tab == ApexRailTab.DISPLAY,
+            ) { selectTab(ApexRailTab.DISPLAY) }
+            RailItem(
+                Icons.Default.Tune,
+                R.string.apex_menu_fixes,
+                tab == ApexRailTab.FIXES,
+            ) { selectTab(ApexRailTab.FIXES) }
+            RailItem(
+                Icons.Default.FastForward,
+                R.string.apex_menu_performance,
+                tab == ApexRailTab.PERFORMANCE,
+                accent = ApexYellow,
+            ) { selectTab(ApexRailTab.PERFORMANCE) }
+            RailItem(
+                Icons.Default.SportsEsports,
+                R.string.apex_menu_controller,
+                tab == ApexRailTab.CONTROLLER,
+            ) { selectTab(ApexRailTab.CONTROLLER) }
+        }
+    }
+
     BoxWithConstraints(
         modifier =
             modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(horizontal = 8.dp, vertical = 8.dp),
-        contentAlignment = Alignment.CenterEnd,
+        contentAlignment = if (menuOnRight) Alignment.CenterEnd else Alignment.CenterStart,
     ) {
         val landscape = maxWidth > maxHeight
-        val panelFraction =
-            when {
-                tab == ApexRailTab.CONTROLLER && landscape -> 0.36f
-                tab == ApexRailTab.CONTROLLER -> 0.64f
-                landscape -> 0.52f
-                else -> 0.72f
+        // Reference density: panel ~42% landscape, rail separate.
+        val panelWidth =
+            if (landscape) {
+                (maxWidth * 0.42f).coerceAtMost(460.dp)
+            } else {
+                (maxWidth * 0.78f).coerceAtMost(460.dp)
             }
-        val panelWidth = (maxWidth * panelFraction).coerceAtMost(520.dp)
         Row(
             modifier = Modifier.fillMaxHeight(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+            horizontalArrangement =
+                Arrangement.spacedBy(
+                    6.dp,
+                    if (menuOnRight) Alignment.End else Alignment.Start,
+                ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (tab != null) {
-                Surface(
-                    modifier =
-                        Modifier
-                            .width(panelWidth)
-                            .fillMaxHeight()
-                            .consumeMenuTouches(),
-                    shape = RoundedCornerShape(20.dp),
-                    color =
-                        ApexPanelColor.copy(
-                            alpha = if (tab == ApexRailTab.CONTROLLER) 0.88f else 0.96f,
-                        ),
-                    contentColor = Color.White,
-                    shadowElevation = 8.dp,
-                ) {
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            // Opaque panel body (Controller stays
-                            // translucent): only the active tab draws,
-                            // nothing ghosts through from behind.
-                            .background(
-                                if (tab == ApexRailTab.CONTROLLER) {
-                                    ApexPanelColor.copy(alpha = 0.88f)
-                                } else {
-                                    ApexPanelColor
-                                },
-                            ).drawWithContent {
-                                drawContent()
-                                // Scroll cue: fade at the panel foot
-                                // when more rows sit below the fold.
-                                val fadeHeight = 26.dp.toPx()
-                                drawRect(
-                                    brush =
-                                        Brush.verticalGradient(
-                                            listOf(Color.Transparent, ApexPanelColor),
-                                            startY = size.height - fadeHeight,
-                                            endY = size.height,
-                                        ),
-                                    topLeft = Offset(0f, size.height - fadeHeight),
-                                    size = Size(size.width, fadeHeight),
-                                )
-                            }.verticalScroll(panelScroll)
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                val gameTitle = viewModel.touchControlsGameTitle()
-                                Text(
-                                    gameTitle.ifBlank {
-                                        stringResource(R.string.touch_edit_title)
-                                    },
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White,
-                                    maxLines = 2,
-                                )
-                                Text(
-                                    controllerDisplayName(controllerConfig.touchControllerID),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = ApexSecondaryText,
-                                )
-                            }
-                            Button(
-                                onClick = { viewModel.showEditControls(false) },
-                                colors =
-                                    ButtonDefaults.buttonColors(
-                                        containerColor = ApexAccent,
-                                        contentColor = Color.White,
-                                    ),
-                            ) {
-                                Text(stringResource(TouchR.string.touch_customize_button_done))
-                            }
-                        }
-                        when (tab) {
-                            ApexRailTab.PLAY -> {
-                                SectionLabel(R.string.apex_menu_play)
-                                if (viewModel.supportsFastForward) {
-                                    val fast by viewModel.fastForward.collectAsState()
-                                    SwitchRow(R.string.game_menu_fast_forward, fast) {
-                                        viewModel.setFastForward(it)
-                                    }
-                                } else {
-                                    DisabledRow(
-                                        R.string.game_menu_fast_forward,
-                                        R.string.apex_menu_ff_unsupported,
-                                    )
-                                }
-                                SectionLabel(R.string.apex_menu_save_states)
-                                if (viewModel.supportsQuickSave) {
-                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        ApexChip(
-                                            selected = slotLoadMode,
-                                            onClick = { slotLoadMode = true },
-                                            label = {
-                                                Text(stringResource(R.string.apex_menu_slot_load))
-                                            },
-                                        )
-                                        ApexChip(
-                                            selected = !slotLoadMode,
-                                            onClick = { slotLoadMode = false },
-                                            label = {
-                                                Text(stringResource(R.string.apex_menu_slot_save))
-                                            },
-                                        )
-                                    }
-                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        (0 until 7).forEach { slot ->
-                                            ApexChip(
-                                                selected = false,
-                                                onClick = {
-                                                    scope.launch {
-                                                        if (slotLoadMode) {
-                                                            viewModel.loadSlot(slot)
-                                                            viewModel.showEditControls(false)
-                                                        } else {
-                                                            viewModel.saveSlot(slot)
-                                                        }
-                                                    }
-                                                },
-                                                label = { Text((slot + 1).toString()) },
-                                            )
-                                        }
-                                    }
-                                    MenuRow(R.string.quick_save) {
-                                        viewModel.saveQuickSave()
-                                    }
-                                    MenuRow(
-                                        R.string.quick_load,
-                                        enabled =
-                                            viewModel.hasQuickSave.collectAsState().value,
-                                    ) { confirmAction = "quickload" }
-                                } else {
-                                    Text(
-                                        stringResource(R.string.apex_menu_no_states),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = ApexSecondaryText,
-                                    )
-                                }
-                                MenuRow(R.string.game_menu_restart) {
-                                    confirmAction = "restart"
-                                }
-                                if (isMultiDisk) {
-                                    MenuRow(
-                                        R.string.apex_menu_swap_disc,
-                                        R.string.apex_menu_opens_game_menu,
-                                    ) { openCoreOptions() }
-                                } else {
-                                    DisabledRow(
-                                        R.string.apex_menu_swap_disc,
-                                        R.string.apex_menu_single_disc,
-                                    )
-                                }
-                                MenuRow(R.string.apex_menu_close_game) {
-                                    confirmAction = "quit"
-                                }
-                            }
-                            ApexRailTab.DISPLAY -> {
-                                SectionLabel(R.string.apex_menu_renderer)
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    ApexChip(
-                                        selected = true,
-                                        onClick = {},
-                                        label = {
-                                            Text(
-                                                stringResource(R.string.apex_menu_renderer_opengl),
-                                            )
-                                        },
-                                    )
-                                    ApexChip(
-                                        selected = false,
-                                        onClick = {},
-                                        enabled = false,
-                                        label = {
-                                            Text(
-                                                stringResource(R.string.apex_menu_renderer_vulkan),
-                                            )
-                                        },
-                                    )
-                                    ApexChip(
-                                        selected = false,
-                                        onClick = {},
-                                        enabled = false,
-                                        label = {
-                                            Text(
-                                                stringResource(
-                                                    R.string.apex_menu_renderer_software,
-                                                ),
-                                            )
-                                        },
-                                    )
-                                }
-                                Text(
-                                    stringResource(R.string.apex_menu_not_in_core),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = ApexSecondaryText,
-                                )
-                                MenuRow(
-                                    R.string.apex_menu_upscale,
-                                    R.string.apex_menu_opens_game_menu,
-                                ) { openCoreOptions() }
-                                SectionLabel(R.string.apex_menu_display_mode)
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    listOf(
-                                        R.string.apex_menu_layout_full,
-                                        R.string.apex_menu_layout_compact,
-                                        R.string.apex_menu_layout_mini,
-                                    ).forEachIndexed { index, labelId ->
-                                        ApexChip(
-                                            selected = layoutModeState.value == index,
-                                            onClick = { layoutModeState.value = index },
-                                            label = { Text(stringResource(labelId)) },
-                                        )
-                                    }
-                                }
-                                Text(
-                                    stringResource(R.string.apex_menu_display_mode_hint),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = ApexSecondaryText,
-                                )
-                                MenuRow(
-                                    R.string.apex_menu_texture_filtering,
-                                    R.string.apex_menu_opens_game_menu,
-                                ) { openCoreOptions() }
-                                MenuRow(
-                                    R.string.apex_menu_screen_filter,
-                                    R.string.apex_menu_opens_game_menu,
-                                ) { openCoreOptions() }
-                                PadSlider(
-                                    R.string.touch_size,
-                                    settings.pad(Side.BOTH).scale,
-                                ) { value ->
-                                    onUpdate(settings.edit(Side.BOTH) { it.copy(scale = value) })
-                                }
-                                PadSlider(R.string.touch_opacity, settings.opacity) {
-                                    onUpdate(settings.copy(opacity = it.coerceAtLeast(0.25f)))
-                                }
-                            }
-                            ApexRailTab.FIXES -> {
-                                SectionLabel(R.string.apex_menu_fixes)
-                                MenuRow(
-                                    R.string.apex_menu_core_options_disk,
-                                    R.string.apex_menu_open_core_options_hint,
-                                ) { openCoreOptions() }
-                                MenuRow(R.string.touch_reset_game_layout) {
-                                    viewModel.resetTouchControls()
-                                }
-                                MenuRow(R.string.game_menu_restart) {
-                                    confirmAction = "restart"
-                                }
-                            }
-                            ApexRailTab.PERFORMANCE -> {
-                                SectionLabel(R.string.apex_menu_performance)
-                                if (viewModel.supportsFastForward) {
-                                    val fast by viewModel.fastForward.collectAsState()
-                                    SwitchRow(R.string.game_menu_fast_forward, fast) {
-                                        viewModel.setFastForward(it)
-                                    }
-                                } else {
-                                    DisabledRow(
-                                        R.string.game_menu_fast_forward,
-                                        R.string.apex_menu_ff_unsupported,
-                                    )
-                                }
-                                SwitchRow(R.string.apex_menu_mute_audio, muted) {
-                                    muted = it
-                                    viewModel.setGameAudio(!it)
-                                }
-                                SwitchRow(R.string.apex_menu_fps_osd, showFpsOsd) {
-                                    onShowFpsOsdChange(it)
-                                }
-                                if (isPs2) {
-                                    DisabledRow(
-                                        R.string.apex_menu_ee_cycle,
-                                        R.string.apex_menu_play_core_no_ee,
-                                    )
-                                    DisabledRow(
-                                        R.string.apex_menu_mtvu,
-                                        R.string.apex_menu_play_core_no_ee,
-                                    )
-                                    DisabledRow(
-                                        R.string.apex_menu_iop_thread,
-                                        R.string.apex_menu_play_core_no_ee,
-                                    )
-                                    DisabledRow(
-                                        R.string.apex_menu_recompiler,
-                                        R.string.apex_menu_play_core_no_ee,
-                                    )
-                                }
-                                MenuRow(
-                                    R.string.apex_menu_core_options_disk,
-                                    R.string.apex_menu_opens_game_menu,
-                                ) { openCoreOptions() }
-                            }
-                            ApexRailTab.CONTROLLER, null -> {
-                                SectionLabel(R.string.apex_menu_touch_layout)
-                                Text(
-                                    stringResource(R.string.apex_menu_drag_controls_hint),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = ApexSecondaryText,
-                                )
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    ApexChip(
-                                        selected = false,
-                                        onClick = { tab = null },
-                                        label = {
-                                            Text(
-                                                stringResource(
-                                                    R.string.apex_menu_drag_controls,
-                                                ),
-                                            )
-                                        },
-                                    )
-                                }
-                                SectionLabel(R.string.settings_title_enable_rumble)
-                                SwitchRow(
-                                    R.string.apex_menu_game_rumble,
-                                    rumbleState.value,
-                                    R.string.apex_menu_game_rumble_hint,
-                                ) { rumbleState.value = it }
-                                SwitchRow(
-                                    R.string.apex_menu_phone_vibration,
-                                    deviceRumbleState.value,
-                                    R.string.apex_menu_phone_vibration_hint,
-                                ) { deviceRumbleState.value = it }
-                                Text(
-                                    stringResource(R.string.apex_menu_rumble_hint),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = ApexSecondaryText,
-                                )
-                                SectionLabel(R.string.apex_menu_touch_layout)
-                                Text(
-                                    stringResource(R.string.touch_edit_drag_hint),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = ApexSecondaryText,
-                                )
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    ApexChip(
-                                        selected = snap,
-                                        onClick = { onSnapChange(!snap) },
-                                        label = { Text(stringResource(R.string.touch_snap)) },
-                                    )
-                                    ApexChip(
-                                        selected = false,
-                                        onClick = {
-                                            onUpdate(
-                                                settings
-                                                    .copy(
-                                                        hiddenControls = emptySet(),
-                                                        hideAll = false,
-                                                    ).edit(Side.BOTH) { it.copy(hidden = false) },
-                                            )
-                                        },
-                                        label = {
-                                            Text(stringResource(R.string.touch_show_all))
-                                        },
-                                    )
-                                    if (selectedControlId != null && !selectedIsMenu) {
-                                        ApexChip(
-                                            selected = selectedHidden,
-                                            onClick = { toggleSelectedHidden() },
-                                            label = {
-                                                Text(
-                                                    stringResource(
-                                                        if (selectedHidden) {
-                                                            R.string.touch_show_selected
-                                                        } else {
-                                                            R.string.touch_hide_selected
-                                                        },
-                                                        selectedLabel.orEmpty(),
-                                                    ),
-                                                )
-                                            },
-                                        )
-                                    }
-                                }
-                                if (selectedLabel != null) {
-                                    Text(
-                                        stringResource(R.string.touch_selected, selectedLabel),
-                                        style = MaterialTheme.typography.labelLarge,
-                                    )
-                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        TextButton(
-                                            onClick = {
-                                                onUpdate(
-                                                    settings.withControlOffset(
-                                                        selectedControlId!!,
-                                                        TouchControlOffset(),
-                                                    ),
-                                                )
-                                            },
-                                            enabled =
-                                                !settings
-                                                    .offsetFor(selectedControlId!!)
-                                                    .isZero(),
-                                        ) {
-                                            Text(stringResource(R.string.touch_reset_position))
-                                        }
-                                        TextButton(
-                                            onClick = {
-                                                onUpdate(
-                                                    settings.copy(controlOffsets = emptyMap()),
-                                                )
-                                            },
-                                            enabled = settings.controlOffsets.isNotEmpty(),
-                                        ) {
-                                            Text(stringResource(R.string.touch_reset_positions))
-                                        }
-                                    }
-                                    PadSlider(
-                                        R.string.touch_button_size,
-                                        settings.scaleFor(selectedControlId!!),
-                                        0.6f..1.8f,
-                                    ) {
-                                        onUpdate(
-                                            settings.withControlScale(selectedControlId!!, it),
-                                        )
-                                    }
-                                }
-                                Text(
-                                    stringResource(R.string.apex_menu_skin),
-                                    style = MaterialTheme.typography.labelLarge,
-                                )
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    listOf(
-                                        TouchControllerSettingsManager.SKIN_GHOST to
-                                            R.string.apex_menu_skin_ghost,
-                                        TouchControllerSettingsManager.SKIN_CONSOLE to
-                                            R.string.apex_menu_skin_console,
-                                        TouchControllerSettingsManager.SKIN_APEX to
-                                            R.string.apex_menu_skin_apex,
-                                    ).forEach { (skin, labelId) ->
-                                        ApexChip(
-                                            selected = settings.skin == skin,
-                                            onClick = { onUpdate(settings.copy(skin = skin)) },
-                                            label = { Text(stringResource(labelId)) },
-                                        )
-                                    }
-                                }
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Side.entries.forEach { target ->
-                                        val label =
-                                            when (target) {
-                                                Side.BOTH -> R.string.touch_both
-                                                Side.LEFT -> R.string.touch_left
-                                                Side.RIGHT -> R.string.touch_right
-                                            }
-                                        ApexChip(
-                                            selected = side == target,
-                                            onClick = { side = target },
-                                            label = { Text(stringResource(label)) },
-                                        )
-                                    }
-                                }
-                                // Size applies live to the chosen side(s);
-                                // Both is the default, one slider, both hands.
-                                PadSlider(R.string.touch_size, pad.scale) {
-                                    edit { copy(scale = it) }
-                                }
-                                PadSlider(R.string.touch_opacity, settings.opacity) {
-                                    onUpdate(settings.copy(opacity = it.coerceAtLeast(0.25f)))
-                                }
-                                if (controllerConfig.allowTouchRotation) {
-                                    PadSlider(R.string.touch_rotation, pad.rotation) {
-                                        edit { copy(rotation = it) }
-                                    }
-                                }
-                                SwitchRow(R.string.touch_hide_side, pad.hidden) { hidden ->
-                                    edit { copy(hidden = hidden) }
-                                }
-                                SwitchRow(R.string.touch_hide_all, settings.hideAll) {
-                                    onUpdate(settings.copy(hideAll = it))
-                                }
-                                Text(
-                                    stringResource(R.string.touch_hide_buttons),
-                                    style = MaterialTheme.typography.labelLarge,
-                                )
-                                Text(
-                                    stringResource(R.string.touch_hide_hint),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = ApexSecondaryText,
-                                )
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    hideableControls(controllerConfig.touchControllerID)
-                                        .forEach { (controlId, label) ->
-                                            val control =
-                                                ApexSpecs
-                                                    .controls(controllerConfig.touchControllerID)
-                                                    .firstOrNull { it.id == controlId }
-                                            val hidden =
-                                                control?.let { settings.apexHidden(it) } ?: false
-                                            ApexChip(
-                                                selected = hidden,
-                                                onClick = {
-                                                    val withoutLegacy =
-                                                        control?.legacyId?.let {
-                                                            settings.copy(
-                                                                hiddenControls =
-                                                                    settings.hiddenControls - it,
-                                                            )
-                                                        } ?: settings
-                                                    onUpdate(
-                                                        withoutLegacy.withControlHidden(
-                                                            controlId,
-                                                            !hidden,
-                                                        ),
-                                                    )
-                                                },
-                                                label = { Text(label) },
-                                            )
-                                        }
-                                }
-                                SectionLabel(R.string.apex_menu_macros)
-                                Text(
-                                    stringResource(R.string.apex_menu_hotkeys),
-                                    style = MaterialTheme.typography.labelLarge,
-                                )
-                                TouchComboSettings(controllerConfig, settings, onUpdate)
-                                SectionLabel(R.string.apex_menu_analog_sticks)
-                                SwitchRow(R.string.touch_diagonals, settings.allowDiagonals) {
-                                    onUpdate(settings.copy(allowDiagonals = it))
-                                }
-                                if (ApexSpecs.supportsStickDpadMirror(
-                                        controllerConfig.touchControllerID,
-                                    )
-                                ) {
-                                    SwitchRow(
-                                        R.string.touch_mirror_stick,
-                                        settings.mirrorStickToDpad,
-                                    ) {
-                                        onUpdate(settings.copy(mirrorStickToDpad = it))
-                                    }
-                                }
-                                val stickControls =
-                                    ApexSpecs.controls(controllerConfig.touchControllerID)
-                                if (stickControls.any {
-                                        it.kind == ApexControlKind.STICK &&
-                                            it.motionSource == ApexMotionSource.LEFT_STICK
-                                    }
-                                ) {
-                                    SwitchRow(
-                                        R.string.touch_floating_left_stick,
-                                        settings.floatingLeftStick,
-                                    ) {
-                                        onUpdate(settings.copy(floatingLeftStick = it))
-                                    }
-                                }
-                                if (stickControls.any {
-                                        it.kind == ApexControlKind.STICK &&
-                                            it.motionSource == ApexMotionSource.RIGHT_STICK
-                                    }
-                                ) {
-                                    SwitchRow(
-                                        R.string.touch_floating_right_stick,
-                                        settings.floatingRightStick,
-                                    ) {
-                                        onUpdate(settings.copy(floatingRightStick = it))
-                                    }
-                                }
-                                Text(
-                                    stringResource(R.string.touch_floating_hint),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = ApexSecondaryText,
-                                )
-                                PadSlider(
-                                    R.string.touch_deadzone,
-                                    settings.stickDeadzone,
-                                    0f..0.4f,
-                                ) {
-                                    onUpdate(settings.copy(stickDeadzone = it))
-                                }
-                                PadSlider(
-                                    R.string.touch_sensitivity,
-                                    settings.stickSensitivity,
-                                    0.5f..2f,
-                                ) {
-                                    onUpdate(settings.copy(stickSensitivity = it))
-                                }
-                                PresetSettings(viewModel, settings, onUpdate)
-                                FlowRow(
-                                    Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    TextButton(onClick = { viewModel.resetTouchControls() }) {
-                                        Text(stringResource(R.string.touch_reset_game_layout))
-                                    }
-                                    TextButton(
-                                        onClick = { viewModel.resetSystemTouchControls() },
-                                    ) {
-                                        Text(
-                                            stringResource(R.string.touch_reset_system_layout),
-                                        )
-                                    }
-                                    TextButton(
-                                        onClick = {
-                                            viewModel.saveTouchControlsAsSystemDefault(settings)
-                                        },
-                                    ) {
-                                        Text(stringResource(R.string.touch_save_system_default))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            Column(
-                modifier =
-                    Modifier
-                        .width(56.dp)
-                        .fillMaxHeight()
-                        .background(
-                            ApexPanelColor.copy(alpha = 0.92f),
-                            RoundedCornerShape(20.dp),
-                        ).padding(vertical = 10.dp)
-                        .consumeMenuTouches(),
-                verticalArrangement =
-                    Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                RailItem(
-                    icon = Icons.Default.Menu,
-                    labelId = R.string.apex_menu_play,
-                    selected = tab == ApexRailTab.PLAY,
-                ) { tab = if (tab == ApexRailTab.PLAY) null else ApexRailTab.PLAY }
-                RailItem(
-                    icon = Icons.Default.Image,
-                    labelId = R.string.apex_menu_display,
-                    selected = tab == ApexRailTab.DISPLAY,
-                ) { tab = if (tab == ApexRailTab.DISPLAY) null else ApexRailTab.DISPLAY }
-                RailItem(
-                    icon = Icons.Default.Tune,
-                    labelId = R.string.apex_menu_fixes,
-                    selected = tab == ApexRailTab.FIXES,
-                ) { tab = if (tab == ApexRailTab.FIXES) null else ApexRailTab.FIXES }
-                RailItem(
-                    icon = Icons.Default.FastForward,
-                    labelId = R.string.apex_menu_performance,
-                    selected = tab == ApexRailTab.PERFORMANCE,
-                ) {
-                    tab =
-                        if (tab == ApexRailTab.PERFORMANCE) {
-                            null
-                        } else {
-                            ApexRailTab.PERFORMANCE
-                        }
-                }
-                RailItem(
-                    icon = Icons.Default.SportsEsports,
-                    labelId = R.string.apex_menu_controller,
-                    selected = tab == ApexRailTab.CONTROLLER,
-                ) {
-                    tab =
-                        if (tab == ApexRailTab.CONTROLLER) {
-                            null
-                        } else {
-                            ApexRailTab.CONTROLLER
-                        }
-                }
+            if (menuOnRight) {
+                if (tab != null) Panel(panelWidth)
+                Rail()
+            } else {
+                Rail()
+                if (tab != null) Panel(panelWidth)
             }
         }
     }
@@ -997,11 +1537,22 @@ internal fun MenuEditTouchControls(
     }
 }
 
+@Composable
+private fun fixGroupTitle(group: ApexFixGroup): String =
+    stringResource(
+        when (group) {
+            ApexFixGroup.DISPLAY -> R.string.apex_menu_fix_display
+            ApexFixGroup.UPSCALING -> R.string.apex_menu_fix_upscaling
+            ApexFixGroup.HARDWARE -> R.string.apex_menu_fix_hardware
+            ApexFixGroup.SOFTWARE -> R.string.apex_menu_fix_software
+            ApexFixGroup.GAMEDB -> R.string.apex_menu_fix_gamedb
+            ApexFixGroup.RECOMPILER -> R.string.apex_menu_fix_recompiler
+        },
+    )
+
 /**
- * Swallow touches that land on menu chrome but miss every row/button,
- * so they cannot fall through to the touch pad behind the panel and
- * select, drag or press a control there. Children (rows, chips,
- * scroll) consume first in the main pass; this only eats leftovers.
+ * Swallow touches on menu chrome so they cannot fall through to the
+ * touch pad behind the panel. Children consume first.
  */
 private fun Modifier.consumeMenuTouches(): Modifier =
     pointerInput(Unit) {
@@ -1012,11 +1563,13 @@ private fun Modifier.consumeMenuTouches(): Modifier =
         }
     }
 
+/** Rail icon: blue rounded-square outline when selected, like reference. */
 @Composable
 private fun RailItem(
     icon: ImageVector,
     labelId: Int,
     selected: Boolean,
+    accent: Color = ApexAccent,
     onClick: () -> Unit,
 ) {
     val label = stringResource(labelId)
@@ -1031,76 +1584,186 @@ private fun RailItem(
         Box(
             modifier =
                 Modifier
-                    .size(44.dp)
+                    .size(42.dp)
                     .background(
-                        color = if (selected) ApexAccent else ApexRailCircle,
-                        shape = CircleShape,
+                        if (selected) accent.copy(alpha = 0.14f) else Color.Transparent,
+                        RoundedCornerShape(12.dp),
+                    ).then(
+                        if (selected) {
+                            Modifier.border(1.5.dp, accent, RoundedCornerShape(12.dp))
+                        } else {
+                            Modifier
+                        },
                     ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 icon,
                 contentDescription = label,
-                tint = Color.White,
-                modifier = Modifier.size(24.dp),
+                tint = if (selected) accent else ApexSecondaryText,
+                modifier = Modifier.size(23.dp),
             )
         }
     }
 }
 
-/** Grey uppercase section label, reference-menu style. */
+/** Lighter navy card grouping dense rows, reference style. */
 @Composable
-private fun SectionLabel(labelId: Int) {
-    Text(
-        stringResource(labelId).uppercase(),
-        style = MaterialTheme.typography.labelSmall,
-        color = ApexSecondaryText,
-        fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(top = 8.dp),
-    )
-}
-
-/** Label-left row with optional grey secondary line and faint divider. */
-@Composable
-private fun MenuRow(
-    labelId: Int,
-    secondaryId: Int? = null,
-    enabled: Boolean = true,
-    onClick: () -> Unit,
+private fun MenuCard(
+    title: String? = null,
+    content: @Composable () -> Unit,
 ) {
     Column(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clickable(enabled = enabled, onClick = onClick)
-                .padding(vertical = 6.dp),
+                .background(ApexCardColor, RoundedCornerShape(14.dp))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(
-            stringResource(labelId),
-            color = if (enabled) Color.White else ApexSecondaryText,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        if (secondaryId != null) {
+        if (title != null) {
             Text(
-                stringResource(secondaryId),
-                color = ApexSecondaryText,
-                style = MaterialTheme.typography.bodySmall,
+                title,
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp,
             )
         }
+        content()
     }
-    HorizontalDivider(color = ApexDivider)
 }
 
-/** Honest disabled row: visible like the reference, reason underneath. */
+@Composable
+private fun ActionRow(
+    title: String,
+    subtitle: String? = null,
+    enabled: Boolean = true,
+    chevron: Boolean = false,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable(enabled = enabled, onClick = onClick)
+                .padding(vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                color = if (enabled) Color.White else ApexSecondaryText,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+            )
+            if (subtitle != null) {
+                Text(subtitle, color = ApexSecondaryText, fontSize = 12.sp)
+            }
+        }
+        if (chevron) {
+            Text("›", color = ApexSecondaryText, fontSize = 20.sp)
+        }
+    }
+}
+
 @Composable
 private fun DisabledRow(
-    labelId: Int,
-    secondaryId: Int,
+    title: String,
+    subtitle: String,
 ) {
-    MenuRow(labelId, secondaryId, enabled = false) {}
+    ActionRow(title, subtitle, enabled = false) {}
 }
 
-/** Blue-selected chip matching the reference menu accent. */
+@Composable
+private fun SwitchRow(
+    title: String,
+    subtitle: String? = null,
+    checked: Boolean,
+    enabled: Boolean = true,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier.heightIn(min = 44.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                color = if (enabled) Color.White else ApexSecondaryText,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+            )
+            if (subtitle != null) {
+                Text(subtitle, color = ApexSecondaryText, fontSize = 12.sp)
+            }
+        }
+        Switch(
+            modifier = Modifier.semantics { contentDescription = title },
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            enabled = enabled,
+            colors =
+                SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = ApexAccent,
+                    uncheckedThumbColor = ApexSecondaryText,
+                    uncheckedTrackColor = ApexChipColor,
+                    uncheckedBorderColor = ApexDivider,
+                    disabledCheckedTrackColor = ApexDivider,
+                    disabledUncheckedTrackColor = ApexChipColor,
+                ),
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ChipRow(
+    title: String,
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+) {
+    ChipRow(title, null, options, selectedIndex, true, onSelect)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ChipRow(
+    title: String,
+    subtitle: String?,
+    options: List<String>,
+    selectedIndex: Int,
+    enabled: Boolean = true,
+    onSelect: (Int) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(
+            title,
+            color = if (enabled) Color.White else ApexSecondaryText,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+        )
+        if (subtitle != null) {
+            Text(subtitle, color = ApexSecondaryText, fontSize = 12.sp)
+        }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            options.forEachIndexed { index, label ->
+                ApexChip(
+                    selected = index == selectedIndex,
+                    onClick = { onSelect(index) },
+                    enabled = enabled,
+                    label = { Text(label, fontSize = 12.sp) },
+                )
+            }
+        }
+    }
+}
+
+/** Dark navy chip, blue outline + blue text when selected. */
 @Composable
 private fun ApexChip(
     selected: Boolean,
@@ -1108,32 +1771,100 @@ private fun ApexChip(
     enabled: Boolean = true,
     label: @Composable () -> Unit,
 ) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        enabled = enabled,
-        label = label,
-        colors =
-            FilterChipDefaults.filterChipColors(
-                containerColor = Color(0xFF26292F),
-                labelColor = Color.White,
-                selectedContainerColor = ApexAccent,
-                selectedLabelColor = Color.White,
-                disabledContainerColor = Color(0xFF14161A),
-                disabledLabelColor = Color(0xFF5F646C),
-            ),
-        border =
-            FilterChipDefaults.filterChipBorder(
-                enabled = enabled,
-                selected = selected,
-                borderColor = ApexDivider,
-                selectedBorderColor = ApexAccent,
-                disabledBorderColor = Color(0xFF1E2025),
-            ),
-    )
+    Box(
+        modifier =
+            Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(
+                    when {
+                        selected -> ApexAccent.copy(alpha = 0.16f)
+                        else -> ApexChipColor
+                    },
+                ).border(
+                    1.dp,
+                    when {
+                        selected -> ApexAccent
+                        else -> ApexDivider
+                    },
+                    RoundedCornerShape(10.dp),
+                ).clickable(enabled = enabled, onClick = onClick)
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(color = Color.Transparent) {
+            Box {
+                // Tint via composition local substitute: wrap label text
+                // color by re-emitting with alpha when disabled.
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.material3.LocalContentColor provides
+                        when {
+                            !enabled -> ApexSecondaryText.copy(alpha = 0.55f)
+                            selected -> ApexAccent
+                            else -> Color.White
+                        },
+                ) {
+                    label()
+                }
+            }
+        }
+    }
 }
 
-/** Human label for the selected control, for the toolbar. */
+@Composable
+private fun SliderRow(
+    title: String,
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    formatPercent: Boolean = false,
+    valueLabel: String? = null,
+    subtitle: String? = null,
+    onChange: (Float) -> Unit,
+) {
+    Column {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                title,
+                color = Color.White,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+            )
+            Text(
+                valueLabel
+                    ?: if (formatPercent) {
+                        "${(value * 100).toInt()}%"
+                    } else {
+                        "%.2f".format(value)
+                    },
+                color = ApexAccent,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        if (subtitle != null) {
+            Text(subtitle, color = ApexSecondaryText, fontSize = 12.sp)
+        }
+        Slider(
+            value = value.coerceIn(valueRange),
+            onValueChange = onChange,
+            valueRange = valueRange,
+            modifier =
+                Modifier
+                    .height(32.dp)
+                    .semantics { contentDescription = title },
+            colors =
+                SliderDefaults.colors(
+                    thumbColor = ApexAccent,
+                    activeTrackColor = ApexAccent,
+                    inactiveTrackColor = ApexChipColor,
+                ),
+        )
+    }
+}
+
 @Composable
 private fun selectedControlLabel(
     controllerId: TouchControllerID,
@@ -1146,7 +1877,6 @@ private fun selectedControlLabel(
         ?: stringResource(R.string.touch_button)
 }
 
-/** Every Apex control that can be hidden individually (menu always stays). */
 @Composable
 private fun hideableControls(id: TouchControllerID): List<Pair<String, String>> {
     val controls = ApexSpecs.controls(id).filter { !it.isMenu }
@@ -1183,7 +1913,9 @@ private fun PresetSettings(
     }
     Text(
         stringResource(R.string.touch_presets),
-        style = MaterialTheme.typography.labelLarge,
+        color = Color.White,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 14.sp,
     )
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -1199,21 +1931,22 @@ private fun PresetSettings(
         Button(
             onClick = { viewModel.saveTouchControlPreset(name, settings) },
             enabled = name.isNotBlank(),
+            colors =
+                ButtonDefaults.buttonColors(
+                    containerColor = ApexAccent,
+                    contentColor = Color.White,
+                ),
         ) {
             Text(stringResource(R.string.touch_preset_save))
         }
     }
     presets.keys.sorted().forEach { presetName ->
         FlowRow(
-            verticalArrangement = Arrangement.Center,
+            verticalArrangement = Alignment.Center,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(presetName)
-            TextButton(
-                onClick = {
-                    presets[presetName]?.let(onUpdate)
-                },
-            ) {
+            Text(presetName, color = Color.White)
+            TextButton(onClick = { presets[presetName]?.let(onUpdate) }) {
                 Text(stringResource(R.string.touch_preset_load))
             }
             TextButton(onClick = { viewModel.duplicateTouchControlPreset(presetName) }) {
@@ -1224,66 +1957,6 @@ private fun PresetSettings(
             }
         }
     }
-}
-
-@Composable
-private fun SwitchRow(
-    labelId: Int,
-    checked: Boolean,
-    secondaryId: Int? = null,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    val label = stringResource(labelId)
-    Row(
-        modifier = Modifier.heightIn(min = 48.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.bodyMedium)
-            if (secondaryId != null) {
-                Text(
-                    stringResource(secondaryId),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = ApexSecondaryText,
-                )
-            }
-        }
-        Switch(
-            modifier = Modifier.semantics { contentDescription = label },
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors =
-                SwitchDefaults.colors(
-                    checkedThumbColor = Color.White,
-                    checkedTrackColor = ApexAccent,
-                    uncheckedThumbColor = ApexSecondaryText,
-                    uncheckedTrackColor = Color(0xFF26292F),
-                ),
-        )
-    }
-}
-
-@Composable
-private fun PadSlider(
-    labelId: Int,
-    value: Float,
-    valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
-    onChange: (Float) -> Unit,
-) {
-    val label = stringResource(labelId)
-    Text(label, style = MaterialTheme.typography.labelLarge)
-    Slider(
-        value = value.coerceIn(valueRange),
-        onValueChange = onChange,
-        valueRange = valueRange,
-        modifier = Modifier.semantics { contentDescription = label },
-        colors =
-            SliderDefaults.colors(
-                thumbColor = ApexAccent,
-                activeTrackColor = ApexAccent,
-                inactiveTrackColor = Color(0xFF26292F),
-            ),
-    )
 }
 
 @Composable
@@ -1298,30 +1971,27 @@ private fun TouchComboSettings(
         settings.comboFirst?.let(buttons::containsKey) == true &&
             settings.comboSecond?.let(buttons::containsKey) == true &&
             settings.comboFirst != settings.comboSecond
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.touch_combo_enable), modifier = Modifier.weight(1f))
-        Switch(
-            checked = enabled,
-            colors =
-                SwitchDefaults.colors(
-                    checkedThumbColor = Color.White,
-                    checkedTrackColor = ApexAccent,
-                    uncheckedThumbColor = ApexSecondaryText,
-                    uncheckedTrackColor = Color(0xFF26292F),
-                ),
-            onCheckedChange = {
-                onChange(
-                    if (it) {
-                        settings.copy(comboFirst = buttons.keys.first(), comboSecond = buttons.keys.elementAt(1))
-                    } else {
-                        settings.copy(comboFirst = null, comboSecond = null)
-                    },
+    SwitchRow(
+        stringResource(R.string.touch_combo_enable),
+        checked = enabled,
+    ) {
+        onChange(
+            if (it) {
+                settings.copy(
+                    comboFirst = buttons.keys.first(),
+                    comboSecond = buttons.keys.elementAt(1),
                 )
+            } else {
+                settings.copy(comboFirst = null, comboSecond = null)
             },
         )
     }
     if (enabled) {
-        Text(stringResource(R.string.touch_combo_hint), style = MaterialTheme.typography.bodySmall)
+        Text(
+            stringResource(R.string.touch_combo_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = ApexSecondaryText,
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ComboPicker(buttons, settings.comboFirst, settings.comboSecond) {
                 onChange(settings.copy(comboFirst = it))
@@ -1343,7 +2013,7 @@ private fun ComboPicker(
     var expanded by remember { mutableStateOf(false) }
     Box {
         OutlinedButton(onClick = { expanded = true }) {
-            Text(selected?.let { buttons[it] }.orEmpty())
+            Text(selected?.let { buttons[it] }.orEmpty(), color = Color.White)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             buttons.filterKeys { it != excluded }.forEach { (key, label) ->

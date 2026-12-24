@@ -1,7 +1,18 @@
 package com.swordfish.lemuroid.app.shared.game
 
+import android.content.ContentValues
 import android.content.Context
 import android.content.SharedPreferences
+import android.graphics.Bitmap
+import android.opengl.EGL14
+import android.opengl.EGLConfig
+import android.opengl.EGLContext
+import android.opengl.EGLDisplay
+import android.opengl.EGLSurface
+import android.opengl.GLES20
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.compose.foundation.layout.WindowInsets
@@ -14,6 +25,7 @@ import androidx.lifecycle.viewModelScope
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.game.GameService
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
+import com.swordfish.lemuroid.app.shared.coreoptions.CoreOption
 import com.swordfish.lemuroid.app.shared.game.viewmodel.ApexRailTab
 import com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelInput
 import com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelRetroGameView
@@ -21,10 +33,12 @@ import com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelSaves
 import com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelSideEffects
 import com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelTilt
 import com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelTouchControls
+import com.swordfish.lemuroid.app.shared.gamecrash.GameExitDiagnostics
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
 import com.swordfish.lemuroid.app.shared.rumble.RumbleManager
 import com.swordfish.lemuroid.app.shared.settings.ControllerConfigsManager
 import com.swordfish.lemuroid.app.shared.settings.HapticFeedbackMode
+import com.swordfish.lemuroid.app.shared.settings.PerformanceProfile
 import com.swordfish.lemuroid.common.longAnimationDuration
 import com.swordfish.lemuroid.lib.controller.ControllerConfig
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
@@ -36,26 +50,29 @@ import com.swordfish.lemuroid.lib.saves.SavesManager
 import com.swordfish.lemuroid.lib.saves.StatesManager
 import com.swordfish.lemuroid.lib.saves.StatesPreviewManager
 import com.swordfish.libretrodroid.GLRetroView
+import com.swordfish.libretrodroid.Variable
 import com.swordfish.touchinput.apex.ApexEvent
 import com.swordfish.touchinput.radial.sensors.ApexTiltState
 import com.swordfish.touchinput.radial.sensors.TiltConfiguration
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 
 class BaseGameScreenViewModel(
     private val appContext: Context,
-    game: Game,
+    private val game: Game,
     settingsManager: SettingsManager,
-    inputDeviceManager: InputDeviceManager,
+    private val inputDeviceManager: InputDeviceManager,
     controllerConfigsManager: ControllerConfigsManager,
-    system: GameSystem,
-    systemCoreConfig: SystemCoreConfig,
-    sharedPreferences: SharedPreferences,
+    private val system: GameSystem,
+    private val systemCoreConfig: SystemCoreConfig,
+    private val sharedPreferences: SharedPreferences,
     savesManager: SavesManager,
     statesManager: StatesManager,
     statesPreviewManager: StatesPreviewManager,
@@ -153,6 +170,45 @@ class BaseGameScreenViewModel(
     val fastForward = playback.fastForward
     val soundEnabled get() = playback.soundEnabled
     val loadingState = MutableStateFlow(false)
+
+    // Rail-menu state: real core options, discs, slots, physical pads.
+    val railCoreOptions = MutableStateFlow<List<ApexMenuCoreOption>>(emptyList())
+    val railCoreOptionsLoading = MutableStateFlow(false)
+    val railDiskState = MutableStateFlow(0 to 1)
+    val railSlotDates = MutableStateFlow<List<Long?>>(emptyList())
+    val railPhysicalPads = MutableStateFlow<List<String>>(emptyList())
+    val railGpuRenderer = MutableStateFlow<String?>(null)
+    val fastForwardSpeed =
+        MutableStateFlow(sharedPreferences.getInt(PREF_FF_SPEED, 2).coerceIn(2, 8))
+    val frameLimit =
+        MutableStateFlow(sharedPreferences.getBoolean(PREF_FRAME_LIMIT, true))
+
+    val menuSystemLabel: String get() = appContext.getString(system.titleResId)
+    val menuCoreName: String get() = systemCoreConfig.coreID.coreName
+    val menuSystemId: String get() = system.id.dbname
+    val menuCoverUrl: String? get() = game.displayCoverUrl()
+    val menuFormat: String
+        get() =
+            game.fileName
+                .substringAfterLast('.', "")
+                .uppercase()
+                .ifBlank { "ROM" }
+    val menuChangedCoreOptions: Int
+        get() =
+            ApexMenuCoreOptions.changedCount(
+                railCoreOptions.value,
+                systemCoreConfig.defaultSettings.associate { it.key to it.value },
+            )
+    val hasMultiDisk: Boolean get() = system.hasMultiDiskSupport
+    val menuPerformanceProfileKey: String get() = PerformanceProfile.preferenceKey(system.id)
+
+    init {
+        viewModelScope.launch {
+            inputDeviceManager.getGamePadsObservable().collect { pads ->
+                railPhysicalPads.value = pads.map { it.name }
+            }
+        }
+    }
 
     private inline fun withLoading(block: () -> Unit) {
         loadingState.value = true
@@ -305,6 +361,268 @@ class BaseGameScreenViewModel(
     }
 
     /**
+     * Load everything the rail menu shows inline: exposed core options
+     * (IO, never main — a busy core must not ANR the menu), disc state
+     * for multi-disc systems only, save-slot timestamps, GPU name.
+     * PS2/Play! exposes no options, so its variables are never queried.
+     */
+    fun refreshRailMenuData() {
+        viewModelScope.launch {
+            railSlotDates.value =
+                saves.slotInfo().map { if (it.exists) it.date else null }
+            if (system.hasMultiDiskSupport) {
+                railDiskState.value =
+                    withContext(Dispatchers.IO) {
+                        val view = retroGameView.retroGameView
+                        val current =
+                            runCatching { view?.getCurrentDisk() ?: 0 }.getOrDefault(0)
+                        val available =
+                            runCatching { view?.getAvailableDisks() ?: 1 }.getOrDefault(1)
+                        current to available.coerceAtLeast(1)
+                    }
+            }
+            if (railGpuRenderer.value == null) {
+                railGpuRenderer.value =
+                    withContext(Dispatchers.IO) { queryGpuRenderer() }
+            }
+            val exposed =
+                systemCoreConfig.exposedSettings.map { it to false } +
+                    systemCoreConfig.exposedAdvancedSettings.map { it to true }
+            if (exposed.isEmpty()) {
+                railCoreOptions.value = emptyList()
+                return@launch
+            }
+            railCoreOptionsLoading.value = true
+            try {
+                val variables =
+                    withContext(Dispatchers.IO) {
+                        runCatching { retroGameView.retroGameView?.getVariables() }
+                            .getOrNull()
+                            ?.mapNotNull {
+                                runCatching { CoreOption.fromLibretroDroidVariable(it) }
+                                    .getOrNull()
+                            }?.associateBy { it.variable.key }
+                            ?: emptyMap()
+                    }
+                railCoreOptions.value =
+                    exposed.mapNotNull { (setting, advanced) ->
+                        val coreOption = variables[setting.key] ?: return@mapNotNull null
+                        val values =
+                            if (setting.values.isNotEmpty()) {
+                                setting.values
+                                    .filter { it.key in coreOption.optionValues }
+                                    .map { it.key to appContext.getString(it.titleId) }
+                            } else {
+                                coreOption.optionValues.map { value ->
+                                    value to
+                                        value
+                                            .replace('_', ' ')
+                                            .replaceFirstChar { it.uppercase() }
+                                }
+                            }
+                        if (values.isEmpty()) {
+                            null
+                        } else {
+                            ApexMenuCoreOption(
+                                key = setting.key,
+                                title = appContext.getString(setting.titleId),
+                                values = values,
+                                current = coreOption.variable.value,
+                                advanced = advanced,
+                            )
+                        }
+                    }
+            } finally {
+                railCoreOptionsLoading.value = false
+            }
+        }
+    }
+
+    /** Apply a core option live and persist it like the old dialog did. */
+    fun setRailCoreOption(
+        key: String,
+        value: String,
+    ) {
+        railCoreOptions.value =
+            railCoreOptions.value.map {
+                if (it.key == key) it.copy(current = value) else it
+            }
+        val prefKey = CoreVariablesManager.computeSharedPreferenceKey(key, system.id.dbname)
+        sharedPreferences.edit().apply {
+            if (value == "enabled" || value == "disabled") {
+                putBoolean(prefKey, value == "enabled")
+            } else {
+                putString(prefKey, value)
+            }
+            apply()
+        }
+        runCatching {
+            retroGameView.retroGameView?.updateVariables(Variable(key, value))
+        }
+    }
+
+    fun changeRailDisk(index: Int) {
+        if (!system.hasMultiDiskSupport) return
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { retroGameView.retroGameView?.changeDisk(index) }
+            railDiskState.value = index to railDiskState.value.second
+        }
+    }
+
+    fun setFastForwardSpeed(speed: Int) {
+        val clamped = speed.coerceIn(2, 8)
+        fastForwardSpeed.value = clamped
+        sharedPreferences.edit().putInt(PREF_FF_SPEED, clamped).apply()
+        applyFrameSpeed()
+    }
+
+    fun setFrameLimit(enabled: Boolean) {
+        frameLimit.value = enabled
+        sharedPreferences.edit().putBoolean(PREF_FRAME_LIMIT, enabled).apply()
+        applyFrameSpeed()
+    }
+
+    private fun applyFrameSpeed() {
+        if (!supportsFastForward) return
+        val view = retroGameView.retroGameView ?: return
+        val target =
+            if (fastForward.value || !frameLimit.value) fastForwardSpeed.value else 1
+        if (view.frameSpeed != target) view.frameSpeed = target
+        val audioTarget = playback.outputEnabled && frameLimit.value
+        if (view.audioEnabled != audioTarget) view.audioEnabled = audioTarget
+    }
+
+    /** Capture the current frame into Pictures/ApexRGS. */
+    fun saveScreenshotToGallery() {
+        viewModelScope.launch {
+            val bitmap = saves.captureScreenshot()
+            val saved =
+                bitmap != null &&
+                    withContext(Dispatchers.IO) { writeScreenshot(bitmap) }
+            sideEffects.showToast(
+                appContext.getString(
+                    if (saved) {
+                        R.string.apex_menu_screenshot_saved
+                    } else {
+                        R.string.apex_menu_screenshot_failed
+                    },
+                ),
+            )
+        }
+    }
+
+    private fun writeScreenshot(bitmap: Bitmap): Boolean =
+        runCatching {
+            val name = "apex_${System.currentTimeMillis()}.png"
+            val values =
+                ContentValues().apply {
+                    put(MediaStore.Images.Media.DISPLAY_NAME, name)
+                    put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        put(
+                            MediaStore.Images.Media.RELATIVE_PATH,
+                            Environment.DIRECTORY_PICTURES + "/ApexRGS",
+                        )
+                        put(MediaStore.Images.Media.IS_PENDING, 1)
+                    }
+                }
+            val resolver = appContext.contentResolver
+            val uri =
+                resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                    ?: return false
+            val wrote =
+                resolver.openOutputStream(uri)?.use { out ->
+                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                } ?: false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                values.clear()
+                values.put(MediaStore.Images.Media.IS_PENDING, 0)
+                resolver.update(uri, values, null, null)
+            }
+            wrote
+        }.getOrDefault(false)
+
+    suspend fun diagnosticsText(): String =
+        withContext(Dispatchers.IO) {
+            buildString {
+                append(GameExitDiagnostics.manualReport(appContext))
+                append("\nGame: ${game.displayName()}\n")
+                append("System: ${system.id.dbname} / ${systemCoreConfig.coreID.coreName}\n")
+                append("Format: $menuFormat\n")
+            }
+        }
+
+    private fun queryGpuRenderer(): String? =
+        runCatching {
+            val display: EGLDisplay = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
+            if (display == EGL14.EGL_NO_DISPLAY) return null
+            val version = IntArray(2)
+            if (!EGL14.eglInitialize(display, version, 0, version, 1)) return null
+            try {
+                val configAttribs =
+                    intArrayOf(
+                        EGL14.EGL_RENDERABLE_TYPE,
+                        EGL14.EGL_OPENGL_ES2_BIT,
+                        EGL14.EGL_SURFACE_TYPE,
+                        EGL14.EGL_PBUFFER_BIT,
+                        EGL14.EGL_NONE,
+                    )
+                val configs = arrayOfNulls<EGLConfig>(1)
+                val numConfigs = IntArray(1)
+                if (!EGL14.eglChooseConfig(
+                        display,
+                        configAttribs,
+                        0,
+                        configs,
+                        0,
+                        1,
+                        numConfigs,
+                        0,
+                    ) ||
+                    numConfigs[0] == 0
+                ) {
+                    return null
+                }
+                val contextAttribs =
+                    intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE)
+                val context: EGLContext =
+                    EGL14.eglCreateContext(
+                        display,
+                        configs[0],
+                        EGL14.EGL_NO_CONTEXT,
+                        contextAttribs,
+                        0,
+                    )
+                if (context == EGL14.EGL_NO_CONTEXT) return null
+                try {
+                    val surfaceAttribs =
+                        intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE)
+                    val surface: EGLSurface =
+                        EGL14.eglCreatePbufferSurface(display, configs[0], surfaceAttribs, 0)
+                    if (surface == EGL14.EGL_NO_SURFACE) return null
+                    try {
+                        if (!EGL14.eglMakeCurrent(display, surface, surface, context)) {
+                            return null
+                        }
+                        GLES20.glGetString(GLES20.GL_RENDERER)
+                    } finally {
+                        EGL14.eglMakeCurrent(
+                            display,
+                            EGL14.EGL_NO_SURFACE,
+                            EGL14.EGL_NO_SURFACE,
+                            EGL14.EGL_NO_CONTEXT,
+                        )
+                        EGL14.eglDestroySurface(display, surface)
+                    }
+                } finally {
+                    EGL14.eglDestroyContext(display, context)
+                }
+            } finally {
+                EGL14.eglTerminate(display)
+            }
+        }.getOrNull()
+
+    /**
      * Old game-menu dialog, demoted to core-options surface only
      * (upscale/texture/filter, core options, swap disc from rail rows)
      * plus the physical-gamepad/TV menu shortcut. Touch ≡ and quick
@@ -321,8 +639,7 @@ class BaseGameScreenViewModel(
         fastForward.value = enabled
         // Mute before speeding up and restore sound only after returning to normal speed.
         if (enabled && !playback.outputEnabled && view.audioEnabled) view.audioEnabled = false
-        view.frameSpeed = if (enabled) 2 else 1
-        if (view.audioEnabled != playback.outputEnabled) view.audioEnabled = playback.outputEnabled
+        applyFrameSpeed()
     }
 
     fun setGameAudio(enabled: Boolean) {
@@ -399,4 +716,9 @@ class BaseGameScreenViewModel(
     ): Boolean = inputs.sendKeyEvent(keyCode, event)
 
     fun sendMotionEvent(event: MotionEvent): Boolean = inputs.sendMotionEvent(event)
+
+    companion object {
+        private const val PREF_FF_SPEED = "apex_ff_speed"
+        private const val PREF_FRAME_LIMIT = "apex_frame_limit"
+    }
 }

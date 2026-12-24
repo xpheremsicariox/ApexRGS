@@ -1,6 +1,7 @@
 package com.swordfish.lemuroid.app.shared.game.viewmodel
 
 import android.content.Context
+import android.graphics.Bitmap
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
 import com.swordfish.lemuroid.common.graphics.GraphicsUtils
@@ -53,6 +54,21 @@ class GameViewModelSaves(
             return
         }
         runCatching { takeScreenshotPreview(index) }
+    }
+
+    /** Slot existence + timestamps for the rail menu save card. */
+    suspend fun slotInfo() =
+        if (systemCoreConfig.statesSupported) {
+            runCatching { statesManager.getSavedSlotsInfo(game, systemCoreConfig.coreID) }
+                .getOrDefault(emptyList())
+        } else {
+            emptyList()
+        }
+
+    /** Full-frame capture for the rail menu screenshot row. */
+    suspend fun captureScreenshot(): Bitmap? {
+        val size = GraphicsUtils.convertDpToPixel(720f, appContext).roundToInt()
+        return runCatching { retroGameView.retroGameView?.takeScreenshot(size, 3) }.getOrNull()
     }
 
     suspend fun loadSlot(index: Int) {
@@ -132,9 +148,7 @@ class GameViewModelSaves(
         )
     }
 
-    private suspend fun isAutoSaveEnabled(): Boolean {
-        return systemCoreConfig.statesSupported && settingsManager.autoSave()
-    }
+    private suspend fun isAutoSaveEnabled(): Boolean = systemCoreConfig.statesSupported && settingsManager.autoSave()
 
     private suspend fun takeScreenshotPreview(index: Int) {
         val sizeInDp = StatesPreviewManager.PREVIEW_SIZE_DP
