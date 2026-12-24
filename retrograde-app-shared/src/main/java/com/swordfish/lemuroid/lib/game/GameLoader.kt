@@ -131,6 +131,7 @@ class GameLoader(
                 val useVFS = systemCoreConfig.supportsLibretroVFS && directLoad
                 val dataFiles = retrogradeDatabase.dataFileDao().selectDataFilesForGame(game.id)
                 val originalFiles = lemuroidLibrary.getGameFiles(game, dataFiles, useVFS)
+                rejectPs2DiscOnPs1Core(game, systemCoreConfig.coreID, originalFiles)
                 val gameFiles =
                     if (systemCoreConfig.coreID == CoreID.PLAY && originalFiles is RomFiles.Standard) {
                         preparePlayDisc(appContext, originalFiles)
@@ -169,6 +170,32 @@ class GameLoader(
                 throw GameLoaderException(GameLoaderError.Generic)
             }
         }
+
+    // PS1 and PS2 discs share ISO9660 identifiers and serial prefixes, so a
+    // PS2 image indexed before BOOT2 detection existed can still carry the
+    // PS1 system id. Never hand it to PCSX ReARMed: correct the library row
+    // to PS2 and ask for a relaunch, which then selects the Play! core.
+    private fun rejectPs2DiscOnPs1Core(
+        game: Game,
+        coreID: CoreID,
+        files: RomFiles,
+    ) {
+        if (coreID != CoreID.PCSX_REARMED || files !is RomFiles.Standard) return
+        val primary = files.files.firstOrNull() ?: return
+        val extension = primary.extension.lowercase()
+        val isPs2Disc =
+            when (extension) {
+                "iso", "bin" -> Ps2DiscInspector.inspect(primary) == Ps2DiscInspector.Result.PS2
+                // PS1 cannot use these containers; in this library they are PS2 images.
+                "cso", "isz", "elf" -> true
+                else -> false
+            }
+        if (!isPs2Disc) return
+        runCatching {
+            retrogradeDatabase.gameDao().correctSystem(game.id, "ps2", game.title)
+        }.onFailure { Timber.w(it, "Could not correct PS2 game system") }
+        throw GameLoaderException(GameLoaderError.Ps2DiscIndexedAsPs1)
+    }
 
     private fun preparePlayDisc(
         context: Context,

@@ -95,12 +95,23 @@ class GameViewModelRetroGameView(
 
     suspend fun updateViewport(area: RectF) {
         val view = retroGameViewFlow()
-        if (gameSize == "100") {
-            view.viewport = area
-            return
+        val viewport =
+            if (gameSize == "100") {
+                area
+            } else {
+                val bounds =
+                    GameViewport(area.left, area.top, area.right, area.bottom).scaled(gameSize, alignment)
+                RectF(bounds.left, bounds.top, bounds.right, bounds.bottom)
+            }
+        // Layout can still change after a native load error closed the
+        // session. That viewport update is moot; the load error already
+        // reported to the user must not be masked by a secondary crash.
+        try {
+            view.viewport = viewport
+        } catch (e: IllegalStateException) {
+            if (e.message?.contains("session is closed") != true) throw e
+            Timber.w("Ignoring viewport update after emulator session closed")
         }
-        val bounds = GameViewport(area.left, area.top, area.right, area.bottom).scaled(gameSize, alignment)
-        view.viewport = RectF(bounds.left, bounds.top, bounds.right, bounds.bottom)
     }
 
     private var sessionCoreConfig = systemCoreConfig
@@ -528,7 +539,12 @@ class GameViewModelRetroGameView(
             Timber.i("Updating core variable: ${it.key} ${it.value}")
         }
 
-        retroGameView?.updateVariables(*updatedVariables)
+        try {
+            retroGameView?.updateVariables(*updatedVariables)
+        } catch (e: IllegalStateException) {
+            if (e.message?.contains("session is closed") != true) throw e
+            Timber.w("Ignoring core variable update after emulator session closed")
+        }
     }
 
     private fun handleRetroViewError(errorCode: Int) {
@@ -568,6 +584,8 @@ class GameViewModelRetroGameView(
                     appContext.getString(R.string.game_loader_error_save)
                 }
                 GameLoaderError.InvalidPs2Disc -> appContext.getString(R.string.ps2_invalid_disc)
+                GameLoaderError.Ps2DiscIndexedAsPs1 ->
+                    appContext.getString(R.string.ps2_disc_indexed_as_ps1)
                 GameLoaderError.InsufficientSpace -> appContext.getString(R.string.game_loader_space)
                 is GameLoaderError.UnsupportedArchitecture -> {
                     appContext.getString(R.string.game_loader_error_unsupported_architecture)
