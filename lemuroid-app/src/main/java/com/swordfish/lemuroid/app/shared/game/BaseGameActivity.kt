@@ -255,7 +255,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
             val (currentDisk, availableDisks) = diskState
 
             val intent =
-                Intent(this, getDialogClass()).apply {
+                Intent(this@BaseGameActivity, getDialogClass()).apply {
                     this.putExtra(GameMenuContract.EXTRA_CORE_OPTIONS, options.toTypedArray())
                     this.putExtra(GameMenuContract.EXTRA_ADVANCED_CORE_OPTIONS, advancedOptions.toTypedArray())
                     this.putExtra(GameMenuContract.EXTRA_CURRENT_DISK, currentDisk)
