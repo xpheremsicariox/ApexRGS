@@ -14,6 +14,7 @@ import androidx.lifecycle.viewModelScope
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.game.GameService
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
+import com.swordfish.lemuroid.app.shared.game.viewmodel.ApexRailTab
 import com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelInput
 import com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelRetroGameView
 import com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelSaves
@@ -126,7 +127,6 @@ class BaseGameScreenViewModel(
             retroGameView,
             inputs,
             tilt,
-            sideEffects,
             viewModelScope,
             gameKey = "${game.systemId}|${game.fileUri}",
             gameTitle = game.displayName(),
@@ -208,11 +208,23 @@ class BaseGameScreenViewModel(
         retroGameView.initialize(applicationContext, game, systemCoreConfig, gameLoader, requestLoadSave)
     }
 
-    fun showEditControls(show: Boolean) {
-        touchControls.showEditControls(show)
+    fun showEditControls(
+        show: Boolean,
+        initialTab: ApexRailTab = ApexRailTab.PLAY,
+    ) {
+        touchControls.showEditControls(show, initialTab)
+    }
+
+    /** Primary in-game menu: right-side rail + panel, Game tab first. */
+    fun openRailMenu() {
+        touchControls.openRailMenu(ApexRailTab.PLAY)
     }
 
     fun isEditControlShown(): Flow<Boolean> = touchControls.isEditControlsShown()
+
+    fun railMenuInitialTab(): Flow<ApexRailTab> = touchControls.railMenuInitialTab()
+
+    fun railMenuOpenCount(): Flow<Int> = touchControls.railMenuOpenCount()
 
     fun updateTouchControllerSettings(touchControllerSettings: TouchControllerSettingsManager.Settings) {
         touchControls.updateTouchControllerSettings(touchControllerSettings)
@@ -262,8 +274,6 @@ class BaseGameScreenViewModel(
         tilt.changeTiltConfiguration(tiltConfig)
     }
 
-    fun isMenuPressed(): Flow<Boolean> = touchControls.isMenuPressed()
-
     suspend fun saveSlot(index: Int) {
         if (loadingState.value) return
         withLoading {
@@ -294,7 +304,13 @@ class BaseGameScreenViewModel(
         }
     }
 
-    fun openGameMenu() = sideEffects.showMenu(tilt, inputs)
+    /**
+     * Old game-menu dialog, demoted to core-options surface only
+     * (upscale/texture/filter, core options, swap disc from rail rows)
+     * plus the physical-gamepad/TV menu shortcut. Touch ≡ and quick
+     * actions open the rail menu instead.
+     */
+    fun openCoreOptionsMenu() = sideEffects.showMenu(tilt, inputs)
 
     fun toggleFastForward() = setFastForward(!fastForward.value)
 

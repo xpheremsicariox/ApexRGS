@@ -12,9 +12,8 @@ import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -27,7 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInRoot
@@ -41,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.constraintlayout.compose.ConstraintLayout
 import com.swordfish.lemuroid.app.shared.game.BaseGameScreenViewModel
+import com.swordfish.lemuroid.app.shared.game.viewmodel.ApexRailTab
 import com.swordfish.lemuroid.app.shared.settings.GameLayoutMode
 import com.swordfish.lemuroid.app.shared.settings.HapticFeedbackMode
 import com.swordfish.lemuroid.app.utils.android.settings.booleanPreferenceState
@@ -115,7 +114,32 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             }
         }
         val currentControllerConfig = controllerConfigState.value
+        // Rail menu open (touch ≡ / quick actions / Edit Controls).
         val editControlsMode by viewModel.isEditControlShown().collectAsState(false)
+        val railInitialTab by viewModel
+            .railMenuInitialTab()
+            .collectAsState(ApexRailTab.PLAY)
+        val railOpenCount by viewModel.railMenuOpenCount().collectAsState(0)
+        // Active rail tab; null = panel collapsed to rail only.
+        // lastRailTab remembers where collapse came from: collapsed
+        // from Controller still drags full-screen, collapsed from any
+        // other tab never touches controls behind the panel.
+        var railTab by remember { mutableStateOf<ApexRailTab?>(null) }
+        var lastRailTab by remember { mutableStateOf<ApexRailTab?>(null) }
+        val controllerEditActive =
+            editControlsMode &&
+                (
+                    railTab == ApexRailTab.CONTROLLER ||
+                        (railTab == null && lastRailTab == ApexRailTab.CONTROLLER)
+                )
+        LaunchedEffect(editControlsMode) {
+            if (!editControlsMode) {
+                railTab = null
+                lastRailTab = null
+                selectedControlId = null
+                draggingControl = false
+            }
+        }
         var snapDrag by remember { mutableStateOf(false) }
 
         val updateTouchSettings: (TouchControllerSettingsManager.Settings) -> Unit = { next ->
@@ -207,9 +231,11 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             )
 
             if (isVisible) {
-                GameScreenRunningCentralMenu(
-                    modifier = Modifier.layoutId(GameScreenLayout.CONSTRAINTS_GAME_CONTAINER),
-                    viewModel = viewModel,
+                // Container anchor only; the old central ≡ hold
+                // animation is gone, touch ≡ opens the rail at once.
+                Box(
+                    modifier =
+                        Modifier.layoutId(GameScreenLayout.CONSTRAINTS_GAME_CONTAINER),
                 )
             }
         }
@@ -221,7 +247,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             ApexController(
                 controllerId = currentControllerConfig.touchControllerID,
                 settings = touchControllerSettings,
-                editMode = editControlsMode,
+                editMode = controllerEditActive,
                 selectedControlId = selectedControlId,
                 onSelectControl = { selectedControlId = it },
                 onMoveControl = moveControl,
@@ -245,6 +271,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 FpsSpeedOsd(
                     Modifier
                         .align(Alignment.TopEnd)
+                        .windowInsetsPadding(WindowInsets.statusBars)
                         .displayCutoutPadding()
                         .padding(top = 8.dp, end = 64.dp),
                 )
@@ -283,6 +310,20 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 onUpdate = updateTouchSettings,
                 showFpsOsd = showFpsOsd.value,
                 onShowFpsOsdChange = { showFpsOsd.value = it },
+                initialTab = railInitialTab,
+                openCount = railOpenCount,
+                onTabChange = { tab ->
+                    railTab = tab
+                    if (tab != null) {
+                        lastRailTab = tab
+                        if (tab != ApexRailTab.CONTROLLER) {
+                            // Leaving Controller: no stale selection or
+                            // drag can leak into another tab.
+                            selectedControlId = null
+                            draggingControl = false
+                        }
+                    }
+                },
                 modifier = Modifier.align(Alignment.TopCenter),
             )
         }
@@ -293,31 +334,6 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 contentAlignment = Alignment.Center,
             ) {
                 CircularProgressIndicator()
-            }
-        }
-    }
-}
-
-@Composable
-private fun GameScreenRunningCentralMenu(
-    modifier: Modifier = Modifier,
-    viewModel: BaseGameScreenViewModel,
-) {
-    val menuPressed = viewModel.isMenuPressed().collectAsState(false)
-    Box(
-        modifier = modifier,
-        contentAlignment = Alignment.Center,
-    ) {
-        if (menuPressed.value) {
-            Box(
-                modifier =
-                    Modifier
-                        .size(72.dp)
-                        .alpha(0.9f)
-                        .background(Color(0xFFD92632), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(text = "≡", color = Color.White, fontSize = 32.sp)
             }
         }
     }
@@ -342,8 +358,14 @@ private fun FpsSpeedOsd(modifier: Modifier = Modifier) {
             val elapsed = now - lastTime
             if (frames >= lastFrames && elapsed > 0 && target > 0) {
                 val fps = ((frames - lastFrames) * 1000f / elapsed).roundToInt()
-                val speed = (fps * 100f / target).roundToInt()
-                osd.value = fps to speed
+                // Nothing until a real sample lands; paused/loading
+                // must not sit at "0 FPS 0%" under the status bar.
+                osd.value =
+                    if (fps > 0) {
+                        fps to (fps * 100f / target).roundToInt()
+                    } else {
+                        null
+                    }
             }
             lastTime = now
             lastFrames = frames

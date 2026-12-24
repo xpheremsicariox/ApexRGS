@@ -221,8 +221,9 @@ private fun buttonSkin(
 ): PadSkin =
     when {
         skinMode == TouchControllerSettingsManager.SKIN_GHOST ->
-            // Reference material: translucent dark grey everywhere,
-            // subtle classic symbol colors kept on PlayStation legends.
+            // Reference material: translucent mid-grey everywhere
+            // (readable over a black game, like the video), classic
+            // symbol colors kept on PlayStation legends.
             PadSkin(
                 GhostFill,
                 if (control.label in PlayStationSymbols) {
@@ -236,8 +237,8 @@ private fun buttonSkin(
         else -> consoleSkin(controllerId, control.label)
     }
 
-private val GhostFill = Color(0xFF34373D)
-private val GhostKnob = Color(0xFF4A4E55)
+private val GhostFill = Color(0xFF7A7F87)
+private val GhostKnob = Color(0xFFA8ADB5)
 private val GhostAccent = Color(0xFF2E9BFF)
 private val PlayStationSymbols = setOf("△", "○", "×", "□")
 
@@ -547,7 +548,16 @@ fun ApexController(
                 val selected = editMode && control.id == selectedControlId
                 val skinMode = settings.skin
                 val ghost = skinMode == TouchControllerSettingsManager.SKIN_GHOST
-                val bodyAlpha = if (ghost) alpha * 0.62f else alpha
+                // Ghost body sits at ~0.52-0.58 alpha even if a saved
+                // opacity is low; labels stay full alpha. Dark-on-black
+                // near-invisible controls are the bug this fixes.
+                val bodyAlpha =
+                    if (ghost) {
+                        maxOf(alpha, 0.9f) * 0.58f
+                    } else {
+                        alpha
+                    }
+                val labelAlpha = if (ghost) 1f else alpha
                 when (control.kind) {
                     ApexControlKind.BUTTON -> {
                         val skin = buttonSkin(controllerId, control, skinMode)
@@ -595,7 +605,7 @@ fun ApexController(
                                 label = control.label,
                                 center = center,
                                 radius = radius * 0.52f,
-                                alpha = alpha,
+                                alpha = labelAlpha,
                                 color = if (isPressed || selected) ApexWhite else skin.label,
                             )
                         } else {
@@ -618,7 +628,7 @@ fun ApexController(
                                 center = center,
                             )
                             drawOval(
-                                color = ApexWhite.copy(alpha = alpha * 0.16f),
+                                color = ApexWhite.copy(alpha = alpha * if (ghost) 0.30f else 0.16f),
                                 topLeft =
                                     Offset(
                                         center.x - radius * 0.42f,
@@ -631,7 +641,7 @@ fun ApexController(
                                 label = if (control.isMenu) "≡" else control.label,
                                 center = center,
                                 radius = radius,
-                                alpha = alpha,
+                                alpha = labelAlpha,
                                 color = if (isPressed || selected) ApexWhite else skin.label,
                             )
                         }
@@ -702,7 +712,7 @@ fun ApexController(
                                         center.y + dy * radius * 0.68f,
                                     ),
                                 radius = radius * 0.42f,
-                                alpha = alpha,
+                                alpha = labelAlpha,
                                 color =
                                     when {
                                         active -> ApexWhite
@@ -720,7 +730,7 @@ fun ApexController(
                                 label = control.label,
                                 center = Offset(center.x, center.y + radius + 14f * densityValue),
                                 radius = radius * 0.5f,
-                                alpha = alpha,
+                                alpha = labelAlpha,
                             )
                         }
                     }
@@ -742,7 +752,7 @@ fun ApexController(
                         drawCircle(
                             color =
                                 (if (ghost) GhostFill else ApexBlack)
-                                    .copy(alpha = bodyAlpha * 0.55f),
+                                    .copy(alpha = bodyAlpha * if (ghost) 0.75f else 0.55f),
                             radius = radius,
                             center = baseCenter,
                         )
@@ -756,7 +766,7 @@ fun ApexController(
                         for (tickIndex in 0 until 4) {
                             val angle = tickIndex * (Math.PI / 2).toFloat()
                             drawCircle(
-                                color = ApexWhite.copy(alpha = alpha * 0.35f),
+                                color = ApexWhite.copy(alpha = if (ghost) 0.55f else alpha * 0.35f),
                                 radius = radius * 0.045f,
                                 center =
                                     Offset(
@@ -791,7 +801,7 @@ fun ApexController(
                         for (dotIndex in 0 until 8) {
                             val angle = dotIndex * (Math.PI / 4).toFloat()
                             drawCircle(
-                                color = ApexWhite.copy(alpha = alpha * 0.22f),
+                                color = ApexWhite.copy(alpha = if (ghost) 0.40f else alpha * 0.22f),
                                 radius = radius * 0.04f,
                                 center =
                                     Offset(
@@ -801,7 +811,7 @@ fun ApexController(
                             )
                         }
                         drawOval(
-                            color = ApexWhite.copy(alpha = alpha * 0.18f),
+                            color = ApexWhite.copy(alpha = alpha * if (ghost) 0.30f else 0.18f),
                             topLeft =
                                 Offset(
                                     knob.x - radius * 0.24f,
@@ -830,7 +840,7 @@ fun ApexController(
                                 center =
                                     Offset(center.x, center.y + radius + 14f * densityValue),
                                 radius = radius * 0.5f,
-                                alpha = alpha,
+                                alpha = labelAlpha,
                             )
                         }
                     }

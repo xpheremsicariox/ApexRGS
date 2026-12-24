@@ -8,9 +8,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -44,6 +44,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -61,6 +63,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.shared.game.BaseGameScreenViewModel
+import com.swordfish.lemuroid.app.shared.game.viewmodel.ApexRailTab
 import com.swordfish.lemuroid.app.utils.android.settings.booleanPreferenceState
 import com.swordfish.lemuroid.app.utils.android.settings.indexPreferenceState
 import com.swordfish.lemuroid.lib.controller.ControllerConfig
@@ -76,14 +79,6 @@ import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager.S
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager.Side
 import kotlinx.coroutines.launch
 import com.swordfish.touchinput.controller.R as TouchR
-
-private enum class ApexMenuTab {
-    PLAY,
-    DISPLAY,
-    FIXES,
-    PERFORMANCE,
-    CONTROLLER,
-}
 
 private val ApexPanelColor = Color(0xF21C1E22)
 private val ApexAccent = Color(0xFF2E9BFF)
@@ -122,14 +117,17 @@ private fun controllerDisplayName(id: TouchControllerID): String =
     }
 
 /**
- * In-game setup: right-side icon rail (Play / Display / Fixes /
+ * Primary in-game menu: right-side icon rail (Game / Display / Fixes /
  * Performance / Controller) with a large rounded panel, per-game
- * header, chips, toggles and sliders. Every control calls a real
- * view-model or settings action; core-specific renderer/fix options
- * open the existing game menu instead of faking switches the core
- * cannot honor. Tapping the active rail icon collapses the panel so
- * buttons can be dragged with the full screen visible; while a button
- * is being dragged the whole menu hides. Everything saves
+ * header, chips, toggles and sliders, opened by touch ≡ or quick
+ * actions on the Game tab (Edit Controls from the old dialog lands on
+ * Controller). Every control calls a real view-model or settings
+ * action; core-specific renderer/fix rows open the old dialog as a
+ * core-options surface instead of faking switches the core cannot
+ * honor. Tapping the active rail icon collapses the panel; collapsed
+ * from Controller, buttons can still be dragged full-screen, while
+ * every other tab leaves controls behind the panel untouched. While a
+ * button is being dragged the whole menu hides. Everything saves
  * automatically to the current game's layout.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -145,9 +143,18 @@ internal fun MenuEditTouchControls(
     onUpdate: (Settings) -> Unit,
     showFpsOsd: Boolean = true,
     onShowFpsOsdChange: (Boolean) -> Unit = {},
+    initialTab: ApexRailTab = ApexRailTab.PLAY,
+    openCount: Int = 0,
+    onTabChange: (ApexRailTab?) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    var tab by remember { mutableStateOf<ApexMenuTab?>(ApexMenuTab.CONTROLLER) }
+    // Keyed by opening: every ≡/quick-action/Edit-Controls open starts
+    // on its initial tab, never the stale tab from last time. Null is
+    // the collapsed-panel state (rail only).
+    var tab by remember(openCount, initialTab) {
+        mutableStateOf<ApexRailTab?>(initialTab)
+    }
+    LaunchedEffect(tab) { onTabChange(tab) }
     var side by remember { mutableStateOf(Side.BOTH) }
     var confirmAction by remember { mutableStateOf<String?>(null) }
     var slotLoadMode by remember { mutableStateOf(false) }
@@ -207,9 +214,12 @@ internal fun MenuEditTouchControls(
         onUpdate(withoutLegacy.withControlHidden(control.id, !selectedHidden))
     }
 
+    // Core-options rows only: close the rail, then the old dialog
+    // shows renderer/texture/filter/core options and swap disc. It is
+    // no longer the primary menu touch ≡ opens.
     fun openCoreOptions() {
         viewModel.showEditControls(false)
-        viewModel.openGameMenu()
+        viewModel.openCoreOptionsMenu()
     }
 
     Box(
@@ -217,7 +227,7 @@ internal fun MenuEditTouchControls(
         contentAlignment = Alignment.CenterEnd,
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxSize(),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -226,7 +236,8 @@ internal fun MenuEditTouchControls(
                     modifier =
                         Modifier
                             .weight(1f)
-                            .heightIn(max = 640.dp),
+                            .fillMaxHeight()
+                            .consumeMenuTouches(),
                     shape = RoundedCornerShape(24.dp),
                     color = ApexPanelColor.copy(alpha = 0.94f),
                     contentColor = Color.White,
@@ -272,7 +283,7 @@ internal fun MenuEditTouchControls(
                             }
                         }
                         when (tab) {
-                            ApexMenuTab.PLAY -> {
+                            ApexRailTab.PLAY -> {
                                 SectionLabel(R.string.apex_menu_play)
                                 if (viewModel.supportsFastForward) {
                                     val fast by viewModel.fastForward.collectAsState()
@@ -354,7 +365,7 @@ internal fun MenuEditTouchControls(
                                     )
                                 }
                             }
-                            ApexMenuTab.DISPLAY -> {
+                            ApexRailTab.DISPLAY -> {
                                 SectionLabel(R.string.apex_menu_renderer)
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     ApexChip(
@@ -435,7 +446,7 @@ internal fun MenuEditTouchControls(
                                     onUpdate(settings.copy(opacity = it.coerceAtLeast(0.25f)))
                                 }
                             }
-                            ApexMenuTab.FIXES -> {
+                            ApexRailTab.FIXES -> {
                                 SectionLabel(R.string.apex_menu_fixes)
                                 MenuRow(
                                     R.string.apex_menu_core_options_disk,
@@ -448,7 +459,7 @@ internal fun MenuEditTouchControls(
                                     confirmAction = "restart"
                                 }
                             }
-                            ApexMenuTab.PERFORMANCE -> {
+                            ApexRailTab.PERFORMANCE -> {
                                 SectionLabel(R.string.apex_menu_performance)
                                 if (viewModel.supportsFastForward) {
                                     val fast by viewModel.fastForward.collectAsState()
@@ -491,7 +502,7 @@ internal fun MenuEditTouchControls(
                                     R.string.apex_menu_opens_game_menu,
                                 ) { openCoreOptions() }
                             }
-                            ApexMenuTab.CONTROLLER, null -> {
+                            ApexRailTab.CONTROLLER, null -> {
                                 SectionLabel(R.string.settings_title_enable_rumble)
                                 SwitchRow(
                                     R.string.settings_title_enable_rumble,
@@ -783,47 +794,48 @@ internal fun MenuEditTouchControls(
                 }
             }
             Column(
-                modifier = Modifier.width(60.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.width(60.dp).fillMaxHeight().consumeMenuTouches(),
+                verticalArrangement =
+                    Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 RailItem(
                     icon = Icons.Default.Menu,
                     labelId = R.string.apex_menu_play,
-                    selected = tab == ApexMenuTab.PLAY,
-                ) { tab = if (tab == ApexMenuTab.PLAY) null else ApexMenuTab.PLAY }
+                    selected = tab == ApexRailTab.PLAY,
+                ) { tab = if (tab == ApexRailTab.PLAY) null else ApexRailTab.PLAY }
                 RailItem(
                     icon = Icons.Default.Image,
                     labelId = R.string.apex_menu_display,
-                    selected = tab == ApexMenuTab.DISPLAY,
-                ) { tab = if (tab == ApexMenuTab.DISPLAY) null else ApexMenuTab.DISPLAY }
+                    selected = tab == ApexRailTab.DISPLAY,
+                ) { tab = if (tab == ApexRailTab.DISPLAY) null else ApexRailTab.DISPLAY }
                 RailItem(
                     icon = Icons.Default.Tune,
                     labelId = R.string.apex_menu_fixes,
-                    selected = tab == ApexMenuTab.FIXES,
-                ) { tab = if (tab == ApexMenuTab.FIXES) null else ApexMenuTab.FIXES }
+                    selected = tab == ApexRailTab.FIXES,
+                ) { tab = if (tab == ApexRailTab.FIXES) null else ApexRailTab.FIXES }
                 RailItem(
                     icon = Icons.Default.FastForward,
                     labelId = R.string.apex_menu_performance,
-                    selected = tab == ApexMenuTab.PERFORMANCE,
+                    selected = tab == ApexRailTab.PERFORMANCE,
                 ) {
                     tab =
-                        if (tab == ApexMenuTab.PERFORMANCE) {
+                        if (tab == ApexRailTab.PERFORMANCE) {
                             null
                         } else {
-                            ApexMenuTab.PERFORMANCE
+                            ApexRailTab.PERFORMANCE
                         }
                 }
                 RailItem(
                     icon = Icons.Default.SportsEsports,
                     labelId = R.string.apex_menu_controller,
-                    selected = tab == ApexMenuTab.CONTROLLER,
+                    selected = tab == ApexRailTab.CONTROLLER,
                 ) {
                     tab =
-                        if (tab == ApexMenuTab.CONTROLLER) {
+                        if (tab == ApexRailTab.CONTROLLER) {
                             null
                         } else {
-                            ApexMenuTab.CONTROLLER
+                            ApexRailTab.CONTROLLER
                         }
                 }
             }
@@ -900,6 +912,21 @@ internal fun MenuEditTouchControls(
             )
     }
 }
+
+/**
+ * Swallow touches that land on menu chrome but miss every row/button,
+ * so they cannot fall through to the touch pad behind the panel and
+ * select, drag or press a control there. Children (rows, chips,
+ * scroll) consume first in the main pass; this only eats leftovers.
+ */
+private fun Modifier.consumeMenuTouches(): Modifier =
+    pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                awaitPointerEvent().changes.forEach { it.consume() }
+            }
+        }
+    }
 
 @Composable
 private fun RailItem(
