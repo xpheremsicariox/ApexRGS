@@ -229,18 +229,31 @@ abstract class BaseGameActivity : ImmersiveActivity() {
             systemCoreConfig.exposedAdvancedSettings
                 .mapNotNull { transformExposedSetting(it, coreOptions) }
 
+        // Only multi-disk systems may query disk state. Play! (PS2) has no
+        // disk-control answer for this call and its emulation thread can be
+        // busy for seconds; querying it from the menu timed out and killed
+        // a running game at 88s. Menu metadata must never crash gameplay,
+        // so even multi-disk queries fall back instead of throwing.
+        val retroGameView = baseGameScreenViewModel.retroGameView.retroGameView
+        val currentDisk =
+            if (system.hasMultiDiskSupport) {
+                runCatching { retroGameView?.getCurrentDisk() ?: 0 }.getOrDefault(0)
+            } else {
+                0
+            }
+        val availableDisks =
+            if (system.hasMultiDiskSupport) {
+                runCatching { retroGameView?.getAvailableDisks() ?: 0 }.getOrDefault(0)
+            } else {
+                1
+            }
+
         val intent =
             Intent(this, getDialogClass()).apply {
                 this.putExtra(GameMenuContract.EXTRA_CORE_OPTIONS, options.toTypedArray())
                 this.putExtra(GameMenuContract.EXTRA_ADVANCED_CORE_OPTIONS, advancedOptions.toTypedArray())
-                this.putExtra(
-                    GameMenuContract.EXTRA_CURRENT_DISK,
-                    baseGameScreenViewModel.retroGameView.retroGameView?.getCurrentDisk() ?: 0,
-                )
-                this.putExtra(
-                    GameMenuContract.EXTRA_DISKS,
-                    baseGameScreenViewModel.retroGameView.retroGameView?.getAvailableDisks() ?: 0,
-                )
+                this.putExtra(GameMenuContract.EXTRA_CURRENT_DISK, currentDisk)
+                this.putExtra(GameMenuContract.EXTRA_DISKS, availableDisks)
                 this.putExtra(GameMenuContract.EXTRA_GAME, game)
                 this.putExtra(GameMenuContract.EXTRA_SYSTEM_CORE_CONFIG, systemCoreConfig)
                 this.putExtra(
@@ -263,7 +276,11 @@ abstract class BaseGameActivity : ImmersiveActivity() {
     protected abstract fun getDialogClass(): Class<out Activity>
 
     private fun getCoreOptions(): List<CoreOption> {
-        return baseGameScreenViewModel.retroGameView.retroGameView?.getVariables()
+        val variables =
+            runCatching {
+                baseGameScreenViewModel.retroGameView.retroGameView?.getVariables()
+            }.getOrNull()
+        return variables
             ?.mapNotNull {
                 val coreOptionResult =
                     runCatching {
