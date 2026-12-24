@@ -49,4 +49,3 @@ dependencies {
 
     kapt(deps.libs.androidx.lifecycle.processor)
 }
-
