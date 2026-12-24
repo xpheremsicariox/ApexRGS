@@ -35,10 +35,10 @@ import com.swordfish.lemuroid.lib.saves.SavesManager
 import com.swordfish.lemuroid.lib.saves.StatesManager
 import com.swordfish.lemuroid.lib.saves.StatesPreviewManager
 import com.swordfish.libretrodroid.GLRetroView
+import com.swordfish.touchinput.apex.ApexEvent
+import com.swordfish.touchinput.radial.sensors.ApexTiltState
 import com.swordfish.touchinput.radial.sensors.TiltConfiguration
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
-import gg.padkit.inputevents.InputEvent
-import gg.padkit.inputstate.InputState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -60,7 +60,8 @@ class BaseGameScreenViewModel(
     statesPreviewManager: StatesPreviewManager,
     coreVariablesManager: CoreVariablesManager,
     rumbleManager: RumbleManager,
-) : ViewModel(), DefaultLifecycleObserver {
+) : ViewModel(),
+    DefaultLifecycleObserver {
     class Factory(
         private val appContext: Context,
         private val game: Game,
@@ -76,8 +77,8 @@ class BaseGameScreenViewModel(
         private val coreVariablesManager: CoreVariablesManager,
         private val rumbleManager: RumbleManager,
     ) : ViewModelProvider.Factory {
-        override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return BaseGameScreenViewModel(
+        override fun <T : ViewModel> create(modelClass: Class<T>): T =
+            BaseGameScreenViewModel(
                 appContext,
                 game,
                 settingsManager,
@@ -92,7 +93,6 @@ class BaseGameScreenViewModel(
                 coreVariablesManager,
                 rumbleManager,
             ) as T
-        }
     }
 
     private val sideEffects = GameViewModelSideEffects(viewModelScope)
@@ -163,32 +163,20 @@ class BaseGameScreenViewModel(
         }
     }
 
-    fun getGameState(): Flow<GameViewModelRetroGameView.GameState> {
-        return retroGameView.getGameState()
-    }
+    fun getGameState(): Flow<GameViewModelRetroGameView.GameState> = retroGameView.getGameState()
 
-    fun getSideEffects(): Flow<GameViewModelSideEffects.UiEffect> {
-        return sideEffects.getUiEffects()
-    }
+    fun getSideEffects(): Flow<GameViewModelSideEffects.UiEffect> = sideEffects.getUiEffects()
 
-    fun getTiltConfiguration(): Flow<TiltConfiguration> {
-        return tilt.getTiltConfiguration()
-    }
+    fun getTiltConfiguration(): Flow<TiltConfiguration> = tilt.getTiltConfiguration()
 
-    fun getSimulatedTiltEvents(): Flow<InputState> {
-        return tilt.getSimulatedTiltEvents()
-    }
+    fun getSimulatedTiltEvents(): Flow<ApexTiltState> = tilt.getSimulatedTiltEvents()
 
     fun getTouchControlsSettings(
         density: Density,
         insets: WindowInsets,
-    ): Flow<TouchControllerSettingsManager.Settings?> {
-        return touchControls.getTouchControlsSettings(density, insets)
-    }
+    ): Flow<TouchControllerSettingsManager.Settings?> = touchControls.getTouchControlsSettings(density, insets)
 
-    fun getTouchHapticFeedbackMode(): Flow<HapticFeedbackMode> {
-        return touchControls.getTouchHapticFeedbackMode()
-    }
+    fun getTouchHapticFeedbackMode(): Flow<HapticFeedbackMode> = touchControls.getTouchHapticFeedbackMode()
 
     private var autoSaveRestoreStarted = false
 
@@ -224,9 +212,7 @@ class BaseGameScreenViewModel(
         touchControls.showEditControls(show)
     }
 
-    fun isEditControlShown(): Flow<Boolean> {
-        return touchControls.isEditControlsShown()
-    }
+    fun isEditControlShown(): Flow<Boolean> = touchControls.isEditControlsShown()
 
     fun updateTouchControllerSettings(touchControllerSettings: TouchControllerSettingsManager.Settings) {
         touchControls.updateTouchControllerSettings(touchControllerSettings)
@@ -268,21 +254,15 @@ class BaseGameScreenViewModel(
         touchControls.updateScreenOrientation(orientation)
     }
 
-    fun isTouchControllerVisible(): Flow<Boolean> {
-        return touchControls.isTouchControllerVisible()
-    }
+    fun isTouchControllerVisible(): Flow<Boolean> = touchControls.isTouchControllerVisible()
 
-    fun getTouchControllerConfig(): Flow<ControllerConfig> {
-        return touchControls.getTouchControllerConfig()
-    }
+    fun getTouchControllerConfig(): Flow<ControllerConfig> = touchControls.getTouchControllerConfig()
 
     fun changeTiltConfiguration(tiltConfig: TiltConfiguration) {
         tilt.changeTiltConfiguration(tiltConfig)
     }
 
-    fun isMenuPressed(): Flow<Boolean> {
-        return touchControls.isMenuPressed()
-    }
+    fun isMenuPressed(): Flow<Boolean> = touchControls.isMenuPressed()
 
     suspend fun saveSlot(index: Int) {
         if (loadingState.value) return
@@ -384,7 +364,7 @@ class BaseGameScreenViewModel(
         touchControls.setTouchCombo(keys, pressed)
     }
 
-    fun handleVirtualInputEvent(events: List<InputEvent>) {
+    fun handleVirtualInputEvent(events: List<ApexEvent>) {
         touchControls.handleVirtualInputEvent(events)
     }
 
@@ -400,11 +380,7 @@ class BaseGameScreenViewModel(
     fun sendKeyEvent(
         keyCode: Int,
         event: KeyEvent,
-    ): Boolean {
-        return inputs.sendKeyEvent(keyCode, event)
-    }
+    ): Boolean = inputs.sendKeyEvent(keyCode, event)
 
-    fun sendMotionEvent(event: MotionEvent): Boolean {
-        return inputs.sendMotionEvent(event)
-    }
+    fun sendMotionEvent(event: MotionEvent): Boolean = inputs.sendMotionEvent(event)
 }

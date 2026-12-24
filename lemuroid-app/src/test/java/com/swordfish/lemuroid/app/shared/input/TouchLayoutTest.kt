@@ -1,10 +1,7 @@
 package com.swordfish.lemuroid.app.shared.input
 
-import com.swordfish.touchinput.radial.controls.FaceButtonGeometry
-import com.swordfish.touchinput.radial.controls.OnScreenClamp
 import com.swordfish.touchinput.radial.settings.TouchControlIds
 import com.swordfish.touchinput.radial.settings.TouchControlOffset
-import com.swordfish.touchinput.radial.settings.TouchControlVisibility
 import com.swordfish.touchinput.radial.settings.TouchControllerID
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager.Orientation
@@ -88,17 +85,6 @@ class TouchLayoutTest {
         assertFalse(restored.pad(Side.LEFT).hidden)
         val shown = restored.withControlHidden(TouchControlIds.key(96), false)
         assertFalse(shown.isControlHidden(TouchControlIds.key(96)))
-    }
-
-    @Test
-    fun hiddenIsGoneInPlayAndGhostedInEdit() {
-        val play = TouchControlVisibility(hiddenControls = setOf(TouchControlIds.DPAD))
-        assertTrue(play.isGone(TouchControlIds.DPAD))
-        val edit = play.copy(editMode = true)
-        assertFalse(edit.isGone(TouchControlIds.DPAD))
-        assertTrue(edit.alphaFor(TouchControlIds.DPAD) < 1f)
-        assertEquals(1f, edit.alphaFor(TouchControlIds.LEFT_STICK))
-        assertTrue(TouchControlVisibility(hideAll = true).isGone(TouchControlIds.LEFT_STICK))
     }
 
     @Test
@@ -335,83 +321,6 @@ class TouchLayoutTest {
         assertEquals(-0.1f, settings.offsetFor(TouchControlIds.key(104)).x, 0.0001f)
         assertTrue(
             settings.offsetFor(TouchControlIds.keyInstance(104, "left")).isZero(),
-        )
-    }
-
-    @Test
-    fun psFaceDiamondIsVisibleInsideClusterAndButtonsDoNotOverlap() {
-        // PSX order: circle, cross, square, triangle. Same geometry
-        // renders in edit and play (single individual-button path, no
-        // composite), so these positions are the play positions too.
-        val positions = FaceButtonGeometry.positions(4)
-        assertEquals(4, positions.size)
-        val (circle, cross, square, triangle) = positions
-        // Triangle on top, circle right, cross bottom, square left:
-        // all four visible by default, none stacked on another.
-        assertTrue(triangle.second < -0.2f)
-        assertTrue(kotlin.math.abs(triangle.first) < 0.01f)
-        assertTrue(circle.first > 0.2f)
-        assertTrue(cross.second > 0.2f)
-        assertTrue(square.first < -0.2f)
-        // Every button fully inside the cluster box, radius included.
-        val halfButton = FaceButtonGeometry.BUTTON_FRACTION / 2f
-        positions.forEach { (x, y) ->
-            assertTrue(kotlin.math.abs(x) + halfButton <= 0.5f)
-            assertTrue(kotlin.math.abs(y) + halfButton <= 0.5f)
-        }
-        // Adjacent buttons do not overlap each other.
-        for (i in positions.indices) {
-            for (j in i + 1 until positions.size) {
-                val dx = positions[i].first - positions[j].first
-                val dy = positions[i].second - positions[j].second
-                val distance = kotlin.math.sqrt(dx * dx + dy * dy)
-                assertTrue(distance >= FaceButtonGeometry.BUTTON_FRACTION)
-            }
-        }
-        // Other cluster sizes stay inside the box too; a single
-        // button (Atari 2600) centers instead of sitting on the ring.
-        listOf(1, 2, 3, 6).forEach { count ->
-            FaceButtonGeometry.positions(count).forEach { (x, y) ->
-                assertTrue(kotlin.math.abs(x) + halfButton <= 0.5f)
-                assertTrue(kotlin.math.abs(y) + halfButton <= 0.5f)
-            }
-        }
-        assertEquals(listOf(0f to 0f), FaceButtonGeometry.positions(1))
-        assertTrue(FaceButtonGeometry.positions(0).isEmpty())
-    }
-
-    @Test
-    fun onScreenClampPullsWholeButtonBackInside() {
-        // Fully inside: no correction.
-        assertEquals(
-            0f to 0f,
-            OnScreenClamp.correction(100f, 100f, 230f, 230f, 1600f, 720f),
-        )
-        // Saved offset pushed circle/square below the bottom edge:
-        // correction is exactly the overflow, radius included.
-        assertEquals(
-            0f to -60f,
-            OnScreenClamp.correction(1200f, 650f, 1330f, 780f, 1600f, 720f),
-        )
-        // Past right and top edges at once.
-        assertEquals(
-            -50f to 30f,
-            OnScreenClamp.correction(1520f, -30f, 1650f, 100f, 1600f, 720f),
-        )
-        // Past left edge.
-        assertEquals(
-            40f to 0f,
-            OnScreenClamp.correction(-40f, 100f, 90f, 230f, 1600f, 720f),
-        )
-        // Within epsilon: no correction loop from layout rounding.
-        assertEquals(
-            0f to 0f,
-            OnScreenClamp.correction(-1f, 0f, 129f, 721f, 1600f, 720f),
-        )
-        // Bigger than the screen on an axis: leave that axis alone.
-        assertEquals(
-            0f to -10f,
-            OnScreenClamp.correction(-100f, 700f, 1700f, 730f, 1600f, 720f),
         )
     }
 }

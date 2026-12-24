@@ -84,6 +84,21 @@ class TouchControllerSettingsManager(
          * button's normal position. Missing id = normal position.
          */
         val controlOffsets: Map<String, TouchControlOffset> = emptyMap(),
+        /** Per-control size multiplier (Apex engine), 0.6..1.8. */
+        val controlScales: Map<String, Float> = emptyMap(),
+        /**
+         * Apex joystick style per stick: false = fixed visible joystick
+         * (default, base seen, thumb moves knob), true = floating pop-up
+         * joystick that appears where the thumb touches that side.
+         */
+        val floatingLeftStick: Boolean = false,
+        val floatingRightStick: Boolean = false,
+        /** Apex engine: left stick also sends D-pad directions. */
+        val mirrorStickToDpad: Boolean = true,
+        /** Apex engine: radial stick deadzone, 0..0.4. */
+        val stickDeadzone: Float = 0.15f,
+        /** Apex engine: stick sensitivity multiplier, 0.5..2. */
+        val stickSensitivity: Float = 1f,
     ) {
         fun pad(side: Side): Pad {
             if (side == Side.RIGHT && right != null) return right
@@ -117,6 +132,23 @@ class TouchControllerSettingsManager(
 
         fun offsetFor(controlId: String): TouchControlOffset =
             controlOffsets[controlId]?.normalized() ?: TouchControlOffset()
+
+        fun scaleFor(controlId: String): Float = (controlScales[controlId] ?: 1f).finiteOr(1f).coerceIn(0.6f, 1.8f)
+
+        fun withControlScale(
+            controlId: String,
+            scale: Float,
+        ): Settings {
+            val clean = scale.finiteOr(1f).coerceIn(0.6f, 1.8f)
+            return copy(
+                controlScales =
+                    if (clean == 1f) {
+                        controlScales - controlId
+                    } else {
+                        controlScales + (controlId to clean)
+                    },
+            )
+        }
 
         /** Set one button's offset; a zero offset removes the entry. */
         fun withControlOffset(
@@ -162,6 +194,13 @@ class TouchControllerSettingsManager(
                         .filterKeys { it.isNotBlank() }
                         .mapValues { it.value.normalized() }
                         .filterValues { !it.isZero() },
+                controlScales =
+                    controlScales
+                        .filterKeys { it.isNotBlank() }
+                        .mapValues { it.value.finiteOr(1f).coerceIn(0.6f, 1.8f) }
+                        .filterValues { it != 1f },
+                stickDeadzone = stickDeadzone.finiteOr(0.15f).coerceIn(0f, 0.4f),
+                stickSensitivity = stickSensitivity.finiteOr(1f).coerceIn(0.5f, 2f),
             )
         }
 
@@ -497,7 +536,7 @@ object TouchControlIds {
     const val RIGHT_STICK = "stick:right"
 
     /**
-     * Motion source ids from ComposeTouchLayouts, mapped to edit ids.
+     * Motion source ids from ApexMotionSource, mapped to edit ids.
      * Source 2 is the right-stick axes: as a discrete cross that is the
      * N64 C-buttons cluster, not the D-pad. Source 4 is the right
      * D-pad, also C-buttons. Sources 0/3 are the (left) D-pad. A saved

@@ -40,24 +40,15 @@ class ControllerSpecTest {
     }
 
     @Test
-    fun wonderSwanHasBothPadsInBothOrientations() {
-        val expected =
-            setOf(
-                "X1",
-                "X2",
-                "X3",
-                "X4",
-                "Y1",
-                "Y2",
-                "Y3",
-                "Y4",
-                "A",
-                "B",
-                "Start",
-                "Rotate",
-            )
-        assertEquals(expected, ControllerSpec.controls.getValue(TouchControllerID.WS_LANDSCAPE))
-        assertEquals(expected, ControllerSpec.controls.getValue(TouchControllerID.WS_PORTRAIT))
+    fun wonderSwanPadsMatchOrientation() {
+        assertEquals(
+            setOf("X pad", "Y1", "Y2", "Y3", "Y4", "A", "B", "Start", "Rotate"),
+            ControllerSpec.controls.getValue(TouchControllerID.WS_LANDSCAPE),
+        )
+        assertEquals(
+            setOf("X pad", "X1", "X2", "X3", "X4", "A", "B", "Start", "Rotate"),
+            ControllerSpec.controls.getValue(TouchControllerID.WS_PORTRAIT),
+        )
     }
 
     @Test
@@ -71,7 +62,8 @@ class ControllerSpecTest {
     @Test
     fun dualShockLayoutsHaveStickClicksButPspAnd3dsSticksDoNot() {
         assertTrue(
-            ControllerSpec.controls.getValue(TouchControllerID.PSX_DUALSHOCK)
+            ControllerSpec.controls
+                .getValue(TouchControllerID.PSX_DUALSHOCK)
                 .containsAll(setOf("L3", "R3")),
         )
         assertFalse(ControllerSpec.controls.getValue(TouchControllerID.PSP).contains("L3"))

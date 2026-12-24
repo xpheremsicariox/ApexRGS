@@ -15,11 +15,13 @@ import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.GLRetroView.Companion.MOTION_SOURCE_ANALOG_LEFT
 import com.swordfish.libretrodroid.GLRetroView.Companion.MOTION_SOURCE_ANALOG_RIGHT
 import com.swordfish.libretrodroid.GLRetroView.Companion.MOTION_SOURCE_DPAD
-import com.swordfish.touchinput.radial.layouts.shared.ComposeTouchLayouts
-import com.swordfish.touchinput.radial.settings.TouchControlIds
+import com.swordfish.touchinput.apex.ApexEvent
+import com.swordfish.touchinput.apex.ApexMotionSource
+import com.swordfish.touchinput.apex.ApexSpecs
+import com.swordfish.touchinput.apex.apexHidden
+import com.swordfish.touchinput.radial.sensors.ApexTiltState
 import com.swordfish.touchinput.radial.settings.TouchControllerID
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
-import gg.padkit.inputevents.InputEvent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -60,6 +62,8 @@ class GameViewModelTouchControls(
     private var currentSettings: TouchControllerSettingsManager.Settings? = null
     private val heldTouchButtons = mutableSetOf<Int>()
     private val heldComboButtons = mutableSetOf<Int>()
+    private val heldTiltButtons = mutableSetOf<Int>()
+    private var lastTiltState = ApexTiltState()
 
     override fun onCreate(owner: LifecycleOwner) {
         owner.launchOnState(Lifecycle.State.CREATED) {
@@ -72,15 +76,47 @@ class GameViewModelTouchControls(
                 hapticFeedbackMode.value = HapticFeedbackMode.parse(settingsManager.hapticFeedbackMode())
             }
         }
+        owner.launchOnState(Lifecycle.State.CREATED) {
+            tilt.getSimulatedTiltEvents().safeCollect { applyTiltState(it) }
+        }
+    }
+
+    private fun applyTiltState(state: ApexTiltState) {
+        val effective = if (showEditControls.value) ApexTiltState() else state
+        updateHeldButtons {
+            heldTiltButtons.clear()
+            heldTiltButtons.addAll(effective.keys)
+        }
+        val sources = lastTiltState.directions.keys + effective.directions.keys
+        for (source in sources) {
+            val next = effective.directions[source] ?: (0f to 0f)
+            if (next != lastTiltState.directions[source]) {
+                handleVirtualInputDirection(source, next.first, next.second)
+            }
+        }
+        lastTiltState = effective
+    }
+
+    /** Release every touch/tilt input so nothing sticks across pause/edit. */
+    private fun releaseAllTouchInput() {
+        updateHeldButtons {
+            heldTouchButtons.clear()
+            heldComboButtons.clear()
+            heldTiltButtons.clear()
+        }
+        lastTiltState = ApexTiltState()
+        listOf(
+            ApexMotionSource.DPAD,
+            ApexMotionSource.LEFT_STICK,
+            ApexMotionSource.RIGHT_STICK,
+            ApexMotionSource.RIGHT_DPAD,
+        ).forEach { handleVirtualInputDirection(it, 0f, 0f) }
+        loadingMenuJob?.cancel()
+        menuPressed.value = false
     }
 
     override fun onPause(owner: LifecycleOwner) {
-        val held = heldTouchButtons + heldComboButtons
-        heldTouchButtons.clear()
-        heldComboButtons.clear()
-        held.forEach { retroGameView.retroGameView?.sendKeyEvent(KeyEvent.ACTION_UP, it) }
-        loadingMenuJob?.cancel()
-        menuPressed.value = false
+        releaseAllTouchInput()
     }
 
     fun getTouchControlsSettings(
@@ -207,55 +243,35 @@ class GameViewModelTouchControls(
             .filterNotNull()
             .distinctUntilChanged()
 
-    fun handleVirtualInputEvent(events: List<InputEvent>) {
-        val settings = currentSettings
+    fun handleVirtualInputEvent(events: List<ApexEvent>) {
         events.forEach { event ->
-            if (settings != null && showEditControls.value) return@forEach
-            if (settings != null && isHiddenEvent(settings, event)) return@forEach
+            // Releases always go through so input can never stick, even
+            // when edit mode opens mid-press.
+            val isRelease =
+                (event is ApexEvent.Button && !event.pressed) ||
+                    (event is ApexEvent.Direction && event.x == 0f && event.y == 0f)
+            if (showEditControls.value && !isRelease) return@forEach
             when (event) {
-                is InputEvent.Button -> {
-                    if (event.id == KeyEvent.KEYCODE_BUTTON_MODE) {
+                is ApexEvent.Button -> {
+                    if (event.keyCode == KeyEvent.KEYCODE_BUTTON_MODE) {
                         onMenuPressed(event.pressed)
                     } else {
-                        handleVirtualInputButton(event)
+                        updateHeldButtons {
+                            if (event.pressed) {
+                                heldTouchButtons.add(event.keyCode)
+                            } else {
+                                heldTouchButtons.remove(event.keyCode)
+                            }
+                        }
                     }
                 }
 
-                is InputEvent.DiscreteDirection -> {
-                    handleVirtualInputDirection(event.id, event.direction.x, -event.direction.y)
-                }
-
-                is InputEvent.ContinuousDirection -> {
-                    handleVirtualInputDirection(event.id, event.direction.x, -event.direction.y)
+                // Apex y is screen space (down positive), matching
+                // Android axis values the libretro layer expects.
+                is ApexEvent.Direction -> {
+                    handleVirtualInputDirection(event.source, event.x, event.y)
                 }
             }
-        }
-    }
-
-    private fun isHiddenEvent(
-        settings: TouchControllerSettingsManager.Settings,
-        event: InputEvent,
-    ): Boolean {
-        if (event is InputEvent.Button && event.id == KeyEvent.KEYCODE_BUTTON_MODE) return false
-        // Hidden buttons are not rendered touchable in play, so their
-        // events never arrive. Do not block by key here: a layout can
-        // render the same key twice (N64 Z), and hiding one instance
-        // must not kill the visible twin. The combo button checks
-        // hidden keys itself before pressing.
-        if (event is InputEvent.Button) return false
-        val controlId =
-            when (event) {
-                is InputEvent.Button -> TouchControlIds.key(event.id)
-                is InputEvent.DiscreteDirection -> TouchControlIds.cross(event.id)
-                is InputEvent.ContinuousDirection -> TouchControlIds.stick(event.id)
-            }
-        if (settings.isControlHidden(controlId)) return true
-        val leftHidden = settings.pad(TouchControllerSettingsManager.Side.LEFT).hidden
-        val rightHidden = settings.pad(TouchControllerSettingsManager.Side.RIGHT).hidden
-        return when (controlId) {
-            TouchControlIds.DPAD, TouchControlIds.LEFT_STICK -> leftHidden
-            TouchControlIds.C_BUTTONS, TouchControlIds.RIGHT_STICK -> rightHidden
-            else -> false
         }
     }
 
@@ -280,13 +296,8 @@ class GameViewModelTouchControls(
     fun isEditControlsShown(): Flow<Boolean> = showEditControls
 
     fun showEditControls(show: Boolean) {
+        if (show) releaseAllTouchInput()
         showEditControls.value = show
-    }
-
-    private fun handleVirtualInputButton(event: InputEvent.Button) {
-        updateHeldButtons {
-            if (event.pressed) heldTouchButtons.add(event.id) else heldTouchButtons.remove(event.id)
-        }
     }
 
     fun setTouchCombo(
@@ -294,7 +305,12 @@ class GameViewModelTouchControls(
         pressed: Boolean,
     ) {
         val settings = currentSettings
-        if (pressed && settings != null && keys.any { settings.isControlHidden(TouchControlIds.key(it)) }) {
+        if (pressed &&
+            settings != null &&
+            ApexSpecs.controls(touchControlId.value).any {
+                it.keyCode?.let(keys::contains) == true && settings.apexHidden(it)
+            }
+        ) {
             return
         }
         updateHeldButtons {
@@ -303,9 +319,9 @@ class GameViewModelTouchControls(
     }
 
     private fun updateHeldButtons(change: () -> Unit) {
-        val before = heldTouchButtons + heldComboButtons
+        val before = heldTouchButtons + heldComboButtons + heldTiltButtons
         change()
-        val after = heldTouchButtons + heldComboButtons
+        val after = heldTouchButtons + heldComboButtons + heldTiltButtons
         (before - after).forEach { retroGameView.retroGameView?.sendKeyEvent(KeyEvent.ACTION_UP, it) }
         (after - before).forEach { retroGameView.retroGameView?.sendKeyEvent(KeyEvent.ACTION_DOWN, it) }
     }
@@ -316,11 +332,11 @@ class GameViewModelTouchControls(
         yAxis: Float,
     ) {
         when (id) {
-            ComposeTouchLayouts.MOTION_SOURCE_DPAD -> {
+            ApexMotionSource.DPAD -> {
                 retroGameView.retroGameView?.sendMotionEvent(GLRetroView.MOTION_SOURCE_DPAD, xAxis, yAxis)
             }
 
-            ComposeTouchLayouts.MOTION_SOURCE_LEFT_STICK -> {
+            ApexMotionSource.LEFT_STICK -> {
                 retroGameView.retroGameView?.sendMotionEvent(
                     MOTION_SOURCE_ANALOG_LEFT,
                     xAxis,
@@ -328,7 +344,7 @@ class GameViewModelTouchControls(
                 )
             }
 
-            ComposeTouchLayouts.MOTION_SOURCE_RIGHT_STICK -> {
+            ApexMotionSource.RIGHT_STICK -> {
                 retroGameView.retroGameView?.sendMotionEvent(
                     MOTION_SOURCE_ANALOG_RIGHT,
                     xAxis,
@@ -336,7 +352,7 @@ class GameViewModelTouchControls(
                 )
             }
 
-            ComposeTouchLayouts.MOTION_SOURCE_DPAD_AND_LEFT_STICK -> {
+            ApexMotionSource.DPAD_AND_LEFT_STICK -> {
                 retroGameView.retroGameView?.sendMotionEvent(
                     MOTION_SOURCE_ANALOG_LEFT,
                     xAxis,
@@ -345,7 +361,7 @@ class GameViewModelTouchControls(
                 retroGameView.retroGameView?.sendMotionEvent(MOTION_SOURCE_DPAD, xAxis, yAxis)
             }
 
-            ComposeTouchLayouts.MOTION_SOURCE_RIGHT_DPAD -> {
+            ApexMotionSource.RIGHT_DPAD -> {
                 retroGameView.retroGameView?.sendMotionEvent(
                     MOTION_SOURCE_ANALOG_RIGHT,
                     xAxis,

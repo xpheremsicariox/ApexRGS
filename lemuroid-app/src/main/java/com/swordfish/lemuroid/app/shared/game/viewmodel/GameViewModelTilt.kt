@@ -4,9 +4,9 @@ import android.content.Context
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
+import com.swordfish.touchinput.radial.sensors.ApexTiltState
 import com.swordfish.touchinput.radial.sensors.TiltConfiguration
 import com.swordfish.touchinput.radial.sensors.TiltSensor
-import gg.padkit.inputstate.InputState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,21 +39,20 @@ class GameViewModelTilt(
         tiltConfiguration.value = configuration
     }
 
-    fun getTiltConfiguration(): Flow<TiltConfiguration> {
-        return tiltConfiguration
-    }
+    fun getTiltConfiguration(): Flow<TiltConfiguration> = tiltConfiguration
 
     fun isTiltAvailable() = tiltSensor.isAvailable()
 
-    fun getSimulatedTiltEvents(): Flow<InputState> =
+    fun getSimulatedTiltEvents(): Flow<ApexTiltState> =
         combine(tiltConfiguration, resumed) { config, active ->
             if (active) config else TiltConfiguration.Disabled
         }.distinctUntilChanged()
             .flatMapLatest { config ->
                 if (config is TiltConfiguration.Disabled) {
-                    flowOf(InputState())
+                    flowOf(ApexTiltState())
                 } else {
-                    tiltSensor.getTiltEvents(settingsManager.tiltSensitivity())
+                    tiltSensor
+                        .getTiltEvents(settingsManager.tiltSensitivity())
                         .map { config.process(it) }
                         .distinctUntilChanged()
                 }
