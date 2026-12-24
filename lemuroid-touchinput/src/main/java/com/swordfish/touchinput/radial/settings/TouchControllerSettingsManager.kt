@@ -208,36 +208,36 @@ class TouchControllerSettingsManager(
                 stickSensitivity = stickSensitivity.finiteOr(1f).coerceIn(0.5f, 2f),
                 skin = if (skin in SKINS) skin else SKIN_GHOST,
             )
-
-            /**
-             * Input-feel fields only (mirror, diagonals, floating sticks,
-             * deadzone, sensitivity, skin). These live in an
-             * orientation-independent entry so rotating the phone can never
-             * silently change how the stick behaves; positions, sizes and
-             * hidden state stay per orientation.
-             */
-            fun feelOnly(): Settings =
-                Settings(
-                    allowDiagonals = allowDiagonals,
-                    floatingLeftStick = floatingLeftStick,
-                    floatingRightStick = floatingRightStick,
-                    mirrorStickToDpad = mirrorStickToDpad,
-                    stickDeadzone = stickDeadzone,
-                    stickSensitivity = stickSensitivity,
-                    skin = skin,
-                )
-
-            fun withFeel(feel: Settings): Settings =
-                copy(
-                    allowDiagonals = feel.allowDiagonals,
-                    floatingLeftStick = feel.floatingLeftStick,
-                    floatingRightStick = feel.floatingRightStick,
-                    mirrorStickToDpad = feel.mirrorStickToDpad,
-                    stickDeadzone = feel.stickDeadzone,
-                    stickSensitivity = feel.stickSensitivity,
-                    skin = feel.skin,
-                )
         }
+
+        /**
+         * Input-feel fields only (mirror, diagonals, floating sticks,
+         * deadzone, sensitivity, skin). These live in an
+         * orientation-independent entry so rotating the phone can never
+         * silently change how the stick behaves; positions, sizes and
+         * hidden state stay per orientation.
+         */
+        fun feelOnly(): Settings =
+            Settings(
+                allowDiagonals = allowDiagonals,
+                floatingLeftStick = floatingLeftStick,
+                floatingRightStick = floatingRightStick,
+                mirrorStickToDpad = mirrorStickToDpad,
+                stickDeadzone = stickDeadzone,
+                stickSensitivity = stickSensitivity,
+                skin = skin,
+            )
+
+        fun withFeel(feel: Settings): Settings =
+            copy(
+                allowDiagonals = feel.allowDiagonals,
+                floatingLeftStick = feel.floatingLeftStick,
+                floatingRightStick = feel.floatingRightStick,
+                mirrorStickToDpad = feel.mirrorStickToDpad,
+                stickDeadzone = feel.stickDeadzone,
+                stickSensitivity = feel.stickSensitivity,
+                skin = feel.skin,
+            )
 
         private fun withPads(
             left: Pad,
