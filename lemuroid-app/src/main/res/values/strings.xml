@@ -349,7 +349,14 @@
     <string name="apex_menu_renderer_opengl">OpenGL</string>
     <string name="apex_menu_renderer_vulkan">Vulkan</string>
     <string name="apex_menu_renderer_software">Software</string>
-    <string name="apex_menu_not_in_core">Vulkan and Software are not in this core</string>
+    <string name="apex_menu_not_in_core">Auto uses OpenGL. Vulkan and Software are not in this core</string>
+    <string name="apex_menu_renderer_auto">Auto</string>
+    <string name="apex_menu_database_marker">Set by the game database</string>
+    <string name="apex_menu_multitap">Multitap (up to 8 players)</string>
+    <string name="apex_menu_multitap_hint">Not supported by this core</string>
+    <string name="apex_menu_usb_keyboard">Emulate USB keyboard</string>
+    <string name="apex_menu_gesture">Enable gesture control</string>
+    <string name="apex_menu_not_in_apexrgs">Not in ApexRGS yet</string>
     <string name="apex_menu_upscale">Upscale / resolution</string>
     <string name="apex_menu_upscale_hint">Resolution scale lives in the game menu for this core</string>
     <string name="apex_menu_display_mode">Display mode</string>

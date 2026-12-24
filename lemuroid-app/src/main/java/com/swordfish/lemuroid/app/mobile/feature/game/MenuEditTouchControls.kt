@@ -28,11 +28,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FastForward
-import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Monitor
 import androidx.compose.material.icons.filled.SportsEsports
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -389,6 +389,18 @@ internal fun MenuEditTouchControls(
                                 CircleShape,
                             ),
                     )
+                    if (changed > 0) {
+                        Text(
+                            "\u25c6",
+                            color = Color(0xFFB388FF),
+                            fontSize = 9.sp,
+                        )
+                        Text(
+                            stringResource(R.string.apex_menu_database_marker),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ApexSecondaryText,
+                        )
+                    }
                     Text(
                         if (changed > 0) {
                             stringResource(R.string.apex_menu_changed_default, changed)
@@ -552,6 +564,10 @@ internal fun MenuEditTouchControls(
                     viewModel.showEditControls(false)
                 }
             }
+            ActionRow(
+                stringResource(R.string.game_menu_restart),
+                stringResource(R.string.apex_menu_restart_hint),
+            ) { confirmAction = "restart" }
             if (viewModel.hasMultiDisk && diskState.second > 1) {
                 Text(
                     stringResource(R.string.apex_menu_swap_disc),
@@ -605,10 +621,6 @@ internal fun MenuEditTouchControls(
                     context.startActivity(Intent.createChooser(intent, null))
                 }
             }
-            ActionRow(
-                stringResource(R.string.game_menu_restart),
-                stringResource(R.string.apex_menu_restart_hint),
-            ) { confirmAction = "restart" }
             ActionRow(
                 stringResource(R.string.apex_menu_close_game),
                 stringResource(R.string.apex_menu_close_hint),
@@ -728,6 +740,11 @@ internal fun MenuEditTouchControls(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 ApexChip(
                     selected = true,
+                    onClick = {},
+                    label = { Text(stringResource(R.string.apex_menu_renderer_auto)) },
+                )
+                ApexChip(
+                    selected = false,
                     onClick = {},
                     label = { Text(stringResource(R.string.apex_menu_renderer_opengl)) },
                 )
@@ -1085,26 +1102,20 @@ internal fun MenuEditTouchControls(
             )
         }
         MenuCard {
-            ActionRow(
-                stringResource(R.string.apex_menu_skins),
-                stringResource(R.string.apex_menu_skins_hint),
-                chevron = true,
-            ) { controllerSub = ControllerSub.SKINS }
-            ActionRow(
-                stringResource(R.string.apex_menu_hotkeys),
-                stringResource(R.string.apex_menu_hotkeys_hint),
-                chevron = true,
-            ) { controllerSub = ControllerSub.HOTKEYS }
-            ActionRow(
-                stringResource(R.string.apex_menu_macros),
-                stringResource(R.string.apex_menu_macros_hint),
-                chevron = true,
-            ) { controllerSub = ControllerSub.HOTKEYS }
-            ActionRow(
-                stringResource(R.string.apex_menu_analog_sticks),
-                stringResource(R.string.apex_menu_analog_hint),
-                chevron = true,
-            ) { controllerSub = ControllerSub.ANALOG }
+            DisabledRow(
+                stringResource(R.string.apex_menu_multitap),
+                stringResource(R.string.apex_menu_multitap_hint),
+            )
+            DisabledRow(
+                stringResource(R.string.apex_menu_usb_keyboard),
+                stringResource(R.string.apex_menu_not_in_apexrgs),
+            )
+            DisabledRow(
+                stringResource(R.string.apex_menu_gesture),
+                stringResource(R.string.apex_menu_not_in_apexrgs),
+            )
+        }
+        MenuCard {
             ActionRow(
                 stringResource(R.string.apex_menu_mapping),
                 physicalPads.firstOrNull()
@@ -1116,6 +1127,26 @@ internal fun MenuEditTouchControls(
                 stringResource(R.string.apex_menu_edit_layout_hint),
                 chevron = true,
             ) { controllerSub = ControllerSub.EDIT }
+            ActionRow(
+                stringResource(R.string.apex_menu_skins),
+                stringResource(R.string.apex_menu_skins_hint),
+                chevron = true,
+            ) { controllerSub = ControllerSub.SKINS }
+            ActionRow(
+                stringResource(R.string.apex_menu_hotkeys),
+                stringResource(R.string.apex_menu_hotkeys_hint),
+                chevron = true,
+            ) { controllerSub = ControllerSub.HOTKEYS }
+            ActionRow(
+                stringResource(R.string.apex_menu_analog_sticks),
+                stringResource(R.string.apex_menu_analog_hint),
+                chevron = true,
+            ) { controllerSub = ControllerSub.ANALOG }
+            ActionRow(
+                stringResource(R.string.apex_menu_macros),
+                stringResource(R.string.apex_menu_macros_hint),
+                chevron = true,
+            ) { controllerSub = ControllerSub.HOTKEYS }
             ActionRow(
                 stringResource(R.string.apex_menu_presets_reset),
                 stringResource(R.string.apex_menu_presets_hint),
@@ -1520,17 +1551,17 @@ internal fun MenuEditTouchControls(
                 tab == ApexRailTab.PLAY,
             ) { selectTab(ApexRailTab.PLAY) }
             RailItem(
-                Icons.Default.Image,
+                Icons.Default.Monitor,
                 R.string.apex_menu_display,
                 tab == ApexRailTab.DISPLAY,
             ) { selectTab(ApexRailTab.DISPLAY) }
             RailItem(
-                Icons.Default.Tune,
+                Icons.Default.Build,
                 R.string.apex_menu_fixes,
                 tab == ApexRailTab.FIXES,
             ) { selectTab(ApexRailTab.FIXES) }
             RailItem(
-                Icons.Default.FastForward,
+                Icons.Default.FlashOn,
                 R.string.apex_menu_performance,
                 tab == ApexRailTab.PERFORMANCE,
                 accent = ApexYellow,

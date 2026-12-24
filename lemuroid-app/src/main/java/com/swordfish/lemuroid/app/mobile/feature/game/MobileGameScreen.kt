@@ -1,6 +1,9 @@
 package com.swordfish.lemuroid.app.mobile.feature.game
 
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.RectF
+import android.os.BatteryManager
 import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -458,7 +461,8 @@ private fun FpsSpeedOsd(
     modifier: Modifier = Modifier,
     color: Color = Color(0xFF69F0AE),
 ) {
-    val osd = remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    val context = LocalContext.current
+    val osd = remember { mutableStateOf<Triple<Int, Int, Int?>?>(null) }
     LaunchedEffect(Unit) {
         var lastFrames = LibretroDroid.getEmulatedFrames()
         var lastTime = SystemClock.elapsedRealtime()
@@ -472,9 +476,21 @@ private fun FpsSpeedOsd(
                 val fps = ((frames - lastFrames) * 1000f / elapsed).roundToInt()
                 // Nothing until a real sample lands; paused/loading
                 // must not sit at "0 FPS 0%" under the status bar.
+                val battery =
+                    context
+                        .registerReceiver(
+                            null,
+                            IntentFilter(Intent.ACTION_BATTERY_CHANGED),
+                        )?.let { intent ->
+                            val level =
+                                intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+                            val scale =
+                                intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+                            if (level >= 0 && scale > 0) level * 100 / scale else null
+                        }
                 osd.value =
                     if (fps > 0) {
-                        fps to (fps * 100f / target).roundToInt()
+                        Triple(fps, (fps * 100f / target).roundToInt(), battery)
                     } else {
                         null
                     }
@@ -483,9 +499,14 @@ private fun FpsSpeedOsd(
             lastFrames = frames
         }
     }
-    osd.value?.let { (fps, speed) ->
+    osd.value?.let { (fps, speed, battery) ->
         Text(
-            text = "$fps FPS  $speed%",
+            text =
+                if (battery != null) {
+                    "$fps FPS  $speed%  BAT $battery%"
+                } else {
+                    "$fps FPS  $speed%"
+                },
             color = color,
             fontSize = 11.sp,
             modifier =

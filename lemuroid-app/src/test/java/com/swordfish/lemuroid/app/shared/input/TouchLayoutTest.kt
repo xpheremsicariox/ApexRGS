@@ -120,17 +120,19 @@ class TouchLayoutTest {
         val systemLayout = Settings(opacity = 0.5f)
         val gameLayout = Settings(opacity = 0.8f)
         val fallback = Settings()
+        // resolveSettings normalizes, which stamps the current
+        // skin-default version (legacy Ghost migration marker).
         assertEquals(
-            gameLayout,
+            gameLayout.normalized(),
             TouchControllerSettingsManager.resolveSettings(gameLayout, systemLayout, fallback),
         )
         // Resetting the game layout falls back to the system default.
         assertEquals(
-            systemLayout,
+            systemLayout.normalized(),
             TouchControllerSettingsManager.resolveSettings(null, systemLayout, fallback),
         )
         assertEquals(
-            fallback,
+            fallback.normalized(),
             TouchControllerSettingsManager.resolveSettings(null, null, fallback),
         )
     }
