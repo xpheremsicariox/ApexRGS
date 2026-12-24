@@ -699,6 +699,42 @@
         [
           "                lifecycle?.coroutineScope?.launch {\n                    retroGLEventsSubject.emit(GLRetroEvents.FrameRendered)\n                }",
           "                // Frame notifications are repeatable; do not enqueue a coroutine\n                // every frame when a subscriber is temporarily busy.\n                retroGLEventsSubject.tryEmit(GLRetroEvents.FrameRendered)"
+        ],
+        [
+          "    var audioEnabled: Boolean by Delegates.observable(true) { _, _, value ->\n        LibretroDroid.setAudioEnabled(value)\n    }",
+          "    var audioEnabled: Boolean by Delegates.observable(true) { _, _, value ->\n        if (!isSessionClosed()) LibretroDroid.setAudioEnabled(value)\n    }"
+        ],
+        [
+          "    var frameSpeed: Int by Delegates.observable(1) { _, _, value ->\n        LibretroDroid.setFrameSpeed(value)\n    }",
+          "    var frameSpeed: Int by Delegates.observable(1) { _, _, value ->\n        if (!isSessionClosed()) LibretroDroid.setFrameSpeed(value)\n    }"
+        ],
+        [
+          "    var shader: ShaderConfig by Delegates.observable(data.shader) { _, _, value ->\n        LibretroDroid.setShaderConfig(buildShader(value))\n    }",
+          "    var shader: ShaderConfig by Delegates.observable(data.shader) { _, _, value ->\n        if (!isSessionClosed()) LibretroDroid.setShaderConfig(buildShader(value))\n    }"
+        ],
+        [
+          "    var viewport: RectF by Delegates.observable(RectF(0f, 0f, 1f, 1f)) { _, _, value ->\n        runOnEmulationThread(true) {\n            LibretroDroid.setViewport(value.left, value.top, value.width(), value.height())\n        }\n    }",
+          "    var viewport: RectF by Delegates.observable(RectF(0f, 0f, 1f, 1f)) { _, _, value ->\n        // Layout updates can arrive after a native error closed the session.\n        if (!isSessionClosed()) {\n            runOnEmulationThread(true) {\n                LibretroDroid.setViewport(value.left, value.top, value.width(), value.height())\n            }\n        }\n    }"
+        ],
+        [
+          "    var viewportAlignment: ViewportAlignment by Delegates.observable(ViewportAlignment.CENTER) { _, _, value ->\n        LibretroDroid.setViewportAlignment(value.value)\n    }",
+          "    var viewportAlignment: ViewportAlignment by Delegates.observable(ViewportAlignment.CENTER) { _, _, value ->\n        if (!isSessionClosed()) LibretroDroid.setViewportAlignment(value.value)\n    }"
+        ],
+        [
+          "    fun sendKeyEvent(action: Int, keyCode: Int, port: Int = 0) {\n        queueEvent { LibretroDroid.onKeyEvent(port, action, keyCode) }\n    }",
+          "    fun sendKeyEvent(action: Int, keyCode: Int, port: Int = 0) {\n        queueEvent { if (!isSessionClosed()) LibretroDroid.onKeyEvent(port, action, keyCode) }\n    }"
+        ],
+        [
+          "    fun sendMotionEvent(source: Int, xAxis: Float, yAxis: Float, port: Int = 0) {\n        queueEvent { LibretroDroid.onMotionEvent(port, source, xAxis, yAxis) }\n    }",
+          "    fun sendMotionEvent(source: Int, xAxis: Float, yAxis: Float, port: Int = 0) {\n        queueEvent { if (!isSessionClosed()) LibretroDroid.onMotionEvent(port, source, xAxis, yAxis) }\n    }"
+        ],
+        [
+          "    fun updateVariables(vararg variables: Variable) {\n        variables.forEach {",
+          "    fun updateVariables(vararg variables: Variable) {\n        if (isSessionClosed()) return\n        variables.forEach {"
+        ],
+        [
+          "    private fun <T> runOnEmulationThread(useEmulationThread: Boolean, block: () -> T): T {",
+          "    private fun isSessionClosed() = isDestroyed || isAborted\n\n    private fun <T> runOnEmulationThread(useEmulationThread: Boolean, block: () -> T): T {"
         ]
       ]
     }

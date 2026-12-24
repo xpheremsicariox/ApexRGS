@@ -7,6 +7,7 @@ import com.swordfish.lemuroid.common.kotlin.megaBytes
 import com.swordfish.lemuroid.common.kotlin.startsWithAny
 import com.swordfish.lemuroid.lib.library.SystemID
 import timber.log.Timber
+import java.io.ByteArrayInputStream
 import java.io.InputStream
 import java.nio.charset.Charset
 import kotlin.math.ceil
@@ -87,6 +88,12 @@ object SerialScanner {
     private val PS_SERIAL_REGEX2 = Regex("^([A-Z]+)_?([0-9]{3})\\.([0-9]{2})")
 
     private const val PS_SERIAL_MAX_SIZE = 12
+
+    private const val DISC_PREFIX_SIZE = 4 * 1024 * 1024
+    private const val SECTOR_SIZE = 2048
+    private const val MAX_DIRECTORY_SIZE = 1024 * 1024
+    private const val MAX_CONFIG_SIZE = 64 * 1024
+    private val BOOT2_REGEX = Regex("(?im)^\\s*BOOT2\\s*=")
 
     private val PSX_BASE_SERIALS =
         listOf(
@@ -177,7 +184,7 @@ object SerialScanner {
                     .getOrDefault(DiskInfo(null, SystemID.SEGACD))
 
             SystemID.PSX ->
-                runCatching { extractInfoForPSX(openedStream) }
+                runCatching { extractInfoForPlayStation(openedStream) }
                     .getOrDefault(DiskInfo(null, SystemID.PSX))
 
             SystemID.PSP ->
@@ -254,6 +261,118 @@ object SerialScanner {
             .mapNotNull { serial -> DiskInfo(serial, SystemID.PSX) }
             .firstOrNull() ?: DiskInfo(null, SystemID.PSX)
     }
+
+    // PS1 and PS2 discs share the PLAYSTATION ISO9660 system identifier and
+    // serial prefixes such as SLUS/SLES, so the magic number alone cannot
+    // tell them apart. SYSTEM.CNF can: PS2 discs boot with BOOT2, PS1 discs
+    // with BOOT. Inspect a bounded prefix; GameLoader re-checks the whole
+    // disc with random access before a PS1 core may launch it.
+    private fun extractInfoForPlayStation(openedStream: InputStream): DiskInfo {
+        val prefix = readPrefix(openedStream)
+        val system = playStationDiscSystem(prefix) ?: SystemID.PSX
+        val serial =
+            runCatching { extractInfoForPSX(ByteArrayInputStream(prefix)).serial }
+                .getOrNull()
+        return DiskInfo(serial, system)
+    }
+
+    private fun readPrefix(openedStream: InputStream): ByteArray {
+        val prefix = ByteArray(DISC_PREFIX_SIZE)
+        var read = 0
+        while (read < prefix.size) {
+            val count = openedStream.read(prefix, read, prefix.size - read)
+            if (count < 0) break
+            read += count
+        }
+        return prefix.copyOf(read)
+    }
+
+    private fun playStationDiscSystem(prefix: ByteArray): SystemID? {
+        val layouts = listOf(2048 to 0, 2352 to 16, 2352 to 24)
+        for ((stride, offset) in layouts) {
+            val system = playStationDiscSystem(prefix, stride, offset)
+            if (system != null) return system
+        }
+        return null
+    }
+
+    private fun playStationDiscSystem(
+        prefix: ByteArray,
+        stride: Int,
+        offset: Int,
+    ): SystemID? {
+        val pvd = sectorOffset(prefix, 16, stride, offset) ?: return null
+        if (prefix[pvd].toInt() != 1 || String(prefix, pvd + 1, 5, Charsets.US_ASCII) != "CD001") {
+            return null
+        }
+        val root = u32(prefix, pvd + 158)
+        val size = u32(prefix, pvd + 166)
+        if (size !in 1..MAX_DIRECTORY_SIZE.toLong()) return null
+        val sectors = (size + SECTOR_SIZE - 1) / SECTOR_SIZE
+        for (index in 0 until sectors) {
+            val block = sectorOffset(prefix, root + index, stride, offset) ?: return null
+            var cursor = block
+            while (cursor < block + SECTOR_SIZE) {
+                val length = prefix[cursor].toInt() and 255
+                if (length == 0) break
+                if (length < 34 || cursor + length > block + SECTOR_SIZE) return null
+                val nameLength = prefix[cursor + 32].toInt() and 255
+                if (nameLength > length - 33) return null
+                val name = String(prefix, cursor + 33, nameLength, Charsets.US_ASCII)
+                if (name.substringBefore(';').equals("SYSTEM.CNF", ignoreCase = true)) {
+                    val extent = u32(prefix, cursor + 2)
+                    val configSize = u32(prefix, cursor + 10)
+                    if (configSize !in 1..MAX_CONFIG_SIZE.toLong()) return null
+                    val config =
+                        readSectors(prefix, extent, configSize.toInt(), stride, offset)
+                            ?: return null
+                    val text = String(config, Charsets.US_ASCII)
+                    return if (BOOT2_REGEX.containsMatchIn(text)) SystemID.PS2 else SystemID.PSX
+                }
+                cursor += length
+            }
+        }
+        return null
+    }
+
+    private fun readSectors(
+        prefix: ByteArray,
+        firstSector: Long,
+        size: Int,
+        stride: Int,
+        offset: Int,
+    ): ByteArray? {
+        val result = ByteArray(size)
+        var copied = 0
+        while (copied < size) {
+            val sector =
+                sectorOffset(prefix, firstSector + copied / SECTOR_SIZE, stride, offset)
+                    ?: return null
+            val count = minOf(SECTOR_SIZE, size - copied)
+            prefix.copyInto(result, copied, sector, sector + count)
+            copied += count
+        }
+        return result
+    }
+
+    private fun sectorOffset(
+        prefix: ByteArray,
+        sector: Long,
+        stride: Int,
+        offset: Int,
+    ): Int? {
+        val position = sector * stride + offset
+        if (position < 0 || position > prefix.size - SECTOR_SIZE) return null
+        return position.toInt()
+    }
+
+    private fun u32(
+        data: ByteArray,
+        offset: Int,
+    ): Long =
+        (0..3).fold(0L) { value, index ->
+            value or ((data[offset + index].toLong() and 255L) shl (index * 8))
+        }
 
     private fun extractInfoForPSP(openedStream: InputStream): DiskInfo {
         val headerSize = 64.kiloBytes()
