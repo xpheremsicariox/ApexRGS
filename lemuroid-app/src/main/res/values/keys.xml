@@ -55,6 +55,7 @@
         <item>50%</item>
     </string-array>
     <string name="pref_key_game_layout_mode" translatable="false">game_layout_mode</string>
+    <string name="pref_key_show_fps_osd" translatable="false">show_fps_osd</string>
     <string-array name="game_layout_mode_values" translatable="false">
         <item>full</item>
         <item>compact</item>

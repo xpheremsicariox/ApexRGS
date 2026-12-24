@@ -43,13 +43,13 @@ import androidx.constraintlayout.compose.ConstraintLayout
 import com.swordfish.lemuroid.app.shared.game.BaseGameScreenViewModel
 import com.swordfish.lemuroid.app.shared.settings.GameLayoutMode
 import com.swordfish.lemuroid.app.shared.settings.HapticFeedbackMode
+import com.swordfish.lemuroid.app.utils.android.settings.booleanPreferenceState
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.libretrodroid.LibretroDroid
 import com.swordfish.touchinput.apex.ApexControl
 import com.swordfish.touchinput.apex.ApexController
 import com.swordfish.touchinput.apex.apexOffset
 import com.swordfish.touchinput.radial.settings.TouchControlOffset
-import com.swordfish.touchinput.radial.settings.TouchControllerID
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
@@ -68,6 +68,11 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                     ),
                 )
             }
+        val showFpsOsd =
+            booleanPreferenceState(
+                com.swordfish.lemuroid.R.string.pref_key_show_fps_osd,
+                true,
+            )
         val forceSideMargins = layoutMode.forceSideMargins(isLandscape)
         val viewportInset =
             if (isLandscape) maxWidth * layoutMode.viewportInsetFraction() else 0.dp
@@ -236,8 +241,13 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             if (!editControlsMode) {
                 GameQuickActions(viewModel, Modifier.align(Alignment.TopCenter))
             }
-            if (currentControllerConfig?.touchControllerID == TouchControllerID.GAMECUBE) {
-                GameCubeSpeedIndicator(Modifier.align(Alignment.TopStart).displayCutoutPadding().padding(8.dp))
+            if (showFpsOsd.value && !editControlsMode) {
+                FpsSpeedOsd(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .displayCutoutPadding()
+                        .padding(top = 8.dp, end = 64.dp),
+                )
             }
             if (
                 touchControlsVisibleState.value &&
@@ -271,6 +281,8 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 snap = snapDrag,
                 onSnapChange = { snapDrag = it },
                 onUpdate = updateTouchSettings,
+                showFpsOsd = showFpsOsd.value,
+                onShowFpsOsdChange = { showFpsOsd.value = it },
                 modifier = Modifier.align(Alignment.TopCenter),
             )
         }
@@ -311,29 +323,41 @@ private fun GameScreenRunningCentralMenu(
     }
 }
 
+/**
+ * Reference-setup OSD: small white "60 FPS  100%" top-right, all
+ * systems. FPS is measured emulated frames per second; speed is that
+ * against the core's nominal rate. Toggle in Performance tab.
+ */
 @Composable
-private fun GameCubeSpeedIndicator(modifier: Modifier = Modifier) {
-    val speed = remember { mutableStateOf<Int?>(null) }
+private fun FpsSpeedOsd(modifier: Modifier = Modifier) {
+    val osd = remember { mutableStateOf<Pair<Int, Int>?>(null) }
     LaunchedEffect(Unit) {
         var lastFrames = LibretroDroid.getEmulatedFrames()
         var lastTime = SystemClock.elapsedRealtime()
         while (true) {
-            delay(2000)
+            delay(1000)
             val now = SystemClock.elapsedRealtime()
             val frames = LibretroDroid.getEmulatedFrames()
             val target = LibretroDroid.getNominalFps()
             val elapsed = now - lastTime
-            if (frames > lastFrames && elapsed > 0 && target > 0) {
-                speed.value = ((frames - lastFrames) * 100000f / (elapsed * target)).roundToInt()
+            if (frames >= lastFrames && elapsed > 0 && target > 0) {
+                val fps = ((frames - lastFrames) * 1000f / elapsed).roundToInt()
+                val speed = (fps * 100f / target).roundToInt()
+                osd.value = fps to speed
             }
             lastTime = now
             lastFrames = frames
         }
     }
-    Text(
-        text = speed.value?.let { "Speed: $it%" } ?: "Measuring speed",
-        color = Color.White,
-        fontSize = 12.sp,
-        modifier = modifier.background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(6.dp)).padding(6.dp),
-    )
+    osd.value?.let { (fps, speed) ->
+        Text(
+            text = "$fps FPS  $speed%",
+            color = Color.White,
+            fontSize = 12.sp,
+            modifier =
+                modifier
+                    .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
+                    .padding(horizontal = 6.dp, vertical = 3.dp),
+        )
+    }
 }

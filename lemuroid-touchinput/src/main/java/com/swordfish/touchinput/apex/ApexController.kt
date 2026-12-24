@@ -220,12 +220,26 @@ private fun buttonSkin(
     skinMode: String,
 ): PadSkin =
     when {
+        skinMode == TouchControllerSettingsManager.SKIN_GHOST ->
+            // Reference material: translucent dark grey everywhere,
+            // subtle classic symbol colors kept on PlayStation legends.
+            PadSkin(
+                GhostFill,
+                if (control.label in PlayStationSymbols) {
+                    consoleSkin(controllerId, control.label).label
+                } else {
+                    ApexWhite
+                },
+            )
         control.isMenu -> PadSkin(Color(0xE60A0A0C), ApexRed)
         skinMode == TouchControllerSettingsManager.SKIN_APEX -> SkinDark
-        skinMode == TouchControllerSettingsManager.SKIN_GHOST ->
-            PadSkin(Color(0xFF9AA0A6), ApexWhite)
         else -> consoleSkin(controllerId, control.label)
     }
+
+private val GhostFill = Color(0xFF34373D)
+private val GhostKnob = Color(0xFF4A4E55)
+private val GhostAccent = Color(0xFF2E9BFF)
+private val PlayStationSymbols = setOf("△", "○", "×", "□")
 
 /** Shoulders and system keys render as wide pills, like real pads. */
 private val PillLabels =
@@ -242,6 +256,8 @@ private val PillLabels =
         "R½",
         "SELECT",
         "START",
+        "L3",
+        "R3",
         "MODE",
         "HOME",
         "PAUSE",
@@ -266,7 +282,7 @@ private fun knobColor(
     skinMode: String,
 ): Color =
     when {
-        skinMode == TouchControllerSettingsManager.SKIN_GHOST -> Color(0xFF9AA0A6)
+        skinMode == TouchControllerSettingsManager.SKIN_GHOST -> GhostKnob
         skinMode == TouchControllerSettingsManager.SKIN_APEX -> Color(0xFF17171C)
         controllerId == TouchControllerID.GAMECUBE && control.label == "C-stick" ->
             Color(0xFFE9B93C)
@@ -531,14 +547,14 @@ fun ApexController(
                 val selected = editMode && control.id == selectedControlId
                 val skinMode = settings.skin
                 val ghost = skinMode == TouchControllerSettingsManager.SKIN_GHOST
-                val bodyAlpha = if (ghost) alpha * 0.45f else alpha
+                val bodyAlpha = if (ghost) alpha * 0.62f else alpha
                 when (control.kind) {
                     ApexControlKind.BUTTON -> {
                         val skin = buttonSkin(controllerId, control, skinMode)
                         val fill =
                             when {
-                                selected -> ApexRed
-                                isPressed -> ApexRed
+                                selected || isPressed ->
+                                    if (ghost) GhostAccent else ApexRed
                                 else -> skin.fill
                             }
                         if (control.label in PillLabels && !control.isMenu) {
@@ -546,7 +562,12 @@ fun ApexController(
                             val pillWidth = radius * 1.7f
                             val pillHeight = radius * 0.82f
                             drawRoundRect(
-                                color = Color(0xFF050506).copy(alpha = bodyAlpha * 0.85f),
+                                color =
+                                    if (ghost) {
+                                        fill.copy(alpha = bodyAlpha)
+                                    } else {
+                                        Color(0xFF050506).copy(alpha = bodyAlpha * 0.85f)
+                                    },
                                 topLeft =
                                     Offset(
                                         center.x - pillWidth / 2f,
@@ -582,7 +603,12 @@ fun ApexController(
                             // body, soft top highlight. Filled shapes
                             // only, so hiding leaves nothing behind.
                             drawCircle(
-                                color = Color(0xFF050506).copy(alpha = bodyAlpha * 0.85f),
+                                color =
+                                    if (ghost) {
+                                        fill.copy(alpha = bodyAlpha)
+                                    } else {
+                                        Color(0xFF050506).copy(alpha = bodyAlpha * 0.85f)
+                                    },
                                 radius = radius,
                                 center = center,
                             )
@@ -616,8 +642,8 @@ fun ApexController(
                         val isCButtons = control.label == "C buttons"
                         val crossFill =
                             when {
-                                selected -> ApexRed
-                                ghost -> Color(0xFF9AA0A6)
+                                selected -> if (ghost) GhostAccent else ApexRed
+                                ghost -> GhostFill
                                 isCButtons &&
                                     skinMode == TouchControllerSettingsManager.SKIN_CONSOLE ->
                                     Color(0xE6B8912A)
@@ -655,7 +681,9 @@ fun ApexController(
                                     (dy != 0f && direction.second == dy)
                             if (active) {
                                 drawCircle(
-                                    color = ApexRed.copy(alpha = alpha * 0.85f),
+                                    color =
+                                        (if (ghost) GhostAccent else ApexRed)
+                                            .copy(alpha = alpha * 0.85f),
                                     radius = radius * 0.30f,
                                     center =
                                         Offset(
@@ -664,6 +692,7 @@ fun ApexController(
                                         ),
                                 )
                             }
+                            if (ghost && !editMode) continue
                             drawLabel(
                                 textMeasurer = textMeasurer,
                                 label = arrow,
@@ -711,12 +740,16 @@ fun ApexController(
                         // Stick well: layered filled discs + cardinal
                         // ticks, textured knob with grip dots.
                         drawCircle(
-                            color = ApexBlack.copy(alpha = bodyAlpha * 0.55f),
+                            color =
+                                (if (ghost) GhostFill else ApexBlack)
+                                    .copy(alpha = bodyAlpha * 0.55f),
                             radius = radius,
                             center = baseCenter,
                         )
                         drawCircle(
-                            color = Color(0xFF101014).copy(alpha = bodyAlpha * 0.85f),
+                            color =
+                                (if (ghost) GhostFill else Color(0xFF101014))
+                                    .copy(alpha = bodyAlpha * 0.85f),
                             radius = radius * 0.78f,
                             center = baseCenter,
                         )
@@ -739,12 +772,14 @@ fun ApexController(
                             )
                         val knobFill =
                             if (isPressed || selected) {
-                                ApexRed
+                                if (ghost) GhostAccent else ApexRed
                             } else {
                                 knobColor(controllerId, control, skinMode)
                             }
                         drawCircle(
-                            color = Color(0xFF050506).copy(alpha = bodyAlpha * 0.9f),
+                            color =
+                                (if (ghost) knobFill else Color(0xFF050506))
+                                    .copy(alpha = bodyAlpha * 0.9f),
                             radius = radius * 0.48f,
                             center = knob,
                         )
@@ -788,13 +823,16 @@ fun ApexController(
                                 center = knob,
                             )
                         }
-                        drawLabel(
-                            textMeasurer = textMeasurer,
-                            label = control.label.substringBefore(" "),
-                            center = Offset(center.x, center.y + radius + 14f * densityValue),
-                            radius = radius * 0.5f,
-                            alpha = alpha,
-                        )
+                        if (!(ghost && !editMode)) {
+                            drawLabel(
+                                textMeasurer = textMeasurer,
+                                label = control.label.substringBefore(" "),
+                                center =
+                                    Offset(center.x, center.y + radius + 14f * densityValue),
+                                radius = radius * 0.5f,
+                                alpha = alpha,
+                            )
+                        }
                     }
                 }
             }

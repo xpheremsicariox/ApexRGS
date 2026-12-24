@@ -45,6 +45,20 @@ class ApexControllerEngineTest {
         assertTrue(dualShock.any { it.motionSource == ApexMotionSource.DPAD })
         assertTrue(dualShock.any { it.stickPressKey == KeyEvent.KEYCODE_BUTTON_THUMBL })
         assertTrue(dualShock.any { it.stickPressKey == KeyEvent.KEYCODE_BUTTON_THUMBR })
+        // Reference layout: stacked shoulders, visible L3/R3 pills.
+        val l1 = dualShock.single { it.id == "apex:btn:l1" }
+        val l2 = dualShock.single { it.id == "apex:btn:l2" }
+        val r1 = dualShock.single { it.id == "apex:btn:r1" }
+        val r2 = dualShock.single { it.id == "apex:btn:r2" }
+        assertTrue(l2.anchorY < l1.anchorY && r2.anchorY < r1.anchorY)
+        assertEquals(
+            KeyEvent.KEYCODE_BUTTON_THUMBL,
+            dualShock.single { it.id == "apex:btn:l3" }.keyCode,
+        )
+        assertEquals(
+            KeyEvent.KEYCODE_BUTTON_THUMBR,
+            dualShock.single { it.id == "apex:btn:r3" }.keyCode,
+        )
         assertTrue(ApexSpecs.supportsStickDpadMirror(TouchControllerID.PSX_DUALSHOCK))
         assertTrue(ApexSpecs.supportsStickDpadMirror(TouchControllerID.PSP))
 
@@ -332,9 +346,10 @@ class ApexControllerEngineTest {
     }
 
     @Test
-    fun unknownSkinNormalizesToConsole() {
-        assertEquals("console", Settings(skin = "bogus").normalized().skin)
+    fun unknownSkinNormalizesToGhost() {
+        assertEquals("ghost", Settings(skin = "bogus").normalized().skin)
         assertEquals("apex", Settings(skin = "apex").normalized().skin)
-        assertEquals("console", Settings().skin)
+        assertEquals("console", Settings(skin = "console").normalized().skin)
+        assertEquals("ghost", Settings().skin)
     }
 }

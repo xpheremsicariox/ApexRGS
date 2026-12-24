@@ -99,10 +99,11 @@ class TouchControllerSettingsManager(
         /** Apex engine: stick sensitivity multiplier, 0.5..2. */
         val stickSensitivity: Float = 1f,
         /**
-         * Pad skin: "console" (per-system colors/shapes), "apex"
-         * (black/red) or "ghost" (translucent grey). Original art only.
+         * Pad skin: "ghost" (translucent grey, the default reference
+         * setup), "console" (per-system colors/shapes) or "apex"
+         * (black/red). Original art only.
          */
-        val skin: String = SKIN_CONSOLE,
+        val skin: String = SKIN_GHOST,
     ) {
         fun pad(side: Side): Pad {
             if (side == Side.RIGHT && right != null) return right
@@ -205,7 +206,7 @@ class TouchControllerSettingsManager(
                         .filterValues { it != 1f },
                 stickDeadzone = stickDeadzone.finiteOr(0.15f).coerceIn(0f, 0.4f),
                 stickSensitivity = stickSensitivity.finiteOr(1f).coerceIn(0.5f, 2f),
-                skin = if (skin in SKINS) skin else SKIN_CONSOLE,
+                skin = if (skin in SKINS) skin else SKIN_GHOST,
             )
 
             /**

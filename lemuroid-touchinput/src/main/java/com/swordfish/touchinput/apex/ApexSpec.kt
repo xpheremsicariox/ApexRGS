@@ -182,25 +182,29 @@ object ApexSpecs {
         stickPressKey = pressKey,
     )
 
-    private fun menu() =
-        ApexControl(
-            id = "apex:btn:menu",
-            label = "Menu",
-            kind = ApexControlKind.BUTTON,
-            keyCode = KeyEvent.KEYCODE_BUTTON_MODE,
-            anchorX = 0.955f,
-            anchorY = 0.08f,
-            sizeDp = 44f,
-            legacyId = "key:${KeyEvent.KEYCODE_BUTTON_MODE}",
-            isMenu = true,
-        )
+    private fun menu(
+        x: Float = 0.955f,
+        y: Float = 0.08f,
+    ) = ApexControl(
+        id = "apex:btn:menu",
+        label = "Menu",
+        kind = ApexControlKind.BUTTON,
+        keyCode = KeyEvent.KEYCODE_BUTTON_MODE,
+        anchorX = x,
+        anchorY = y,
+        sizeDp = 44f,
+        legacyId = "key:${KeyEvent.KEYCODE_BUTTON_MODE}",
+        isMenu = true,
+    )
 
     private fun selectStart(
         selectLabel: String = "SELECT",
         startLabel: String = "START",
+        selectX: Float = 0.40f,
+        startX: Float = 0.60f,
     ) = listOf(
-        btn("select", selectLabel, KeyEvent.KEYCODE_BUTTON_SELECT, 0.40f, 0.93f, size = 46f),
-        btn("start", startLabel, KeyEvent.KEYCODE_BUTTON_START, 0.60f, 0.93f, size = 46f),
+        btn("select", selectLabel, KeyEvent.KEYCODE_BUTTON_SELECT, selectX, 0.93f, size = 46f),
+        btn("start", startLabel, KeyEvent.KEYCODE_BUTTON_START, startX, 0.93f, size = 46f),
     )
 
     private fun shoulders(
@@ -274,17 +278,25 @@ object ApexSpecs {
             add(menu())
         }
 
+    /**
+     * PlayStation layout matching the reference setup: stacked shoulder
+     * pills (L2 above wider L1, R2 above wider R1), D-pad left-middle,
+     * face diamond right-middle, sticks lower corners, L3/SELECT/START/R3
+     * pills bottom-center, menu top-center clear of R2. Control ids are
+     * unchanged, so saved per-game offsets/hidden state still apply on
+     * top of the new anchors; only the default positions moved.
+     */
     private fun playStation(dualShock: Boolean): List<ApexControl> =
         buildList {
             if (dualShock) {
-                add(dpad(y = 0.58f, size = 128f))
+                add(dpad(x = 0.085f, y = 0.52f, size = 128f))
                 add(
                     stick(
                         "left",
                         "Left stick",
                         ApexMotionSource.LEFT_STICK,
-                        0.11f,
-                        0.87f,
+                        0.10f,
+                        0.84f,
                         pressKey = KeyEvent.KEYCODE_BUTTON_THUMBL,
                     ),
                 )
@@ -293,22 +305,54 @@ object ApexSpecs {
                         "right",
                         "Right stick",
                         ApexMotionSource.RIGHT_STICK,
-                        0.885f,
-                        0.87f,
+                        0.90f,
+                        0.84f,
                         pressKey = KeyEvent.KEYCODE_BUTTON_THUMBR,
                     ),
                 )
-                addAll(faceDiamond("○", "×", "△", "□", centerY = 0.58f))
+                addAll(
+                    faceDiamond(
+                        "○",
+                        "×",
+                        "△",
+                        "□",
+                        centerX = 0.915f,
+                        centerY = 0.52f,
+                    ),
+                )
+                // Visible L3/R3 pills; stick center-tap sends the same keys.
+                add(
+                    btn(
+                        "l3",
+                        "L3",
+                        KeyEvent.KEYCODE_BUTTON_THUMBL,
+                        0.375f,
+                        0.93f,
+                        size = 42f,
+                        legacy = false,
+                    ),
+                )
+                add(
+                    btn(
+                        "r3",
+                        "R3",
+                        KeyEvent.KEYCODE_BUTTON_THUMBR,
+                        0.625f,
+                        0.93f,
+                        size = 42f,
+                        legacy = false,
+                    ),
+                )
             } else {
-                add(dpad())
-                addAll(faceDiamond("○", "×", "△", "□"))
+                add(dpad(x = 0.085f, y = 0.62f))
+                addAll(faceDiamond("○", "×", "△", "□", centerX = 0.915f, centerY = 0.62f))
             }
-            add(btn("l1", "L1", KeyEvent.KEYCODE_BUTTON_L1, 0.06f, 0.13f, size = 54f))
-            add(btn("l2", "L2", KeyEvent.KEYCODE_BUTTON_L2, 0.16f, 0.13f, size = 54f))
-            add(btn("r1", "R1", KeyEvent.KEYCODE_BUTTON_R1, 0.94f, 0.13f, size = 54f))
-            add(btn("r2", "R2", KeyEvent.KEYCODE_BUTTON_R2, 0.84f, 0.13f, size = 54f))
-            addAll(selectStart())
-            add(menu())
+            add(btn("l2", "L2", KeyEvent.KEYCODE_BUTTON_L2, 0.065f, 0.075f, size = 50f))
+            add(btn("l1", "L1", KeyEvent.KEYCODE_BUTTON_L1, 0.075f, 0.175f, size = 58f))
+            add(btn("r2", "R2", KeyEvent.KEYCODE_BUTTON_R2, 0.935f, 0.075f, size = 50f))
+            add(btn("r1", "R1", KeyEvent.KEYCODE_BUTTON_R1, 0.925f, 0.175f, size = 58f))
+            addAll(selectStart(selectX = 0.455f, startX = 0.545f))
+            add(menu(x = 0.50f, y = 0.065f))
         }
 
     private fun psp(): List<ApexControl> =
