@@ -18,7 +18,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.input.pointer.changedToUpOrCanceled
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -30,7 +30,9 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.sp
 import com.swordfish.touchinput.radial.settings.TouchControllerID
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
+import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.sin
 
 /** Saved offset for a control, migrating pre-Apex (legacy id) layouts. */
 fun TouchControllerSettingsManager.Settings.apexOffset(control: ApexControl): Pair<Float, Float> {
@@ -63,6 +65,217 @@ private val ApexWhite = Color(0xFFF2F2F2)
 object ApexStyle {
     const val OUTLINE_WIDTH = 0f
 }
+
+/**
+ * Console pad skins: original Apex art that echoes each system's real
+ * pad (DualShock symbols, SNES colors, GameCube A/B/C-stick, Genesis
+ * rows...) without logos or copied artwork. [fill] is the button body,
+ * [label] the legend color. Skin modes: console colors, apex
+ * black/red, ghost translucent grey.
+ */
+private data class PadSkin(
+    val fill: Color,
+    val label: Color,
+)
+
+private val SkinDark = PadSkin(Color(0xE61B1B20), ApexWhite)
+private val SkinGrey = PadSkin(Color(0xE63A3A42), ApexWhite)
+
+private fun consoleSkin(
+    controllerId: TouchControllerID,
+    label: String,
+): PadSkin =
+    when (controllerId) {
+        TouchControllerID.PSX,
+        TouchControllerID.PSX_DUALSHOCK,
+        TouchControllerID.PS2_DUALSHOCK,
+        TouchControllerID.PSP,
+        ->
+            when (label) {
+                // Classic symbol colors on a near-black body.
+                "△" -> PadSkin(Color(0xE6161E1A), Color(0xFF4CC38A))
+                "○" -> PadSkin(Color(0xE61E1618), Color(0xFFE5484D))
+                "×" -> PadSkin(Color(0xE6161826), Color(0xFF8B9CF9))
+                "□" -> PadSkin(Color(0xE6261620), Color(0xFFF28BB4))
+                else -> SkinDark
+            }
+        TouchControllerID.SNES ->
+            when (label) {
+                "A" -> PadSkin(Color(0xE6D63A31), ApexWhite)
+                "B" -> PadSkin(Color(0xE6E9B93C), Color(0xFF1B1B20))
+                "X" -> PadSkin(Color(0xE62E6FDB), ApexWhite)
+                "Y" -> PadSkin(Color(0xE63FAE6A), ApexWhite)
+                else -> SkinGrey
+            }
+        TouchControllerID.GB ->
+            if (label == "A" || label == "B") {
+                PadSkin(Color(0xE6A4133C), ApexWhite)
+            } else {
+                SkinGrey
+            }
+        TouchControllerID.GBA ->
+            if (label == "A" || label == "B") {
+                PadSkin(Color(0xE65B4B8A), ApexWhite)
+            } else {
+                SkinGrey
+            }
+        TouchControllerID.NES ->
+            if (label == "A" || label == "B") {
+                PadSkin(Color(0xE6D92632), ApexWhite)
+            } else {
+                SkinGrey
+            }
+        TouchControllerID.DESMUME,
+        TouchControllerID.MELONDS,
+        TouchControllerID.NINTENDO_3DS,
+        ->
+            when (label) {
+                "A" -> PadSkin(Color(0xE62A2A30), Color(0xFFE5484D))
+                "B" -> PadSkin(Color(0xE62A2A30), Color(0xFFE9B93C))
+                "X" -> PadSkin(Color(0xE62A2A30), Color(0xFF5B8DEF))
+                "Y" -> PadSkin(Color(0xE62A2A30), Color(0xFF4CC38A))
+                else -> SkinGrey
+            }
+        TouchControllerID.N64 ->
+            when (label) {
+                "A" -> PadSkin(Color(0xE62E5FDB), ApexWhite)
+                "B" -> PadSkin(Color(0xE63FAE6A), ApexWhite)
+                "START" -> PadSkin(Color(0xE6D92632), ApexWhite)
+                "Z" -> SkinGrey
+                else -> SkinDark
+            }
+        TouchControllerID.GAMECUBE ->
+            when (label) {
+                "A" -> PadSkin(Color(0xE63FAE6A), ApexWhite)
+                "B" -> PadSkin(Color(0xE6D63A31), ApexWhite)
+                "Z" -> PadSkin(Color(0xE66C4AB0), ApexWhite)
+                "X", "Y" -> SkinGrey
+                else -> SkinDark
+            }
+        TouchControllerID.GENESIS_3,
+        TouchControllerID.GENESIS_6,
+        ->
+            when (label) {
+                "A", "B", "C" -> PadSkin(Color(0xE6232328), Color(0xFFE5484D))
+                "X", "Y", "Z" -> PadSkin(Color(0xE63A3A42), ApexWhite)
+                else -> SkinDark
+            }
+        TouchControllerID.ARCADE_4,
+        TouchControllerID.ARCADE_6,
+        ->
+            when (label) {
+                "1" -> PadSkin(Color(0xE6D63A31), ApexWhite)
+                "2" -> PadSkin(Color(0xE6E9B93C), Color(0xFF1B1B20))
+                "3" -> PadSkin(Color(0xE63FAE6A), ApexWhite)
+                "4" -> PadSkin(Color(0xE62E6FDB), ApexWhite)
+                "5" -> PadSkin(Color(0xE66C4AB0), ApexWhite)
+                "6" -> PadSkin(Color(0xE6E07B2A), ApexWhite)
+                else -> SkinDark
+            }
+        TouchControllerID.SMS,
+        TouchControllerID.GG,
+        ->
+            if (label == "1" || label == "2") {
+                PadSkin(Color(0xE62E5FDB), ApexWhite)
+            } else {
+                SkinDark
+            }
+        TouchControllerID.ATARI2600,
+        TouchControllerID.ATARI7800,
+        ->
+            when (label) {
+                "FIRE", "1" -> PadSkin(Color(0xE6D63A31), ApexWhite)
+                "2" -> PadSkin(Color(0xE6E07B2A), ApexWhite)
+                else -> SkinDark
+            }
+        TouchControllerID.PCE ->
+            if (label == "I" || label == "II") {
+                PadSkin(Color(0xE6E07B2A), ApexWhite)
+            } else {
+                SkinDark
+            }
+        TouchControllerID.LYNX,
+        TouchControllerID.NGP,
+        TouchControllerID.WS_LANDSCAPE,
+        TouchControllerID.WS_PORTRAIT,
+        ->
+            when (label) {
+                "A" -> PadSkin(Color(0xE6E07B2A), ApexWhite)
+                "B" -> PadSkin(Color(0xE6D63A31), ApexWhite)
+                else -> SkinDark
+            }
+        TouchControllerID.DOS ->
+            when (label) {
+                "A" -> PadSkin(Color(0xE63FAE6A), ApexWhite)
+                "B" -> PadSkin(Color(0xE6D63A31), ApexWhite)
+                "X" -> PadSkin(Color(0xE62E6FDB), ApexWhite)
+                "Y" -> PadSkin(Color(0xE6E9B93C), Color(0xFF1B1B20))
+                else -> SkinDark
+            }
+    }
+
+private fun buttonSkin(
+    controllerId: TouchControllerID,
+    control: ApexControl,
+    skinMode: String,
+): PadSkin =
+    when {
+        control.isMenu -> PadSkin(Color(0xE60A0A0C), ApexRed)
+        skinMode == TouchControllerSettingsManager.SKIN_APEX -> SkinDark
+        skinMode == TouchControllerSettingsManager.SKIN_GHOST ->
+            PadSkin(Color(0xFF9AA0A6), ApexWhite)
+        else -> consoleSkin(controllerId, control.label)
+    }
+
+/** Shoulders and system keys render as wide pills, like real pads. */
+private val PillLabels =
+    setOf(
+        "L",
+        "R",
+        "L1",
+        "L2",
+        "R1",
+        "R2",
+        "ZL",
+        "ZR",
+        "L½",
+        "R½",
+        "SELECT",
+        "START",
+        "MODE",
+        "HOME",
+        "PAUSE",
+        "COIN",
+        "RESET",
+        "RUN",
+        "OPTION",
+        "MIC",
+        "LID",
+        "ROTATE",
+        "DIFF A",
+        "DIFF B",
+        "OPT 1",
+        "OPT 2",
+        "⌨",
+    )
+
+/** Stick knob color per system (C-stick yellow, Circle Pad light...). */
+private fun knobColor(
+    controllerId: TouchControllerID,
+    control: ApexControl,
+    skinMode: String,
+): Color =
+    when {
+        skinMode == TouchControllerSettingsManager.SKIN_GHOST -> Color(0xFF9AA0A6)
+        skinMode == TouchControllerSettingsManager.SKIN_APEX -> Color(0xFF17171C)
+        controllerId == TouchControllerID.GAMECUBE && control.label == "C-stick" ->
+            Color(0xFFE9B93C)
+        controllerId == TouchControllerID.NINTENDO_3DS && control.label == "Circle Pad" ->
+            Color(0xFFC9CCD1)
+        controllerId == TouchControllerID.N64 -> Color(0xFF8A8F98)
+        controllerId == TouchControllerID.PSP -> Color(0xFF2A2A30)
+        else -> Color(0xFF17171C)
+    }
 
 /**
  * Controls that render at all. Hidden controls render nothing in play AND
@@ -144,13 +357,39 @@ fun ApexController(
         val portrait = heightPx > widthPx
         val densityValue = density.density
 
+        // Portrait screens are narrow: shrink pads a little so the
+        // diamond/shoulders fit the width instead of overlapping.
+        val portraitFactor =
+            if (portrait) {
+                (widthPx / densityValue / 420f).coerceIn(0.72f, 1f)
+            } else {
+                1f
+            }
+
         fun geometryFor(control: ApexControl): ApexGeometry {
+            // Each side reads its own pad scale, so the Size slider on
+            // Both/Left/Right resizes exactly those controls, live.
+            // Center controls (select/start/menu) follow the left pad,
+            // which Both also writes.
+            val sideScale =
+                when {
+                    control.anchorX < 0.35f ->
+                        currentSettings.pad(TouchControllerSettingsManager.Side.LEFT).scale
+                    control.anchorX > 0.65f ->
+                        currentSettings.pad(TouchControllerSettingsManager.Side.RIGHT).scale
+                    else -> currentSettings.scale
+                }
             val scaleFactor =
-                (0.75f + 0.75f * currentSettings.scale.coerceIn(0f, 1f)) *
-                    currentSettings.scaleFor(control.id)
+                (0.75f + 0.75f * sideScale.coerceIn(0f, 1f)) *
+                    currentSettings.scaleFor(control.id) * portraitFactor
             val radius = control.sizeDp / 2f * scaleFactor * densityValue
             val offset = currentSettings.apexOffset(control)
-            val anchorY = if (portrait) 0.50f + control.anchorY * 0.46f else control.anchorY
+            val anchorY =
+                when {
+                    control.isMenu -> control.anchorY
+                    portrait -> 0.50f + control.anchorY * 0.46f
+                    else -> control.anchorY
+                }
             val centerX =
                 ((control.anchorX + offset.first) * widthPx + control.offsetXDp * densityValue)
                     .coerceIn(radius, (widthPx - radius).coerceAtLeast(radius))
@@ -187,6 +426,7 @@ fun ApexController(
                                             change.pressed && !change.previousPressed -> {
                                                 val hit =
                                                     currentGeometries
+                                                        .filter { it.control.id !in currentHidden }
                                                         .filter {
                                                             hypot(x - it.centerX, y - it.centerY) <=
                                                                 it.radiusPx * 1.3f
@@ -219,7 +459,7 @@ fun ApexController(
                                                     change.consume()
                                                 }
                                             }
-                                            change.changedToUp() -> {
+                                            change.changedToUpOrCanceled() -> {
                                                 if (pointerId == editPointerId) {
                                                     editPointerId = null
                                                     editControlId = null
@@ -248,7 +488,7 @@ fun ApexController(
                                                         currentGeometries,
                                                         currentHidden,
                                                     )
-                                                change.changedToUp() ->
+                                                change.changedToUpOrCanceled() ->
                                                     engine.onUp(pointerId, x, y, change.uptimeMillis)
                                                 else -> emptyList()
                                             }
@@ -262,9 +502,11 @@ fun ApexController(
                                             }
                                             currentOnEvents(events)
                                             change.consume()
-                                        } else if (engine.pressedControlIds().isNotEmpty() &&
-                                            change.pressed
-                                        ) {
+                                        } else if (engine.ownsPointer(pointerId) && change.pressed) {
+                                            // Holding a control: keep its moves.
+                                            // A second finger that missed every
+                                            // control stays unconsumed so DS/3DS
+                                            // touchscreen taps still land.
                                             change.consume()
                                         }
                                         tick++
@@ -287,57 +529,118 @@ fun ApexController(
                 val radius = geometry.radiusPx * if (editMode && control.id == selectedControlId) 1.12f else 1f
                 val isPressed = control.id in pressed
                 val selected = editMode && control.id == selectedControlId
+                val skinMode = settings.skin
+                val ghost = skinMode == TouchControllerSettingsManager.SKIN_GHOST
+                val bodyAlpha = if (ghost) alpha * 0.45f else alpha
                 when (control.kind) {
                     ApexControlKind.BUTTON -> {
-                        drawCircle(
-                            color =
-                                if (isPressed ||
-                                    selected
-                                ) {
-                                    ApexRed.copy(alpha = alpha)
-                                } else {
-                                    ApexBlack.copy(alpha = alpha)
-                                },
-                            radius = radius,
-                            center = center,
-                        )
-                        drawLabel(
-                            textMeasurer = textMeasurer,
-                            label = if (control.isMenu) "≡" else control.label,
-                            center = center,
-                            radius = radius,
-                            alpha = alpha,
-                        )
+                        val skin = buttonSkin(controllerId, control, skinMode)
+                        val fill =
+                            when {
+                                selected -> ApexRed
+                                isPressed -> ApexRed
+                                else -> skin.fill
+                            }
+                        if (control.label in PillLabels && !control.isMenu) {
+                            // Shoulder / system pill, wider than tall.
+                            val pillWidth = radius * 1.7f
+                            val pillHeight = radius * 0.82f
+                            drawRoundRect(
+                                color = Color(0xFF050506).copy(alpha = bodyAlpha * 0.85f),
+                                topLeft =
+                                    Offset(
+                                        center.x - pillWidth / 2f,
+                                        center.y - pillHeight / 2f,
+                                    ),
+                                size = Size(pillWidth, pillHeight),
+                                cornerRadius = CornerRadius(pillHeight / 2f),
+                            )
+                            drawRoundRect(
+                                color = fill.copy(alpha = bodyAlpha),
+                                topLeft =
+                                    Offset(
+                                        center.x - pillWidth / 2f + radius * 0.06f,
+                                        center.y - pillHeight / 2f + radius * 0.06f,
+                                    ),
+                                size =
+                                    Size(
+                                        pillWidth - radius * 0.12f,
+                                        pillHeight - radius * 0.12f,
+                                    ),
+                                cornerRadius = CornerRadius(pillHeight / 2f),
+                            )
+                            drawLabel(
+                                textMeasurer = textMeasurer,
+                                label = control.label,
+                                center = center,
+                                radius = radius * 0.52f,
+                                alpha = alpha,
+                                color = if (isPressed || selected) ApexWhite else skin.label,
+                            )
+                        } else {
+                            // Layered disc: dark bezel, console-colored
+                            // body, soft top highlight. Filled shapes
+                            // only, so hiding leaves nothing behind.
+                            drawCircle(
+                                color = Color(0xFF050506).copy(alpha = bodyAlpha * 0.85f),
+                                radius = radius,
+                                center = center,
+                            )
+                            drawCircle(
+                                color = fill.copy(alpha = bodyAlpha),
+                                radius = radius * 0.88f,
+                                center = center,
+                            )
+                            drawOval(
+                                color = ApexWhite.copy(alpha = alpha * 0.16f),
+                                topLeft =
+                                    Offset(
+                                        center.x - radius * 0.42f,
+                                        center.y - radius * 0.62f,
+                                    ),
+                                size = Size(radius * 0.84f, radius * 0.42f),
+                            )
+                            drawLabel(
+                                textMeasurer = textMeasurer,
+                                label = if (control.isMenu) "≡" else control.label,
+                                center = center,
+                                radius = radius,
+                                alpha = alpha,
+                                color = if (isPressed || selected) ApexWhite else skin.label,
+                            )
+                        }
                     }
                     ApexControlKind.DPAD -> {
                         val arm = radius * 0.38f
                         val direction = engine.dpadDirection(control.id)
+                        val isCButtons = control.label == "C buttons"
+                        val crossFill =
+                            when {
+                                selected -> ApexRed
+                                ghost -> Color(0xFF9AA0A6)
+                                isCButtons &&
+                                    skinMode == TouchControllerSettingsManager.SKIN_CONSOLE ->
+                                    Color(0xE6B8912A)
+                                else -> Color(0xE61B1B20)
+                            }
                         // Plus-shaped D-pad: two rounded bars, no disc.
                         drawRoundRect(
-                            color =
-                                if (selected) {
-                                    ApexRed.copy(
-                                        alpha = alpha * 0.85f,
-                                    )
-                                } else {
-                                    ApexBlack.copy(alpha = alpha)
-                                },
+                            color = crossFill.copy(alpha = bodyAlpha),
                             topLeft = Offset(center.x - arm, center.y - radius),
                             size = Size(arm * 2, radius * 2),
                             cornerRadius = CornerRadius(arm * 0.5f),
                         )
                         drawRoundRect(
-                            color =
-                                if (selected) {
-                                    ApexRed.copy(
-                                        alpha = alpha * 0.85f,
-                                    )
-                                } else {
-                                    ApexBlack.copy(alpha = alpha)
-                                },
+                            color = crossFill.copy(alpha = bodyAlpha),
                             topLeft = Offset(center.x - radius, center.y - arm),
                             size = Size(radius * 2, arm * 2),
                             cornerRadius = CornerRadius(arm * 0.5f),
+                        )
+                        // Center pivot dimple, like a real cross.
+                        drawCircle(
+                            color = Color(0xFF050506).copy(alpha = bodyAlpha * 0.7f),
+                            radius = radius * 0.17f,
+                            center = center,
                         )
                         val arrows =
                             listOf(
@@ -350,13 +653,36 @@ fun ApexController(
                             val active =
                                 (dx != 0f && direction.first == dx) ||
                                     (dy != 0f && direction.second == dy)
+                            if (active) {
+                                drawCircle(
+                                    color = ApexRed.copy(alpha = alpha * 0.85f),
+                                    radius = radius * 0.30f,
+                                    center =
+                                        Offset(
+                                            center.x + dx * radius * 0.68f,
+                                            center.y + dy * radius * 0.68f,
+                                        ),
+                                )
+                            }
                             drawLabel(
                                 textMeasurer = textMeasurer,
                                 label = arrow,
-                                center = Offset(center.x + dx * radius * 0.68f, center.y + dy * radius * 0.68f),
+                                center =
+                                    Offset(
+                                        center.x + dx * radius * 0.68f,
+                                        center.y + dy * radius * 0.68f,
+                                    ),
                                 radius = radius * 0.42f,
                                 alpha = alpha,
-                                color = if (active) ApexRed else ApexWhite,
+                                color =
+                                    when {
+                                        active -> ApexWhite
+                                        isCButtons &&
+                                            skinMode ==
+                                            TouchControllerSettingsManager.SKIN_CONSOLE ->
+                                            Color(0xFF1B1B20)
+                                        else -> ApexWhite
+                                    },
                             )
                         }
                         if (control.label != "D-pad") {
@@ -382,28 +708,86 @@ fun ApexController(
                                 center
                             }
                         val vector = engine.stickVector(control.id) ?: (0f to 0f)
+                        // Stick well: layered filled discs + cardinal
+                        // ticks, textured knob with grip dots.
                         drawCircle(
-                            color = ApexBlack.copy(alpha = alpha * 0.7f),
+                            color = ApexBlack.copy(alpha = bodyAlpha * 0.55f),
                             radius = radius,
                             center = baseCenter,
                         )
+                        drawCircle(
+                            color = Color(0xFF101014).copy(alpha = bodyAlpha * 0.85f),
+                            radius = radius * 0.78f,
+                            center = baseCenter,
+                        )
+                        for (tickIndex in 0 until 4) {
+                            val angle = tickIndex * (Math.PI / 2).toFloat()
+                            drawCircle(
+                                color = ApexWhite.copy(alpha = alpha * 0.35f),
+                                radius = radius * 0.045f,
+                                center =
+                                    Offset(
+                                        baseCenter.x + cos(angle) * radius * 0.88f,
+                                        baseCenter.y + sin(angle) * radius * 0.88f,
+                                    ),
+                            )
+                        }
                         val knob =
                             Offset(
                                 baseCenter.x + vector.first * radius * 0.55f,
                                 baseCenter.y + vector.second * radius * 0.55f,
                             )
+                        val knobFill =
+                            if (isPressed || selected) {
+                                ApexRed
+                            } else {
+                                knobColor(controllerId, control, skinMode)
+                            }
                         drawCircle(
-                            color =
-                                if (isPressed ||
-                                    selected
-                                ) {
-                                    ApexRed.copy(alpha = alpha)
-                                } else {
-                                    ApexBlack.copy(alpha = alpha)
-                                },
-                            radius = radius * 0.45f,
+                            color = Color(0xFF050506).copy(alpha = bodyAlpha * 0.9f),
+                            radius = radius * 0.48f,
                             center = knob,
                         )
+                        drawCircle(
+                            color = knobFill.copy(alpha = bodyAlpha),
+                            radius = radius * 0.43f,
+                            center = knob,
+                        )
+                        for (dotIndex in 0 until 8) {
+                            val angle = dotIndex * (Math.PI / 4).toFloat()
+                            drawCircle(
+                                color = ApexWhite.copy(alpha = alpha * 0.22f),
+                                radius = radius * 0.04f,
+                                center =
+                                    Offset(
+                                        knob.x + cos(angle) * radius * 0.34f,
+                                        knob.y + sin(angle) * radius * 0.34f,
+                                    ),
+                            )
+                        }
+                        drawOval(
+                            color = ApexWhite.copy(alpha = alpha * 0.18f),
+                            topLeft =
+                                Offset(
+                                    knob.x - radius * 0.24f,
+                                    knob.y - radius * 0.34f,
+                                ),
+                            size = Size(radius * 0.48f, radius * 0.26f),
+                        )
+                        if (!isPressed &&
+                            skinMode == TouchControllerSettingsManager.SKIN_CONSOLE &&
+                            (
+                                controllerId == TouchControllerID.PSX_DUALSHOCK ||
+                                    controllerId == TouchControllerID.PS2_DUALSHOCK
+                            )
+                        ) {
+                            // Restrained red center dot on DualShock knobs.
+                            drawCircle(
+                                color = ApexRed.copy(alpha = alpha * 0.9f),
+                                radius = radius * 0.07f,
+                                center = knob,
+                            )
+                        }
                         drawLabel(
                             textMeasurer = textMeasurer,
                             label = control.label.substringBefore(" "),

@@ -102,6 +102,9 @@ class ApexInputEngine(
 
     fun pressedControlIds(): Set<String> = pointers.values.map { it.control.id }.toSet()
 
+    /** True while this pointer is driving a control (vs. missing every control). */
+    fun ownsPointer(pointerId: Long): Boolean = pointerId in pointers
+
     /** Current stick knob vector per control id, for rendering. */
     fun stickVector(controlId: String): Pair<Float, Float>? {
         val pointer = pointers.values.firstOrNull { it.control.id == controlId } ?: return null

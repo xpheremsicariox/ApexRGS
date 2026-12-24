@@ -274,4 +274,67 @@ class ApexControllerEngineTest {
         // Apex look has no outline rings anywhere.
         assertEquals(0f, ApexStyle.OUTLINE_WIDTH, 0f)
     }
+
+    @Test
+    fun missedPointerIsNotOwnedAndCancelReleases() {
+        val id = TouchControllerID.DESMUME
+        val controls = ApexSpecs.controls(id)
+        val engine = ApexInputEngine(controls)
+        val geometries = listOf(geometry(id, "apex:dpad", 100f, 300f))
+        // A finger missing every control (DS touchscreen tap) is not
+        // owned, so the renderer leaves it unconsumed.
+        engine.onDown(7L, 500f, 120f, geometries, emptySet())
+        assertFalse(engine.ownsPointer(7L))
+        engine.onDown(8L, 100f, 300f, geometries, emptySet())
+        assertTrue(engine.ownsPointer(8L))
+        // Pointer cancel (shade pull/palm) releases like a lift.
+        engine.onMove(8L, 160f, 300f, geometries, emptySet())
+        val released = engine.onCancel(8L)
+        assertTrue(
+            released
+                .filterIsInstance<ApexEvent.Direction>()
+                .all { it.x == 0f && it.y == 0f },
+        )
+        assertFalse(engine.ownsPointer(8L))
+        assertTrue(engine.pressedControlIds().isEmpty())
+    }
+
+    @Test
+    fun feelMergeKeepsLayoutAndSyncsStickBehavior() {
+        // Portrait layout with its own size/hidden state, landscape
+        // feel: merging feel must not touch layout fields.
+        val portrait =
+            Settings(
+                scale = 0.8f,
+                hiddenControls = setOf("apex:btn:l1"),
+                mirrorStickToDpad = false,
+                stickDeadzone = 0.35f,
+            )
+        val feel =
+            Settings(
+                mirrorStickToDpad = true,
+                stickDeadzone = 0.1f,
+                stickSensitivity = 1.4f,
+                floatingLeftStick = true,
+                skin = "ghost",
+            ).feelOnly()
+        val merged = portrait.withFeel(feel)
+        assertEquals(0.8f, merged.scale, 0.001f)
+        assertEquals(setOf("apex:btn:l1"), merged.hiddenControls)
+        assertTrue(merged.mirrorStickToDpad)
+        assertEquals(0.1f, merged.stickDeadzone, 0.001f)
+        assertEquals(1.4f, merged.stickSensitivity, 0.001f)
+        assertTrue(merged.floatingLeftStick)
+        assertEquals("ghost", merged.skin)
+        // feelOnly strips layout so drags never rewrite the feel entry.
+        assertEquals(Settings().scale, feel.scale, 0.001f)
+        assertTrue(feel.hiddenControls.isEmpty())
+    }
+
+    @Test
+    fun unknownSkinNormalizesToConsole() {
+        assertEquals("console", Settings(skin = "bogus").normalized().skin)
+        assertEquals("apex", Settings(skin = "apex").normalized().skin)
+        assertEquals("console", Settings().skin)
+    }
 }

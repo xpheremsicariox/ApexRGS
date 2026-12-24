@@ -325,6 +325,22 @@
     <string name="tilt_configuration_buttons_l1_r1">L1 - R1</string>
     <string name="tilt_configuration_buttons_l2_r2">L2 - R2</string>
 
+    <string name="apex_menu_play">Play</string>
+    <string name="apex_menu_display">Display</string>
+    <string name="apex_menu_fixes">Fixes</string>
+    <string name="apex_menu_performance">Performance</string>
+    <string name="apex_menu_controller">Controller</string>
+    <string name="apex_menu_open_core_options">Core options, disk and display settings</string>
+    <string name="apex_menu_open_core_options_hint">Renderer, resolution and per-core fixes live in the game menu for this core. No fake switches here.</string>
+    <string name="apex_menu_mute_audio">Mute audio</string>
+    <string name="apex_menu_no_states">Save states are not supported by this core. In-game saves still work.</string>
+    <string name="apex_menu_slot_save">Save to slot</string>
+    <string name="apex_menu_slot_load">Load from slot</string>
+    <string name="apex_menu_skin">Pad skin</string>
+    <string name="apex_menu_skin_console">Console</string>
+    <string name="apex_menu_skin_apex">Apex</string>
+    <string name="apex_menu_skin_ghost">Ghost</string>
+    <string name="apex_menu_hotkeys">Combo / hotkey button</string>
     <string name="touch_both">Both</string>
     <string name="touch_left">Left</string>
     <string name="touch_right">Right</string>
