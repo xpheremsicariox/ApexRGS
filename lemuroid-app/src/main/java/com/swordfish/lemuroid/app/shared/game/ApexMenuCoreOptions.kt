@@ -28,6 +28,22 @@ enum class ApexFixGroup {
 }
 
 /**
+ * Controller tab sections in the one-scroll order Mike asked for:
+ * everything controller-related in one place, logical top-to-bottom,
+ * no hunting through subpages. The UI iterates these entries.
+ */
+enum class ApexControllerSection {
+    ON_SCREEN,
+    EDIT_LAYOUT,
+    SKINS_SIZE_OPACITY,
+    ANALOG,
+    HOTKEYS_MACROS,
+    MAPPING,
+    RUMBLE,
+    PRESETS_RESET,
+}
+
+/**
  * Pure grouping heuristics for core options. Display/Performance tabs
  * take their primary group; every option also lands in exactly one
  * Fixes submenu so nothing a core exposes is hidden. Uncategorized
@@ -163,6 +179,61 @@ object ApexMenuCoreOptions {
         listOf("memory_card", "memcard", "sram", "save_ram", "eeprom", "flash_ram")
     private val gamedbWords =
         listOf("hack", "fix", "compat", "game", "per_game", "database")
+    private val controllerWords =
+        listOf(
+            "analog",
+            "axis",
+            "stick",
+            "controller",
+            "deadzone",
+            "sensitivity",
+            "rumble",
+            "vibration",
+            "touch_screen",
+            "touchscreen",
+            "gyro",
+            "motion_sensor",
+        )
+
+    /**
+     * Options that must never be pushed into a running core: changing
+     * the render target size live crashed PPSSPP to the library when
+     * Mike tapped Resolution 960x544 (exit reason 5 / status 6).
+     * These persist and apply on next game start; the row says so
+     * before the tap. Evidence-based keys: PPSSPP internal resolution
+     * and texture scaling level, Dolphin EFB scale (its internal
+     * resolution), plus generic resolution/render-scale/backend keys
+     * other cores expose under the same names.
+     */
+    private val restartRequiredKeys =
+        setOf(
+            "ppsspp_internal_resolution",
+            "ppsspp_texture_scaling_level",
+            "dolphin_efb_scale",
+        )
+    private val restartRequiredWords =
+        listOf(
+            "resolution",
+            "efb_scale",
+            "texture_scaling",
+            "render_scale",
+            "upscale_factor",
+            "internal_scale",
+            "video_driver",
+            "renderer_backend",
+            "graphics_backend",
+            "rendering_backend",
+        )
+
+    /** More values than this render as a compact select row, not a chip wall. */
+    const val SELECT_THRESHOLD = 6
+
+    fun usesSelectRow(valueCount: Int): Boolean = valueCount > SELECT_THRESHOLD
+
+    fun isRestartRequired(option: ApexMenuCoreOption): Boolean =
+        option.key in restartRequiredKeys || matches(option, restartRequiredWords)
+
+    fun isController(option: ApexMenuCoreOption): Boolean = matches(option, controllerWords)
 
     private fun haystack(option: ApexMenuCoreOption): String = (option.key + " " + option.title).lowercase()
 
@@ -174,12 +245,17 @@ object ApexMenuCoreOptions {
         return words.any { it in text }
     }
 
-    fun isDisplay(option: ApexMenuCoreOption): Boolean = matches(option, displayWords)
+    fun isDisplay(option: ApexMenuCoreOption): Boolean = matches(option, displayWords) && !isController(option)
 
-    fun isPerformance(option: ApexMenuCoreOption): Boolean = matches(option, performanceWords) && !isDisplay(option)
+    fun isPerformance(option: ApexMenuCoreOption): Boolean =
+        matches(option, performanceWords) && !isDisplay(option) && !isController(option)
 
     fun fixGroup(option: ApexMenuCoreOption): ApexFixGroup =
         when {
+            // Analog axis / stick / rumble options belong with the
+            // controller, never under Display just because their key
+            // contains "scale" (PPSSPP Analog Axis Scale did).
+            isController(option) -> ApexFixGroup.HARDWARE
             matches(option, recompilerWords) -> ApexFixGroup.RECOMPILER
             matches(option, upscalingWords) -> ApexFixGroup.UPSCALING
             matches(option, softwareWords) -> ApexFixGroup.SOFTWARE
@@ -194,6 +270,10 @@ object ApexMenuCoreOptions {
 
     fun performanceOptions(options: List<ApexMenuCoreOption>): List<ApexMenuCoreOption> =
         options.filter { isPerformance(it) }
+
+    /** Core controller options, shown in the Controller tab Analog section. */
+    fun controllerOptions(options: List<ApexMenuCoreOption>): List<ApexMenuCoreOption> =
+        options.filter { isController(it) }
 
     fun fixOptions(
         options: List<ApexMenuCoreOption>,

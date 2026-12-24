@@ -498,6 +498,33 @@ class ApexControllerEngineTest {
         }
         // Default spec dp is rendered dp at default pad scale.
         assertEquals(1f, ApexLayoutMath.padScaleFactor(0.5f), 0.001f)
+        // Size slider reads 50-150%, 100% at the stored 0.5 default.
+        assertEquals(100f, ApexLayoutMath.padScalePercent(0.5f), 0.001f)
+        assertEquals(50f, ApexLayoutMath.padScalePercent(0f), 0.001f)
+        assertEquals(150f, ApexLayoutMath.padScalePercent(1f), 0.001f)
+        assertEquals(0.5f, ApexLayoutMath.percentToPadScale(100f), 0.001f)
+        assertEquals(0f, ApexLayoutMath.percentToPadScale(10f), 0.001f)
+        assertEquals(1f, ApexLayoutMath.percentToPadScale(999f), 0.001f)
+        // Legacy migration preserves rendered size: old factor
+        // 0.7 + 0.6x equals new factor of the migrated value, and
+        // the 0.5 default is the fixed point. Mike's saved 0.19
+        // (old 81.4% rendered) migrates to 0.314 (81.4% label).
+        for (legacy in listOf(0f, 0.19f, 0.5f, 0.75f, 1f)) {
+            val migrated = ApexLayoutMath.migrateLegacyPadScale(legacy)
+            assertEquals(
+                0.7f + 0.6f * legacy,
+                ApexLayoutMath.padScaleFactor(migrated),
+                0.001f,
+            )
+        }
+        assertEquals(0.5f, ApexLayoutMath.migrateLegacyPadScale(0.5f), 0.001f)
+        assertEquals(
+            81.4f,
+            ApexLayoutMath.padScalePercent(
+                ApexLayoutMath.migrateLegacyPadScale(0.19f),
+            ),
+            0.1f,
+        )
         assertEquals(1f, ApexLayoutMath.fitScale(800f, 360f), 0.001f)
         assertTrue(ApexLayoutMath.fitScale(640f, 360f) < 1f)
     }

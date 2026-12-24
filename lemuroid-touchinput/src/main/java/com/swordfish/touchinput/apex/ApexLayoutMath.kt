@@ -67,10 +67,28 @@ object ApexLayoutMath {
     fun isPill(control: ApexControl): Boolean = control.label in pillLabels
 
     /**
-     * Size multiplier for a pad-scale slider value. Default 0.5 is
-     * exactly 1.0 so spec dp sizes are the rendered dp sizes.
+     * Size multiplier for a pad-scale slider value. The slider reads
+     * as a percent: stored 0.5 = 100% = exactly 1.0 so spec dp sizes
+     * are the rendered dp sizes, stored 0 = 50%, stored 1 = 150%.
+     * The old mapping (0.7 + 0.6x) showed the raw stored value as a
+     * percent, so the true-size default read "50%" and a saved
+     * 0.19 read "19%" — meaningless to the player.
      */
-    fun padScaleFactor(padScale: Float): Float = 0.7f + 0.6f * padScale.coerceIn(0f, 1f)
+    fun padScaleFactor(padScale: Float): Float = 0.5f + padScale.coerceIn(0f, 1f)
+
+    /** Slider percent (50..150) for a stored pad-scale value. */
+    fun padScalePercent(padScale: Float): Float = padScaleFactor(padScale) * 100f
+
+    /** Stored pad-scale value for a slider percent (50..150). */
+    fun percentToPadScale(percent: Float): Float = (percent.coerceIn(50f, 150f) / 100f - 0.5f).coerceIn(0f, 1f)
+
+    /**
+     * Convert a pad-scale value saved under the old 0.7 + 0.6x
+     * mapping to the new one, preserving the rendered size exactly:
+     * 0.5 + new = 0.7 + 0.6 * old, so new = 0.2 + 0.6 * old. The
+     * default 0.5 is the fixed point and stays 0.5 (100%).
+     */
+    fun migrateLegacyPadScale(legacy: Float): Float = (0.2f + 0.6f * legacy.coerceIn(0f, 1f)).coerceIn(0f, 1f)
 
     /**
      * Shrink-to-fit factor for screens smaller than the 800x360

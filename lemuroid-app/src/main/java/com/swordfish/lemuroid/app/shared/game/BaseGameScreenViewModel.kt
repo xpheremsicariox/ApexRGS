@@ -513,11 +513,19 @@ class BaseGameScreenViewModel(
         }
     }
 
-    /** Apply a core option live and persist it like the old dialog did. */
+    /**
+     * Persist a core option and apply it live, except restart-required
+     * options (resolution / render scale / texture scaling / backend):
+     * pushing those into a running core crashed PPSSPP to the library
+     * when Resolution changed live. Those only persist here and load
+     * through CoreVariablesManager on next game start; the menu row
+     * labels them "Applies next start" before the tap.
+     */
     fun setRailCoreOption(
         key: String,
         value: String,
     ) {
+        val option = railCoreOptions.value.firstOrNull { it.key == key }
         railCoreOptions.value =
             railCoreOptions.value.map {
                 if (it.key == key) it.copy(current = value) else it
@@ -531,8 +539,10 @@ class BaseGameScreenViewModel(
             }
             apply()
         }
-        runCatching {
-            retroGameView.retroGameView?.updateVariables(Variable(key, value))
+        if (option == null || !ApexMenuCoreOptions.isRestartRequired(option)) {
+            runCatching {
+                retroGameView.retroGameView?.updateVariables(Variable(key, value))
+            }
         }
     }
 

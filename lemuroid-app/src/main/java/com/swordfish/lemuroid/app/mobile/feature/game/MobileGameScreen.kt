@@ -195,8 +195,12 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
         var snapDrag by remember { mutableStateOf(false) }
 
         val updateTouchSettings: (TouchControllerSettingsManager.Settings) -> Unit = { next ->
-            pendingSettings = next
-            viewModel.updateTouchControllerSettings(next)
+            // Normalize at the boundary so legacy values (old pad-scale
+            // mapping, old skin default) migrate before the preview
+            // renders, not only after the debounced persist lands.
+            val normalized = next.normalized()
+            pendingSettings = normalized
+            viewModel.updateTouchControllerSettings(normalized)
         }
         val moveControl: (ApexControl, Float, Float) -> Unit = { control, deltaX, deltaY ->
             val base = pendingSettings ?: touchControllerSettings

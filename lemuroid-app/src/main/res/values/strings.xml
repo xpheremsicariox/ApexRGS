@@ -382,6 +382,9 @@
     <string name="apex_menu_drag_controls">Collapse &amp; drag controls</string>
     <string name="apex_menu_drag_controls_hint">Drag any button to move it. Tap a button to select it, then use the toolbar on top to resize or hide it.</string>
     <string name="apex_menu_more">More</string>
+    <string name="apex_menu_applies_next_start">Applies next start</string>
+    <string name="apex_menu_core_controller">Core controller options</string>
+    <string name="apex_menu_size_hint">100% is the default pad size</string>
     <string name="apex_edit_tap_select">Tap a button</string>
     <string name="apex_edit_panel">Panel</string>
     <string name="apex_edit_size_down">Size \u2212</string>

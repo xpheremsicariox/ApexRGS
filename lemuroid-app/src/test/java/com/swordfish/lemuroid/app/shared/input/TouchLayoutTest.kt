@@ -325,4 +325,48 @@ class TouchLayoutTest {
             settings.offsetFor(TouchControlIds.keyInstance(104, "left")).isZero(),
         )
     }
+
+    @Test
+    fun legacyPadScaleMigratesOncePreservingRenderedSize() {
+        // Saved under the old mapping (Mike's 0.19, label read "19%"):
+        // decode migrates to 0.2 + 0.6*0.19 = 0.314, which renders
+        // the same 81.4% under the new 50-150% mapping, and stamps
+        // the version so it never migrates twice.
+        val legacy =
+            TouchControllerSettingsManager.decodeSettings(
+                "{\"scale\":0.19,\"rotation\":0.0,\"marginX\":0.0,\"marginY\":0.0}",
+            )!!
+        assertEquals(0.314f, legacy.scale, 0.001f)
+        assertEquals(
+            TouchControllerSettingsManager.SCALE_VERSION,
+            legacy.scaleVersion,
+        )
+        assertEquals(legacy, legacy.normalized())
+        // Current entries keep their scale exactly.
+        val current =
+            TouchControllerSettingsManager.decodeSettings(
+                "{\"scale\":0.19,\"rotation\":0.0,\"marginX\":0.0,\"marginY\":0.0," +
+                    "\"scaleVersion\":1}",
+            )!!
+        assertEquals(0.19f, current.scale, 0.001f)
+        // Fresh settings are current-generation: editing scale does
+        // not trigger migration.
+        val fresh = Settings().edit(Side.BOTH) { it.copy(scale = 0.75f) }
+        assertEquals(0.75f, fresh.scale, 0.001f)
+        // Legacy right pad migrates too.
+        val legacyRight =
+            Settings(
+                scale = 0.5f,
+                right =
+                    TouchControllerSettingsManager.Pad(
+                        scale = 1f,
+                        rotation = 0f,
+                        marginX = 0f,
+                        marginY = 0f,
+                    ),
+                scaleVersion = 0,
+            ).normalized()
+        assertEquals(0.5f, legacyRight.scale, 0.001f)
+        assertEquals(0.8f, legacyRight.forRightHand().scale, 0.001f)
+    }
 }

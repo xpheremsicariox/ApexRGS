@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.app.mobile.feature.game
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -87,5 +88,19 @@ class ApexMenuLayoutMathTest {
                 headerFixed <= layout.panelContentDp + 0.01f,
             )
         }
+    }
+
+    @Test
+    fun moreButtonPagesDownWithOverlapAndClamps() {
+        // 76-option Fixes tab, 5 items visible: page to item 4.
+        assertEquals(4, ApexMenuLayoutMath.moreScrollTarget(0, 5, 76))
+        assertEquals(8, ApexMenuLayoutMath.moreScrollTarget(4, 5, 76))
+        // Near the end clamps to the last item, never past it.
+        assertEquals(75, ApexMenuLayoutMath.moreScrollTarget(73, 5, 76))
+        assertEquals(75, ApexMenuLayoutMath.moreScrollTarget(75, 5, 76))
+        // Degenerate cases stay put.
+        assertEquals(0, ApexMenuLayoutMath.moreScrollTarget(0, 5, 0))
+        assertEquals(3, ApexMenuLayoutMath.moreScrollTarget(2, 1, 10))
+        assertEquals(2, ApexMenuLayoutMath.moreScrollTarget(0, 10, 3))
     }
 }

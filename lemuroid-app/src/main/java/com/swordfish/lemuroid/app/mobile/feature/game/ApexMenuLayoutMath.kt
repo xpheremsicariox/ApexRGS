@@ -64,4 +64,20 @@ object ApexMenuLayoutMath {
             slotChipDp = slotChip,
         )
     }
+
+    /**
+     * Item index the "More" pill scrolls to: one page down from the
+     * first visible item, keeping one item of overlap for context,
+     * clamped to the last item. The pill used to be a dead indicator
+     * overlapping row text; now it is a real page-down button.
+     */
+    fun moreScrollTarget(
+        firstVisibleIndex: Int,
+        visibleCount: Int,
+        totalCount: Int,
+    ): Int {
+        if (totalCount <= 0) return 0
+        val page = (visibleCount - 1).coerceAtLeast(1)
+        return (firstVisibleIndex + page).coerceIn(0, totalCount - 1)
+    }
 }

@@ -111,6 +111,14 @@ class TouchControllerSettingsManager(
          * after that carries the current version and sticks.
          */
         val skinDefaultVersion: Int = 0,
+        /**
+         * Pad-scale mapping generation. Legacy entries (0) stored
+         * scale under the old 0.7 + 0.6x size mapping whose slider
+         * label showed the raw value ("19%"); [normalized] converts
+         * them once to the 50-150% / 100%-default mapping, preserving
+         * the rendered size, and stamps the current version.
+         */
+        val scaleVersion: Int = SCALE_VERSION,
     ) {
         fun pad(side: Side): Pad {
             if (side == Side.RIGHT && right != null) return right
@@ -196,9 +204,23 @@ class TouchControllerSettingsManager(
         }
 
         fun normalized(): Settings {
-            val left = pad(Side.LEFT).normalized()
-            val rightPad = pad(Side.RIGHT).normalized()
+            val rawLeft = pad(Side.LEFT).normalized()
+            val rawRight = pad(Side.RIGHT).normalized()
+            val migrateScale = scaleVersion < SCALE_VERSION
+            val left =
+                if (migrateScale) {
+                    rawLeft.copy(scale = migrateLegacyScale(rawLeft.scale))
+                } else {
+                    rawLeft
+                }
+            val rightPad =
+                if (migrateScale) {
+                    rawRight.copy(scale = migrateLegacyScale(rawRight.scale))
+                } else {
+                    rawRight
+                }
             return withPads(left, rightPad).copy(
+                scaleVersion = maxOf(scaleVersion, SCALE_VERSION),
                 opacity = opacity.finiteOr(1f).coerceIn(0.25f, 1f),
                 hiddenControls = hiddenControls.filter { it.isNotBlank() }.toSet(),
                 controlOffsets =
@@ -453,6 +475,17 @@ class TouchControllerSettingsManager(
 
     companion object {
         const val DEFAULT_SCALE = 0.5f
+
+        /** Current pad-scale mapping generation; see Settings.scaleVersion. */
+        const val SCALE_VERSION = 1
+
+        /**
+         * Old 0.7 + 0.6x mapping to new 0.5 + x (50-150%, 100% at
+         * the 0.5 default), preserving rendered size. Mirrors
+         * ApexLayoutMath.migrateLegacyPadScale.
+         */
+        fun migrateLegacyScale(legacy: Float): Float = (0.2f + 0.6f * legacy.coerceIn(0f, 1f)).coerceIn(0f, 1f)
+
         const val DEFAULT_ROTATION = 0.0f
         const val DEFAULT_MARGIN_X = 0.0f
         const val DEFAULT_MARGIN_Y = 0.0f
@@ -529,7 +562,17 @@ class TouchControllerSettingsManager(
         fun decodeSettings(raw: String): Settings? =
             runCatching { Json.decodeFromString(Settings.serializer(), raw) }
                 .getOrNull()
-                ?.normalized()
+                ?.let { decoded ->
+                    // Entries saved before the scaleVersion field
+                    // existed carry legacy pad-scale values; fresh
+                    // Settings default to the current version, so
+                    // absence in the raw JSON is the legacy marker.
+                    if ("\"scaleVersion\"" in raw) {
+                        decoded
+                    } else {
+                        decoded.copy(scaleVersion = 0)
+                    }
+                }?.normalized()
 
         fun encodePresets(presets: Map<String, Settings>): String =
             Json.encodeToString(
@@ -545,7 +588,16 @@ class TouchControllerSettingsManager(
                 )
             }.getOrNull()
                 ?.filterKeys { it.isNotBlank() }
-                ?.mapValues { it.value.normalized() }
+                ?.mapValues { (_, preset) ->
+                    // Same legacy marker as decodeSettings: preset
+                    // maps saved before scaleVersion existed hold
+                    // legacy pad-scale values throughout.
+                    if ("\"scaleVersion\"" in raw) {
+                        preset.normalized()
+                    } else {
+                        preset.copy(scaleVersion = 0).normalized()
+                    }
+                }
                 ?: emptyMap()
 
         fun duplicatePresetMap(

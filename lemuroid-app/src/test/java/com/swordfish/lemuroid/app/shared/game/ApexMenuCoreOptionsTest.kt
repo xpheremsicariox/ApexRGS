@@ -1,6 +1,7 @@
 package com.swordfish.lemuroid.app.shared.game
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -82,5 +83,81 @@ class ApexMenuCoreOptionsTest {
         val list =
             ApexMenuCoreOption("y", "Y", listOf("1" to "1x", "2" to "2x"), "1")
         assertEquals(false, list.isBoolean)
+    }
+
+    @Test
+    fun resolutionClassOptionsAreRestartRequired() {
+        // The exact crash: PPSSPP Resolution tapped live.
+        assertTrue(
+            ApexMenuCoreOptions.isRestartRequired(
+                option("ppsspp_internal_resolution", "Resolution", "480x272"),
+            ),
+        )
+        assertTrue(
+            ApexMenuCoreOptions.isRestartRequired(
+                option("ppsspp_texture_scaling_level", "Texture scaling level", "disabled"),
+            ),
+        )
+        assertTrue(
+            ApexMenuCoreOptions.isRestartRequired(
+                option("dolphin_efb_scale", "Internal resolution", "1"),
+            ),
+        )
+        assertTrue(
+            ApexMenuCoreOptions.isRestartRequired(
+                option("beetle_psx_internal_resolution", "Internal resolution", "1x"),
+            ),
+        )
+        // Safe live options stay live.
+        assertFalse(
+            ApexMenuCoreOptions.isRestartRequired(
+                option("ppsspp_frameskip", "Frameskip", "disabled"),
+            ),
+        )
+        assertFalse(
+            ApexMenuCoreOptions.isRestartRequired(
+                option("ppsspp_locked_cpu_speed", "Locked CPU Speed", "disabled"),
+            ),
+        )
+        assertFalse(
+            ApexMenuCoreOptions.isRestartRequired(
+                option("ppsspp_analog_axis_scale", "Analog Axis Scale", "1.0"),
+            ),
+        )
+    }
+
+    @Test
+    fun analogOptionsCategorizeToControllerNotDisplay() {
+        val analog = option("ppsspp_analog_axis_scale", "Analog Axis Scale", "1.0")
+        val all = dolphin + analog
+        assertTrue(analog in ApexMenuCoreOptions.controllerOptions(all))
+        assertFalse(analog in ApexMenuCoreOptions.displayOptions(all))
+        assertFalse(analog in ApexMenuCoreOptions.performanceOptions(all))
+        assertEquals(ApexFixGroup.HARDWARE, ApexMenuCoreOptions.fixGroup(analog))
+    }
+
+    @Test
+    fun manyValuesUseSelectRowNotChipWall() {
+        assertFalse(ApexMenuCoreOptions.usesSelectRow(6))
+        assertTrue(ApexMenuCoreOptions.usesSelectRow(7))
+        assertTrue(ApexMenuCoreOptions.usesSelectRow(10)) // PPSSPP Resolution
+        assertTrue(ApexMenuCoreOptions.usesSelectRow(13)) // Locked CPU Speed
+    }
+
+    @Test
+    fun controllerSectionsInOneScrollOrder() {
+        assertEquals(
+            listOf(
+                ApexControllerSection.ON_SCREEN,
+                ApexControllerSection.EDIT_LAYOUT,
+                ApexControllerSection.SKINS_SIZE_OPACITY,
+                ApexControllerSection.ANALOG,
+                ApexControllerSection.HOTKEYS_MACROS,
+                ApexControllerSection.MAPPING,
+                ApexControllerSection.RUMBLE,
+                ApexControllerSection.PRESETS_RESET,
+            ),
+            ApexControllerSection.entries,
+        )
     }
 }
