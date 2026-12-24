@@ -49,3 +49,27 @@ dependencies {
 
     kapt(deps.libs.androidx.lifecycle.processor)
 }
+
+// TEMP diagnostic: surface Kotlin compiler errors as CI annotations
+// (daemon output bypasses the root TEMP-DIAG log listener). Revert
+// before merge once the compile error is fixed.
+val printKotlinDaemonLog by tasks.registering {
+    doLast {
+        val daemonDir = File(System.getProperty("user.home"), ".kotlin/daemon")
+        daemonDir
+            .listFiles()
+            ?.sortedByDescending { it.lastModified() }
+            ?.take(3)
+            ?.forEach { logFile ->
+                logFile
+                    .readLines()
+                    .filter { it.contains("e: ") || it.contains("error:") }
+                    .takeLast(60)
+                    .forEach { line -> println("::error::TEMP-DIAG " + line.take(600)) }
+            }
+    }
+}
+
+tasks.named("compileDebugKotlin") {
+    finalizedBy(printKotlinDaemonLog)
+}
