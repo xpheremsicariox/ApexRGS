@@ -25,6 +25,8 @@ import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -193,15 +195,24 @@ class GameViewModelTouchControls(
 
     fun getTouchHapticFeedbackMode(): Flow<HapticFeedbackMode> = hapticFeedbackMode
 
+    private var persistJob: Job? = null
+
     fun updateTouchControllerSettings(touchControllerSettings: TouchControllerSettingsManager.Settings) {
-        scope.launch {
-            touchControllerSettingsManager.storeSettings(
-                touchControlId.value,
-                screenOrientation.value,
-                touchControllerSettings,
-                gameKey,
-            )
-        }
+        // Slider/drag ticks call this per move event. The UI already
+        // previews from pending settings, so persistence debounces:
+        // only the settled value is JSON-encoded and written, instead
+        // of a write per tick contending with input/rendering.
+        persistJob?.cancel()
+        persistJob =
+            scope.launch {
+                delay(250)
+                touchControllerSettingsManager.storeSettings(
+                    touchControlId.value,
+                    screenOrientation.value,
+                    touchControllerSettings,
+                    gameKey,
+                )
+            }
     }
 
     /** Reset this game's layout; it falls back to the system default. */

@@ -809,7 +809,8 @@ internal fun MenuEditTouchControls(
             }
         }
         MenuCard(stringResource(R.string.apex_menu_core_display)) {
-            val options = ApexMenuCoreOptions.displayOptions(coreOptions)
+            val options =
+                remember(coreOptions) { ApexMenuCoreOptions.displayOptions(coreOptions) }
             CoreOptionRows(options)
             if (!coreOptionsLoading && options.isEmpty()) {
                 Text(
@@ -918,8 +919,14 @@ internal fun MenuEditTouchControls(
             MenuCard(
                 stringResource(R.string.apex_menu_fixes_for_game, coreOptions.size),
             ) {
+                val fixCounts =
+                    remember(coreOptions) {
+                        ApexFixGroup.entries.associateWith {
+                            ApexMenuCoreOptions.fixOptions(coreOptions, it).size
+                        }
+                    }
                 ApexFixGroup.entries.forEach { entry ->
-                    val count = ApexMenuCoreOptions.fixOptions(coreOptions, entry).size
+                    val count = fixCounts[entry] ?: 0
                     ActionRow(
                         fixGroupTitle(entry),
                         trailing = "$count",
@@ -942,7 +949,10 @@ internal fun MenuEditTouchControls(
                 fixGroupTitle(group),
             ) { fixGroup = null }
             MenuCard(fixGroupTitle(group)) {
-                val options = ApexMenuCoreOptions.fixOptions(coreOptions, group)
+                val options =
+                    remember(coreOptions, group) {
+                        ApexMenuCoreOptions.fixOptions(coreOptions, group)
+                    }
                 CoreOptionRows(options)
                 if (group == ApexFixGroup.PINE) {
                     Text(
@@ -1021,7 +1031,8 @@ internal fun MenuEditTouchControls(
             }
         }
         MenuCard(stringResource(R.string.apex_menu_core_performance)) {
-            val options = ApexMenuCoreOptions.performanceOptions(coreOptions)
+            val options =
+                remember(coreOptions) { ApexMenuCoreOptions.performanceOptions(coreOptions) }
             CoreOptionRows(options)
             if (isPs2) {
                 DisabledRow(
@@ -1524,38 +1535,47 @@ internal fun MenuEditTouchControls(
             contentColor = Color.White,
             shadowElevation = 8.dp,
         ) {
-            Box(Modifier.fillMaxSize()) {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(panelScroll)
-                        .padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 28.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Header()
-                    when (tab) {
-                        ApexRailTab.PLAY -> PlayTab()
-                        ApexRailTab.DISPLAY -> DisplayTab()
-                        ApexRailTab.FIXES -> FixesTab()
-                        ApexRailTab.PERFORMANCE -> PerformanceTab()
-                        ApexRailTab.CONTROLLER -> ControllerTab()
-                        null -> Unit
-                    }
-                }
-                // Scroll cue: fade at the panel foot while more rows sit
-                // below, so a cut row never reads as the end of the tab.
-                if (panelScroll.canScrollForward) {
-                    Box(
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(start = 10.dp, end = 10.dp, top = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                // Header (and Done) fixed: never scrolls away, either
+                // orientation, however short the screen is.
+                Header()
+                Box(Modifier.weight(1f)) {
+                    Column(
                         Modifier
-                            .align(Alignment.BottomCenter)
                             .fillMaxWidth()
-                            .height(26.dp)
-                            .background(
-                                androidx.compose.ui.graphics.Brush.verticalGradient(
-                                    listOf(Color.Transparent, ApexPanelColor),
+                            .verticalScroll(panelScroll)
+                            .padding(bottom = 28.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        when (tab) {
+                            ApexRailTab.PLAY -> PlayTab()
+                            ApexRailTab.DISPLAY -> DisplayTab()
+                            ApexRailTab.FIXES -> FixesTab()
+                            ApexRailTab.PERFORMANCE -> PerformanceTab()
+                            ApexRailTab.CONTROLLER -> ControllerTab()
+                            null -> Unit
+                        }
+                    }
+                    // Scroll cue: fade at the panel foot while more rows sit
+                    // below, so a cut row never reads as the end of the tab.
+                    if (panelScroll.canScrollForward) {
+                        Box(
+                            Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(26.dp)
+                                .background(
+                                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                                        listOf(Color.Transparent, ApexPanelColor),
+                                    ),
                                 ),
-                            ),
-                    )
+                        )
+                    }
                 }
             }
         }
@@ -1618,7 +1638,12 @@ internal fun MenuEditTouchControls(
             if (landscape) {
                 (maxWidth * 0.50f).coerceAtMost(560.dp)
             } else {
-                (maxWidth * 0.82f).coerceAtMost(560.dp)
+                // Portrait: 82% alone overflowed a 360dp-wide phone
+                // once the 60dp rail + gap + padding were added, so
+                // the rail clipped off the edge. Cap by what fits.
+                (maxWidth * 0.82f)
+                    .coerceAtMost(maxWidth - 78.dp)
+                    .coerceAtMost(560.dp)
             }
         Row(
             modifier = Modifier.fillMaxHeight(),

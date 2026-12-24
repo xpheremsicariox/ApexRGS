@@ -385,10 +385,13 @@ class BaseGameScreenViewModel(
      */
     fun refreshRailMenuData() {
         viewModelScope.launch {
-            railSlotDates.value =
-                saves.slotInfo().map { if (it.exists) it.date else null }
-            railAutoSaveDate.value =
-                saves.autoSaveInfo()?.let { if (it.exists) it.date else null }
+            // File stats off the main thread: menu must open instantly.
+            withContext(Dispatchers.IO) {
+                railSlotDates.value =
+                    saves.slotInfo().map { if (it.exists) it.date else null }
+                railAutoSaveDate.value =
+                    saves.autoSaveInfo()?.let { if (it.exists) it.date else null }
+            }
             if (system.hasMultiDiskSupport) {
                 railDiskState.value =
                     withContext(Dispatchers.IO) {
@@ -404,6 +407,12 @@ class BaseGameScreenViewModel(
                 railGpuRenderer.value =
                     withContext(Dispatchers.IO) { queryGpuRenderer() }
             }
+            // Core options are cached after the first load this
+            // session: re-querying the core (Dolphin especially) on
+            // every menu open contends with emulation and made taps
+            // feel delayed. Changes apply to the cached list in
+            // setRailCoreOption, so it never goes stale in-session.
+            if (railCoreOptions.value.isNotEmpty()) return@launch
             val exposed =
                 systemCoreConfig.exposedSettings.map { it to false } +
                     systemCoreConfig.exposedAdvancedSettings.map { it to true }

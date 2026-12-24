@@ -23,6 +23,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -451,6 +452,10 @@ fun ApexController(
             controls.filter { currentSettings.apexHidden(it) }.map { it.id }.toSet()
         val currentHidden by rememberUpdatedState(hiddenIds)
 
+        // Label layouts measured once per label/size, not per frame:
+        // measuring ~20 labels on every pointer tick was render-path
+        // work between a press and its visual/input response.
+        val labelCache = remember { mutableMapOf<String, TextLayoutResult>() }
         Canvas(
             modifier =
                 Modifier
@@ -647,6 +652,7 @@ fun ApexController(
                                 cornerRadius = CornerRadius(pillHeight / 2f),
                             )
                             drawLabel(
+                                labelCache,
                                 textMeasurer = textMeasurer,
                                 label = if (control.isMenu) "≡" else control.label,
                                 center = center,
@@ -683,6 +689,7 @@ fun ApexController(
                                 size = Size(radius * 0.84f, radius * 0.42f),
                             )
                             drawLabel(
+                                labelCache,
                                 textMeasurer = textMeasurer,
                                 label = if (control.isMenu) "≡" else control.label,
                                 center = center,
@@ -750,6 +757,7 @@ fun ApexController(
                                 )
                             }
                             drawLabel(
+                                labelCache,
                                 textMeasurer = textMeasurer,
                                 label = arrow,
                                 center =
@@ -772,6 +780,7 @@ fun ApexController(
                         }
                         if (control.label != "D-pad") {
                             drawLabel(
+                                labelCache,
                                 textMeasurer = textMeasurer,
                                 label = control.label,
                                 center = Offset(center.x, center.y + radius + 14f * densityValue),
@@ -898,6 +907,7 @@ fun ApexController(
                             }
                         if (knobLabel.isNotEmpty()) {
                             drawLabel(
+                                labelCache,
                                 textMeasurer = textMeasurer,
                                 label = knobLabel,
                                 center = knob,
@@ -913,6 +923,7 @@ fun ApexController(
 }
 
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLabel(
+    cache: MutableMap<String, TextLayoutResult>,
     textMeasurer: androidx.compose.ui.text.TextMeasurer,
     label: String,
     center: Offset,
@@ -923,17 +934,19 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLabel(
     if (label.isBlank()) return
     val fontSize = (radius * 0.62f / density).coerceIn(9f, 26f)
     val layout =
-        textMeasurer.measure(
-            text = label,
-            style =
-                TextStyle(
-                    color = color.copy(alpha = alpha),
-                    fontSize = fontSize.sp,
-                    fontWeight = FontWeight.Bold,
-                ),
-        )
+        cache.getOrPut("$label|$fontSize") {
+            textMeasurer.measure(
+                text = label,
+                style =
+                    TextStyle(
+                        fontSize = fontSize.sp,
+                        fontWeight = FontWeight.Bold,
+                    ),
+            )
+        }
     drawText(
         textLayoutResult = layout,
+        color = color.copy(alpha = alpha),
         topLeft =
             Offset(
                 center.x - layout.size.width / 2f,
