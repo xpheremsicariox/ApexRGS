@@ -79,6 +79,12 @@ private data class PadSkin(
 )
 
 private val SkinDark = PadSkin(Color(0xE61B1B20), ApexWhite)
+
+// Apex black/red (default): black translucent body, white legends,
+// red only as accent (PlayStation symbols, edge ring, stick ticks,
+// pressed fill). Black dominant, never a red pad.
+private val SkinApex = PadSkin(Color(0xD90A0A0C), ApexWhite)
+private val ApexEdge = Color(0xFF401016)
 private val SkinGrey = PadSkin(Color(0xE63A3A42), ApexWhite)
 
 private fun consoleSkin(
@@ -233,7 +239,12 @@ private fun buttonSkin(
                 },
             )
         control.isMenu -> PadSkin(Color(0xE60A0A0C), ApexRed)
-        skinMode == TouchControllerSettingsManager.SKIN_APEX -> SkinDark
+        skinMode == TouchControllerSettingsManager.SKIN_APEX ->
+            if (control.label in PlayStationSymbols) {
+                SkinApex.copy(label = ApexRed)
+            } else {
+                SkinApex
+            }
         else -> consoleSkin(controllerId, control.label)
     }
 
@@ -586,6 +597,8 @@ fun ApexController(
                         alpha
                     }
                 val labelAlpha = if (ghost) 1f else alpha
+                val apexSkin = skinMode == TouchControllerSettingsManager.SKIN_APEX
+                val edgeColor = if (apexSkin) ApexEdge else Color(0xFF050506)
                 when (control.kind) {
                     ApexControlKind.BUTTON -> {
                         val skin = buttonSkin(controllerId, control, skinMode)
@@ -604,7 +617,7 @@ fun ApexController(
                                     if (ghost) {
                                         fill.copy(alpha = bodyAlpha)
                                     } else {
-                                        Color(0xFF050506).copy(alpha = bodyAlpha * 0.85f)
+                                        edgeColor.copy(alpha = bodyAlpha * 0.85f)
                                     },
                                 topLeft =
                                     Offset(
@@ -645,7 +658,7 @@ fun ApexController(
                                     if (ghost) {
                                         fill.copy(alpha = bodyAlpha)
                                     } else {
-                                        Color(0xFF050506).copy(alpha = bodyAlpha * 0.85f)
+                                        edgeColor.copy(alpha = bodyAlpha * 0.85f)
                                     },
                                 radius = radius,
                                 center = center,
@@ -793,7 +806,14 @@ fun ApexController(
                         for (tickIndex in 0 until 4) {
                             val angle = tickIndex * (Math.PI / 2).toFloat()
                             drawCircle(
-                                color = ApexWhite.copy(alpha = if (ghost) 0.55f else alpha * 0.35f),
+                                color =
+                                    if (apexSkin) {
+                                        ApexRed.copy(alpha = alpha * 0.65f)
+                                    } else {
+                                        ApexWhite.copy(
+                                            alpha = if (ghost) 0.55f else alpha * 0.35f,
+                                        )
+                                    },
                                 radius = radius * 0.045f,
                                 center =
                                     Offset(
@@ -815,7 +835,7 @@ fun ApexController(
                             }
                         drawCircle(
                             color =
-                                (if (ghost) knobFill else Color(0xFF050506))
+                                (if (ghost) knobFill else edgeColor)
                                     .copy(alpha = bodyAlpha * 0.9f),
                             radius = radius * 0.48f,
                             center = knob,

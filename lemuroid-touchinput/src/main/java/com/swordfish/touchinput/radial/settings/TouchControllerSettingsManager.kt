@@ -99,11 +99,18 @@ class TouchControllerSettingsManager(
         /** Apex engine: stick sensitivity multiplier, 0.5..2. */
         val stickSensitivity: Float = 1f,
         /**
-         * Pad skin: "ghost" (translucent grey, the default reference
-         * setup), "console" (per-system colors/shapes) or "apex"
-         * (black/red). Original art only.
+         * Pad skin: "apex" (black/red, the default), "ghost"
+         * (translucent grey) or "console" (per-system colors/shapes).
+         * Original art only.
          */
-        val skin: String = SKIN_GHOST,
+        val skin: String = SKIN_APEX,
+        /**
+         * Skin-default generation. Legacy entries (0, written while
+         * Ghost was the default) migrate a saved Ghost skin to Apex
+         * black/red once in [normalized]; a Ghost/Console choice made
+         * after that carries the current version and sticks.
+         */
+        val skinDefaultVersion: Int = 0,
     ) {
         fun pad(side: Side): Pad {
             if (side == Side.RIGHT && right != null) return right
@@ -206,7 +213,14 @@ class TouchControllerSettingsManager(
                         .filterValues { it != 1f },
                 stickDeadzone = stickDeadzone.finiteOr(0.15f).coerceIn(0f, 0.4f),
                 stickSensitivity = stickSensitivity.finiteOr(1f).coerceIn(0.5f, 2f),
-                skin = if (skin in SKINS) skin else SKIN_GHOST,
+                skin =
+                    when {
+                        skin !in SKINS -> SKIN_APEX
+                        skinDefaultVersion < SKIN_DEFAULT_VERSION && skin == SKIN_GHOST ->
+                            SKIN_APEX
+                        else -> skin
+                    },
+                skinDefaultVersion = maxOf(skinDefaultVersion, SKIN_DEFAULT_VERSION),
             )
         }
 
@@ -226,6 +240,7 @@ class TouchControllerSettingsManager(
                 stickDeadzone = stickDeadzone,
                 stickSensitivity = stickSensitivity,
                 skin = skin,
+                skinDefaultVersion = skinDefaultVersion,
             )
 
         fun withFeel(feel: Settings): Settings =
@@ -237,6 +252,7 @@ class TouchControllerSettingsManager(
                 stickDeadzone = feel.stickDeadzone,
                 stickSensitivity = feel.stickSensitivity,
                 skin = feel.skin,
+                skinDefaultVersion = feel.skinDefaultVersion,
             )
 
         private fun withPads(
@@ -473,6 +489,9 @@ class TouchControllerSettingsManager(
         const val SKIN_APEX = "apex"
         const val SKIN_GHOST = "ghost"
         val SKINS = setOf(SKIN_CONSOLE, SKIN_APEX, SKIN_GHOST)
+
+        /** Bump when the default skin changes; see Settings.skinDefaultVersion. */
+        const val SKIN_DEFAULT_VERSION = 2
 
         /** Orientation-independent input-feel entry for a game/system. */
         fun feelKey(

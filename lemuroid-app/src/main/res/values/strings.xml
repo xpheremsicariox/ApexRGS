@@ -338,7 +338,7 @@
     <string name="apex_menu_slot_load">Load from slot</string>
     <string name="apex_menu_skin">Pad skin</string>
     <string name="apex_menu_skin_console">Console</string>
-    <string name="apex_menu_skin_apex">Apex</string>
+    <string name="apex_menu_skin_apex">Apex black/red</string>
     <string name="apex_menu_skin_ghost">Ghost</string>
     <string name="apex_menu_hotkeys">Combo / hotkey button</string>
     <string name="apex_menu_swap_disc">Swap disc</string>
@@ -461,7 +461,7 @@
     <string name="apex_menu_vibration_strength">Vibration strength</string>
     <string name="apex_menu_vibration_hint">Scales game rumble on phone and pad</string>
     <string name="apex_menu_skins">Skins</string>
-    <string name="apex_menu_skins_hint">Ghost, console colors or Apex black/red</string>
+    <string name="apex_menu_skins_hint">Apex black/red, Ghost or console colors</string>
     <string name="apex_menu_hotkeys_hint">One button sends a two-button combo</string>
     <string name="apex_menu_analog_hint">Deadzone, sensitivity, mirror and floating sticks</string>
     <string name="apex_menu_mapping">Controller mapping</string>

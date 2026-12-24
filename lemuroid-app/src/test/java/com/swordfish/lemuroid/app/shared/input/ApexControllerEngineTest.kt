@@ -347,10 +347,19 @@ class ApexControllerEngineTest {
     }
 
     @Test
-    fun unknownSkinNormalizesToGhost() {
-        assertEquals("ghost", Settings(skin = "bogus").normalized().skin)
+    fun apexBlackRedIsDefaultSkinAndLegacyGhostMigratesOnce() {
+        assertEquals("apex", Settings().skin)
+        assertEquals("apex", Settings(skin = "bogus").normalized().skin)
         assertEquals("apex", Settings(skin = "apex").normalized().skin)
+        // Legacy entry saved while Ghost was the default (version 0)
+        // migrates to Apex black/red once...
+        val migrated = Settings(skin = "ghost").normalized()
+        assertEquals("apex", migrated.skin)
+        // ...but an explicit Ghost/Console choice after the migration
+        // carries the current version and sticks.
+        assertEquals("ghost", migrated.copy(skin = "ghost").normalized().skin)
+        assertEquals("console", migrated.copy(skin = "console").normalized().skin)
+        // Legacy Console was an explicit choice, never a default: kept.
         assertEquals("console", Settings(skin = "console").normalized().skin)
-        assertEquals("ghost", Settings().skin)
     }
 }

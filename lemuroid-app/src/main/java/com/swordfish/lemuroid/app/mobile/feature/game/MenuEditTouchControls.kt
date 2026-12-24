@@ -1033,23 +1033,23 @@ internal fun MenuEditTouchControls(
                         stringResource(R.string.apex_menu_skin),
                         controllerDisplayName(controllerConfig.touchControllerID),
                         listOf(
+                            stringResource(R.string.apex_menu_skin_apex),
                             stringResource(R.string.apex_menu_skin_ghost),
                             stringResource(R.string.apex_menu_skin_console),
-                            stringResource(R.string.apex_menu_skin_apex),
                         ),
                         listOf(
+                            TouchControllerSettingsManager.SKIN_APEX,
                             TouchControllerSettingsManager.SKIN_GHOST,
                             TouchControllerSettingsManager.SKIN_CONSOLE,
-                            TouchControllerSettingsManager.SKIN_APEX,
                         ).indexOf(settings.skin).coerceAtLeast(0),
                     ) { index ->
                         onUpdate(
                             settings.copy(
                                 skin =
                                     listOf(
+                                        TouchControllerSettingsManager.SKIN_APEX,
                                         TouchControllerSettingsManager.SKIN_GHOST,
                                         TouchControllerSettingsManager.SKIN_CONSOLE,
-                                        TouchControllerSettingsManager.SKIN_APEX,
                                     )[index],
                             ),
                         )
