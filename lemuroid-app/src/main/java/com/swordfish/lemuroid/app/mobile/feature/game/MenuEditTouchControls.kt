@@ -1872,6 +1872,7 @@ internal fun MenuEditTouchControls(
         contentAlignment = if (menuOnRight) Alignment.CenterEnd else Alignment.CenterStart,
     ) {
         val layout = ApexMenuLayoutMath.compute(maxWidth.value, maxHeight.value)
+        val landscape = maxWidth > maxHeight
         Row(
             modifier = Modifier.fillMaxHeight(),
             horizontalArrangement =
@@ -1891,7 +1892,7 @@ internal fun MenuEditTouchControls(
         }
         if (tab == null && controllerSub == ControllerSub.EDIT) {
             Box(Modifier.align(Alignment.TopStart)) {
-                EditToolbar(landscape = maxWidth > maxHeight)
+                EditToolbar(landscape = landscape)
             }
         }
     }
