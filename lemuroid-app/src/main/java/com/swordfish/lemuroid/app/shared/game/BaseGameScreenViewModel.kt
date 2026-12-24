@@ -183,6 +183,23 @@ class BaseGameScreenViewModel(
     val frameLimit =
         MutableStateFlow(sharedPreferences.getBoolean(PREF_FRAME_LIMIT, true))
 
+    // Automatic Save Progress: same pref the exit/launch autosave
+    // path reads (pref_key_autosave, default on).
+    val railAutoSaveEnabled =
+        MutableStateFlow(sharedPreferences.getBoolean(PREF_AUTOSAVE, true))
+    val railAutoSaveDate = MutableStateFlow<Long?>(null)
+
+    fun setRailAutoSaveEnabled(enabled: Boolean) {
+        railAutoSaveEnabled.value = enabled
+        sharedPreferences.edit().putBoolean(PREF_AUTOSAVE, enabled).apply()
+    }
+
+    fun deleteRailAutoSave() {
+        viewModelScope.launch {
+            if (saves.deleteAutoSave()) railAutoSaveDate.value = null
+        }
+    }
+
     val menuSystemLabel: String get() = appContext.getString(system.titleResId)
     val menuCoreName: String get() = systemCoreConfig.coreID.coreName
     val menuSystemId: String get() = system.id.dbname
@@ -370,6 +387,8 @@ class BaseGameScreenViewModel(
         viewModelScope.launch {
             railSlotDates.value =
                 saves.slotInfo().map { if (it.exists) it.date else null }
+            railAutoSaveDate.value =
+                saves.autoSaveInfo()?.let { if (it.exists) it.date else null }
             if (system.hasMultiDiskSupport) {
                 railDiskState.value =
                     withContext(Dispatchers.IO) {
@@ -429,6 +448,10 @@ class BaseGameScreenViewModel(
                                 values = values,
                                 current = coreOption.variable.value,
                                 advanced = advanced,
+                                defaultValue =
+                                    systemCoreConfig.defaultSettings
+                                        .firstOrNull { it.key == setting.key }
+                                        ?.value,
                             )
                         }
                     }
@@ -720,5 +743,6 @@ class BaseGameScreenViewModel(
     companion object {
         private const val PREF_FF_SPEED = "apex_ff_speed"
         private const val PREF_FRAME_LIMIT = "apex_frame_limit"
+        private const val PREF_AUTOSAVE = "autosave"
     }
 }

@@ -155,7 +155,7 @@ private enum class ControllerSub {
 
 /**
  * Primary in-game menu matching the reference setup Mike supplied:
- * navy right-side panel (~42% landscape) plus separate navy rail
+ * navy right-side panel (~55% landscape) plus separate navy rail
  * strip, dense scrollable cards, chips/toggles/sliders, per-game
  * header, Fixes/Controller submenus. Every row is wired to a real
  * frontend or core setting; rows a core cannot honor are disabled
@@ -253,6 +253,8 @@ internal fun MenuEditTouchControls(
     val fastForward by viewModel.fastForward.collectAsState()
     val ffSpeed by viewModel.fastForwardSpeed.collectAsState()
     val frameLimit by viewModel.frameLimit.collectAsState()
+    val autoSaveEnabled by viewModel.railAutoSaveEnabled.collectAsState()
+    val autoSaveDate by viewModel.railAutoSaveDate.collectAsState()
     val isPs2 = controllerConfig.touchControllerID == TouchControllerID.PS2_DUALSHOCK
 
     if (dragging) {
@@ -477,9 +479,16 @@ internal fun MenuEditTouchControls(
             )
         }
         options.forEach { option ->
+            // Red dot = changed from the core default, like reference.
+            val markedTitle =
+                if (option.defaultValue != null && option.defaultValue != option.current) {
+                    option.title + "  \u25cf"
+                } else {
+                    option.title
+                }
             if (option.isBoolean) {
                 SwitchRow(
-                    option.title,
+                    markedTitle,
                     checked = option.current == "enabled",
                 ) { enabled ->
                     viewModel.setRailCoreOption(
@@ -489,7 +498,7 @@ internal fun MenuEditTouchControls(
                 }
             } else {
                 ChipRow(
-                    option.title,
+                    markedTitle,
                     option.values.map { it.second },
                     option.values
                         .indexOfFirst { it.first == option.current }
@@ -504,6 +513,45 @@ internal fun MenuEditTouchControls(
     @Composable
     fun PlayTab() {
         MenuCard {
+            ActionRow(
+                stringResource(R.string.apex_menu_resume),
+                stringResource(R.string.apex_menu_resume_hint),
+            ) { viewModel.showEditControls(false) }
+            if (viewModel.supportsQuickSave) {
+                SwitchRow(
+                    stringResource(R.string.apex_menu_autosave_progress),
+                    stringResource(R.string.apex_menu_autosave_hint),
+                    autoSaveEnabled,
+                ) { viewModel.setRailAutoSaveEnabled(it) }
+                ActionRow(
+                    stringResource(R.string.apex_menu_delete_progress),
+                    if (autoSaveDate != null) {
+                        stringResource(R.string.apex_menu_delete_progress_hint)
+                    } else {
+                        stringResource(R.string.apex_menu_delete_progress_none)
+                    },
+                    enabled = autoSaveDate != null,
+                ) { confirmAction = "deleteprogress" }
+            } else {
+                DisabledRow(
+                    stringResource(R.string.apex_menu_autosave_progress),
+                    stringResource(R.string.apex_menu_autosave_unsupported),
+                )
+                DisabledRow(
+                    stringResource(R.string.apex_menu_delete_progress),
+                    stringResource(R.string.apex_menu_autosave_unsupported),
+                )
+            }
+            if (viewModel.supportsFastForward) {
+                ActionRow(
+                    stringResource(R.string.apex_menu_ff_resume),
+                    stringResource(R.string.apex_menu_ff_resume_hint),
+                ) {
+                    viewModel.setFastForwardSpeed(8)
+                    viewModel.setFastForward(true)
+                    viewModel.showEditControls(false)
+                }
+            }
             if (viewModel.hasMultiDisk && diskState.second > 1) {
                 Text(
                     stringResource(R.string.apex_menu_swap_disc),
@@ -567,6 +615,14 @@ internal fun MenuEditTouchControls(
             ) { confirmAction = "quit" }
         }
         MenuCard(stringResource(R.string.apex_menu_on_screen)) {
+            DisabledRow(
+                stringResource(R.string.apex_menu_tap_pause),
+                stringResource(R.string.apex_menu_tap_pause_hint),
+            )
+            DisabledRow(
+                stringResource(R.string.apex_menu_second_screen),
+                stringResource(R.string.apex_menu_second_screen_hint),
+            )
             SpeedRows()
             OsdRows()
             ChipRow(
@@ -810,6 +866,20 @@ internal fun MenuEditTouchControls(
                 formatPercent = true,
             ) { onUpdate(settings.copy(opacity = it.coerceAtLeast(0.25f))) }
         }
+        MenuCard {
+            DisabledRow(
+                stringResource(R.string.apex_menu_overlay_artwork),
+                stringResource(R.string.apex_menu_overlay_artwork_hint),
+            )
+            DisabledRow(
+                stringResource(R.string.apex_menu_texture_packs),
+                stringResource(R.string.apex_menu_texture_packs_hint),
+            )
+            DisabledRow(
+                stringResource(R.string.apex_menu_shader_packs),
+                stringResource(R.string.apex_menu_shader_packs_hint),
+            )
+        }
     }
 
     @Composable
@@ -845,6 +915,13 @@ internal fun MenuEditTouchControls(
             MenuCard(fixGroupTitle(group)) {
                 val options = ApexMenuCoreOptions.fixOptions(coreOptions, group)
                 CoreOptionRows(options)
+                if (group == ApexFixGroup.PINE) {
+                    Text(
+                        stringResource(R.string.apex_menu_pine_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ApexSecondaryText,
+                    )
+                }
                 if (isPs2 && group == ApexFixGroup.RECOMPILER) {
                     DisabledRow(
                         stringResource(R.string.apex_menu_ee_cycle),
@@ -862,7 +939,9 @@ internal fun MenuEditTouchControls(
                         stringResource(R.string.apex_menu_recompiler),
                         stringResource(R.string.apex_menu_play_core_no_ee),
                     )
-                } else if (!coreOptionsLoading && options.isEmpty()) {
+                } else if (
+                    group != ApexFixGroup.PINE && !coreOptionsLoading && options.isEmpty()
+                ) {
                     Text(
                         stringResource(R.string.apex_menu_no_fixes_group),
                         style = MaterialTheme.typography.bodySmall,
@@ -895,6 +974,14 @@ internal fun MenuEditTouchControls(
         }
         MenuCard(stringResource(R.string.apex_menu_performance)) {
             SpeedRows()
+            DisabledRow(
+                stringResource(R.string.apex_menu_fps_cap),
+                stringResource(R.string.apex_menu_fps_cap_hint),
+            )
+            DisabledRow(
+                stringResource(R.string.apex_menu_frame_skip),
+                stringResource(R.string.apex_menu_frame_skip_hint),
+            )
             SwitchRow(
                 stringResource(R.string.apex_menu_mute_audio),
                 stringResource(R.string.apex_menu_mute_hint),
@@ -922,6 +1009,26 @@ internal fun MenuEditTouchControls(
                 )
                 DisabledRow(
                     stringResource(R.string.apex_menu_recompiler),
+                    stringResource(R.string.apex_menu_play_core_no_ee),
+                )
+                DisabledRow(
+                    stringResource(R.string.apex_menu_ee_clamping),
+                    stringResource(R.string.apex_menu_play_core_no_ee),
+                )
+                DisabledRow(
+                    stringResource(R.string.apex_menu_vu_clamping),
+                    stringResource(R.string.apex_menu_play_core_no_ee),
+                )
+                DisabledRow(
+                    stringResource(R.string.apex_menu_ee_round),
+                    stringResource(R.string.apex_menu_play_core_no_ee),
+                )
+                DisabledRow(
+                    stringResource(R.string.apex_menu_fast_cdvd),
+                    stringResource(R.string.apex_menu_play_core_no_ee),
+                )
+                DisabledRow(
+                    stringResource(R.string.apex_menu_vu1_aot),
                     stringResource(R.string.apex_menu_play_core_no_ee),
                 )
             } else if (!coreOptionsLoading && options.isEmpty()) {
@@ -986,6 +1093,11 @@ internal fun MenuEditTouchControls(
             ActionRow(
                 stringResource(R.string.apex_menu_hotkeys),
                 stringResource(R.string.apex_menu_hotkeys_hint),
+                chevron = true,
+            ) { controllerSub = ControllerSub.HOTKEYS }
+            ActionRow(
+                stringResource(R.string.apex_menu_macros),
+                stringResource(R.string.apex_menu_macros_hint),
                 chevron = true,
             ) { controllerSub = ControllerSub.HOTKEYS }
             ActionRow(
@@ -1394,12 +1506,12 @@ internal fun MenuEditTouchControls(
         Column(
             modifier =
                 Modifier
-                    .width(58.dp)
+                    .width(66.dp)
                     .fillMaxHeight()
                     .background(ApexRailColor, RoundedCornerShape(18.dp))
                     .padding(vertical = 12.dp)
                     .consumeMenuTouches(),
-            verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Top),
+            verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.Top),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             RailItem(
@@ -1440,12 +1552,12 @@ internal fun MenuEditTouchControls(
         contentAlignment = if (menuOnRight) Alignment.CenterEnd else Alignment.CenterStart,
     ) {
         val landscape = maxWidth > maxHeight
-        // Reference density: panel ~42% landscape, rail separate.
+        // Reference density: panel ~55% landscape, rail separate.
         val panelWidth =
             if (landscape) {
-                (maxWidth * 0.42f).coerceAtMost(460.dp)
+                (maxWidth * 0.55f).coerceAtMost(640.dp)
             } else {
-                (maxWidth * 0.78f).coerceAtMost(460.dp)
+                (maxWidth * 0.82f).coerceAtMost(560.dp)
             }
         Row(
             modifier = Modifier.fillMaxHeight(),
@@ -1512,6 +1624,30 @@ internal fun MenuEditTouchControls(
                     }
                 },
             )
+        "deleteprogress" ->
+            AlertDialog(
+                onDismissRequest = { confirmAction = null },
+                title = { Text(stringResource(R.string.apex_menu_delete_progress)) },
+                text = { Text(stringResource(R.string.apex_menu_delete_progress_hint)) },
+                dismissButton = {
+                    TextButton(onClick = { confirmAction = null }) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            confirmAction = null
+                            viewModel.deleteRailAutoSave()
+                        },
+                    ) {
+                        Text(
+                            stringResource(R.string.apex_menu_delete_progress),
+                            color = ApexAccent,
+                        )
+                    }
+                },
+            )
         "quickload" ->
             AlertDialog(
                 onDismissRequest = { confirmAction = null },
@@ -1547,6 +1683,8 @@ private fun fixGroupTitle(group: ApexFixGroup): String =
             ApexFixGroup.SOFTWARE -> R.string.apex_menu_fix_software
             ApexFixGroup.GAMEDB -> R.string.apex_menu_fix_gamedb
             ApexFixGroup.RECOMPILER -> R.string.apex_menu_fix_recompiler
+            ApexFixGroup.MEMORY -> R.string.apex_menu_fix_memory
+            ApexFixGroup.PINE -> R.string.apex_menu_fix_pine
         },
     )
 
@@ -1576,7 +1714,7 @@ private fun RailItem(
     Box(
         modifier =
             Modifier
-                .size(48.dp)
+                .size(56.dp)
                 .clickable(onClick = onClick)
                 .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
@@ -1584,7 +1722,7 @@ private fun RailItem(
         Box(
             modifier =
                 Modifier
-                    .size(42.dp)
+                    .size(50.dp)
                     .background(
                         if (selected) accent.copy(alpha = 0.14f) else Color.Transparent,
                         RoundedCornerShape(12.dp),

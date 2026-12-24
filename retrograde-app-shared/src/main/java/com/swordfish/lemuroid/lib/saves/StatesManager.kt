@@ -14,7 +14,9 @@ import java.io.File
 import java.io.IOException
 import java.util.zip.ZipException
 
-class StatesManager(private val directoriesManager: DirectoriesManager) {
+class StatesManager(
+    private val directoriesManager: DirectoriesManager,
+) {
     suspend fun getSlotSave(
         game: Game,
         coreID: CoreID,
@@ -60,6 +62,29 @@ class StatesManager(private val directoriesManager: DirectoriesManager) {
     ) = withContext(Dispatchers.IO) {
         setSaveState(getAutoSaveFileName(game), coreID.coreName, saveState, fast = true)
     }
+
+    /** Delete this game's automatic progress (state + metadata). */
+    suspend fun deleteAutoSave(
+        game: Game,
+        coreID: CoreID,
+    ): Boolean =
+        withContext(Dispatchers.IO) {
+            val files =
+                listOf(
+                    getStateFile(getAutoSaveFileName(game), coreID.coreName),
+                    getMetadataStateFile(getAutoSaveFileName(game), coreID.coreName),
+                )
+            var existed = false
+            files.forEach { file ->
+                listOf(file, File(file.path + ".bak")).forEach {
+                    if (it.isFile) {
+                        existed = true
+                        it.delete()
+                    }
+                }
+            }
+            existed
+        }
 
     suspend fun getSavedSlotsInfo(
         game: Game,

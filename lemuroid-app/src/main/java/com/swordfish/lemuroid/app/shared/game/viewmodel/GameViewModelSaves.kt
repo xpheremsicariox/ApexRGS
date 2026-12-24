@@ -65,6 +65,20 @@ class GameViewModelSaves(
             emptyList()
         }
 
+    /** Automatic-progress existence + timestamp for the rail menu. */
+    suspend fun autoSaveInfo() =
+        if (systemCoreConfig.statesSupported) {
+            runCatching { statesManager.getAutoSaveInfo(game, systemCoreConfig.coreID) }
+                .getOrNull()
+        } else {
+            null
+        }
+
+    suspend fun deleteAutoSave(): Boolean =
+        systemCoreConfig.statesSupported &&
+            runCatching { statesManager.deleteAutoSave(game, systemCoreConfig.coreID) }
+                .getOrDefault(false)
+
     /** Full-frame capture for the rail menu screenshot row. */
     suspend fun captureScreenshot(): Bitmap? {
         val size = GraphicsUtils.convertDpToPixel(720f, appContext).roundToInt()

@@ -8,6 +8,8 @@ data class ApexMenuCoreOption(
     val values: List<Pair<String, String>>,
     val current: String,
     val advanced: Boolean = false,
+    /** Core default for the changed-from-default marker, if known. */
+    val defaultValue: String? = null,
 ) {
     val isBoolean: Boolean
         get() = values.map { it.first }.toSet() == setOf("enabled", "disabled")
@@ -21,6 +23,8 @@ enum class ApexFixGroup {
     SOFTWARE,
     GAMEDB,
     RECOMPILER,
+    MEMORY,
+    PINE,
 }
 
 /**
@@ -155,6 +159,8 @@ object ApexMenuCoreOptions {
         )
     private val softwareWords =
         listOf("software", "renderer", "pixel", "blending", "dithering", "scanline")
+    private val memoryWords =
+        listOf("memory_card", "memcard", "sram", "save_ram", "eeprom", "flash_ram")
     private val gamedbWords =
         listOf("hack", "fix", "compat", "game", "per_game", "database")
 
@@ -178,6 +184,7 @@ object ApexMenuCoreOptions {
             matches(option, upscalingWords) -> ApexFixGroup.UPSCALING
             matches(option, softwareWords) -> ApexFixGroup.SOFTWARE
             matches(option, displayWords) -> ApexFixGroup.DISPLAY
+            matches(option, memoryWords) -> ApexFixGroup.MEMORY
             matches(option, hardwareWords) -> ApexFixGroup.HARDWARE
             matches(option, gamedbWords) -> ApexFixGroup.GAMEDB
             else -> ApexFixGroup.GAMEDB
