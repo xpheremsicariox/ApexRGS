@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -254,7 +255,10 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 onDragActiveChange = { draggingControl = it },
                 onEvents = { viewModel.handleVirtualInputEvent(it) },
                 pressHaptics = hapticFeedbackMode.value != HapticFeedbackMode.NONE,
-                modifier = Modifier.fillMaxSize(),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .windowInsetsPadding(WindowInsets.safeDrawing),
             )
         }
 
@@ -267,13 +271,16 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             if (!editControlsMode) {
                 GameQuickActions(viewModel, Modifier.align(Alignment.TopCenter))
             }
-            if (showFpsOsd.value && !editControlsMode) {
+            if (showFpsOsd.value) {
                 FpsSpeedOsd(
                     Modifier
-                        .align(Alignment.TopEnd)
+                        .align(Alignment.TopStart)
                         .windowInsetsPadding(WindowInsets.statusBars)
                         .displayCutoutPadding()
-                        .padding(top = 8.dp, end = 64.dp),
+                        .padding(
+                            top = 8.dp,
+                            start = if (isLandscape) 104.dp else 12.dp,
+                        ),
                 )
             }
             if (
@@ -340,7 +347,8 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
 }
 
 /**
- * Reference-setup OSD: small white "60 FPS  100%" top-right, all
+ * Reference-setup OSD: small white "60 FPS  100%" top-left, clear
+ * of the L2/R2 pills and the menu button, all
  * systems. FPS is measured emulated frames per second; speed is that
  * against the core's nominal rate. Toggle in Performance tab.
  */

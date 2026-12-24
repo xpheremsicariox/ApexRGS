@@ -289,7 +289,7 @@ object ApexSpecs {
     private fun playStation(dualShock: Boolean): List<ApexControl> =
         buildList {
             if (dualShock) {
-                add(dpad(x = 0.085f, y = 0.52f, size = 128f))
+                add(dpad(x = 0.095f, y = 0.52f, size = 128f))
                 add(
                     stick(
                         "left",
@@ -316,7 +316,7 @@ object ApexSpecs {
                         "×",
                         "△",
                         "□",
-                        centerX = 0.915f,
+                        centerX = 0.90f,
                         centerY = 0.52f,
                     ),
                 )
@@ -345,14 +345,14 @@ object ApexSpecs {
                 )
             } else {
                 add(dpad(x = 0.085f, y = 0.62f))
-                addAll(faceDiamond("○", "×", "△", "□", centerX = 0.915f, centerY = 0.62f))
+                addAll(faceDiamond("○", "×", "△", "□", centerX = 0.90f, centerY = 0.62f))
             }
-            add(btn("l2", "L2", KeyEvent.KEYCODE_BUTTON_L2, 0.065f, 0.075f, size = 50f))
-            add(btn("l1", "L1", KeyEvent.KEYCODE_BUTTON_L1, 0.075f, 0.175f, size = 58f))
-            add(btn("r2", "R2", KeyEvent.KEYCODE_BUTTON_R2, 0.935f, 0.075f, size = 50f))
-            add(btn("r1", "R1", KeyEvent.KEYCODE_BUTTON_R1, 0.925f, 0.175f, size = 58f))
+            add(btn("l2", "L2", KeyEvent.KEYCODE_BUTTON_L2, 0.07f, 0.10f, size = 50f))
+            add(btn("l1", "L1", KeyEvent.KEYCODE_BUTTON_L1, 0.08f, 0.205f, size = 58f))
+            add(btn("r2", "R2", KeyEvent.KEYCODE_BUTTON_R2, 0.93f, 0.10f, size = 50f))
+            add(btn("r1", "R1", KeyEvent.KEYCODE_BUTTON_R1, 0.92f, 0.205f, size = 58f))
             addAll(selectStart(selectX = 0.455f, startX = 0.545f))
-            add(menu(x = 0.50f, y = 0.065f))
+            add(menu(x = 0.50f, y = 0.09f))
         }
 
     private fun psp(): List<ApexControl> =

@@ -330,8 +330,8 @@
     <string name="apex_menu_fixes">Fixes</string>
     <string name="apex_menu_performance">Performance</string>
     <string name="apex_menu_controller">Controller</string>
-    <string name="apex_menu_open_core_options">Core options, disk and display settings</string>
-    <string name="apex_menu_open_core_options_hint">Renderer, resolution and per-core fixes live in the game menu for this core. No fake switches here.</string>
+    <string name="apex_menu_open_core_options">Core options, disc and display settings</string>
+    <string name="apex_menu_open_core_options_hint">Renderer, resolution and per-core fixes</string>
     <string name="apex_menu_mute_audio">Mute audio</string>
     <string name="apex_menu_no_states">Save states are not supported by this core. In-game saves still work.</string>
     <string name="apex_menu_slot_save">Save to slot</string>
@@ -360,7 +360,7 @@
     <string name="apex_menu_texture_filtering">Texture filtering</string>
     <string name="apex_menu_screen_filter">Screen filter</string>
     <string name="apex_menu_opens_game_menu">Opens game menu</string>
-    <string name="apex_menu_core_options_disk">Core options &amp; disk</string>
+    <string name="apex_menu_core_options_disk">Core options &amp; disc</string>
     <string name="apex_menu_fps_osd">FPS / speed OSD</string>
     <string name="apex_menu_ee_cycle">EE cycle rate</string>
     <string name="apex_menu_mtvu">MTVU thread</string>
@@ -372,6 +372,8 @@
     <string name="apex_menu_analog_sticks">Analog sticks</string>
     <string name="apex_menu_macros">Macros</string>
     <string name="apex_menu_ff_unsupported">Not supported by this core</string>
+    <string name="apex_menu_drag_controls">Collapse &amp; drag controls</string>
+    <string name="apex_menu_drag_controls_hint">Collapse the panel, then drag any button. Tap the gamepad icon to bring settings back.</string>
     <string name="touch_both">Both</string>
     <string name="touch_left">Left</string>
     <string name="touch_right">Right</string>

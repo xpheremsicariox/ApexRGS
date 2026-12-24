@@ -4,16 +4,21 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -53,6 +58,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -177,7 +186,7 @@ internal fun MenuEditTouchControls(
     if (dragging) {
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Surface(
-                modifier = Modifier.padding(top = 8.dp),
+                modifier = Modifier.padding(top = 7.dp, bottom = 2.dp),
                 shape = RoundedCornerShape(16.dp),
                 color = ApexPanelColor.copy(alpha = 0.85f),
                 contentColor = Color.White,
@@ -222,33 +231,69 @@ internal fun MenuEditTouchControls(
         viewModel.openCoreOptionsMenu()
     }
 
-    Box(
-        modifier = modifier.fillMaxSize().padding(8.dp),
+    // Right-side panel only, like the reference setup: landscape
+    // panel takes about half the width (Controller tab narrower and
+    // more translucent so the pad stays visible), portrait wider.
+    // Safe-drawing insets keep panel and rail clear of the status
+    // bar, cutout and gesture bar.
+    BoxWithConstraints(
+        modifier =
+            modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = 8.dp, vertical = 8.dp),
         contentAlignment = Alignment.CenterEnd,
     ) {
+        val landscape = maxWidth > maxHeight
+        val panelFraction =
+            when {
+                tab == ApexRailTab.CONTROLLER && landscape -> 0.36f
+                tab == ApexRailTab.CONTROLLER -> 0.64f
+                landscape -> 0.52f
+                else -> 0.72f
+            }
+        val panelWidth = (maxWidth * panelFraction).coerceAtMost(520.dp)
         Row(
-            modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            modifier = Modifier.fillMaxHeight(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (tab != null) {
                 Surface(
                     modifier =
                         Modifier
-                            .weight(1f)
+                            .width(panelWidth)
                             .fillMaxHeight()
                             .consumeMenuTouches(),
-                    shape = RoundedCornerShape(24.dp),
-                    color = ApexPanelColor.copy(alpha = 0.94f),
+                    shape = RoundedCornerShape(20.dp),
+                    color =
+                        ApexPanelColor.copy(
+                            alpha = if (tab == ApexRailTab.CONTROLLER) 0.88f else 0.96f,
+                        ),
                     contentColor = Color.White,
                     shadowElevation = 8.dp,
                 ) {
                     Column(
                         Modifier
                             .fillMaxWidth()
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                            .drawWithContent {
+                                drawContent()
+                                // Scroll cue: fade at the panel foot
+                                // when more rows sit below the fold.
+                                val fadeHeight = 26.dp.toPx()
+                                drawRect(
+                                    brush =
+                                        Brush.verticalGradient(
+                                            listOf(Color.Transparent, ApexPanelColor),
+                                            startY = size.height - fadeHeight,
+                                            endY = size.height,
+                                        ),
+                                    topLeft = Offset(0f, size.height - fadeHeight),
+                                    size = Size(size.width, fadeHeight),
+                                )
+                            }.verticalScroll(rememberScrollState())
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -295,23 +340,6 @@ internal fun MenuEditTouchControls(
                                         R.string.game_menu_fast_forward,
                                         R.string.apex_menu_ff_unsupported,
                                     )
-                                }
-                                MenuRow(R.string.game_menu_restart) {
-                                    confirmAction = "restart"
-                                }
-                                if (isMultiDisk) {
-                                    MenuRow(
-                                        R.string.apex_menu_swap_disc,
-                                        R.string.apex_menu_opens_game_menu,
-                                    ) { openCoreOptions() }
-                                } else {
-                                    DisabledRow(
-                                        R.string.apex_menu_swap_disc,
-                                        R.string.apex_menu_single_disc,
-                                    )
-                                }
-                                MenuRow(R.string.apex_menu_close_game) {
-                                    confirmAction = "quit"
                                 }
                                 SectionLabel(R.string.apex_menu_save_states)
                                 if (viewModel.supportsQuickSave) {
@@ -363,6 +391,23 @@ internal fun MenuEditTouchControls(
                                         style = MaterialTheme.typography.bodySmall,
                                         color = ApexSecondaryText,
                                     )
+                                }
+                                MenuRow(R.string.game_menu_restart) {
+                                    confirmAction = "restart"
+                                }
+                                if (isMultiDisk) {
+                                    MenuRow(
+                                        R.string.apex_menu_swap_disc,
+                                        R.string.apex_menu_opens_game_menu,
+                                    ) { openCoreOptions() }
+                                } else {
+                                    DisabledRow(
+                                        R.string.apex_menu_swap_disc,
+                                        R.string.apex_menu_single_disc,
+                                    )
+                                }
+                                MenuRow(R.string.apex_menu_close_game) {
+                                    confirmAction = "quit"
                                 }
                             }
                             ApexRailTab.DISPLAY -> {
@@ -503,6 +548,25 @@ internal fun MenuEditTouchControls(
                                 ) { openCoreOptions() }
                             }
                             ApexRailTab.CONTROLLER, null -> {
+                                SectionLabel(R.string.apex_menu_touch_layout)
+                                Text(
+                                    stringResource(R.string.apex_menu_drag_controls_hint),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = ApexSecondaryText,
+                                )
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    ApexChip(
+                                        selected = false,
+                                        onClick = { tab = null },
+                                        label = {
+                                            Text(
+                                                stringResource(
+                                                    R.string.apex_menu_drag_controls,
+                                                ),
+                                            )
+                                        },
+                                    )
+                                }
                                 SectionLabel(R.string.settings_title_enable_rumble)
                                 SwitchRow(
                                     R.string.settings_title_enable_rumble,
@@ -794,9 +858,17 @@ internal fun MenuEditTouchControls(
                 }
             }
             Column(
-                modifier = Modifier.width(60.dp).fillMaxHeight().consumeMenuTouches(),
+                modifier =
+                    Modifier
+                        .width(56.dp)
+                        .fillMaxHeight()
+                        .background(
+                            ApexPanelColor.copy(alpha = 0.92f),
+                            RoundedCornerShape(20.dp),
+                        ).padding(vertical = 10.dp)
+                        .consumeMenuTouches(),
                 verticalArrangement =
-                    Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+                    Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 RailItem(
@@ -939,20 +1011,28 @@ private fun RailItem(
     Box(
         modifier =
             Modifier
-                .size(52.dp)
-                .background(
-                    color = if (selected) ApexAccent else ApexRailCircle,
-                    shape = CircleShape,
-                ).clickable(onClick = onClick)
+                .size(48.dp)
+                .clickable(onClick = onClick)
                 .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            icon,
-            contentDescription = label,
-            tint = Color.White,
-            modifier = Modifier.size(26.dp),
-        )
+        Box(
+            modifier =
+                Modifier
+                    .size(44.dp)
+                    .background(
+                        color = if (selected) ApexAccent else ApexRailCircle,
+                        shape = CircleShape,
+                    ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                icon,
+                contentDescription = label,
+                tint = Color.White,
+                modifier = Modifier.size(24.dp),
+            )
+        }
     }
 }
 
@@ -981,12 +1061,12 @@ private fun MenuRow(
             Modifier
                 .fillMaxWidth()
                 .clickable(enabled = enabled, onClick = onClick)
-                .padding(vertical = 8.dp),
+                .padding(vertical = 6.dp),
     ) {
         Text(
             stringResource(labelId),
             color = if (enabled) Color.White else ApexSecondaryText,
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyMedium,
         )
         if (secondaryId != null) {
             Text(
@@ -1133,8 +1213,11 @@ private fun SwitchRow(
     onCheckedChange: (Boolean) -> Unit,
 ) {
     val label = stringResource(labelId)
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, modifier = Modifier.weight(1f))
+    Row(
+        modifier = Modifier.heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
         Switch(
             modifier = Modifier.semantics { contentDescription = label },
             checked = checked,

@@ -407,12 +407,22 @@ fun ApexController(
                     portrait -> 0.50f + control.anchorY * 0.46f
                     else -> control.anchorY
                 }
+            // Keep the whole control on screen with a small edge
+            // margin: face diamond / D-pad defaults sat exactly on
+            // the edge and read as clipped.
+            val marginPx = 6f * densityValue
             val centerX =
                 ((control.anchorX + offset.first) * widthPx + control.offsetXDp * densityValue)
-                    .coerceIn(radius, (widthPx - radius).coerceAtLeast(radius))
+                    .coerceIn(
+                        radius + marginPx,
+                        (widthPx - radius - marginPx).coerceAtLeast(radius + marginPx),
+                    )
             val centerY =
                 ((anchorY + offset.second) * heightPx + control.offsetYDp * densityValue)
-                    .coerceIn(radius, (heightPx - radius).coerceAtLeast(radius))
+                    .coerceIn(
+                        radius + marginPx,
+                        (heightPx - radius - marginPx).coerceAtLeast(radius + marginPx),
+                    )
             return ApexGeometry(control, centerX, centerY, radius)
         }
 
