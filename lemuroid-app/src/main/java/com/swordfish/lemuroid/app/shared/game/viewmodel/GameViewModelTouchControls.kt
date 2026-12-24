@@ -308,7 +308,7 @@ class GameViewModelTouchControls(
         if (pressed &&
             settings != null &&
             ApexSpecs.controls(touchControlId.value).any {
-                it.keyCode in keys && settings.apexHidden(it)
+                it.keyCode?.let(keys::contains) == true && settings.apexHidden(it)
             }
         ) {
             return

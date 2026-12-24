@@ -88,7 +88,7 @@ private fun SearchResultsView(
             val game = games[index] ?: return@items
 
             LemuroidGameListRow(
-                modifier = Modifier.animateItem(),
+                modifier = Modifier.animateItemPlacement(),
                 game = game,
                 onClick = { onGameClick(game) },
                 onLongClick = { onGameLongClick(game) },

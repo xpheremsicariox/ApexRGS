@@ -73,6 +73,8 @@ internal fun MenuEditTouchControls(
     onUpdate: (Settings) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var expanded by remember { mutableStateOf(false) }
+    var side by remember { mutableStateOf(Side.BOTH) }
     if (dragging) {
         Surface(
             modifier = modifier.padding(top = 8.dp),
@@ -88,8 +90,6 @@ internal fun MenuEditTouchControls(
         return
     }
 
-    var expanded by remember { mutableStateOf(false) }
-    var side by remember { mutableStateOf(Side.BOTH) }
     val pad = settings.pad(side)
     val selectedLabel = selectedControlLabel(controllerConfig.touchControllerID, selectedControlId)
     val selectedControl =

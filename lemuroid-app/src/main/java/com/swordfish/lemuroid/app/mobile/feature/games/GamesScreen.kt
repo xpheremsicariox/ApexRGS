@@ -79,7 +79,7 @@ fun GamesScreen(
                 items(games.itemCount, key = { games.peek(it)?.id ?: "loading-$it" }) { index ->
                     val game = games[index] ?: return@items
                     LemuroidGameListRow(
-                        modifier = Modifier.animateItem(),
+                        modifier = Modifier.animateItemPlacement(),
                         game = game,
                         onClick = { onGameClick(game) },
                         onLongClick = { onGameLongClick(game) },

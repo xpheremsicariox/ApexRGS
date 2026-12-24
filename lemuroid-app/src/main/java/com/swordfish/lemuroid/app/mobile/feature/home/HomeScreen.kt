@@ -217,7 +217,7 @@ private fun HomeRow(
                     modifier =
                         Modifier
                             .widthIn(0.dp, if (compact) 144.dp else 176.dp)
-                            .animateItem(),
+                            .animateItemPlacement(),
                     game = game,
                     onClick = { onGameClicked(game) },
                     onLongClick = { onGameLongClick(game) },
