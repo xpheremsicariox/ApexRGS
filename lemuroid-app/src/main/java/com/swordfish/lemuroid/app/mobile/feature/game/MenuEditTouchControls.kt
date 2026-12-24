@@ -950,7 +950,7 @@ internal fun MenuEditTouchControls(
                     stringResource(R.string.apex_menu_controls_autohide),
                 ),
                 touchModeIndex,
-                onTouchModeChange,
+                onSelect = onTouchModeChange,
             )
         }
         MenuCard(stringResource(R.string.settings_title_enable_rumble)) {
@@ -1942,7 +1942,7 @@ private fun PresetSettings(
     }
     presets.keys.sorted().forEach { presetName ->
         FlowRow(
-            verticalArrangement = Alignment.Center,
+            verticalArrangement = Arrangement.Center,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(presetName, color = Color.White)
