@@ -5,6 +5,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -22,6 +23,27 @@ class Ps2DiscInspectorTest {
     fun recognizesRawCdSectors() {
         assertEquals(Ps2DiscInspector.Result.PS2, Ps2DiscInspector.inspect(disc("BOOT2", 2352, 24)))
         assertEquals(Ps2DiscInspector.Result.PS2, Ps2DiscInspector.inspect(disc("BOOT2", 2352, 16)))
+    }
+
+    @Test
+    fun inspectsThroughOpenChannelWithoutMovingOffset() {
+        val file = disc("BOOT2", 2048, 0)
+        RandomAccessFile(file, "r").use { input ->
+            input.seek(1234)
+            assertEquals(Ps2DiscInspector.Result.PS2, Ps2DiscInspector.inspect(input.channel))
+            assertEquals(1234L, input.filePointer)
+        }
+    }
+
+    @Test
+    fun parsesCueReferencedFiles() {
+        val cue =
+            """
+            FILE "Game Disc.bin" BINARY
+              TRACK 01 MODE2/2352
+            FILE second.iso BINARY
+            """.trimIndent()
+        assertEquals(listOf("Game Disc.bin", "second.iso"), Ps2DiscInspector.referencedFileNames(cue))
     }
 
     @Test

@@ -44,6 +44,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import timber.log.Timber
 import java.io.File
+import java.io.FileInputStream
+import java.nio.ByteBuffer
+
+private const val MAX_CUE_BYTES = 64 * 1024
 
 class GameLoader(
     private val lemuroidLibrary: LemuroidLibrary,
@@ -175,18 +179,89 @@ class GameLoader(
     // PS2 image indexed before BOOT2 detection existed can still carry the
     // PS1 system id. Never hand it to PCSX ReARMed: correct the library row
     // to PS2 and ask for a relaunch, which then selects the Play! core.
+    // Virtual Direct Load files are checked through their open descriptor
+    // with positional reads, so this guard no longer depends on the
+    // Direct game load setting or copies the disc into cache first.
+    private data class DiscCandidate(
+        val name: String,
+        val inspect: () -> Ps2DiscInspector.Result,
+        val readText: () -> String,
+    )
+
     private fun rejectPs2DiscOnPs1Core(
         game: Game,
         coreID: CoreID,
         files: RomFiles,
     ) {
-        if (coreID != CoreID.PCSX_REARMED || files !is RomFiles.Standard) return
-        val primary = files.files.firstOrNull() ?: return
-        val extension = primary.extension.lowercase()
+        if (coreID != CoreID.PCSX_REARMED) return
+        val candidates =
+            when (files) {
+                is RomFiles.Standard ->
+                    files.files.map { file ->
+                        DiscCandidate(
+                            name = file.name,
+                            inspect = { Ps2DiscInspector.inspect(file) },
+                            readText = {
+                                runCatching {
+                                    file.inputStream().use { input ->
+                                        val bytes = ByteArray(MAX_CUE_BYTES)
+                                        var total = 0
+                                        while (total < bytes.size) {
+                                            val read = input.read(bytes, total, bytes.size - total)
+                                            if (read < 0) break
+                                            total += read
+                                        }
+                                        String(bytes, 0, total, Charsets.US_ASCII)
+                                    }
+                                }.getOrDefault("")
+                            },
+                        )
+                    }
+                is RomFiles.Virtual ->
+                    files.files.map { entry ->
+                        // Do not close this stream/channel: it wraps the
+                        // descriptor the core still needs if the disc is PS1.
+                        val channel = FileInputStream(entry.fd.fileDescriptor).channel
+                        DiscCandidate(
+                            name = entry.filePath.substringAfterLast('/'),
+                            inspect = { Ps2DiscInspector.inspect(channel) },
+                            readText = {
+                                runCatching {
+                                    val buffer = ByteBuffer.allocate(MAX_CUE_BYTES)
+                                    var position = 0L
+                                    while (buffer.hasRemaining()) {
+                                        val read = channel.read(buffer, position)
+                                        if (read < 0) break
+                                        position += read
+                                    }
+                                    String(buffer.array(), 0, position.toInt(), Charsets.US_ASCII)
+                                }.getOrDefault("")
+                            },
+                        )
+                    }
+            }
+        val primary = candidates.firstOrNull() ?: return
+        val extension = primary.name.substringAfterLast('.', "").lowercase()
         val isPs2Disc =
             when (extension) {
-                "iso", "bin" -> Ps2DiscInspector.inspect(primary) == Ps2DiscInspector.Result.PS2
+                "iso", "bin" -> primary.inspect() == Ps2DiscInspector.Result.PS2
+                "cue" -> {
+                    val referenced = Ps2DiscInspector.referencedFileNames(primary.readText())
+                    val dataFiles =
+                        candidates
+                            .drop(1)
+                            .filter { candidate ->
+                                referenced.any { it.equals(candidate.name, ignoreCase = true) }
+                            }.ifEmpty {
+                                candidates.drop(1).filter {
+                                    it.name.substringAfterLast('.', "").lowercase() in setOf("bin", "iso")
+                                }
+                            }
+                    dataFiles.any { it.inspect() == Ps2DiscInspector.Result.PS2 }
+                }
                 // PS1 cannot use these containers; in this library they are PS2 images.
+                // CHD is deliberately excluded: PS1 CHDs are legitimate and a
+                // compressed CHD cannot be BOOT2-inspected here.
                 "cso", "isz", "elf" -> true
                 else -> false
             }
