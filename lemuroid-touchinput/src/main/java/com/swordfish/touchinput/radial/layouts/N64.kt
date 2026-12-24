@@ -14,6 +14,7 @@ import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonMenu
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonMenuPlaceholder
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonR
 import com.swordfish.touchinput.radial.layouts.shared.SecondaryButtonStart
+import com.swordfish.touchinput.radial.settings.TouchControlIds
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
 import com.swordfish.touchinput.radial.ui.LemuroidButtonForeground
 import com.swordfish.touchinput.radial.ui.LemuroidCrossForegroundAlternate
@@ -34,10 +35,14 @@ fun PadKitScope.N64Left(
         secondaryDials = {
             SecondaryAnalogLeft(analogPress = false)
             SecondaryButtonL()
+            // Second Z button: same key as the face-cluster Z, so it
+            // needs its own edit id or both move/hide together.
             LemuroidControlButton(
                 modifier = Modifier.radialPosition(60f),
                 id = Id.Key(KeyEvent.KEYCODE_BUTTON_L2),
                 label = "Z",
+                editControlId =
+                    TouchControlIds.keyInstance(KeyEvent.KEYCODE_BUTTON_L2, "left"),
             )
             SecondaryButtonMenuPlaceholder(settings)
         },

@@ -237,6 +237,12 @@ class GameViewModelTouchControls(
         event: InputEvent,
     ): Boolean {
         if (event is InputEvent.Button && event.id == KeyEvent.KEYCODE_BUTTON_MODE) return false
+        // Hidden buttons are not rendered touchable in play, so their
+        // events never arrive. Do not block by key here: a layout can
+        // render the same key twice (N64 Z), and hiding one instance
+        // must not kill the visible twin. The combo button checks
+        // hidden keys itself before pressing.
+        if (event is InputEvent.Button) return false
         val controlId =
             when (event) {
                 is InputEvent.Button -> TouchControlIds.key(event.id)

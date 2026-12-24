@@ -55,7 +55,6 @@ fun PadKitScope.Atari2600Right(
         primaryDial = {
             LemuroidControlFaceButtons(
                 ids = persistentListOf(Id.Key(KeyEvent.KEYCODE_BUTTON_B)),
-                includeComposite = false,
                 idsForegrounds =
                     persistentMapOf<Id.Key, @Composable (State<Boolean>) -> Unit>(
                         Id.Key(KeyEvent.KEYCODE_BUTTON_B) to { LemuroidButtonForeground(pressed = it) },
