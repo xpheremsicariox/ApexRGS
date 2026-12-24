@@ -22,7 +22,7 @@ object deps {
         const val room            = "2.6.1"
         const val serialization   = "1.2.2"
         const val fragment        = "1.5.1"
-        const val activity        = "1.7.2"
+        const val activity        = "1.8.2"
         const val libretrodroid   = "0.14.0"
         const val composeBom      = "2024.02.02"
         const val kotlinExtension = "1.4.6"
