@@ -46,9 +46,11 @@ import com.swordfish.lemuroid.lib.saves.StatesPreviewManager
 import com.swordfish.touchinput.radial.sensors.TiltConfiguration
 import dagger.Lazy
 import kotlinx.coroutines.DelicateCoroutinesApi
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -219,63 +221,75 @@ abstract class BaseGameActivity : ImmersiveActivity() {
             return
         }
 
-        val coreOptions = getCoreOptions()
+        // Menu metadata queries can block on the emulation thread/core lock
+        // for seconds (Play! busy at intro). Running them on the main thread
+        // ANRs the whole app (input dispatch timeout, exit reason 6), so
+        // collect them on IO and only build/start the dialog back on main.
+        // Only multi-disk systems may query disk state; PS2/Play! has no
+        // disk-control answer and that query timed out and killed a running
+        // game at 88s. Failures fall back instead of crashing gameplay.
+        lifecycleScope.launch {
+            val (options, advancedOptions, diskState) =
+                withContext(Dispatchers.IO) {
+                    val coreOptions = getCoreOptions()
+                    val retroGameView = baseGameScreenViewModel.retroGameView.retroGameView
+                    Triple(
+                        systemCoreConfig.exposedSettings
+                            .mapNotNull { transformExposedSetting(it, coreOptions) },
+                        systemCoreConfig.exposedAdvancedSettings
+                            .mapNotNull { transformExposedSetting(it, coreOptions) },
+                        if (system.hasMultiDiskSupport) {
+                            val current =
+                                runCatching { retroGameView?.getCurrentDisk() ?: 0 }
+                                    .getOrDefault(0)
+                            val available =
+                                runCatching { retroGameView?.getAvailableDisks() ?: 0 }
+                                    .getOrDefault(0)
+                            current to available
+                        } else {
+                            0 to 1
+                        },
+                    )
+                }
+            if (isFinishing || isDestroyed) return@launch
+            val (currentDisk, availableDisks) = diskState
 
-        val options =
-            systemCoreConfig.exposedSettings
-                .mapNotNull { transformExposedSetting(it, coreOptions) }
-
-        val advancedOptions =
-            systemCoreConfig.exposedAdvancedSettings
-                .mapNotNull { transformExposedSetting(it, coreOptions) }
-
-        // Only multi-disk systems may query disk state. Play! (PS2) has no
-        // disk-control answer for this call and its emulation thread can be
-        // busy for seconds; querying it from the menu timed out and killed
-        // a running game at 88s. Menu metadata must never crash gameplay,
-        // so even multi-disk queries fall back instead of throwing.
-        val retroGameView = baseGameScreenViewModel.retroGameView.retroGameView
-        val currentDisk =
-            if (system.hasMultiDiskSupport) {
-                runCatching { retroGameView?.getCurrentDisk() ?: 0 }.getOrDefault(0)
-            } else {
-                0
-            }
-        val availableDisks =
-            if (system.hasMultiDiskSupport) {
-                runCatching { retroGameView?.getAvailableDisks() ?: 0 }.getOrDefault(0)
-            } else {
-                1
-            }
-
-        val intent =
-            Intent(this, getDialogClass()).apply {
-                this.putExtra(GameMenuContract.EXTRA_CORE_OPTIONS, options.toTypedArray())
-                this.putExtra(GameMenuContract.EXTRA_ADVANCED_CORE_OPTIONS, advancedOptions.toTypedArray())
-                this.putExtra(GameMenuContract.EXTRA_CURRENT_DISK, currentDisk)
-                this.putExtra(GameMenuContract.EXTRA_DISKS, availableDisks)
-                this.putExtra(GameMenuContract.EXTRA_GAME, game)
-                this.putExtra(GameMenuContract.EXTRA_SYSTEM_CORE_CONFIG, systemCoreConfig)
-                this.putExtra(
-                    GameMenuContract.EXTRA_AUDIO_ENABLED,
-                    baseGameScreenViewModel.soundEnabled,
-                )
-                this.putExtra(GameMenuContract.EXTRA_FAST_FORWARD_SUPPORTED, system.fastForwardSupport)
-                this.putExtra(
-                    GameMenuContract.EXTRA_FAST_FORWARD,
-                    (baseGameScreenViewModel.retroGameView.retroGameView?.frameSpeed ?: 1) > 1,
-                )
-                this.putExtra(GameMenuContract.EXTRA_CURRENT_TILT_CONFIG, currentTiltConfiguration)
-                // TODO PADS... Make sure to avoid passing this if a physical pad is connected.
-                this.putExtra(GameMenuContract.EXTRA_TILT_ALL_CONFIGS, tiltConfigurations.toTypedArray())
-            }
-        startActivityForResult(intent, DIALOG_REQUEST)
-        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+            val intent =
+                Intent(this, getDialogClass()).apply {
+                    this.putExtra(GameMenuContract.EXTRA_CORE_OPTIONS, options.toTypedArray())
+                    this.putExtra(GameMenuContract.EXTRA_ADVANCED_CORE_OPTIONS, advancedOptions.toTypedArray())
+                    this.putExtra(GameMenuContract.EXTRA_CURRENT_DISK, currentDisk)
+                    this.putExtra(GameMenuContract.EXTRA_DISKS, availableDisks)
+                    this.putExtra(GameMenuContract.EXTRA_GAME, game)
+                    this.putExtra(GameMenuContract.EXTRA_SYSTEM_CORE_CONFIG, systemCoreConfig)
+                    this.putExtra(
+                        GameMenuContract.EXTRA_AUDIO_ENABLED,
+                        baseGameScreenViewModel.soundEnabled,
+                    )
+                    this.putExtra(GameMenuContract.EXTRA_FAST_FORWARD_SUPPORTED, system.fastForwardSupport)
+                    this.putExtra(
+                        GameMenuContract.EXTRA_FAST_FORWARD,
+                        (baseGameScreenViewModel.retroGameView.retroGameView?.frameSpeed ?: 1) > 1,
+                    )
+                    this.putExtra(GameMenuContract.EXTRA_CURRENT_TILT_CONFIG, currentTiltConfiguration)
+                    // TODO PADS... Make sure to avoid passing this if a physical pad is connected.
+                    this.putExtra(GameMenuContract.EXTRA_TILT_ALL_CONFIGS, tiltConfigurations.toTypedArray())
+                }
+            startActivityForResult(intent, DIALOG_REQUEST)
+            overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+        }
     }
 
     protected abstract fun getDialogClass(): Class<out Activity>
 
     private fun getCoreOptions(): List<CoreOption> {
+        // PS2/Play! exposes no core settings in the menu; querying every
+        // variable anyway only risks blocking on a busy core for nothing.
+        if (systemCoreConfig.exposedSettings.isEmpty() &&
+            systemCoreConfig.exposedAdvancedSettings.isEmpty()
+        ) {
+            return emptyList()
+        }
         val variables =
             runCatching {
                 baseGameScreenViewModel.retroGameView.retroGameView?.getVariables()
