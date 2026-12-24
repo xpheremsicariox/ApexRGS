@@ -78,7 +78,8 @@ class ApexControllerEngineTest {
 
         val cube = ApexSpecs.controls(TouchControllerID.GAMECUBE)
         assertTrue(cube.any { it.label == "Z" && it.keyCode == KeyEvent.KEYCODE_BUTTON_R1 })
-        assertTrue(cube.any { it.label == "L½" })
+        assertTrue(cube.any { it.label == "L soft" })
+        assertTrue(cube.any { it.label == "R soft" })
         assertTrue(cube.any { it.motionSource == ApexMotionSource.RIGHT_STICK })
 
         val dos = ApexSpecs.controls(TouchControllerID.DOS)
