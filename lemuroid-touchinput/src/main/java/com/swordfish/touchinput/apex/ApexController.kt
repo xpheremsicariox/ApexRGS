@@ -16,13 +16,11 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -101,7 +99,6 @@ fun ApexController(
     onMoveControl: (ApexControl, Float, Float) -> Unit,
     onDragActiveChange: (Boolean) -> Unit,
     onEvents: (List<ApexEvent>) -> Unit,
-    pressHaptics: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val controls = remember(controllerId) { ApexSpecs.controls(controllerId) }
@@ -114,7 +111,6 @@ fun ApexController(
     engine.sensitivity = settings.stickSensitivity
 
     var tick by remember { mutableIntStateOf(0) }
-    val haptics = LocalHapticFeedback.current
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
 
@@ -123,7 +119,6 @@ fun ApexController(
     val currentOnMove by rememberUpdatedState(onMoveControl)
     val currentOnSelect by rememberUpdatedState(onSelectControl)
     val currentOnDrag by rememberUpdatedState(onDragActiveChange)
-    val currentHaptics by rememberUpdatedState(pressHaptics)
 
     // Entering edit mode or leaving the screen must never leave input stuck.
     LaunchedEffect(editMode, controllerId) {
@@ -253,13 +248,6 @@ fun ApexController(
                                                 else -> emptyList()
                                             }
                                         if (events.isNotEmpty()) {
-                                            if (currentHaptics &&
-                                                events.any { it is ApexEvent.Button && it.pressed }
-                                            ) {
-                                                haptics.performHapticFeedback(
-                                                    HapticFeedbackType.LongPress,
-                                                )
-                                            }
                                             currentOnEvents(events)
                                             change.consume()
                                         } else if (engine.pressedControlIds().isNotEmpty() &&

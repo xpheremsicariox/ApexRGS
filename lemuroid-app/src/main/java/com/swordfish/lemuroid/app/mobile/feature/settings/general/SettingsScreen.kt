@@ -120,18 +120,6 @@ private fun InputSettings(navController: NavController) {
             title = { Text(stringResource(R.string.quick_actions)) },
             subtitle = { Text(stringResource(R.string.quick_actions_description)) },
         )
-        LemuroidSettingsList(
-            state =
-                indexPreferenceState(
-                    R.string.pref_key_haptic_feedback_mode,
-                    "press",
-                    stringListResource(R.array.pref_key_haptic_feedback_mode_values),
-                ),
-            title = {
-                Text(text = stringResource(id = R.string.settings_title_enable_touch_feedback))
-            },
-            items = stringListResource(R.array.pref_key_haptic_feedback_mode_display_names),
-        )
         LemuroidSettingsMenuLink(
             title = { Text(text = stringResource(id = R.string.settings_title_gamepad_settings)) },
             subtitle = {

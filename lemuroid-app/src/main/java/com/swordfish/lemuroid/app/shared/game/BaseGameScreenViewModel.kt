@@ -23,7 +23,6 @@ import com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelTouchContro
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
 import com.swordfish.lemuroid.app.shared.rumble.RumbleManager
 import com.swordfish.lemuroid.app.shared.settings.ControllerConfigsManager
-import com.swordfish.lemuroid.app.shared.settings.HapticFeedbackMode
 import com.swordfish.lemuroid.common.longAnimationDuration
 import com.swordfish.lemuroid.lib.controller.ControllerConfig
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
@@ -121,7 +120,6 @@ class BaseGameScreenViewModel(
         )
     private val touchControls =
         GameViewModelTouchControls(
-            settingsManager,
             TouchControllerSettingsManager(sharedPreferences),
             retroGameView,
             inputs,
@@ -175,8 +173,6 @@ class BaseGameScreenViewModel(
         density: Density,
         insets: WindowInsets,
     ): Flow<TouchControllerSettingsManager.Settings?> = touchControls.getTouchControlsSettings(density, insets)
-
-    fun getTouchHapticFeedbackMode(): Flow<HapticFeedbackMode> = touchControls.getTouchHapticFeedbackMode()
 
     private var autoSaveRestoreStarted = false
 

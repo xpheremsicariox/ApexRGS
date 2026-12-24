@@ -6,8 +6,6 @@ import androidx.compose.ui.unit.Density
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
-import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
-import com.swordfish.lemuroid.app.shared.settings.HapticFeedbackMode
 import com.swordfish.lemuroid.common.coroutines.launchOnState
 import com.swordfish.lemuroid.common.coroutines.safeCollect
 import com.swordfish.lemuroid.lib.controller.ControllerConfig
@@ -23,7 +21,6 @@ import com.swordfish.touchinput.radial.sensors.ApexTiltState
 import com.swordfish.touchinput.radial.settings.TouchControllerID
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -35,11 +32,9 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class GameViewModelTouchControls(
-    private val settingsManager: SettingsManager,
     private val touchControllerSettingsManager: TouchControllerSettingsManager,
     private val retroGameView: GameViewModelRetroGameView,
     private val inputs: GameViewModelInput,
@@ -54,7 +49,6 @@ class GameViewModelTouchControls(
     private val screenOrientation = MutableStateFlow(TouchControllerSettingsManager.Orientation.PORTRAIT)
     private val menuPressed = MutableStateFlow(false)
     private val showEditControls = MutableStateFlow(false)
-    private val hapticFeedbackMode = MutableStateFlow(HapticFeedbackMode.NONE)
 
     private var loadingMenuJob: Job? = null
 
@@ -69,11 +63,6 @@ class GameViewModelTouchControls(
         owner.launchOnState(Lifecycle.State.CREATED) {
             getTouchControllerConfig().safeCollect {
                 touchControlId.value = it.touchControllerID
-            }
-        }
-        owner.launchOnState(Lifecycle.State.CREATED) {
-            withContext(Dispatchers.IO) {
-                hapticFeedbackMode.value = HapticFeedbackMode.parse(settingsManager.hapticFeedbackMode())
             }
         }
         owner.launchOnState(Lifecycle.State.CREATED) {
@@ -179,8 +168,6 @@ class GameViewModelTouchControls(
             )
         }
     }
-
-    fun getTouchHapticFeedbackMode(): Flow<HapticFeedbackMode> = hapticFeedbackMode
 
     fun updateTouchControllerSettings(touchControllerSettings: TouchControllerSettingsManager.Settings) {
         scope.launch {

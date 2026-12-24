@@ -42,7 +42,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.constraintlayout.compose.ConstraintLayout
 import com.swordfish.lemuroid.app.shared.game.BaseGameScreenViewModel
 import com.swordfish.lemuroid.app.shared.settings.GameLayoutMode
-import com.swordfish.lemuroid.app.shared.settings.HapticFeedbackMode
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.libretrodroid.LibretroDroid
 import com.swordfish.touchinput.apex.ApexControl
@@ -142,11 +141,6 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             }
         }
 
-        val hapticFeedbackMode =
-            viewModel
-                .getTouchHapticFeedbackMode()
-                .collectAsState(HapticFeedbackMode.NONE)
-
         val localContext = LocalContext.current
         val lifecycle = LocalLifecycleOwner.current
         val fullScreenPosition = remember { mutableStateOf<Rect?>(null) }
@@ -222,7 +216,6 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 onMoveControl = moveControl,
                 onDragActiveChange = { draggingControl = it },
                 onEvents = { viewModel.handleVirtualInputEvent(it) },
-                pressHaptics = hapticFeedbackMode.value != HapticFeedbackMode.NONE,
                 modifier = Modifier.fillMaxSize(),
             )
         }
