@@ -17,79 +17,51 @@ import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
 import com.swordfish.touchinput.radial.settings.LocalTouchControlVisibility
 import com.swordfish.touchinput.radial.settings.TouchControlIds
 import com.swordfish.touchinput.radial.settings.TouchControlVisibility
-import com.swordfish.touchinput.radial.ui.LemuroidCompositeForeground
 import com.swordfish.touchinput.radial.ui.LemuroidControlBackground
 import gg.padkit.PadKitScope
 import gg.padkit.anchors.Anchor
 import gg.padkit.controls.ControlButton
-import gg.padkit.controls.ControlFaceButtons
 import gg.padkit.ids.Id
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.PersistentMap
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.toPersistentList
-import kotlinx.collections.immutable.toPersistentSet
 import kotlin.math.cos
 import kotlin.math.sin
 
+/**
+ * Face buttons always render as individual buttons, in edit mode and
+ * in play, at the exact same positions and size. There is no composite
+ * cluster rendering and no cluster background circle: switching modes
+ * must never move a button, and a moved/hidden button must never
+ * regain the big cluster dial behind it. (Trade-off: no slide-between
+ * -buttons composite; each button is its own touch target, which is
+ * also what makes single-button dragging honest.)
+ */
 context(PadKitScope)
 @Composable
 fun LemuroidControlFaceButtons(
     modifier: Modifier = Modifier,
     rotationInDegrees: Float = 0f,
     ids: PersistentList<Id.Key>,
-    includeComposite: Boolean = true,
     applyPadding: Boolean = true,
-    trackPointers: Boolean = true,
-    background: @Composable () -> Unit = { LemuroidControlBackground() },
     idsForegrounds: PersistentMap<Id.Key, @Composable (State<Boolean>) -> Unit>,
 ) {
     val theme = LocalLemuroidPadTheme.current
     val visibility = LocalTouchControlVisibility.current
-    // Untouched clusters keep the PadKit composite (slide between buttons).
-    // In edit mode, or once a button is moved/hidden, buttons render
-    // individually so each one can be dragged anywhere and hiding one
-    // never reflows the others.
-    val customized =
-        visibility.editMode ||
-            ids.any {
-                visibility.hasOffset(TouchControlIds.key(it.value)) ||
-                    visibility.isHidden(TouchControlIds.key(it.value))
-            }
-    if (customized) {
-        IndividualFaceButtons(
-            modifier = modifier.run { if (applyPadding) padding(theme.padding) else modifier },
-            positions =
-                ids.mapIndexed { index, id ->
-                    val angle = Math.toRadians((rotationInDegrees + index * 360f / ids.size).toDouble())
+    IndividualFaceButtons(
+        modifier = modifier.run { if (applyPadding) padding(theme.padding) else modifier },
+        positions =
+            FaceButtonGeometry
+                .positions(ids.size, rotationInDegrees)
+                .mapIndexed { index, center ->
                     FaceButtonPosition(
-                        id = id,
-                        centerX = cos(angle).toFloat() * FACE_RADIUS_FRACTION,
-                        centerY = sin(angle).toFloat() * FACE_RADIUS_FRACTION,
-                        sizeFraction = FACE_BUTTON_FRACTION,
+                        id = ids[index],
+                        centerX = center.first,
+                        centerY = center.second,
+                        sizeFraction = FaceButtonGeometry.BUTTON_FRACTION,
                     )
                 },
-            visibility = visibility,
-            background = background,
-            idsForegrounds = idsForegrounds,
-        )
-        return
-    }
-    ControlFaceButtons(
-        modifier =
-            modifier
-                .run { if (applyPadding) padding(theme.padding) else modifier },
-        includeComposite = includeComposite,
-        ids = ids,
-        trackPointers = trackPointers,
-        rotationInDegrees = rotationInDegrees,
-        foreground = { id, pressed ->
-            Box(Modifier.alpha(visibility.alphaFor(TouchControlIds.key(id.value)))) {
-                (idsForegrounds[id]!!)(pressed)
-            }
-        },
-        background = background,
-        foregroundComposite = { LemuroidCompositeForeground(it) },
+        visibility = visibility,
+        idsForegrounds = idsForegrounds,
     )
 }
 
@@ -98,68 +70,57 @@ context(PadKitScope)
 fun LemuroidControlFaceButtons(
     modifier: Modifier = Modifier,
     primaryAnchors: PersistentList<Anchor<Id.Key>>,
-    background: @Composable () -> Unit = { LemuroidControlBackground() },
     applyPadding: Boolean = true,
-    trackPointers: Boolean = true,
     idsForegrounds: PersistentMap<Id.Key, @Composable (State<Boolean>) -> Unit>,
 ) {
     val theme = LocalLemuroidPadTheme.current
     val visibility = LocalTouchControlVisibility.current
-    val allIds = primaryAnchors.flatMap { it.buttons }
-    val customized =
-        visibility.editMode ||
-            allIds.any {
-                visibility.hasOffset(TouchControlIds.key(it.value)) ||
-                    visibility.isHidden(TouchControlIds.key(it.value))
-            }
-    if (customized) {
-        IndividualFaceButtons(
-            modifier = modifier.run { if (applyPadding) padding(theme.padding) else modifier },
-            positions =
-                primaryAnchors.flatMap { anchor ->
-                    anchor.buttons.map { id ->
-                        FaceButtonPosition(
-                            id = id,
-                            centerX = anchor.position.x * ANCHOR_SPREAD_FRACTION,
-                            centerY = anchor.position.y * ANCHOR_SPREAD_FRACTION,
-                            sizeFraction = ANCHOR_BUTTON_FRACTION,
-                        )
-                    }
-                },
-            visibility = visibility,
-            background = background,
-            idsForegrounds = idsForegrounds,
-        )
-        return
-    }
-    val visibleAnchors =
-        primaryAnchors
-            .mapNotNull { anchor ->
-                val buttons =
-                    anchor.buttons
-                        .filterNot { visibility.isGone(TouchControlIds.key(it.value)) }
-                        .toPersistentSet()
-                if (buttons.isEmpty()) null else anchor.copy(buttons = buttons)
-            }.toPersistentList()
-    if (visibleAnchors.isEmpty()) {
-        Box(modifier = modifier.run { if (applyPadding) padding(theme.padding) else modifier })
-        return
-    }
-    ControlFaceButtons(
-        modifier =
-            modifier
-                .run { if (applyPadding) padding(theme.padding) else modifier },
-        primaryAnchors = visibleAnchors,
-        compositeAnchors = persistentListOf(),
-        trackPointers = trackPointers,
-        foreground = { id, pressed ->
-            Box(Modifier.alpha(visibility.alphaFor(TouchControlIds.key(id.value)))) {
-                (idsForegrounds[id]!!)(pressed)
-            }
-        },
-        background = background,
-        foregroundComposite = { LemuroidCompositeForeground(it) },
+    IndividualFaceButtons(
+        modifier = modifier.run { if (applyPadding) padding(theme.padding) else modifier },
+        positions =
+            primaryAnchors.flatMap { anchor ->
+                anchor.buttons.map { id ->
+                    FaceButtonPosition(
+                        id = id,
+                        centerX = anchor.position.x * FaceButtonGeometry.ANCHOR_SPREAD_FRACTION,
+                        centerY = anchor.position.y * FaceButtonGeometry.ANCHOR_SPREAD_FRACTION,
+                        sizeFraction = FaceButtonGeometry.ANCHOR_BUTTON_FRACTION,
+                    )
+                }
+            },
+        visibility = visibility,
+        idsForegrounds = idsForegrounds,
     )
+}
+
+/**
+ * Diamond geometry for face clusters, as fractions of the cluster
+ * size. Pure math so tests can prove every default button sits fully
+ * inside the cluster box (extent <= 0.5), buttons do not overlap each
+ * other, and the four-button diamond puts index 3 on top, 0 right,
+ * 1 bottom, 2 left (PSX order: circle, cross, square, triangle).
+ */
+object FaceButtonGeometry {
+    const val RADIUS_FRACTION = 0.30f
+    const val BUTTON_FRACTION = 0.38f
+
+    // Central-anchor clusters (Genesis 6 / Arcade 6): anchor positions
+    // are normalized to the dial radius, spread to match the dial.
+    const val ANCHOR_SPREAD_FRACTION = 0.36f
+    const val ANCHOR_BUTTON_FRACTION = 0.30f
+
+    /** Button centers (x, y) as fractions of cluster size, from center. */
+    fun positions(
+        count: Int,
+        rotationInDegrees: Float = 0f,
+    ): List<Pair<Float, Float>> {
+        if (count <= 0) return emptyList()
+        if (count == 1) return listOf(0f to 0f)
+        return (0 until count).map { index ->
+            val angle = Math.toRadians((rotationInDegrees + index * 360f / count).toDouble())
+            (cos(angle).toFloat() * RADIUS_FRACTION) to (sin(angle).toFloat() * RADIUS_FRACTION)
+        }
+    }
 }
 
 private data class FaceButtonPosition(
@@ -171,8 +132,13 @@ private data class FaceButtonPosition(
 )
 
 /**
- * Face buttons as separate controls at their normal diamond spots, each
- * with its own saved offset and edit-mode drag handle.
+ * Face buttons as separate controls at their normal diamond spots,
+ * each with its own saved offset and edit-mode drag handle. The box
+ * always fills the primary-dial slot in both modes: if it wrapped its
+ * content in one mode and filled in the other, the cluster center
+ * would shift between edit and play (the PS1 Triangle-under-Start /
+ * buttons-clipped-off-bottom bug). No cluster background is drawn;
+ * each button carries its own background.
  */
 context(PadKitScope)
 @Composable
@@ -180,14 +146,10 @@ private fun IndividualFaceButtons(
     modifier: Modifier,
     positions: List<FaceButtonPosition>,
     visibility: TouchControlVisibility,
-    background: @Composable () -> Unit,
     idsForegrounds: PersistentMap<Id.Key, @Composable (State<Boolean>) -> Unit>,
 ) {
-    BoxWithConstraints(modifier = modifier) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val clusterSize = min(maxWidth, maxHeight)
-        if (!visibility.editMode) {
-            Box(Modifier.fillMaxSize()) { background() }
-        }
         positions.forEach { position ->
             val controlId = TouchControlIds.key(position.id.value)
             if (visibility.isGone(controlId)) return@forEach
@@ -200,7 +162,7 @@ private fun IndividualFaceButtons(
                             x = clusterSize * position.centerX,
                             y = clusterSize * position.centerY,
                         ).size(buttonSize)
-                        .editableTouchControl(controlId)
+                        .editableTouchControl(controlId, clampOnScreen = true)
                         .alpha(visibility.alphaFor(controlId)),
                 id = position.id,
                 foreground = { pressed ->
@@ -213,13 +175,3 @@ private fun IndividualFaceButtons(
         }
     }
 }
-
-// Diamond geometry matching the composite dial: buttons sit on a ring
-// around the cluster center.
-private const val FACE_RADIUS_FRACTION = 0.30f
-private const val FACE_BUTTON_FRACTION = 0.38f
-
-// Central-anchor clusters (Genesis 6 / Arcade 6): anchor positions are
-// normalized to the dial radius, spread to match the composite layout.
-private const val ANCHOR_SPREAD_FRACTION = 0.36f
-private const val ANCHOR_BUTTON_FRACTION = 0.30f
