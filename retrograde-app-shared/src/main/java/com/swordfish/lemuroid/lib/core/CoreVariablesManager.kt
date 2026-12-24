@@ -7,9 +7,10 @@ import com.swordfish.lemuroid.lib.library.SystemID
 import dagger.Lazy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.security.InvalidParameterException
 
-class CoreVariablesManager(private val sharedPreferences: Lazy<SharedPreferences>) {
+class CoreVariablesManager(
+    private val sharedPreferences: Lazy<SharedPreferences>,
+) {
     suspend fun getOptionsForCore(
         systemID: SystemID,
         systemCoreConfig: SystemCoreConfig,
@@ -20,7 +21,8 @@ class CoreVariablesManager(private val sharedPreferences: Lazy<SharedPreferences
         // choice in either field must not accidentally enable fixed skipping from the preset.
         val defaults =
             if (systemCoreConfig.coreID == CoreID.PPSSPP &&
-                PSP_AUTO in defaultMap && PSP_SKIP in defaultMap &&
+                PSP_AUTO in defaultMap &&
+                PSP_SKIP in defaultMap &&
                 (PSP_AUTO in custom || PSP_SKIP in custom)
             ) {
                 defaultMap + mapOf(PSP_AUTO to "disabled", PSP_SKIP to "disabled")
@@ -37,33 +39,36 @@ class CoreVariablesManager(private val sharedPreferences: Lazy<SharedPreferences
         return convertMapToCoreVariables(options)
     }
 
-    private fun convertMapToCoreVariables(variablesMap: Map<String, String>): List<CoreVariable> {
-        return variablesMap.entries.map { CoreVariable(it.key, it.value) }
-    }
+    private fun convertMapToCoreVariables(variablesMap: Map<String, String>): List<CoreVariable> =
+        variablesMap.entries.map {
+            CoreVariable(it.key, it.value)
+        }
 
-    private fun convertCoreVariablesToMap(coreVariables: List<CoreVariable>): Map<String, String> {
-        return coreVariables.associate { it.key to it.value }
-    }
+    private fun convertCoreVariablesToMap(coreVariables: List<CoreVariable>): Map<String, String> =
+        coreVariables.associate {
+            it.key to it.value
+        }
 
     private suspend fun retrieveCustomCoreVariables(
         systemID: SystemID,
         systemCoreConfig: SystemCoreConfig,
     ): List<CoreVariable> =
         withContext(Dispatchers.IO) {
-            val exposedKeys = systemCoreConfig.exposedSettings
-            val exposedAdvancedKeys = systemCoreConfig.exposedAdvancedSettings
-
-            val requestedKeys =
-                (exposedKeys + exposedAdvancedKeys).map { it.key }
-                    .map { computeSharedPreferenceKey(it, systemID.dbname) }
-
-            sharedPreferences.get().all.filter { it.key in requestedKeys }
-                .map { (key, value) ->
+            // Any option saved for this system reloads, not just the
+            // whitelisted exposed settings: the rail menu surfaces
+            // every option the core exposes, and a change there must
+            // survive relaunch. Keys are system-scoped by prefix.
+            val prefix = computeSharedPreferencesPrefix(systemID.dbname)
+            sharedPreferences
+                .get()
+                .all
+                .filter { it.key.startsWith(prefix) }
+                .mapNotNull { (key, value) ->
                     val result =
-                        when (value!!) {
-                            is Boolean -> if (value as Boolean) "enabled" else "disabled"
-                            is String -> value as String
-                            else -> throw InvalidParameterException("Invalid setting in SharedPreferences")
+                        when (value) {
+                            is Boolean -> if (value) "enabled" else "disabled"
+                            is String -> value
+                            else -> return@mapNotNull null
                         }
                     CoreVariable(computeOriginalKey(key, systemID.dbname), result)
                 }
@@ -78,19 +83,13 @@ class CoreVariablesManager(private val sharedPreferences: Lazy<SharedPreferences
         fun computeSharedPreferenceKey(
             retroVariableName: String,
             systemID: String,
-        ): String {
-            return "${computeSharedPreferencesPrefix(systemID)}$retroVariableName"
-        }
+        ): String = "${computeSharedPreferencesPrefix(systemID)}$retroVariableName"
 
         fun computeOriginalKey(
             sharedPreferencesKey: String,
             systemID: String,
-        ): String {
-            return sharedPreferencesKey.replace(computeSharedPreferencesPrefix(systemID), "")
-        }
+        ): String = sharedPreferencesKey.replace(computeSharedPreferencesPrefix(systemID), "")
 
-        private fun computeSharedPreferencesPrefix(systemID: String): String {
-            return "${RETRO_OPTION_PREFIX}_${systemID}_"
-        }
+        private fun computeSharedPreferencesPrefix(systemID: String): String = "${RETRO_OPTION_PREFIX}_${systemID}_"
     }
 }

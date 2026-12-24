@@ -81,6 +81,19 @@ class ApexControllerEngineTest {
         assertTrue(cube.any { it.label == "L soft" })
         assertTrue(cube.any { it.label == "R soft" })
         assertTrue(cube.any { it.motionSource == ApexMotionSource.RIGHT_STICK })
+        // Sticks near-equal (was 128 vs 88), face A on-screen at 800dp:
+        // center + spacing + radius must stay inside the edge margin.
+        val controlStick = cube.single { it.label == "Control stick" }
+        val cStick = cube.single { it.label == "C-stick" }
+        assertTrue(controlStick.sizeDp - cStick.sizeDp <= 12f)
+        val faceA = cube.single { it.id == "apex:btn:face-right" }
+        assertTrue(faceA.anchorX * 800f + faceA.offsetXDp + faceA.sizeDp / 2f < 794f)
+        // Menu pill out of top-center on every system.
+        TouchControllerID.entries.forEach { id ->
+            val menu = ApexSpecs.controls(id).single { it.isMenu }
+            assertTrue("$id menu x", menu.anchorX > 0.65f)
+            assertTrue("$id menu size", menu.sizeDp <= 40f)
+        }
 
         val dos = ApexSpecs.controls(TouchControllerID.DOS)
         assertTrue(dos.any { it.label == "⌨" })

@@ -423,7 +423,7 @@ class BaseGameScreenViewModel(
                             }?.associateBy { it.variable.key }
                             ?: emptyMap()
                     }
-                railCoreOptions.value =
+                val exposedOptions =
                     exposed.mapNotNull { (setting, advanced) ->
                         val coreOption = variables[setting.key] ?: return@mapNotNull null
                         val values =
@@ -455,6 +455,49 @@ class BaseGameScreenViewModel(
                             )
                         }
                     }
+                // Every other option the core itself exposes also
+                // surfaces (Fixes groups partition the full list), so
+                // nothing is silently filtered by the whitelist above.
+                // Dolphin showed only its 5 whitelisted settings while
+                // the core exposes far more. Titles come from the
+                // core's own option descriptions.
+                val exposedKeys = exposedOptions.map { it.key }.toSet()
+                val extraOptions =
+                    variables.values
+                        .filter { it.variable.key !in exposedKeys }
+                        .mapNotNull { coreOption ->
+                            val values =
+                                coreOption.optionValues.distinct().map { value ->
+                                    value to
+                                        value
+                                            .replace('_', ' ')
+                                            .replaceFirstChar { it.uppercase() }
+                                }
+                            if (values.isEmpty()) {
+                                null
+                            } else {
+                                ApexMenuCoreOption(
+                                    key = coreOption.variable.key,
+                                    title =
+                                        coreOption.name
+                                            .trim()
+                                            .trimEnd(':')
+                                            .ifBlank {
+                                                coreOption.variable.key
+                                                    .replace('_', ' ')
+                                                    .replaceFirstChar { it.uppercase() }
+                                            },
+                                    values = values,
+                                    current = coreOption.variable.value,
+                                    advanced = true,
+                                    defaultValue =
+                                        systemCoreConfig.defaultSettings
+                                            .firstOrNull { it.key == coreOption.variable.key }
+                                            ?.value,
+                                )
+                            }
+                        }.sortedBy { it.title.lowercase() }
+                railCoreOptions.value = exposedOptions + extraOptions
             } finally {
                 railCoreOptionsLoading.value = false
             }

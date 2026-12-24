@@ -80,11 +80,16 @@ private data class PadSkin(
 
 private val SkinDark = PadSkin(Color(0xE61B1B20), ApexWhite)
 
-// Apex black/red (default): black translucent body, white legends,
-// red only as accent (PlayStation symbols, edge ring, stick ticks,
-// pressed fill). Black dominant, never a red pad.
-private val SkinApex = PadSkin(Color(0xD90A0A0C), ApexWhite)
-private val ApexEdge = Color(0xFF401016)
+// Apex black/red (default): charcoal-black body lifted enough to
+// read on black margins, white legends, red only as accent
+// (PlayStation symbols, thin edge ring, stick ticks, pressed fill).
+// Black dominant, red not bleeding everywhere, never a red pad.
+private val SkinApex = PadSkin(Color(0xE61E1E24), ApexWhite)
+private val ApexEdge = Color(0xFF6E1A22)
+
+// Menu button tokens: black pill, restrained red ring + glyph.
+private val MenuButtonFill = Color(0xE6141418)
+private val MenuButtonLabel = Color(0xFFE5484D)
 private val SkinGrey = PadSkin(Color(0xE63A3A42), ApexWhite)
 
 private fun consoleSkin(
@@ -238,7 +243,7 @@ private fun buttonSkin(
                     ApexWhite
                 },
             )
-        control.isMenu -> PadSkin(Color(0xE60A0A0C), ApexRed)
+        control.isMenu -> PadSkin(MenuButtonFill, MenuButtonLabel)
         skinMode == TouchControllerSettingsManager.SKIN_APEX ->
             if (control.label in PlayStationSymbols) {
                 SkinApex.copy(label = ApexRed)
@@ -297,7 +302,7 @@ private fun knobColor(
 ): Color =
     when {
         skinMode == TouchControllerSettingsManager.SKIN_GHOST -> GhostKnob
-        skinMode == TouchControllerSettingsManager.SKIN_APEX -> Color(0xFF17171C)
+        skinMode == TouchControllerSettingsManager.SKIN_APEX -> Color(0xFF2A2A32)
         controllerId == TouchControllerID.GAMECUBE && control.label == "C-stick" ->
             Color(0xFFE9B93C)
         controllerId == TouchControllerID.NINTENDO_3DS && control.label == "Circle Pad" ->
@@ -608,7 +613,7 @@ fun ApexController(
                                     if (ghost) GhostAccent else ApexRed
                                 else -> skin.fill
                             }
-                        if (control.label in PillLabels && !control.isMenu) {
+                        if (control.label in PillLabels || control.isMenu) {
                             // Shoulder / system pill, wider than tall.
                             val pillWidth = radius * 1.7f
                             val pillHeight = radius * 0.82f
@@ -643,9 +648,9 @@ fun ApexController(
                             )
                             drawLabel(
                                 textMeasurer = textMeasurer,
-                                label = control.label,
+                                label = if (control.isMenu) "≡" else control.label,
                                 center = center,
-                                radius = radius * 0.52f,
+                                radius = radius * if (control.isMenu) 0.72f else 0.52f,
                                 alpha = labelAlpha,
                                 color = if (isPressed || selected) ApexWhite else skin.label,
                             )
@@ -698,6 +703,7 @@ fun ApexController(
                                 isCButtons &&
                                     skinMode == TouchControllerSettingsManager.SKIN_CONSOLE ->
                                     Color(0xE6B8912A)
+                                apexSkin -> Color(0xE62C2C34)
                                 else -> Color(0xE61B1B20)
                             }
                         // Plus-shaped D-pad: two rounded bars, no disc.
@@ -798,7 +804,7 @@ fun ApexController(
                         )
                         drawCircle(
                             color =
-                                (if (ghost) GhostFill else Color(0xFF101014))
+                                (if (ghost) GhostFill else Color(0xFF1C1C22))
                                     .copy(alpha = bodyAlpha * 0.85f),
                             radius = radius * 0.78f,
                             center = baseCenter,

@@ -337,7 +337,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             if (!editControlsMode) {
                 GameQuickActions(viewModel, Modifier.align(Alignment.TopCenter))
             }
-            if (showFpsOsd.value) {
+            if (showFpsOsd.value && !editControlsMode) {
                 // Default top-left inset clear of the trigger stack;
                 // position/color come from the rail Game tab.
                 val osdColor =
