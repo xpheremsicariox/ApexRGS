@@ -10,19 +10,18 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,27 +40,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.constraintlayout.compose.ConstraintLayout
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.swordfish.lemuroid.app.shared.game.BaseGameScreenViewModel
-import com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelTouchControls.Companion.MENU_LOADING_ANIMATION_MILLIS
 import com.swordfish.lemuroid.app.shared.settings.GameLayoutMode
 import com.swordfish.lemuroid.app.shared.settings.HapticFeedbackMode
-import com.swordfish.lemuroid.lib.controller.ControllerConfig
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.libretrodroid.LibretroDroid
-import com.swordfish.touchinput.controller.R
-import com.swordfish.touchinput.radial.LemuroidPadTheme
-import com.swordfish.touchinput.radial.LocalLemuroidPadTheme
-import com.swordfish.touchinput.radial.sensors.TiltConfiguration
-import com.swordfish.touchinput.radial.settings.LocalTouchControlVisibility
-import com.swordfish.touchinput.radial.settings.TouchControlVisibility
+import com.swordfish.touchinput.apex.ApexControl
+import com.swordfish.touchinput.apex.ApexController
+import com.swordfish.touchinput.apex.apexOffset
+import com.swordfish.touchinput.radial.settings.TouchControlOffset
 import com.swordfish.touchinput.radial.settings.TouchControllerID
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
-import com.swordfish.touchinput.radial.ui.GlassSurface
-import com.swordfish.touchinput.radial.ui.LemuroidButtonPressFeedback
-import gg.padkit.PadKit
-import gg.padkit.config.HapticFeedbackType
-import gg.padkit.inputstate.InputState
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -121,11 +113,6 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             }
         }
         val currentControllerConfig = controllerConfigState.value
-
-        val tiltConfiguration = viewModel.getTiltConfiguration().collectAsState(TiltConfiguration.Disabled)
-        val tiltSimulatedStates =
-            remember(viewModel) { viewModel.getSimulatedTiltEvents() }.collectAsState(remember { InputState() })
-        val tiltSimulatedControls = remember { derivedStateOf { tiltConfiguration.value.controlIds() } }
         val editControlsMode by viewModel.isEditControlShown().collectAsState(false)
         var snapDrag by remember { mutableStateOf(false) }
 
@@ -133,194 +120,128 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             pendingSettings = next
             viewModel.updateTouchControllerSettings(next)
         }
-        val moveControl: (String, Float, Float) -> Unit = { controlId, deltaX, deltaY ->
+        val moveControl: (ApexControl, Float, Float) -> Unit = { control, deltaX, deltaY ->
             val base = pendingSettings ?: touchControllerSettings
-            base?.let { updateTouchSettings(it.withControlMoved(controlId, deltaX, deltaY, snapDrag)) }
+            base?.let { settings ->
+                val current = settings.apexOffset(control)
+                var newX = current.first + deltaX
+                var newY = current.second + deltaY
+                if (snapDrag) {
+                    newX = TouchControllerSettingsManager.snapOffset(newX)
+                    newY = TouchControllerSettingsManager.snapOffset(newY)
+                }
+                // Drop the migrated legacy entry so the Apex offset is the
+                // single source of truth from the first drag on.
+                val withoutLegacy =
+                    control.legacyId?.let {
+                        settings.copy(controlOffsets = settings.controlOffsets - it)
+                    } ?: settings
+                updateTouchSettings(
+                    withoutLegacy.withControlOffset(
+                        control.id,
+                        TouchControlOffset(newX, newY),
+                    ),
+                )
+            }
         }
-
-        fun touchVisibility(hideAll: Boolean): TouchControlVisibility {
-            val settings =
-                touchControllerSettings
-                    ?: return TouchControlVisibility(editMode = editControlsMode)
-            return TouchControlVisibility(
-                hiddenControls = settings.hiddenControls,
-                hideAll = hideAll,
-                editMode = editControlsMode,
-                controlOffsets = settings.controlOffsets,
-                selectedControlId = selectedControlId,
-                onSelectControl = { selectedControlId = it },
-                onMoveControl = moveControl,
-                onDragActiveChange = { draggingControl = it },
-            )
-        }
-
-        val touchGamePads = currentControllerConfig?.getTouchControllerConfig()
-        val leftGamePad = touchGamePads?.leftComposable
-        val rightGamePad = touchGamePads?.rightComposable
 
         val hapticFeedbackMode =
             viewModel
                 .getTouchHapticFeedbackMode()
                 .collectAsState(HapticFeedbackMode.NONE)
 
-        val padHapticFeedback =
-            when (hapticFeedbackMode.value) {
-                HapticFeedbackMode.NONE -> HapticFeedbackType.NONE
-                HapticFeedbackMode.PRESS -> HapticFeedbackType.PRESS
-                HapticFeedbackMode.PRESS_RELEASE -> HapticFeedbackType.PRESS_RELEASE
-            }
-
-        PadKit(
-            modifier = Modifier.fillMaxSize(),
-            onInputEvents = { viewModel.handleVirtualInputEvent(it) },
-            hapticFeedbackType = padHapticFeedback,
-            simulatedState = tiltSimulatedStates,
-            simulatedControlIds = tiltSimulatedControls,
-        ) {
-            val localContext = LocalContext.current
-            val lifecycle = LocalLifecycleOwner.current
-
-            val fullScreenPosition = remember { mutableStateOf<Rect?>(null) }
-            val viewportPosition = remember { mutableStateOf<Rect?>(null) }
-
-            AndroidView(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .onGloballyPositioned { fullScreenPosition.value = it.boundsInRoot() },
-                factory = {
-                    viewModel.createRetroView(localContext, lifecycle)
-                },
-            )
-
-            val fullPos = fullScreenPosition.value
-            val viewPos = viewportPosition.value
-
-            LaunchedEffect(fullPos, viewPos) {
-                if (fullPos == null || viewPos == null) return@LaunchedEffect
-                if (fullPos.isEmpty || viewPos.isEmpty) return@LaunchedEffect
-                val viewport =
-                    RectF(
-                        (viewPos.left - fullPos.left) / fullPos.width,
-                        (viewPos.top - fullPos.top) / fullPos.height,
-                        (viewPos.right - fullPos.left) / fullPos.width,
-                        (viewPos.bottom - fullPos.top) / fullPos.height,
-                    )
-                viewModel.retroGameView.updateViewport(viewport)
-            }
-
-            val isVisible =
-                touchControllerSettings != null &&
-                    currentControllerConfig != null &&
-                    touchControlsVisibleState.value
-
-            ConstraintLayout(
-                modifier = Modifier.fillMaxSize(),
-                constraintSet =
-                    GameScreenLayout.buildConstraintSet(
-                        isLandscape,
-                        (currentControllerConfig?.allowTouchOverlay ?: true) && !forceSideMargins,
-                        isVisible,
-                    ),
-            ) {
-                Box(
-                    modifier =
-                        Modifier
-                            .layoutId(GameScreenLayout.CONSTRAINTS_GAME_VIEW)
-                            .padding(horizontal = viewportInset)
-                            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Top))
-                            .onGloballyPositioned { viewportPosition.value = it.boundsInRoot() },
-                )
-
-                if (isVisible) {
-                    CompositionLocalProvider(
-                        LocalLemuroidPadTheme provides
-                            LemuroidPadTheme(
-                                allowDiagonals = touchControllerSettings.allowDiagonals,
-                                controller = currentControllerConfig.touchControllerID,
-                            ),
-                        LocalTouchControlVisibility provides
-                            touchVisibility(touchControllerSettings.hideAll),
-                    ) {
-                        val showPadContainers = !touchControllerSettings.hideAll || editControlsMode
-                        if (!isLandscape && showPadContainers) {
-                            PadContainer(
-                                modifier = Modifier.layoutId(GameScreenLayout.CONSTRAINTS_BOTTOM_CONTAINER),
-                            )
-                        } else if (
-                            showPadContainers &&
-                            (!currentControllerConfig.allowTouchOverlay || forceSideMargins)
-                        ) {
-                            PadContainer(
-                                modifier = Modifier.layoutId(GameScreenLayout.CONSTRAINTS_LEFT_CONTAINER),
-                            )
-                            PadContainer(
-                                modifier = Modifier.layoutId(GameScreenLayout.CONSTRAINTS_RIGHT_CONTAINER),
-                            )
-                        }
-
-                        val leftPad =
-                            touchControllerSettings.pad(
-                                TouchControllerSettingsManager.Side.LEFT,
-                            )
-                        val rightPad =
-                            touchControllerSettings.pad(
-                                TouchControllerSettingsManager.Side.RIGHT,
-                            )
-                        if (!leftPad.hidden || editControlsMode) {
-                            CompositionLocalProvider(
-                                LocalTouchControlVisibility provides
-                                    touchVisibility(
-                                        touchControllerSettings.hideAll || leftPad.hidden,
-                                    ),
-                            ) {
-                                leftGamePad?.invoke(
-                                    this,
-                                    Modifier
-                                        .layoutId(GameScreenLayout.CONSTRAINTS_LEFT_PAD)
-                                        .offset(
-                                            x = maxWidth * leftPad.offsetX,
-                                            y = -(maxHeight * leftPad.offsetY),
-                                        ).alpha(
-                                            touchControllerSettings.opacity.coerceIn(0.25f, 1f) *
-                                                if (leftPad.hidden && editControlsMode) 0.35f else 1f,
-                                        ),
-                                    touchControllerSettings,
-                                )
-                            }
-                        }
-                        // Right pad always composes: its menu button is the way
-                        // back into editing when everything else is hidden.
-                        CompositionLocalProvider(
-                            LocalTouchControlVisibility provides
-                                touchVisibility(
-                                    touchControllerSettings.hideAll || rightPad.hidden,
-                                ),
-                        ) {
-                            rightGamePad?.invoke(
-                                this,
-                                Modifier
-                                    .layoutId(GameScreenLayout.CONSTRAINTS_RIGHT_PAD)
-                                    .offset(
-                                        x = maxWidth * rightPad.offsetX,
-                                        y = -(maxHeight * rightPad.offsetY),
-                                    ).alpha(
-                                        touchControllerSettings.opacity.coerceIn(0.25f, 1f) *
-                                            if (rightPad.hidden && editControlsMode) 0.35f else 1f,
-                                    ),
-                                touchControllerSettings.forRightHand(),
-                            )
-                        }
-
-                        GameScreenRunningCentralMenu(
-                            modifier = Modifier.layoutId(GameScreenLayout.CONSTRAINTS_GAME_CONTAINER),
-                            controllerConfig = currentControllerConfig,
-                            touchControllerSettings = touchControllerSettings,
-                            viewModel = viewModel,
-                        )
+        val localContext = LocalContext.current
+        val lifecycle = LocalLifecycleOwner.current
+        var resumed by remember { mutableStateOf(true) }
+        DisposableEffect(lifecycle) {
+            val observer =
+                LifecycleEventObserver { _, event ->
+                    when (event) {
+                        Lifecycle.Event.ON_RESUME -> resumed = true
+                        Lifecycle.Event.ON_PAUSE -> resumed = false
+                        else -> Unit
                     }
                 }
+            lifecycle.lifecycle.addObserver(observer)
+            onDispose { lifecycle.lifecycle.removeObserver(observer) }
+        }
+        val fullScreenPosition = remember { mutableStateOf<Rect?>(null) }
+        val viewportPosition = remember { mutableStateOf<Rect?>(null) }
+
+        AndroidView(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .onGloballyPositioned { fullScreenPosition.value = it.boundsInRoot() },
+            factory = {
+                viewModel.createRetroView(localContext, lifecycle)
+            },
+        )
+
+        val fullPos = fullScreenPosition.value
+        val viewPos = viewportPosition.value
+
+        LaunchedEffect(fullPos, viewPos) {
+            if (fullPos == null || viewPos == null) return@LaunchedEffect
+            if (fullPos.isEmpty || viewPos.isEmpty) return@LaunchedEffect
+            val viewport =
+                RectF(
+                    (viewPos.left - fullPos.left) / fullPos.width,
+                    (viewPos.top - fullPos.top) / fullPos.height,
+                    (viewPos.right - fullPos.left) / fullPos.width,
+                    (viewPos.bottom - fullPos.top) / fullPos.height,
+                )
+            viewModel.retroGameView.updateViewport(viewport)
+        }
+
+        val isVisible =
+            touchControllerSettings != null &&
+                currentControllerConfig != null &&
+                touchControlsVisibleState.value
+
+        ConstraintLayout(
+            modifier = Modifier.fillMaxSize(),
+            constraintSet =
+                GameScreenLayout.buildConstraintSet(
+                    isLandscape,
+                    (currentControllerConfig?.allowTouchOverlay ?: true) && !forceSideMargins,
+                    isVisible,
+                ),
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .layoutId(GameScreenLayout.CONSTRAINTS_GAME_VIEW)
+                        .padding(horizontal = viewportInset)
+                        .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Top))
+                        .onGloballyPositioned { viewportPosition.value = it.boundsInRoot() },
+            )
+
+            if (isVisible) {
+                GameScreenRunningCentralMenu(
+                    modifier = Modifier.layoutId(GameScreenLayout.CONSTRAINTS_GAME_CONTAINER),
+                    viewModel = viewModel,
+                )
             }
+        }
+
+        // Apex Controller Engine: one overlay for every system. Controls
+        // sit at the screen edges; touches that miss every control are not
+        // consumed, so the game view (DS/3DS touch) stays reachable.
+        if (isVisible && currentControllerConfig != null && touchControllerSettings != null) {
+            ApexController(
+                controllerId = currentControllerConfig.touchControllerID,
+                settings = touchControllerSettings,
+                editMode = editControlsMode,
+                selectedControlId = selectedControlId,
+                onSelectControl = { selectedControlId = it },
+                onMoveControl = moveControl,
+                onDragActiveChange = { draggingControl = it },
+                onEvents = { viewModel.handleVirtualInputEvent(it) },
+                pressHaptics = hapticFeedbackMode.value != HapticFeedbackMode.NONE,
+                resumed = resumed,
+                modifier = Modifier.fillMaxSize(),
+            )
         }
 
         val isLoading =
@@ -357,7 +278,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             touchControllerSettings != null
         ) {
             // Buttons are their own drag handles in edit mode; game input
-            // is swallowed by the view model while editing.
+            // is released and swallowed by the view model while editing.
             MenuEditTouchControls(
                 viewModel = viewModel,
                 controllerConfig = currentControllerConfig,
@@ -383,34 +304,27 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
 }
 
 @Composable
-private fun PadContainer(modifier: Modifier = Modifier) {
-    val theme = LocalLemuroidPadTheme.current
-    GlassSurface(
-        modifier = modifier,
-        cornerRadius = theme.level0CornerRadius,
-        fillColor = theme.level0Fill,
-        shadowColor = theme.level0Shadow,
-        shadowWidth = theme.level0ShadowWidth,
-    )
-}
-
-@Composable
 private fun GameScreenRunningCentralMenu(
     modifier: Modifier = Modifier,
     viewModel: BaseGameScreenViewModel,
-    touchControllerSettings: TouchControllerSettingsManager.Settings,
-    controllerConfig: ControllerConfig,
 ) {
     val menuPressed = viewModel.isMenuPressed().collectAsState(false)
     Box(
-        modifier = modifier.wrapContentSize(),
+        modifier = modifier,
         contentAlignment = Alignment.Center,
     ) {
-        LemuroidButtonPressFeedback(
-            pressed = menuPressed.value,
-            animationDurationMillis = MENU_LOADING_ANIMATION_MILLIS,
-            icon = R.drawable.button_menu,
-        )
+        if (menuPressed.value) {
+            Box(
+                modifier =
+                    Modifier
+                        .size(72.dp)
+                        .alpha(0.9f)
+                        .background(Color(0xFFD92632), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(text = "≡", color = Color.White, fontSize = 32.sp)
+            }
+        }
     }
 }
 

@@ -1,6 +1,5 @@
 package com.swordfish.lemuroid.app.mobile.feature.game
 
-import android.view.KeyEvent
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -43,7 +43,11 @@ import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.shared.game.BaseGameScreenViewModel
 import com.swordfish.lemuroid.lib.controller.ControllerConfig
-import com.swordfish.touchinput.radial.settings.TouchControlIds
+import com.swordfish.touchinput.apex.ApexControlKind
+import com.swordfish.touchinput.apex.ApexMotionSource
+import com.swordfish.touchinput.apex.ApexSpecs
+import com.swordfish.touchinput.apex.apexHidden
+import com.swordfish.touchinput.radial.sensors.TiltSensor
 import com.swordfish.touchinput.radial.settings.TouchControlOffset
 import com.swordfish.touchinput.radial.settings.TouchControllerID
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager.Pad
@@ -88,17 +92,28 @@ internal fun MenuEditTouchControls(
 
     var expanded by remember { mutableStateOf(false) }
     var side by remember { mutableStateOf(Side.BOTH) }
+    val context = LocalContext.current
+    val motionSensorAvailable = remember(context) { TiltSensor(context).isAvailable() }
     val pad = settings.pad(side)
     val selectedLabel = selectedControlLabel(controllerConfig.touchControllerID, selectedControlId)
-    val selectedHidden = selectedControlId != null && settings.isControlHidden(selectedControlId)
-    val selectedIsMenu = selectedControlId == TouchControlIds.key(KeyEvent.KEYCODE_BUTTON_MODE)
+    val selectedControl =
+        ApexSpecs
+            .controls(controllerConfig.touchControllerID)
+            .firstOrNull { it.id == selectedControlId }
+    val selectedHidden = selectedControl?.let { settings.apexHidden(it) } ?: false
+    val selectedIsMenu = selectedControl?.isMenu == true
 
     fun edit(change: Pad.() -> Pad) = onUpdate(settings.edit(side, change))
 
     fun toggleSelectedHidden() {
-        val controlId = selectedControlId ?: return
+        val control = selectedControl ?: return
         if (selectedIsMenu) return
-        onUpdate(settings.withControlHidden(controlId, controlId !in settings.hiddenControls))
+        // Clear any migrated legacy entry so the Apex id is authoritative.
+        val withoutLegacy =
+            control.legacyId?.let {
+                settings.copy(hiddenControls = settings.hiddenControls - it)
+            } ?: settings
+        onUpdate(withoutLegacy.withControlHidden(control.id, !selectedHidden))
     }
 
     Column(
@@ -283,15 +298,21 @@ internal fun MenuEditTouchControls(
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         hideableControls(controllerConfig.touchControllerID).forEach { (controlId, label) ->
+                            val control =
+                                ApexSpecs
+                                    .controls(controllerConfig.touchControllerID)
+                                    .firstOrNull { it.id == controlId }
+                            val hidden = control?.let { settings.apexHidden(it) } ?: false
                             FilterChip(
-                                selected = controlId in settings.hiddenControls,
+                                selected = hidden,
                                 onClick = {
-                                    onUpdate(
-                                        settings.withControlHidden(
-                                            controlId,
-                                            controlId !in settings.hiddenControls,
-                                        ),
-                                    )
+                                    val withoutLegacy =
+                                        control?.legacyId?.let {
+                                            settings.copy(
+                                                hiddenControls = settings.hiddenControls - it,
+                                            )
+                                        } ?: settings
+                                    onUpdate(withoutLegacy.withControlHidden(controlId, !hidden))
                                 },
                                 label = { Text(label) },
                             )
@@ -300,6 +321,109 @@ internal fun MenuEditTouchControls(
                     TouchComboSettings(controllerConfig, settings, onUpdate)
                     SwitchRow(R.string.touch_diagonals, settings.allowDiagonals) {
                         onUpdate(settings.copy(allowDiagonals = it))
+                    }
+                    SwitchRow(R.string.touch_floating_sticks, settings.floatingSticks) {
+                        onUpdate(settings.copy(floatingSticks = it))
+                    }
+                    if (ApexSpecs.supportsStickDpadMirror(controllerConfig.touchControllerID)) {
+                        SwitchRow(R.string.touch_mirror_stick, settings.mirrorStickToDpad) {
+                            onUpdate(settings.copy(mirrorStickToDpad = it))
+                        }
+                    }
+                    Text(
+                        stringResource(R.string.touch_motion_title),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    val motionControls = ApexSpecs.controls(controllerConfig.touchControllerID)
+                    val hasLeftStick =
+                        motionControls.any {
+                            it.kind == ApexControlKind.STICK &&
+                                it.motionSource == ApexMotionSource.LEFT_STICK
+                        }
+                    val hasRightStick =
+                        motionControls.any {
+                            it.kind == ApexControlKind.STICK &&
+                                it.motionSource == ApexMotionSource.RIGHT_STICK
+                        }
+                    val motionAvailable = motionSensorAvailable
+                    if (!motionAvailable) {
+                        Text(
+                            stringResource(R.string.touch_motion_unavailable),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    } else if (!hasLeftStick && !hasRightStick) {
+                        Text(
+                            stringResource(R.string.touch_motion_no_stick),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    } else {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            FilterChip(
+                                selected = settings.motionStick == "off",
+                                onClick = { onUpdate(settings.copy(motionStick = "off")) },
+                                label = { Text(stringResource(R.string.touch_motion_off)) },
+                            )
+                            if (hasLeftStick) {
+                                FilterChip(
+                                    selected = settings.motionStick == "left",
+                                    onClick = { onUpdate(settings.copy(motionStick = "left")) },
+                                    label = { Text(stringResource(R.string.touch_motion_left)) },
+                                )
+                            }
+                            if (hasRightStick) {
+                                FilterChip(
+                                    selected = settings.motionStick == "right",
+                                    onClick = { onUpdate(settings.copy(motionStick = "right")) },
+                                    label = { Text(stringResource(R.string.touch_motion_right)) },
+                                )
+                            }
+                            TextButton(
+                                onClick = {
+                                    onUpdate(
+                                        settings.copy(
+                                            motionCalibrateNonce =
+                                                settings.motionCalibrateNonce + 1,
+                                        ),
+                                    )
+                                },
+                                enabled = settings.motionStick != "off",
+                            ) {
+                                Text(stringResource(R.string.touch_motion_calibrate))
+                            }
+                        }
+                        Text(
+                            stringResource(R.string.touch_motion_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        PadSlider(
+                            R.string.touch_motion_sensitivity,
+                            settings.motionSensitivity,
+                            0.5f..2f,
+                        ) {
+                            onUpdate(settings.copy(motionSensitivity = it))
+                        }
+                        PadSlider(
+                            R.string.touch_motion_deadzone,
+                            settings.motionDeadzone,
+                            0f..0.4f,
+                        ) {
+                            onUpdate(settings.copy(motionDeadzone = it))
+                        }
+                    }
+                    PadSlider(R.string.touch_deadzone, settings.stickDeadzone, 0f..0.4f) {
+                        onUpdate(settings.copy(stickDeadzone = it))
+                    }
+                    PadSlider(R.string.touch_sensitivity, settings.stickSensitivity, 0.5f..2f) {
+                        onUpdate(settings.copy(stickSensitivity = it))
+                    }
+                    if (selectedControlId != null) {
+                        PadSlider(
+                            R.string.touch_button_size,
+                            settings.scaleFor(selectedControlId),
+                            0.6f..1.8f,
+                        ) {
+                            onUpdate(settings.withControlScale(selectedControlId, it))
+                        }
                     }
                     PresetSettings(viewModel, settings, onUpdate)
                     FlowRow(
@@ -331,64 +455,34 @@ private fun selectedControlLabel(
     controlId: String?,
 ): String? {
     if (controlId == null) return null
-    if (controlId == TouchControlIds.key(KeyEvent.KEYCODE_BUTTON_MODE)) {
-        return stringResource(R.string.touch_menu_button)
-    }
+    val control = ApexSpecs.controls(controllerId).firstOrNull { it.id == controlId }
+    if (control?.isMenu == true) return stringResource(R.string.touch_menu_button)
     return hideableControls(controllerId).firstOrNull { it.first == controlId }?.second
         ?: stringResource(R.string.touch_button)
 }
 
-/** Controls that can be hidden individually for this controller. */
+/** Every Apex control that can be hidden individually (menu always stays). */
 @Composable
 private fun hideableControls(id: TouchControllerID): List<Pair<String, String>> {
-    val controls = mutableListOf(TouchControlIds.DPAD to stringResource(R.string.touch_dpad))
-    if (id in LEFT_STICK_CONTROLLERS) {
-        controls += TouchControlIds.LEFT_STICK to stringResource(R.string.touch_left_stick)
+    val controls = ApexSpecs.controls(id).filter { !it.isMenu }
+    val duplicateLabels =
+        controls.groupBy { it.label }.filterValues { it.size > 1 }.keys
+    return controls.map { control ->
+        val label =
+            if (control.label in duplicateLabels) {
+                val side =
+                    when {
+                        "left" in control.id -> " (left)"
+                        "right" in control.id -> " (right)"
+                        else -> ""
+                    }
+                control.label + side
+            } else {
+                control.label
+            }
+        control.id to label
     }
-    if (id in RIGHT_STICK_CONTROLLERS) {
-        controls += TouchControlIds.RIGHT_STICK to stringResource(R.string.touch_right_stick)
-    }
-    if (id == TouchControllerID.N64) {
-        controls += TouchControlIds.C_BUTTONS to stringResource(R.string.touch_c_buttons)
-    }
-    controls +=
-        touchComboButtons(id).map { (keyCode, label) ->
-            // N64 renders Z twice (face cluster + left side); the plain
-            // key id is the face one, the left one has an instance id.
-            val shownLabel =
-                if (id == TouchControllerID.N64 && keyCode == KeyEvent.KEYCODE_BUTTON_L2) {
-                    "Z (right)"
-                } else {
-                    label
-                }
-            TouchControlIds.key(keyCode) to shownLabel
-        }
-    if (id == TouchControllerID.N64) {
-        controls +=
-            TouchControlIds.keyInstance(KeyEvent.KEYCODE_BUTTON_L2, "left") to "Z (left)"
-    }
-    return controls
 }
-
-private val LEFT_STICK_CONTROLLERS =
-    setOf(
-        TouchControllerID.PSP,
-        TouchControllerID.N64,
-        TouchControllerID.GAMECUBE,
-        TouchControllerID.PSX_DUALSHOCK,
-        TouchControllerID.PS2_DUALSHOCK,
-        TouchControllerID.NINTENDO_3DS,
-        TouchControllerID.DOS,
-    )
-
-private val RIGHT_STICK_CONTROLLERS =
-    setOf(
-        TouchControllerID.GAMECUBE,
-        TouchControllerID.PSX_DUALSHOCK,
-        TouchControllerID.PS2_DUALSHOCK,
-        TouchControllerID.NINTENDO_3DS,
-        TouchControllerID.DOS,
-    )
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

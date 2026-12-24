@@ -126,36 +126,12 @@ object ControllerSpec {
                     "Start",
                     "Keyboard",
                 ),
+            // Landscape: X pad is the D-pad, Y pad is four buttons.
+            // Portrait: X pad is the D-pad plus X1-X4 buttons.
             TouchControllerID.WS_LANDSCAPE to
-                setOf(
-                    "X1",
-                    "X2",
-                    "X3",
-                    "X4",
-                    "Y1",
-                    "Y2",
-                    "Y3",
-                    "Y4",
-                    "A",
-                    "B",
-                    "Start",
-                    "Rotate",
-                ),
+                setOf("X pad", "Y1", "Y2", "Y3", "Y4", "A", "B", "Start", "Rotate"),
             TouchControllerID.WS_PORTRAIT to
-                setOf(
-                    "X1",
-                    "X2",
-                    "X3",
-                    "X4",
-                    "Y1",
-                    "Y2",
-                    "Y3",
-                    "Y4",
-                    "A",
-                    "B",
-                    "Start",
-                    "Rotate",
-                ),
+                setOf("X pad", "X1", "X2", "X3", "X4", "A", "B", "Start", "Rotate"),
             TouchControllerID.NINTENDO_3DS to
                 setOf(
                     "D-pad",

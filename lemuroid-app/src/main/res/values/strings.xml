@@ -345,7 +345,7 @@
     <string name="touch_hide_side">Hide this side in game</string>
     <string name="touch_hide_all">Hide all controls in game</string>
     <string name="touch_hide_buttons">Hide buttons</string>
-    <string name="touch_hide_hint">Hidden buttons are invisible in game and ghosted here. The menu button always stays so you can reopen this.</string>
+    <string name="touch_hide_hint">Hidden buttons are completely invisible in game and here. Unhide them from this list or Show all. The menu button always stays.</string>
     <string name="touch_presets">Saved layouts</string>
     <string name="touch_preset_name_hint">Layout name (e.g. God of War)</string>
     <string name="touch_preset_save">Save layout</string>
@@ -371,6 +371,21 @@
     <string name="touch_left_stick">Left stick</string>
     <string name="touch_right_stick">Right stick</string>
     <string name="touch_c_buttons">C buttons</string>
+    <string name="touch_floating_sticks">Floating pop-up stick (appears where you touch; off = fixed visible stick)</string>
+    <string name="touch_mirror_stick">Left stick also moves D-pad (old games)</string>
+    <string name="touch_deadzone">Stick deadzone</string>
+    <string name="touch_sensitivity">Stick sensitivity</string>
+    <string name="touch_button_size">Selected button size</string>
+    <string name="touch_motion_title">Motion control (tilt)</string>
+    <string name="touch_motion_off">Off</string>
+    <string name="touch_motion_left">Left stick</string>
+    <string name="touch_motion_right">Right stick</string>
+    <string name="touch_motion_calibrate">Calibrate / recenter</string>
+    <string name="touch_motion_hint">Hold the phone at your neutral angle, tap Calibrate, then tilt to move the stick. Saved for this game. Turns off in edit, pause and menu.</string>
+    <string name="touch_motion_sensitivity">Motion sensitivity</string>
+    <string name="touch_motion_deadzone">Motion deadzone</string>
+    <string name="touch_motion_unavailable">Motion sensor not available on this device.</string>
+    <string name="touch_motion_no_stick">This system has no analog stick for motion control.</string>
     <string name="quick_actions">Show quick actions</string>
     <string name="quick_actions_description">Add a game menu button, fast-forward and session-only quick saves where supported. Stays visible with a controller.</string>
     <string name="quick_save">Quick save</string>
