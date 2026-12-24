@@ -349,7 +349,7 @@
     <string name="apex_menu_renderer_opengl">OpenGL</string>
     <string name="apex_menu_renderer_vulkan">Vulkan</string>
     <string name="apex_menu_renderer_software">Software</string>
-    <string name="apex_menu_not_in_core">Not in this core</string>
+    <string name="apex_menu_not_in_core">Vulkan and Software are not in this core</string>
     <string name="apex_menu_upscale">Upscale / resolution</string>
     <string name="apex_menu_upscale_hint">Resolution scale lives in the game menu for this core</string>
     <string name="apex_menu_display_mode">Display mode</string>
@@ -374,6 +374,10 @@
     <string name="apex_menu_ff_unsupported">Not supported by this core</string>
     <string name="apex_menu_drag_controls">Collapse &amp; drag controls</string>
     <string name="apex_menu_drag_controls_hint">Collapse the panel, then drag any button. Tap the gamepad icon to bring settings back.</string>
+    <string name="apex_menu_game_rumble">Game rumble</string>
+    <string name="apex_menu_game_rumble_hint">Allow the game to send rumble</string>
+    <string name="apex_menu_phone_vibration">Phone vibration</string>
+    <string name="apex_menu_phone_vibration_hint">Vibrate this phone when the game rumbles</string>
     <string name="touch_both">Both</string>
     <string name="touch_left">Left</string>
     <string name="touch_right">Right</string>

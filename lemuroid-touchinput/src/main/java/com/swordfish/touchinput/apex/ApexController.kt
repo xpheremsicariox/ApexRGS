@@ -332,6 +332,7 @@ fun ApexController(
     onDragActiveChange: (Boolean) -> Unit,
     onEvents: (List<ApexEvent>) -> Unit,
     pressHaptics: Boolean,
+    showSnapGrid: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val controls = remember(controllerId) { ApexSpecs.controls(controllerId) }
@@ -546,6 +547,21 @@ fun ApexController(
             // Read tick so press/stick visuals redraw on every pointer event.
             @Suppress("UNUSED_EXPRESSION")
             tick
+            // Snap-to-grid must show the grid it snaps to.
+            if (editMode && showSnapGrid) {
+                // Lines match the real snap step (0.025 of screen).
+                val gridColor = Color.White.copy(alpha = 0.10f)
+                var gridX = size.width * 0.025f
+                while (gridX < size.width) {
+                    drawLine(gridColor, Offset(gridX, 0f), Offset(gridX, size.height), 1f)
+                    gridX += size.width * 0.025f
+                }
+                var gridY = size.height * 0.025f
+                while (gridY < size.height) {
+                    drawLine(gridColor, Offset(0f, gridY), Offset(size.width, gridY), 1f)
+                    gridY += size.height * 0.025f
+                }
+            }
             val opacity = settings.opacity.coerceIn(0.25f, 1f)
             val pressed = engine.pressedControlIds()
             for (geometry in geometries) {
@@ -843,13 +859,22 @@ fun ApexController(
                                 center = knob,
                             )
                         }
-                        if (!(ghost && !editMode)) {
+                        // Short knob label inside the stick (C / L / R):
+                        // below-stick labels clipped at the screen foot
+                        // and read as the wrong button.
+                        val knobLabel =
+                            when {
+                                "C-stick" in control.label -> "C"
+                                control.label.startsWith("Left") -> "L"
+                                control.label.startsWith("Right") -> "R"
+                                else -> ""
+                            }
+                        if (knobLabel.isNotEmpty() && !(ghost && !editMode)) {
                             drawLabel(
                                 textMeasurer = textMeasurer,
-                                label = control.label.substringBefore(" "),
-                                center =
-                                    Offset(center.x, center.y + radius + 14f * densityValue),
-                                radius = radius * 0.5f,
+                                label = knobLabel,
+                                center = knob,
+                                radius = radius * 0.34f,
                                 alpha = labelAlpha,
                             )
                         }

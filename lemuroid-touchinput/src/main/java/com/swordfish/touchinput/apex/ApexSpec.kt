@@ -391,15 +391,26 @@ object ApexSpecs {
 
     private fun gameCube(): List<ApexControl> =
         buildList {
-            add(stick("control", "Control stick", ApexMotionSource.LEFT_STICK, 0.11f, 0.72f, size = 128f))
-            add(dpad(y = 0.42f, size = 100f))
-            addAll(faceDiamond("A", "B", "X", "Y", centerY = 0.58f))
-            add(stick("c", "C-stick", ApexMotionSource.RIGHT_STICK, 0.885f, 0.87f, size = 104f))
+            add(stick("control", "Control stick", ApexMotionSource.LEFT_STICK, 0.11f, 0.76f, size = 128f))
+            add(dpad(y = 0.38f, size = 96f))
+            addAll(
+                faceDiamond(
+                    "A",
+                    "B",
+                    "X",
+                    "Y",
+                    centerX = 0.90f,
+                    centerY = 0.48f,
+                    spacingDp = 52f,
+                    size = 50f,
+                ),
+            )
+            add(stick("c", "C-stick", ApexMotionSource.RIGHT_STICK, 0.87f, 0.84f, size = 88f))
             add(btn("l", "L", KeyEvent.KEYCODE_BUTTON_L2, 0.06f, 0.13f, size = 54f))
-            add(btn("l-half", "L½", KeyEvent.KEYCODE_BUTTON_THUMBL, 0.16f, 0.13f, size = 50f))
+            add(btn("l-half", "L soft", KeyEvent.KEYCODE_BUTTON_THUMBL, 0.16f, 0.13f, size = 50f))
             add(btn("r", "R", KeyEvent.KEYCODE_BUTTON_R2, 0.94f, 0.13f, size = 54f))
-            add(btn("r-half", "R½", KeyEvent.KEYCODE_BUTTON_THUMBR, 0.84f, 0.13f, size = 50f))
-            add(btn("z", "Z", KeyEvent.KEYCODE_BUTTON_R1, 0.94f, 0.28f, size = 54f))
+            add(btn("r-half", "R soft", KeyEvent.KEYCODE_BUTTON_THUMBR, 0.84f, 0.13f, size = 50f))
+            add(btn("z", "Z", KeyEvent.KEYCODE_BUTTON_R1, 0.925f, 0.28f, size = 54f))
             add(btn("start", "START", KeyEvent.KEYCODE_BUTTON_START, 0.60f, 0.93f, size = 46f))
             add(menu())
         }

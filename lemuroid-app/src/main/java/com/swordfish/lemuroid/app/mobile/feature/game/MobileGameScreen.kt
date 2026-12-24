@@ -255,6 +255,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 onDragActiveChange = { draggingControl = it },
                 onEvents = { viewModel.handleVirtualInputEvent(it) },
                 pressHaptics = hapticFeedbackMode.value != HapticFeedbackMode.NONE,
+                showSnapGrid = snapDrag,
                 modifier =
                     Modifier
                         .fillMaxSize()

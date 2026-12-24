@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.app.mobile.feature.game
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,7 +20,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -164,6 +164,7 @@ internal fun MenuEditTouchControls(
         mutableStateOf<ApexRailTab?>(initialTab)
     }
     LaunchedEffect(tab) { onTabChange(tab) }
+    val panelScroll = remember(tab) { ScrollState(0) }
     var side by remember { mutableStateOf(Side.BOTH) }
     var confirmAction by remember { mutableStateOf<String?>(null) }
     var slotLoadMode by remember { mutableStateOf(false) }
@@ -276,7 +277,16 @@ internal fun MenuEditTouchControls(
                     Column(
                         Modifier
                             .fillMaxWidth()
-                            .drawWithContent {
+                            // Opaque panel body (Controller stays
+                            // translucent): only the active tab draws,
+                            // nothing ghosts through from behind.
+                            .background(
+                                if (tab == ApexRailTab.CONTROLLER) {
+                                    ApexPanelColor.copy(alpha = 0.88f)
+                                } else {
+                                    ApexPanelColor
+                                },
+                            ).drawWithContent {
                                 drawContent()
                                 // Scroll cue: fade at the panel foot
                                 // when more rows sit below the fold.
@@ -291,7 +301,7 @@ internal fun MenuEditTouchControls(
                                     topLeft = Offset(0f, size.height - fadeHeight),
                                     size = Size(size.width, fadeHeight),
                                 )
-                            }.verticalScroll(rememberScrollState())
+                            }.verticalScroll(panelScroll)
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
@@ -452,7 +462,7 @@ internal fun MenuEditTouchControls(
                                 )
                                 MenuRow(
                                     R.string.apex_menu_upscale,
-                                    R.string.apex_menu_upscale_hint,
+                                    R.string.apex_menu_opens_game_menu,
                                 ) { openCoreOptions() }
                                 SectionLabel(R.string.apex_menu_display_mode)
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -569,12 +579,14 @@ internal fun MenuEditTouchControls(
                                 }
                                 SectionLabel(R.string.settings_title_enable_rumble)
                                 SwitchRow(
-                                    R.string.settings_title_enable_rumble,
+                                    R.string.apex_menu_game_rumble,
                                     rumbleState.value,
+                                    R.string.apex_menu_game_rumble_hint,
                                 ) { rumbleState.value = it }
                                 SwitchRow(
-                                    R.string.settings_title_enable_device_rumble,
+                                    R.string.apex_menu_phone_vibration,
                                     deviceRumbleState.value,
+                                    R.string.apex_menu_phone_vibration_hint,
                                 ) { deviceRumbleState.value = it }
                                 Text(
                                     stringResource(R.string.apex_menu_rumble_hint),
@@ -1107,8 +1119,16 @@ private fun ApexChip(
                 labelColor = Color.White,
                 selectedContainerColor = ApexAccent,
                 selectedLabelColor = Color.White,
-                disabledContainerColor = Color(0xFF1E2025),
-                disabledLabelColor = ApexSecondaryText,
+                disabledContainerColor = Color(0xFF14161A),
+                disabledLabelColor = Color(0xFF5F646C),
+            ),
+        border =
+            FilterChipDefaults.filterChipBorder(
+                enabled = enabled,
+                selected = selected,
+                borderColor = ApexDivider,
+                selectedBorderColor = ApexAccent,
+                disabledBorderColor = Color(0xFF1E2025),
             ),
     )
 }
@@ -1210,6 +1230,7 @@ private fun PresetSettings(
 private fun SwitchRow(
     labelId: Int,
     checked: Boolean,
+    secondaryId: Int? = null,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     val label = stringResource(labelId)
@@ -1217,7 +1238,16 @@ private fun SwitchRow(
         modifier = Modifier.heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyMedium)
+            if (secondaryId != null) {
+                Text(
+                    stringResource(secondaryId),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ApexSecondaryText,
+                )
+            }
+        }
         Switch(
             modifier = Modifier.semantics { contentDescription = label },
             checked = checked,
