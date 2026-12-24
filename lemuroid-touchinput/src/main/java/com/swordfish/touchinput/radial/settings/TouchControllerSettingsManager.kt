@@ -468,25 +468,53 @@ data class TouchControlOffset(
     }
 }
 
-/** Stable ids for individually hideable touch controls. */
+/**
+ * Stable ids for individually hideable/movable touch controls. Every
+ * rendered button/cluster must resolve to a unique id: two controls
+ * sharing an id move, hide and outline together. Unknown motion
+ * sources therefore keep their own id instead of collapsing onto the
+ * D-pad/left stick.
+ */
 object TouchControlIds {
     fun key(keyCode: Int): String = "key:$keyCode"
+
+    /**
+     * Id for one rendered instance of a key that a layout shows twice
+     * (for example the two N64 Z buttons, both KEYCODE_BUTTON_L2), so
+     * each instance moves/hides on its own. The plain [key] id stays
+     * with the primary instance, so offsets/hidden saved before the
+     * split keep applying there and the extra instance starts at its
+     * default spot.
+     */
+    fun keyInstance(
+        keyCode: Int,
+        instance: String,
+    ): String = "key:$keyCode:$instance"
 
     const val DPAD = "cross:dpad"
     const val C_BUTTONS = "cross:cbuttons"
     const val LEFT_STICK = "stick:left"
     const val RIGHT_STICK = "stick:right"
 
-    /** Motion source ids from ComposeTouchLayouts, mapped to hide ids. */
+    /**
+     * Motion source ids from ComposeTouchLayouts, mapped to edit ids.
+     * Source 2 is the right-stick axes: as a discrete cross that is the
+     * N64 C-buttons cluster, not the D-pad. Source 4 is the right
+     * D-pad, also C-buttons. Sources 0/3 are the (left) D-pad. A saved
+     * "cross:dpad" offset/hidden from before this split stays with the
+     * D-pad; the C-buttons return to their default spot.
+     */
     fun cross(sourceId: Int): String =
         when (sourceId) {
-            4 -> C_BUTTONS
-            else -> DPAD
+            0, 3 -> DPAD
+            2, 4 -> C_BUTTONS
+            else -> "cross:$sourceId"
         }
 
     fun stick(sourceId: Int): String =
         when (sourceId) {
+            1 -> LEFT_STICK
             2 -> RIGHT_STICK
-            else -> LEFT_STICK
+            else -> "stick:$sourceId"
         }
 }

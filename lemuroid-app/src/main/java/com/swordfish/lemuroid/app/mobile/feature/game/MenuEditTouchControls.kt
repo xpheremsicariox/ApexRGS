@@ -353,8 +353,20 @@ private fun hideableControls(id: TouchControllerID): List<Pair<String, String>> 
     }
     controls +=
         touchComboButtons(id).map { (keyCode, label) ->
-            TouchControlIds.key(keyCode) to label
+            // N64 renders Z twice (face cluster + left side); the plain
+            // key id is the face one, the left one has an instance id.
+            val shownLabel =
+                if (id == TouchControllerID.N64 && keyCode == KeyEvent.KEYCODE_BUTTON_L2) {
+                    "Z (right)"
+                } else {
+                    label
+                }
+            TouchControlIds.key(keyCode) to shownLabel
         }
+    if (id == TouchControllerID.N64) {
+        controls +=
+            TouchControlIds.keyInstance(KeyEvent.KEYCODE_BUTTON_L2, "left") to "Z (left)"
+    }
     return controls
 }
 

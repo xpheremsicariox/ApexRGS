@@ -23,10 +23,14 @@ fun LemuroidControlButton(
     id: Id.Key,
     label: String? = null,
     icon: Int? = null,
+    // Set when a layout renders the same key twice (e.g. N64 Z), so this
+    // instance moves/hides separately from its twin. See
+    // TouchControlIds.keyInstance.
+    editControlId: String? = null,
 ) {
     val theme = LocalLemuroidPadTheme.current
     val visibility = LocalTouchControlVisibility.current
-    val controlId = TouchControlIds.key(id.value)
+    val controlId = editControlId ?: TouchControlIds.key(id.value)
     // The menu button always stays, so hidden controls can be brought back.
     if (id.value != KeyEvent.KEYCODE_BUTTON_MODE && visibility.isGone(controlId)) {
         Box(modifier = modifier.padding(theme.padding))
