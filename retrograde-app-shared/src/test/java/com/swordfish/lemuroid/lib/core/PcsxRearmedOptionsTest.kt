@@ -1,0 +1,138 @@
+package com.swordfish.lemuroid.lib.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PcsxRearmedOptionsTest {
+    @Test
+    fun restartRequiredSetCoversReloadOnlyOptions() {
+        for (
+        key in
+        listOf(
+            "pcsx_rearmed_bios",
+            "pcsx_rearmed_region",
+            "pcsx_rearmed_drc",
+            "pcsx_rearmed_memcard1",
+            "pcsx_rearmed_memcard2",
+            "pcsx_rearmed_async_cd",
+            "pcsx_rearmed_show_bios_bootlogo",
+            "pcsx_rearmed_neon_enhancement_enable",
+            "pcsx_rearmed_multitap",
+            "pcsx_rearmed_multitap1",
+        )
+        ) {
+            assertTrue(key, PcsxRearmedOptions.isRestartRequired(key))
+        }
+        for (
+        key in
+        listOf(
+            "pcsx_rearmed_frameskip",
+            "pcsx_rearmed_frameskip_type",
+            "pcsx_rearmed_dithering",
+            "pcsx_rearmed_psxclock",
+            "pcsx_rearmed_vibration",
+        )
+        ) {
+            assertFalse(key, PcsxRearmedOptions.isRestartRequired(key))
+        }
+    }
+
+    @Test
+    fun bothFrameskipKeySpellingsAreCurated() {
+        assertTrue(PcsxRearmedOptions.isFrameskipKey("pcsx_rearmed_frameskip"))
+        assertTrue(PcsxRearmedOptions.isFrameskipKey("pcsx_rearmed_frameskip_type"))
+        assertTrue(PcsxRearmedOptions.isFrameskipKey("pcsx_rearmed_frameskip_threshold"))
+        assertEquals("Frameskip", PcsxRearmedOptions.curatedTitle("pcsx_rearmed_frameskip"))
+        assertEquals("Frameskip", PcsxRearmedOptions.curatedTitle("pcsx_rearmed_frameskip_type"))
+        assertTrue(PcsxRearmedOptions.helpText("pcsx_rearmed_frameskip_type") != null)
+    }
+
+    @Test
+    fun sanitizeKeepsExplicitDrcDisabledAndDropsInvalidKnownValues() {
+        // A saved explicit DRC=disabled is indistinguishable from a
+        // default persisted by the old options screen, so it is
+        // respected, never silently flipped.
+        val clean =
+            PcsxRearmedOptions.sanitize(
+                mapOf(
+                    "pcsx_rearmed_drc" to "disabled",
+                    "pcsx_rearmed_bios" to "banana",
+                    "pcsx_rearmed_region" to "PAL",
+                    "pcsx_rearmed_psxclock" to "999",
+                    "pcsx_rearmed_frameskip" to "2",
+                    "pcsx_rearmed_spu_reverb" to "enabled",
+                ),
+                defaults = mapOf("pcsx_rearmed_bios" to "auto"),
+            )
+        assertEquals("disabled", clean["pcsx_rearmed_drc"])
+        assertEquals("auto", clean["pcsx_rearmed_bios"])
+        assertEquals("PAL", clean["pcsx_rearmed_region"])
+        assertNull(clean["pcsx_rearmed_psxclock"])
+        assertEquals("2", clean["pcsx_rearmed_frameskip"])
+        // Unknown extra keys pass through so menu changes survive.
+        assertEquals("enabled", clean["pcsx_rearmed_spu_reverb"])
+    }
+
+    @Test
+    fun profileDefaultsFilterToAdvertisedVariables() {
+        val advertised =
+            mapOf(
+                "pcsx_rearmed_drc" to listOf("enabled", "disabled"),
+                "pcsx_rearmed_psxclock" to listOf("40", "57", "70"),
+                "pcsx_rearmed_neon_enhancement_enable" to listOf("enabled", "disabled"),
+            )
+        val speed =
+            PcsxRearmedOptions
+                .profileDefaults(PcsxRearmedOptions.Profile.SPEED, advertised)
+                .associate { it.key to it.value }
+        assertEquals("enabled", speed["pcsx_rearmed_drc"])
+        // Numeric-only core: stock 57, never an overclock.
+        assertEquals("57", speed["pcsx_rearmed_psxclock"])
+        assertEquals("disabled", speed["pcsx_rearmed_neon_enhancement_enable"])
+        // Not advertised: not pushed.
+        assertNull(speed["pcsx_rearmed_dithering"])
+        assertNull(speed["pcsx_rearmed_frameskip_type"])
+    }
+
+    @Test
+    fun biosStatusHleDetectedAndRegionMismatch() {
+        val hle = PcsxRearmedOptions.biosStatusText(emptyList(), "Game (USA)")
+        assertTrue(hle.startsWith("HLE mode"))
+        assertTrue("Settings > BIOS" in hle)
+
+        val detected =
+            PcsxRearmedOptions.biosStatusText(
+                listOf("PS One 4.5 NTSC-U/C (scph101.bin)"),
+                "Game (USA)",
+            )
+        assertTrue(detected.startsWith("Detected:"))
+        assertFalse("Warning" in detected)
+
+        val mismatch =
+            PcsxRearmedOptions.biosStatusText(
+                listOf("PS One 4.5 NTSC-U/C (scph101.bin)"),
+                "Game (Europe)",
+            )
+        assertTrue("Warning" in mismatch)
+        assertTrue("PAL" in mismatch)
+
+        // Unknown game region: no guessed warning.
+        val unknown =
+            PcsxRearmedOptions.biosStatusText(
+                listOf("PS One 4.5 NTSC-U/C (scph101.bin)"),
+                "Some Game",
+            )
+        assertFalse("Warning" in unknown)
+    }
+
+    @Test
+    fun multitapKeysAreHonestyDisabled() {
+        assertTrue(PcsxRearmedOptions.isMultitapKey("pcsx_rearmed_multitap"))
+        assertTrue(PcsxRearmedOptions.isMultitapKey("pcsx_rearmed_multitap2"))
+        assertFalse(PcsxRearmedOptions.isMultitapKey("pcsx_rearmed_drc"))
+        assertTrue(PcsxRearmedOptions.helpText("pcsx_rearmed_multitap")!!.contains("Leave disabled"))
+    }
+}

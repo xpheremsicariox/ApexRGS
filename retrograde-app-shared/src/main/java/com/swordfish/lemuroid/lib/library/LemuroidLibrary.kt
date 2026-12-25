@@ -66,6 +66,8 @@ class LemuroidLibrary(
         val completedProviders = mutableListOf<StorageProvider>()
         val providerReports = mutableListOf<ProviderScanReport>()
         var identificationErrors = 0
+        val brokenManifests = mutableListOf<String>()
+        val unsupportedDiscFiles = mutableListOf<String>()
 
         // Scan providers one at a time. Listing completion is tracked
         // separately from identification: one unreadable cue, one
@@ -92,7 +94,13 @@ class LemuroidLibrary(
                     .flatMapConcat { files ->
                         val groups =
                             try {
-                                StorageFilesMerger.mergeDataFiles(provider, files)
+                                val merged = StorageFilesMerger.mergeDataFiles(provider, files)
+                                // Broken cue/m3u and lone disc files are
+                                // named in the Last scan report instead
+                                // of silently vanishing.
+                                brokenManifests.addAll(merged.brokenManifests.map { it.describe() })
+                                unsupportedDiscFiles.addAll(merged.unsupportedDiscFiles)
+                                merged.groups
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {
@@ -104,8 +112,7 @@ class LemuroidLibrary(
                                 files.map { GroupedStorageFiles(it, emptyList()) }
                             }
                         groups.asFlow()
-                    }
-                    .batchWithSizeAndTime(MAX_BUFFER_SIZE, MAX_TIME)
+                    }.batchWithSizeAndTime(MAX_BUFFER_SIZE, MAX_TIME)
                     .map { processBatch(it, provider, startedAtMs, metadata) }
                     .collect { batch ->
                         foundIds.addAll(batch.gameIds)
@@ -197,6 +204,8 @@ class LemuroidLibrary(
             keptReasons = keptReasons,
             providerReports = providerReports,
             identificationErrors = identificationErrors,
+            brokenManifests = brokenManifests.distinct(),
+            unsupportedDiscFiles = unsupportedDiscFiles.distinct(),
         )
     }
 
@@ -374,10 +383,22 @@ class LemuroidLibrary(
         systemId = system.dbname,
         developer = null,
         coverFrontUrl =
-            if (system == SystemID.GAMECUBE) {
-                LibretroArtwork.boxArt("Nintendo - GameCube", file.extensionlessName.substringAfterLast('/'))
-            } else {
-                null
+            when (system) {
+                SystemID.GAMECUBE ->
+                    LibretroArtwork.boxArt(
+                        "Nintendo - GameCube",
+                        file.extensionlessName.substringAfterLast('/'),
+                    )
+                // Folder-identified PS1 games (ps1/psx/playstation)
+                // used to get no cover at all when metadata matching
+                // missed; fall back to the libretro box art by title
+                // exactly like GameCube.
+                SystemID.PSX ->
+                    LibretroArtwork.boxArt(
+                        "Sony - PlayStation",
+                        file.extensionlessName.substringAfterLast('/'),
+                    )
+                else -> null
             },
         lastIndexedAt = startedAtMs,
     )

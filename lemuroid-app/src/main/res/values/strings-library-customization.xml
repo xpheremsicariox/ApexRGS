@@ -65,4 +65,6 @@
     <string name="library_scan_counts">Entries checked: %1$d\nFiles found: %2$d\nEntries not found in scan: %3$d\nRemoved: %4$d\nKept: %5$d</string>
     <string name="library_scan_kept_hint">To clear kept ghost entries now, use Settings → Remove missing games. No factory reset or app-data clear is needed.</string>
     <string name="library_scan_identify_errors">%1$d file(s) could not be identified and were skipped. That no longer blocks cleanup of deleted games.</string>
+    <string name="library_scan_broken_manifests">Broken disc playlists (not added; fix the missing file name or add the file beside it):\n%1$s</string>
+    <string name="library_scan_unsupported_discs">Disc files that cannot stand alone in a PS1 folder:\n%1$s</string>
 </resources>

@@ -21,8 +21,8 @@ class StorageFilesMergerTest {
                 }.byteInputStream()
             }
         assertEquals(listOf("b.CUE", "a.cue", "game.M3U"), reads)
-        assertEquals(setOf("game.M3U", "other.nes"), groups.keys)
-        assertEquals(listOf("a.cue", "a.bin", "b.CUE", "b.bin"), groups["game.M3U"])
+        assertEquals(setOf("game.M3U", "other.nes"), groups.groups.keys)
+        assertEquals(listOf("a.cue", "a.bin", "b.CUE", "b.bin"), groups.groups["game.M3U"])
     }
 
     @Test
@@ -31,8 +31,8 @@ class StorageFilesMergerTest {
             StorageFilesMerger.groupFiles(listOf("game.cue", "game.bin"), { it }) {
                 "FILE game.bin BINARY\n  TRACK 01 MODE1/2352".byteInputStream()
             }
-        assertEquals(setOf("game.cue"), groups.keys)
-        assertEquals(listOf("game.bin"), groups["game.cue"])
+        assertEquals(setOf("game.cue"), groups.groups.keys)
+        assertEquals(listOf("game.bin"), groups.groups["game.cue"])
     }
 
     @Test
@@ -41,7 +41,7 @@ class StorageFilesMergerTest {
             StorageFilesMerger.groupFiles(listOf("game.m3u", "first.chd"), { it }) {
                 "first.chd\nmissing.chd".byteInputStream()
             }
-        assertEquals(setOf("first.chd"), groups.keys)
+        assertEquals(setOf("first.chd"), groups.groups.keys)
     }
 
     @Test
@@ -52,12 +52,61 @@ class StorageFilesMergerTest {
     }
 
     @Test
+    fun cueReferenceCaseAndPathMismatchStillGroups() {
+        // Windows-written cue: uppercase name + folder prefix, phone
+        // file is lowercase beside the cue.
+        val result =
+            StorageFilesMerger.groupFiles(listOf("game.cue", "game.bin"), { it }) {
+                "FILE \"discs\\GAME.BIN\" BINARY\n  TRACK 01 MODE1/2352".byteInputStream()
+            }
+        assertEquals(setOf("game.cue"), result.groups.keys)
+        assertEquals(listOf("game.bin"), result.groups["game.cue"])
+        assertEquals(emptyList<BrokenManifest>(), result.brokenManifests)
+    }
+
+    @Test
+    fun m3uReferenceCaseMismatchStillGroups() {
+        val result =
+            StorageFilesMerger.groupFiles(listOf("game.m3u", "Disc 1.CHD"), { it }) {
+                "disc 1.chd".byteInputStream()
+            }
+        assertEquals(setOf("game.m3u"), result.groups.keys)
+        assertEquals(listOf("Disc 1.CHD"), result.groups["game.m3u"])
+    }
+
+    @Test
+    fun brokenCueIsReportedWithMissingFileNotSilent() {
+        val result =
+            StorageFilesMerger.groupFiles(listOf("game.cue", "other.iso"), { it }) {
+                "FILE \"GAME.BIN\" BINARY".byteInputStream()
+            }
+        assertEquals(setOf("other.iso"), result.groups.keys)
+        assertEquals(1, result.brokenManifests.size)
+        assertEquals("game.cue", result.brokenManifests[0].manifestName)
+        assertEquals(listOf("GAME.BIN"), result.brokenManifests[0].missingReferences)
+        assertEquals(
+            "game.cue \u2192 missing GAME.BIN",
+            result.brokenManifests[0].describe(),
+        )
+    }
+
+    @Test
+    fun brokenPlaylistKeepsPlayableDiscAndReports() {
+        val result =
+            StorageFilesMerger.groupFiles(listOf("game.m3u", "first.chd"), { it }) {
+                "first.chd\nmissing.chd".byteInputStream()
+            }
+        assertEquals(setOf("first.chd"), result.groups.keys)
+        assertEquals(listOf("missing.chd"), result.brokenManifests[0].missingReferences)
+    }
+
+    @Test
     fun sharedTrackAppearsOncePerDisc() {
         val groups =
             StorageFilesMerger.groupFiles(listOf("a.cue", "b.cue", "shared.bin"), { it }) {
                 "FILE \"shared.bin\" BINARY\nFILE \"shared.bin\" BINARY".byteInputStream()
             }
-        assertEquals(listOf("shared.bin"), groups["a.cue"])
-        assertEquals(groups["a.cue"], groups["b.cue"])
+        assertEquals(listOf("shared.bin"), groups.groups["a.cue"])
+        assertEquals(groups.groups["a.cue"], groups.groups["b.cue"])
     }
 }

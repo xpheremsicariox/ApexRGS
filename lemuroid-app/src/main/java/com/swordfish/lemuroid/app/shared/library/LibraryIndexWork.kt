@@ -193,6 +193,22 @@ class LibraryIndexWork(
                 ),
             )
         }
+        if (cleanup.brokenManifests.isNotEmpty()) {
+            lines.add(
+                applicationContext.getString(
+                    R.string.library_scan_broken_manifests,
+                    cleanup.brokenManifests.joinToString("\n") { "• $it" },
+                ),
+            )
+        }
+        if (cleanup.unsupportedDiscFiles.isNotEmpty()) {
+            lines.add(
+                applicationContext.getString(
+                    R.string.library_scan_unsupported_discs,
+                    cleanup.unsupportedDiscFiles.joinToString("\n") { "• $it" },
+                ),
+            )
+        }
         if (cleanup.identificationErrors > 0) {
             lines.add(
                 applicationContext.getString(

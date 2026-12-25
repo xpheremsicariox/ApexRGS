@@ -1,5 +1,7 @@
 package com.swordfish.lemuroid.app.shared.game
 
+import com.swordfish.lemuroid.lib.core.PcsxRearmedOptions
+
 /** One real libretro core option surfaced inline in the rail menu. */
 data class ApexMenuCoreOption(
     val key: String,
@@ -10,6 +12,9 @@ data class ApexMenuCoreOption(
     val advanced: Boolean = false,
     /** Core default for the changed-from-default marker, if known. */
     val defaultValue: String? = null,
+    val helpText: String? = null,
+    /** Non-null renders a disabled row with this reason; never tappable. */
+    val disabledReason: String? = null,
 ) {
     val isBoolean: Boolean
         get() = values.map { it.first }.toSet() == setOf("enabled", "disabled")
@@ -231,7 +236,9 @@ object ApexMenuCoreOptions {
     fun usesSelectRow(valueCount: Int): Boolean = valueCount > SELECT_THRESHOLD
 
     fun isRestartRequired(option: ApexMenuCoreOption): Boolean =
-        option.key in restartRequiredKeys || matches(option, restartRequiredWords)
+        PcsxRearmedOptions.isRestartRequired(option.key) ||
+            option.key in restartRequiredKeys ||
+            matches(option, restartRequiredWords)
 
     fun isController(option: ApexMenuCoreOption): Boolean = matches(option, controllerWords)
 
@@ -245,13 +252,45 @@ object ApexMenuCoreOptions {
         return words.any { it in text }
     }
 
-    fun isDisplay(option: ApexMenuCoreOption): Boolean = matches(option, displayWords) && !isController(option)
+    fun isDisplay(option: ApexMenuCoreOption): Boolean =
+        option.key in
+            setOf(
+                PcsxRearmedOptions.ENHANCEMENT,
+                PcsxRearmedOptions.ENHANCEMENT_NO_MAIN,
+                PcsxRearmedOptions.INTERLACE,
+                PcsxRearmedOptions.INTERLACE_V2,
+                PcsxRearmedOptions.DITHERING,
+                PcsxRearmedOptions.BOOTLOGO,
+            ) ||
+            (matches(option, displayWords) && !isController(option))
 
     fun isPerformance(option: ApexMenuCoreOption): Boolean =
-        matches(option, performanceWords) && !isDisplay(option) && !isController(option)
+        option.key == PcsxRearmedOptions.DRC ||
+            option.key == PcsxRearmedOptions.PSXCLOCK ||
+            PcsxRearmedOptions.isFrameskipKey(option.key) ||
+            option.key == PcsxRearmedOptions.ASYNC_CD ||
+            (matches(option, performanceWords) && !isDisplay(option) && !isController(option))
 
     fun fixGroup(option: ApexMenuCoreOption): ApexFixGroup =
         when {
+            // Curated PSX keys land in their real groups regardless
+            // of title wording (DRC title has no recompiler word,
+            // BIOS/region are hardware, memcard is memory).
+            option.key == PcsxRearmedOptions.DRC ||
+                option.key == PcsxRearmedOptions.PSXCLOCK -> ApexFixGroup.RECOMPILER
+            option.key == PcsxRearmedOptions.BIOS ||
+                option.key == PcsxRearmedOptions.REGION ||
+                option.key == PcsxRearmedOptions.ASYNC_CD ||
+                PcsxRearmedOptions.isMultitapKey(option.key) -> ApexFixGroup.HARDWARE
+            option.key == PcsxRearmedOptions.MEMCARD1 ||
+                option.key == PcsxRearmedOptions.MEMCARD2 -> ApexFixGroup.MEMORY
+            option.key == PcsxRearmedOptions.ENHANCEMENT ||
+                option.key == PcsxRearmedOptions.ENHANCEMENT_NO_MAIN -> ApexFixGroup.UPSCALING
+            option.key == PcsxRearmedOptions.DITHERING ||
+                option.key == PcsxRearmedOptions.INTERLACE ||
+                option.key == PcsxRearmedOptions.INTERLACE_V2 ||
+                option.key == PcsxRearmedOptions.BOOTLOGO -> ApexFixGroup.DISPLAY
+            PcsxRearmedOptions.isFrameskipKey(option.key) -> ApexFixGroup.SOFTWARE
             // Analog axis / stick / rumble options belong with the
             // controller, never under Display just because their key
             // contains "scale" (PPSSPP Analog Axis Scale did).

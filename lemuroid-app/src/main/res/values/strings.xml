@@ -356,6 +356,17 @@
     <string name="apex_menu_close_game">Close game</string>
     <string name="apex_menu_save_states">Save states</string>
     <string name="apex_menu_renderer">Renderer</string>
+    <string name="apex_menu_psx_renderer">Core renderer (NEON / software GPU)</string>
+    <string name="apex_menu_psx_renderer_hint">PCSX ReARMed renders inside the core; there is no frontend Vulkan/OpenGL switch. Use Enhanced resolution in Display (slow, applies next start).</string>
+    <string name="apex_menu_gpu_frontend">GPU (frontend OpenGL, not PSX GPU)</string>
+    <string name="apex_menu_psx_bios_card">PS1 BIOS &amp; memory card</string>
+    <string name="apex_menu_psx_bios_loading">Checking BIOS…</string>
+    <string name="apex_menu_psx_memory_card">Memory card slot 1: %1$s</string>
+    <string name="apex_menu_psx_memory_card_multidisc">All discs in this playlist share this one card.</string>
+    <string name="apex_menu_psx_memory_card_note">Separate Disc 1 / Disc 2 entries get separate cards; use one .m3u playlist to share. Slot 2 (pcsx-card2.mcd) is shared by all games when enabled.</string>
+    <string name="apex_menu_pad_type">Pad type (this game)</string>
+    <string name="apex_menu_pad_type_hint">DualShock = sticks + rumble (default). Standard for early games that ignore analog pads. Saved per game.</string>
+    <string name="apex_menu_pad_diagnostics">Pad: %1$s · descriptor: %2$s · core type id: %3$s · physical analog events: %4$s</string>
     <string name="apex_menu_renderer_opengl">OpenGL</string>
     <string name="apex_menu_renderer_vulkan">Vulkan</string>
     <string name="apex_menu_renderer_software">Software</string>

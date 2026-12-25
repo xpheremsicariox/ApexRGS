@@ -311,6 +311,11 @@ internal fun MenuEditTouchControls(
     val autoSaveEnabled by viewModel.railAutoSaveEnabled.collectAsState()
     val autoSaveDate by viewModel.railAutoSaveDate.collectAsState()
     val isPs2 = controllerConfig.touchControllerID == TouchControllerID.PS2_DUALSHOCK
+    val isPsx = viewModel.menuSystemId == "psx"
+    val psxBiosStatus by viewModel.railPsxBiosStatus.collectAsState()
+    val selectedPad by viewModel.railSelectedPad.collectAsState()
+    val acceptedControllerId by viewModel.railAcceptedControllerId.collectAsState()
+    val physicalAnalogEvents by viewModel.railPhysicalAnalogEvents.collectAsState()
     val headerCover = remember(openCount) { viewModel.menuCoverUrl }
     val headerTitle = remember(openCount) { viewModel.touchControlsGameTitle() }
     val headerFormat = remember(openCount) { viewModel.menuFormat }
@@ -571,12 +576,17 @@ internal fun MenuEditTouchControls(
                     option.title
                 }
             val subtitle =
-                if (ApexMenuCoreOptions.isRestartRequired(option)) {
-                    stringResource(R.string.apex_menu_applies_next_start)
-                } else {
-                    null
-                }
-            if (option.isBoolean) {
+                listOfNotNull(
+                    if (ApexMenuCoreOptions.isRestartRequired(option)) {
+                        stringResource(R.string.apex_menu_applies_next_start)
+                    } else {
+                        null
+                    },
+                    option.helpText,
+                ).joinToString(" ").ifBlank { null }
+            if (option.disabledReason != null) {
+                DisabledRow(markedTitle, option.disabledReason)
+            } else if (option.isBoolean) {
                 SwitchRow(
                     markedTitle,
                     subtitle,
@@ -867,6 +877,18 @@ internal fun MenuEditTouchControls(
 
     @Composable
     fun DisplayRendererCard() {
+        if (isPsx) {
+            // PCSX ReARMed renders with its NEON/software GPU inside
+            // the core; there is no frontend renderer switch. The old
+            // Auto/OpenGL chips were no-ops, so show the truth.
+            MenuCard(stringResource(R.string.apex_menu_renderer)) {
+                DisabledRow(
+                    stringResource(R.string.apex_menu_psx_renderer),
+                    stringResource(R.string.apex_menu_psx_renderer_hint),
+                )
+            }
+            return
+        }
         MenuCard(stringResource(R.string.apex_menu_renderer)) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 ApexChip(
@@ -902,7 +924,13 @@ internal fun MenuEditTouchControls(
 
     @Composable
     fun DisplayGpuCard() {
-        MenuCard(stringResource(R.string.apex_menu_gpu_driver)) {
+        MenuCard(
+            if (isPsx) {
+                stringResource(R.string.apex_menu_gpu_frontend)
+            } else {
+                stringResource(R.string.apex_menu_gpu_driver)
+            },
+        ) {
             Text(
                 gpuRenderer ?: Build.MODEL,
                 color = Color.White,
@@ -1024,6 +1052,29 @@ internal fun MenuEditTouchControls(
         fixCounts: Map<ApexFixGroup, Int>,
         totalCount: Int,
     ) {
+        if (isPsx) {
+            MenuCard(stringResource(R.string.apex_menu_psx_bios_card)) {
+                Text(
+                    psxBiosStatus ?: stringResource(R.string.apex_menu_psx_bios_loading),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ApexSecondaryText,
+                )
+                HorizontalDivider(color = ApexDivider)
+                Text(
+                    stringResource(
+                        R.string.apex_menu_psx_memory_card,
+                        viewModel.menuMemoryCardName,
+                    ) +
+                        if (viewModel.menuIsMultiDiscFile) {
+                            " " + stringResource(R.string.apex_menu_psx_memory_card_multidisc)
+                        } else {
+                            " " + stringResource(R.string.apex_menu_psx_memory_card_note)
+                        },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ApexSecondaryText,
+                )
+            }
+        }
         MenuCard(
             stringResource(R.string.apex_menu_fixes_for_game, totalCount),
         ) {
@@ -1124,10 +1175,12 @@ internal fun MenuEditTouchControls(
                 stringResource(R.string.apex_menu_fps_cap),
                 stringResource(R.string.apex_menu_fps_cap_hint),
             )
-            DisabledRow(
-                stringResource(R.string.apex_menu_frame_skip),
-                stringResource(R.string.apex_menu_frame_skip_hint),
-            )
+            if (!isPsx) {
+                DisabledRow(
+                    stringResource(R.string.apex_menu_frame_skip),
+                    stringResource(R.string.apex_menu_frame_skip_hint),
+                )
+            }
             SwitchRow(
                 stringResource(R.string.apex_menu_mute_audio),
                 stringResource(R.string.apex_menu_mute_hint),
@@ -1454,6 +1507,30 @@ internal fun MenuEditTouchControls(
                 ApexControllerSection.ANALOG -> {
                     item(key = "controller-analog") {
                         MenuCard(stringResource(R.string.apex_menu_analog_sticks)) {
+                            val padOptions = viewModel.railPadOptions
+                            if (padOptions.size > 1) {
+                                ChipRow(
+                                    stringResource(R.string.apex_menu_pad_type),
+                                    stringResource(R.string.apex_menu_pad_type_hint),
+                                    padOptions.map { stringResource(it.displayName) },
+                                    padOptions
+                                        .indexOfFirst { it.name == selectedPad?.name }
+                                        .coerceAtLeast(0),
+                                ) { index ->
+                                    viewModel.setRailPadType(padOptions[index].name)
+                                }
+                                Text(
+                                    stringResource(
+                                        R.string.apex_menu_pad_diagnostics,
+                                        selectedPad?.name ?: "?",
+                                        selectedPad?.libretroDescriptor ?: "?",
+                                        acceptedControllerId?.toString() ?: "?",
+                                        physicalAnalogEvents.toString(),
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = ApexSecondaryText,
+                                )
+                            }
                             SwitchRow(
                                 stringResource(R.string.touch_diagonals),
                                 checked = settings.allowDiagonals,

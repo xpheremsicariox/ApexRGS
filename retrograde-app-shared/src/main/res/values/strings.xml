@@ -60,6 +60,16 @@
     <string name="setting_mupen64plus_pak2">Player 2 Pak</string>
     <string name="setting_pcsx_rearmed_frameskip">Frameskip</string>
     <string name="setting_pcsx_rearmed_drc">Dynamic recompiler</string>
+    <string name="setting_pcsx_rearmed_bios">BIOS (Auto uses your imported BIOS, HLE is emulated)</string>
+    <string name="setting_pcsx_rearmed_region">Region</string>
+    <string name="setting_pcsx_rearmed_enhancement">Enhanced resolution (slow)</string>
+    <string name="setting_pcsx_rearmed_dithering">Dithering</string>
+    <string name="setting_pcsx_rearmed_psxclock">PSX CPU clock</string>
+    <string name="setting_pcsx_rearmed_bootlogo">Show BIOS boot logo (breaks some games)</string>
+    <string name="setting_pcsx_rearmed_memcard1">Memory card 1 type</string>
+    <string name="setting_pcsx_rearmed_memcard2">Second memory card</string>
+    <string name="setting_pcsx_rearmed_async_cd">CD access method</string>
+    <string name="setting_pcsx_rearmed_interlace">Interlacing mode</string>
     <string name="setting_ppsspp_auto_frameskip">Auto frameskip</string>
     <string name="setting_ppsspp_frameskip">Frameskip</string>
     <string name="setting_ppsspp_cpu_core">Dynamic recompiler</string>

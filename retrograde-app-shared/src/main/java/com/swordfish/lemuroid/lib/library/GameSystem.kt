@@ -815,46 +815,113 @@ data class GameSystem(
                     listOf(
                         SystemCoreConfig(
                             CoreID.PCSX_REARMED,
+                            // DualShock first: it is the PSX default pad
+                            // (analog sticks + rumble). Standard stays
+                            // selectable per game for early titles that
+                            // ignore or misbehave with analog pads.
                             controllerConfigs =
                                 hashMapOf(
                                     0 to
                                         arrayListOf(
-                                            ControllerConfigs.PSX_STANDARD,
                                             ControllerConfigs.PSX_DUALSHOCK,
+                                            ControllerConfigs.PSX_STANDARD,
                                         ),
                                     1 to
                                         arrayListOf(
-                                            ControllerConfigs.PSX_STANDARD,
                                             ControllerConfigs.PSX_DUALSHOCK,
+                                            ControllerConfigs.PSX_STANDARD,
                                         ),
                                     2 to
                                         arrayListOf(
-                                            ControllerConfigs.PSX_STANDARD,
                                             ControllerConfigs.PSX_DUALSHOCK,
+                                            ControllerConfigs.PSX_STANDARD,
                                         ),
                                     3 to
                                         arrayListOf(
-                                            ControllerConfigs.PSX_STANDARD,
                                             ControllerConfigs.PSX_DUALSHOCK,
+                                            ControllerConfigs.PSX_STANDARD,
                                         ),
                                 ),
+                            // Curated PSX options. Only keys the bundled
+                            // core actually returns render in the menu;
+                            // every other returned option still surfaces
+                            // as an extra. Both frameskip key spellings
+                            // are listed because upstream renamed it and
+                            // the bundled core revision is unknown.
                             exposedSettings =
-                                listOf(
-                                    ExposedSetting(
-                                        "pcsx_rearmed_frameskip",
-                                        R.string.setting_pcsx_rearmed_frameskip,
-                                    ),
-                                ),
-                            exposedAdvancedSettings =
                                 listOf(
                                     ExposedSetting(
                                         "pcsx_rearmed_drc",
                                         R.string.setting_pcsx_rearmed_drc,
                                     ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_frameskip",
+                                        R.string.setting_pcsx_rearmed_frameskip,
+                                    ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_frameskip_type",
+                                        R.string.setting_pcsx_rearmed_frameskip,
+                                    ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_bios",
+                                        R.string.setting_pcsx_rearmed_bios,
+                                    ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_region",
+                                        R.string.setting_pcsx_rearmed_region,
+                                    ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_neon_enhancement_enable",
+                                        R.string.setting_pcsx_rearmed_enhancement,
+                                    ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_dithering",
+                                        R.string.setting_pcsx_rearmed_dithering,
+                                    ),
                                 ),
+                            exposedAdvancedSettings =
+                                listOf(
+                                    ExposedSetting(
+                                        "pcsx_rearmed_psxclock",
+                                        R.string.setting_pcsx_rearmed_psxclock,
+                                    ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_show_bios_bootlogo",
+                                        R.string.setting_pcsx_rearmed_bootlogo,
+                                    ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_memcard1",
+                                        R.string.setting_pcsx_rearmed_memcard1,
+                                    ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_memcard2",
+                                        R.string.setting_pcsx_rearmed_memcard2,
+                                    ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_async_cd",
+                                        R.string.setting_pcsx_rearmed_async_cd,
+                                    ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_neon_interlace_enable",
+                                        R.string.setting_pcsx_rearmed_interlace,
+                                    ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_neon_interlace_enable_v2",
+                                        R.string.setting_pcsx_rearmed_interlace,
+                                    ),
+                                ),
+                            // DRC enabled is the upstream default and the
+                            // single biggest PSX performance lever on
+                            // arm64; forcing the interpreter made games
+                            // slow with crackling audio. A saved explicit
+                            // choice still wins in CoreVariablesManager.
+                            // Boot logo stays off (breaks some games).
                             defaultSettings =
                                 listOf(
-                                    CoreVariable("pcsx_rearmed_drc", "disabled"),
+                                    CoreVariable("pcsx_rearmed_drc", "enabled"),
+                                    CoreVariable("pcsx_rearmed_bios", "auto"),
+                                    CoreVariable("pcsx_rearmed_region", "auto"),
+                                    CoreVariable("pcsx_rearmed_show_bios_bootlogo", "disabled"),
                                 ),
                             rumbleSupported = true,
                             supportsLibretroVFS = true,
@@ -1418,13 +1485,14 @@ data class GameSystem(
 
         fun all() = SYSTEMS
 
-        fun getSupportedExtensions(): List<String> {
-            return SYSTEMS.flatMap { it.supportedExtensions }
-        }
+        fun getSupportedExtensions(): List<String> = SYSTEMS.flatMap { it.supportedExtensions }
 
-        fun findSystemForCore(coreID: CoreID): List<GameSystem> {
-            return all().filter { system -> system.systemCoreConfigs.any { it.coreID == coreID } }
-        }
+        fun findSystemForCore(coreID: CoreID): List<GameSystem> =
+            all().filter { system ->
+                system.systemCoreConfigs.any {
+                    it.coreID == coreID
+                }
+            }
 
         fun findByUniqueFileExtension(fileExtension: String): GameSystem? =
             byExtensionCache[fileExtension.toLowerCase(Locale.US)]
