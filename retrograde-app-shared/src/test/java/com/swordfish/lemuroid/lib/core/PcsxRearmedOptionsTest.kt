@@ -197,6 +197,20 @@ class PcsxRearmedOptionsTest {
     }
 
     @Test
+    fun livePadSwitchAwayFromBootPadIsPendingUntilRestart() {
+        // MK4 video 2026-12-25: Standard at boot, live switch to
+        // DualShock showed dualshock/517 diagnostics but the whole
+        // pad was dead; switching back to Standard worked at once.
+        assertTrue(PcsxRearmedOptions.padSwitchPending("standard", "dualshock"))
+        assertTrue(PcsxRearmedOptions.padSwitchPending("dualshock", "standard"))
+        assertFalse(PcsxRearmedOptions.padSwitchPending("standard", "standard"))
+        assertFalse(PcsxRearmedOptions.padSwitchPending("DualShock", "dualshock"))
+        // Unknown boot pad (not initialized yet) is not pending.
+        assertFalse(PcsxRearmedOptions.padSwitchPending(null, "dualshock"))
+        assertFalse(PcsxRearmedOptions.padSwitchPending("standard", null))
+    }
+
+    @Test
     fun multitapKeysAreHonestyDisabled() {
         assertTrue(PcsxRearmedOptions.isMultitapKey("pcsx_rearmed_multitap"))
         assertTrue(PcsxRearmedOptions.isMultitapKey("pcsx_rearmed_multitap2"))

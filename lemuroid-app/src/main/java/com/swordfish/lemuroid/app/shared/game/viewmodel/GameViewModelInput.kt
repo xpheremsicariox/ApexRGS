@@ -73,14 +73,29 @@ class GameViewModelInput(
     fun selectedPad(): ControllerConfig? = controllerConfigsState.value[0]
 
     /**
+     * Pad that was active when the core booted (or last restarted).
+     * A live switch away from it is pending until restart on PCSX:
+     * the game/core latch the pad at boot and a mid-game switch
+     * can leave the new pad wholly dead (MK4 video 2026-12-25).
+     */
+    val activePad = MutableStateFlow<ControllerConfig?>(null)
+
+    /** After a core reset the selected pad is the boot pad again. */
+    fun markPadActiveAfterRestart() {
+        activePad.value = selectedPad() ?: activePad.value
+    }
+
+    /**
      * Switch port-1 pad type for this game only and apply it live.
      * PCSX ReARMed decides the emulated pad from its
      * pad1type/pad2type core options, which win over the frontend
      * setControllerType device -- syncing only the descriptor
      * left DualShock whole-pad-dead (Mike, 2026-12-25). So a live
      * switch pushes the pad variables on IO alongside the device
-     * type. Some games only poll the pad at boot; the menu hint
-     * says a restart may be needed. The variables are never
+     * type. The game/core still latch the pad at boot, so a live
+     * switch away from [activePad] is pending until restart; the
+     * menu shows that state with a Restart button instead of
+     * leaving a dead pad silent. The variables are never
      * persisted as system-scoped cv_ prefs.
      */
     suspend fun setPadType(controllerName: String) {
@@ -94,15 +109,24 @@ class GameViewModelInput(
         )
         val updated = controllerConfigsState.value + (0 to option)
         controllerConfigsState.value = updated
-        // Force even when the state map is unchanged (re-tapping
-        // the selected pad): StateFlow would not re-emit, and a
-        // dead pad needs the reapply, not a no-op.
-        withContext(Dispatchers.IO) { updateControllers(updated) }
+        // Order matters: push pad1type/pad2type BEFORE
+        // setControllerType. PCSX only honors the frontend device
+        // when its pad-type option allows it; registering
+        // dualshock/517 while the option still said "standard"
+        // (the old order) could latch no-pad/standard in the core
+        // even though diagnostics showed 517. Load-time injection
+        // already had variables first, which is why relaunch is
+        // the proof path. A game that only polls at boot can
+        // still need the restart the pending UI offers.
         if (systemCoreConfig.coreID == CoreID.PCSX_REARMED) {
             retroGameView.pushCoreVariables(
                 PcsxRearmedOptions.padVariables(controllerName),
             )
         }
+        // Force even when the state map is unchanged (re-tapping
+        // the selected pad): StateFlow would not re-emit, and a
+        // dead pad needs the reapply, not a no-op.
+        withContext(Dispatchers.IO) { updateControllers(updated) }
     }
 
     private var buttonsByDevice = emptyMap<Int, GamePadButtons>()
@@ -378,6 +402,9 @@ class GameViewModelInput(
             val controllers =
                 controllerConfigsManager.getControllerConfigs(system.id, systemCoreConfig, gameKey)
             controllerConfigsState.value = controllers
+            // First config resolution is the boot pad; later live
+            // switches must not overwrite it (pending detection).
+            if (activePad.value == null) activePad.value = controllers[0]
         } catch (e: Exception) {
             Timber.e(e)
         }

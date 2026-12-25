@@ -81,6 +81,26 @@ object PcsxRearmedOptions {
         return variables + mapOf(PAD1TYPE to padType, PAD2TYPE to padType)
     }
 
+    /**
+     * A live Standard <-> DualShock switch is restart-required in
+     * practice: the core/game latch the pad at boot, and pushing
+     * pad1type + setControllerType mid-game left the whole
+     * DualShock dead in Mortal Kombat 4 while diagnostics showed
+     * dualshock/517 (Mike's video, 2026-12-25). Switching back to
+     * the boot pad worked immediately. So the UI must treat a
+     * selected pad that differs from the pad active at boot (or
+     * last restart) as pending -- "applies next start" with a
+     * Restart button -- never as silently live. Unknown active
+     * pad (not yet initialized) is not pending.
+     */
+    fun padSwitchPending(
+        activePadName: String?,
+        selectedPadName: String?,
+    ): Boolean =
+        activePadName != null &&
+            selectedPadName != null &&
+            !activePadName.equals(selectedPadName, ignoreCase = true)
+
     val frameskipKeys = setOf(FRAMESKIP, FRAMESKIP_TYPE)
 
     fun isFrameskipKey(key: String): Boolean = key in frameskipKeys || key.startsWith("pcsx_rearmed_frameskip_")

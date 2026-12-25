@@ -189,9 +189,16 @@ class BaseGameScreenViewModel(
     /** Port-1 pad type options (DualShock/Standard on PSX). */
     val railPadOptions: List<ControllerConfig> get() = inputs.availablePadOptions()
     val railSelectedPad = MutableStateFlow<ControllerConfig?>(null)
+
+    /** Pad active at boot/last restart; differs from selected = pending. */
+    val railActivePad = MutableStateFlow<ControllerConfig?>(null)
     val railAcceptedControllerId = MutableStateFlow<Int?>(null)
     val railControllerMatchNote = MutableStateFlow<String?>(null)
     val railPhysicalAnalogEvents = MutableStateFlow(0L)
+    val railTouchAnalogEvents = MutableStateFlow(0L)
+    val railLastTouchAnalog = MutableStateFlow<String?>(null)
+    val railTouchButtonEvents = MutableStateFlow(0L)
+    val railLastTouchButton = MutableStateFlow<String?>(null)
 
     fun setRailPadType(controllerName: String) {
         viewModelScope.launch {
@@ -258,6 +265,9 @@ class BaseGameScreenViewModel(
             }
         }
         viewModelScope.launch {
+            inputs.activePad.collect { pad -> railActivePad.value = pad }
+        }
+        viewModelScope.launch {
             inputs.acceptedControllerIds.collect { ids ->
                 railAcceptedControllerId.value = ids[0]
             }
@@ -270,6 +280,26 @@ class BaseGameScreenViewModel(
         viewModelScope.launch {
             inputs.physicalAnalogEvents.collect { count ->
                 railPhysicalAnalogEvents.value = count
+            }
+        }
+        viewModelScope.launch {
+            touchControls.touchAnalogEvents.collect { count ->
+                railTouchAnalogEvents.value = count
+            }
+        }
+        viewModelScope.launch {
+            touchControls.lastTouchAnalog.collect { last ->
+                railLastTouchAnalog.value = last
+            }
+        }
+        viewModelScope.launch {
+            touchControls.touchButtonEvents.collect { count ->
+                railTouchButtonEvents.value = count
+            }
+        }
+        viewModelScope.launch {
+            touchControls.lastTouchButton.collect { last ->
+                railLastTouchButton.value = last
             }
         }
     }
@@ -841,6 +871,9 @@ class BaseGameScreenViewModel(
                 // Play! core must not block input dispatch on main, and
                 // reset must serialize with surface/viewport transitions.
                 retroGameView.resetCore()
+                // The reset re-boots the game on the selected pad,
+                // so a pending pad switch is now active.
+                inputs.markPadActiveAfterRestart()
             } catch (e: Throwable) {
                 Timber.e(e, "Error in reset")
             }

@@ -315,9 +315,14 @@ internal fun MenuEditTouchControls(
     val isPsx = viewModel.menuSystemId == "psx"
     val psxBiosStatus by viewModel.railPsxBiosStatus.collectAsState()
     val selectedPad by viewModel.railSelectedPad.collectAsState()
+    val activePad by viewModel.railActivePad.collectAsState()
     val acceptedControllerId by viewModel.railAcceptedControllerId.collectAsState()
     val controllerMatchNote by viewModel.railControllerMatchNote.collectAsState()
     val physicalAnalogEvents by viewModel.railPhysicalAnalogEvents.collectAsState()
+    val touchAnalogEvents by viewModel.railTouchAnalogEvents.collectAsState()
+    val lastTouchAnalog by viewModel.railLastTouchAnalog.collectAsState()
+    val touchButtonEvents by viewModel.railTouchButtonEvents.collectAsState()
+    val lastTouchButton by viewModel.railLastTouchButton.collectAsState()
     val headerCover = remember(openCount) { viewModel.menuCoverUrl }
     val headerTitle = remember(openCount) { viewModel.touchControlsGameTitle() }
     val headerFormat = remember(openCount) { viewModel.menuFormat }
@@ -1542,6 +1547,45 @@ internal fun MenuEditTouchControls(
                                         style = MaterialTheme.typography.bodySmall,
                                         color = ApexSecondaryText,
                                     )
+                                }
+                                Text(
+                                    stringResource(
+                                        R.string.apex_menu_touch_analog_diagnostics,
+                                        touchButtonEvents.toString(),
+                                        lastTouchButton ?: "—",
+                                        touchAnalogEvents.toString(),
+                                        lastTouchAnalog ?: "—",
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = ApexSecondaryText,
+                                )
+                                // Live switch latch: selected pad
+                                // differs from the boot pad, so it
+                                // is pending until restart. Never
+                                // leave that silent -- a dead pad
+                                // with dualshock diagnostics is
+                                // exactly what Mike hit in MK4.
+                                if (isPsx &&
+                                    PcsxRearmedOptions.padSwitchPending(
+                                        activePad?.name,
+                                        selectedPad?.name,
+                                    )
+                                ) {
+                                    Text(
+                                        stringResource(
+                                            R.string.apex_menu_pad_pending,
+                                            selectedPad?.name ?: "?",
+                                            activePad?.name ?: "?",
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = ApexDanger,
+                                    )
+                                    ActionRow(
+                                        stringResource(R.string.apex_menu_pad_restart_now),
+                                        stringResource(
+                                            R.string.apex_menu_pad_restart_now_hint,
+                                        ),
+                                    ) { confirmAction = "restart" }
                                 }
                             }
                             SwitchRow(
