@@ -240,7 +240,8 @@ object ApexMenuCoreOptions {
             option.key in restartRequiredKeys ||
             matches(option, restartRequiredWords)
 
-    fun isController(option: ApexMenuCoreOption): Boolean = matches(option, controllerWords)
+    fun isController(option: ApexMenuCoreOption): Boolean =
+        PcsxRearmedOptions.isPadTypeKey(option.key) || matches(option, controllerWords)
 
     private fun haystack(option: ApexMenuCoreOption): String = (option.key + " " + option.title).lowercase()
 
@@ -310,13 +311,22 @@ object ApexMenuCoreOptions {
      * IR options for GameCube games too; Mike saw "Wiimote IR
      * Deadzone" in a GameCube Controller tab. Wiimote options only
      * show when the system is actually Wii.
+     *
+     * PCSX pad1/pad2 type rows are hidden everywhere: they are
+     * synced from the Controller tab pad chips (the single
+     * control), and a second conflicting row buried in
+     * Fixes > GameDB is how DualShock ended up whole-pad-dead.
+     * Pad3-8 keys stay visible (multitap honesty).
      */
     fun visibleOptions(
         options: List<ApexMenuCoreOption>,
         systemLabel: String,
     ): List<ApexMenuCoreOption> {
-        if ("wii" in systemLabel.lowercase()) return options
-        return options.filter { "wiimote" !in haystack(it) && "wii_remote" !in haystack(it) }
+        val withoutPadTypes = options.filter { !PcsxRearmedOptions.isPadTypeKey(it.key) }
+        if ("wii" in systemLabel.lowercase()) return withoutPadTypes
+        return withoutPadTypes.filter {
+            "wiimote" !in haystack(it) && "wii_remote" !in haystack(it)
+        }
     }
 
     fun displayOptions(options: List<ApexMenuCoreOption>): List<ApexMenuCoreOption> = options.filter { isDisplay(it) }

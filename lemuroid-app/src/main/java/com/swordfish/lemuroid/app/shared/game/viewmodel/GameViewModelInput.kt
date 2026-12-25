@@ -17,10 +17,10 @@ import com.swordfish.lemuroid.app.shared.settings.ControllerConfigsManager
 import com.swordfish.lemuroid.app.shared.settings.GameShortcutType
 import com.swordfish.lemuroid.common.coroutines.launchOnState
 import com.swordfish.lemuroid.common.coroutines.safeCollect
-import com.swordfish.lemuroid.common.kotlin.filterNotNullValues
 import com.swordfish.lemuroid.common.kotlin.toIndexedMap
-import com.swordfish.lemuroid.common.kotlin.zipOnKeys
 import com.swordfish.lemuroid.lib.controller.ControllerConfig
+import com.swordfish.lemuroid.lib.core.PcsxRearmedOptions
+import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 import com.swordfish.libretrodroid.Controller
@@ -51,8 +51,18 @@ class GameViewModelInput(
 ) : DefaultLifecycleObserver {
     private val controllerConfigsState = MutableStateFlow<Map<Int, ControllerConfig>>(mapOf())
 
-    /** Core-accepted libretro controller type id per port (diagnostics). */
+    /**
+     * Libretro controller type id matched per port (diagnostics).
+     * Recorded from the descriptor match before the native call,
+     * so it proves a match existed, not that the core honored it
+     * -- PCSX ReARMed additionally needs its pad-type option
+     * synced (see setPadType). [controllerMatchNote] carries the
+     * advertised list / no-match reason.
+     */
     val acceptedControllerIds = MutableStateFlow<Map<Int, Int>>(emptyMap())
+
+    /** Advertised controllers / no-match reason for port 1. */
+    val controllerMatchNote = MutableStateFlow<String?>(null)
 
     /** Physical-pad analog motion events sent this session (diagnostics). */
     val physicalAnalogEvents = MutableStateFlow(0L)
@@ -60,11 +70,42 @@ class GameViewModelInput(
     /** Pad types offered on port 1 (DualShock/Standard for PSX). */
     fun availablePadOptions(): List<ControllerConfig> = systemCoreConfig.controllerConfigs[0].orEmpty()
 
-    fun selectedPad(): ControllerConfig? = controllerConfigsState.value[0]
+    /**
+     * Per-game pad selection, applied live. [controllerConfigsState]
+     * holds the LIVE configs driving overlay, physical mapping
+     * and setControllerType; [activePad] remembers the BOOT pad
+     * (at load/last restart) so the menu can offer switch-back
+     * recovery when a game rejects a live switch.
+     */
+    val selectedPadState = MutableStateFlow<ControllerConfig?>(null)
+
+    fun selectedPad(): ControllerConfig? = selectedPadState.value ?: controllerConfigsState.value[0]
 
     /**
-     * Switch port-1 pad type for this game only and apply it live.
-     * The state flow collect re-runs setControllerType on IO.
+     * Boot pad: active when the core loaded or last restarted.
+     * Live switches do not overwrite it; differing from the
+     * selected pad is what shows Restart / Switch-back recovery.
+     */
+    val activePad = MutableStateFlow<ControllerConfig?>(null)
+
+    /** After restart/relaunch the selected pad is the boot pad. */
+    fun markPadActiveAfterRestart() {
+        activePad.value = selectedPad() ?: activePad.value
+    }
+
+    /**
+     * Switch port-1 pad type for this game only, applied live:
+     * pad1type/pad2type variables first, then device type and
+     * overlay. Proven correct on Parasite Eve II (live
+     * DualShock, left stick navigated menus, Mike's video
+     * 2026-12-25). Mortal Kombat 4 answered the same switch
+     * with "PLEASE INSERT CONTROLLER" -- game support/boot-poll
+     * difference, not mapping; the menu recovery banner
+     * (Restart / Switch back to boot pad) is the way out, and
+     * Standard per-game is an acceptable outcome there.
+     * Variables are never persisted as system-scoped cv_ prefs;
+     * load injection sends them before core creation on
+     * relaunch, overriding any saved value.
      */
     suspend fun setPadType(controllerName: String) {
         val option = availablePadOptions().firstOrNull { it.name == controllerName } ?: return
@@ -75,7 +116,18 @@ class GameViewModelInput(
             controllerName,
             gameKey,
         )
-        controllerConfigsState.value = controllerConfigsState.value + (0 to option)
+        selectedPadState.value = option
+        val updated = controllerConfigsState.value + (0 to option)
+        controllerConfigsState.value = updated
+        if (systemCoreConfig.coreID == CoreID.PCSX_REARMED) {
+            retroGameView.pushCoreVariables(
+                PcsxRearmedOptions.padVariables(controllerName),
+            )
+        }
+        // Force even when the state map is unchanged (re-tapping
+        // the selected pad): StateFlow would not re-emit, and a
+        // dead pad needs the reapply, not a no-op.
+        withContext(Dispatchers.IO) { updateControllers(updated) }
     }
 
     private var buttonsByDevice = emptyMap<Int, GamePadButtons>()
@@ -164,17 +216,35 @@ class GameViewModelInput(
     fun getEnabledInputDevices(): Flow<List<InputDevice>> = inputDeviceManager.getEnabledInputsObservable()
 
     private fun updateControllers(controllers: Map<Int, ControllerConfig>) {
+        val view = retroGameView.retroGameView ?: return
+        val supportedByPort = view.getControllers()?.toIndexedMap().orEmpty()
         val accepted = mutableMapOf<Int, Int>()
-        retroGameView.retroGameView
-            ?.getControllers()
-            ?.toIndexedMap()
-            ?.zipOnKeys(controllers, this::findControllerId)
-            ?.filterNotNullValues()
-            ?.forEach { (port, controllerId) ->
+        controllers.forEach { (port, config) ->
+            val supported = supportedByPort[port] ?: emptyArray()
+            val controllerId = findControllerId(supported, config)
+            if (controllerId != null) {
                 Timber.i("Controls setting $port to $controllerId")
-                retroGameView.retroGameView?.setControllerType(port, controllerId)
+                view.setControllerType(port, controllerId)
                 accepted[port] = controllerId
             }
+            if (port == 0) {
+                // Honest diagnostics: what the core advertised and,
+                // on no match, why the pad cannot work -- instead
+                // of silently filtering the port out.
+                val advertised =
+                    supported
+                        .joinToString(", ") { "${it.description} (${it.id})" }
+                        .ifBlank { "none reported" }
+                controllerMatchNote.value =
+                    if (controllerId != null) {
+                        "Core advertised: $advertised"
+                    } else {
+                        "No core controller matched descriptor " +
+                            "'${config.libretroDescriptor ?: config.name}'. " +
+                            "Core advertised: $advertised"
+                    }
+            }
+        }
         acceptedControllerIds.value = accepted
     }
 
@@ -212,6 +282,19 @@ class GameViewModelInput(
 
         owner.launchOnState(Lifecycle.State.RESUMED) {
             initializeControllersConfigFlow()
+        }
+
+        // Resume insurance: LibretroDroid recreates input state on
+        // resume, but reassigning an equal config map does not
+        // re-emit the StateFlow, so updateControllers might never
+        // re-run after rotate/background/menu return. Force it
+        // when configs are already known; first resume loads them
+        // through initializeControllersConfigFlow instead.
+        owner.launchOnState(Lifecycle.State.RESUMED) {
+            val controllers = controllerConfigsState.value
+            if (controllers.isNotEmpty()) {
+                withContext(Dispatchers.IO) { updateControllers(controllers) }
+            }
         }
     }
 
@@ -319,7 +402,15 @@ class GameViewModelInput(
             retroGameView.waitRetroGameViewInitialized()
             val controllers =
                 controllerConfigsManager.getControllerConfigs(system.id, systemCoreConfig, gameKey)
-            controllerConfigsState.value = controllers
+            // First config resolution is the boot pad. Later
+            // resume/rotate re-resolution must not overwrite the
+            // live configs or the remembered boot pad;
+            // selectedPadState already tracks live selection.
+            if (activePad.value == null) {
+                controllerConfigsState.value = controllers
+                activePad.value = controllers[0]
+                selectedPadState.value = controllers[0]
+            }
         } catch (e: Exception) {
             Timber.e(e)
         }

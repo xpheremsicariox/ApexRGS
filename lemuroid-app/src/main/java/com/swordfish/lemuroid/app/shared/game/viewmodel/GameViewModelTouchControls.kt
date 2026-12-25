@@ -98,6 +98,28 @@ class GameViewModelTouchControls(
 
     @Volatile
     private var currentSettings: TouchControllerSettingsManager.Settings? = null
+
+    /**
+     * Touch-stick diagnostics: non-zero analog sends to the core
+     * and the last axis sent. The physical-pad counter never moves
+     * for touch, so without this Mike cannot prove stick events
+     * reach the core vs the game ignoring analog in menus.
+     */
+    val touchAnalogEvents = MutableStateFlow(0L)
+    val lastTouchAnalog = MutableStateFlow<String?>(null)
+    val touchButtonEvents = MutableStateFlow(0L)
+    val lastTouchButton = MutableStateFlow<String?>(null)
+
+    private fun recordTouchAnalog(
+        side: String,
+        xAxis: Float,
+        yAxis: Float,
+    ) {
+        if (xAxis == 0f && yAxis == 0f) return
+        touchAnalogEvents.value += 1
+        lastTouchAnalog.value = "$side %.2f,%.2f".format(xAxis, yAxis)
+    }
+
     private val heldTouchButtons = mutableSetOf<Int>()
     private val heldComboButtons = mutableSetOf<Int>()
     private val heldTiltButtons = mutableSetOf<Int>()
@@ -301,6 +323,13 @@ class GameViewModelTouchControls(
                     if (event.keyCode == KeyEvent.KEYCODE_BUTTON_MODE) {
                         onMenuPressed(event.pressed)
                     } else {
+                        if (event.pressed) {
+                            touchButtonEvents.value += 1
+                            lastTouchButton.value =
+                                KeyEvent
+                                    .keyCodeToString(event.keyCode)
+                                    .removePrefix("KEYCODE_")
+                        }
                         updateHeldButtons {
                             if (event.pressed) {
                                 heldTouchButtons.add(event.keyCode)
@@ -401,6 +430,7 @@ class GameViewModelTouchControls(
             }
 
             ApexMotionSource.LEFT_STICK -> {
+                recordTouchAnalog("L", xAxis, yAxis)
                 retroGameView.retroGameView?.sendMotionEvent(
                     MOTION_SOURCE_ANALOG_LEFT,
                     xAxis,
@@ -409,6 +439,7 @@ class GameViewModelTouchControls(
             }
 
             ApexMotionSource.RIGHT_STICK -> {
+                recordTouchAnalog("R", xAxis, yAxis)
                 retroGameView.retroGameView?.sendMotionEvent(
                     MOTION_SOURCE_ANALOG_RIGHT,
                     xAxis,
@@ -417,6 +448,7 @@ class GameViewModelTouchControls(
             }
 
             ApexMotionSource.DPAD_AND_LEFT_STICK -> {
+                recordTouchAnalog("L", xAxis, yAxis)
                 retroGameView.retroGameView?.sendMotionEvent(
                     MOTION_SOURCE_ANALOG_LEFT,
                     xAxis,

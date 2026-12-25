@@ -126,6 +126,7 @@ class BaseGameScreenViewModel(
             sideEffects,
             rumbleManager,
             viewModelScope,
+            gameKey = "${game.systemId}|${game.fileUri}",
         )
     private val tilt = GameViewModelTilt(appContext, settingsManager)
     private val inputs =
@@ -188,8 +189,16 @@ class BaseGameScreenViewModel(
     /** Port-1 pad type options (DualShock/Standard on PSX). */
     val railPadOptions: List<ControllerConfig> get() = inputs.availablePadOptions()
     val railSelectedPad = MutableStateFlow<ControllerConfig?>(null)
+
+    /** Boot pad at load/last restart; differs from selected = show recovery. */
+    val railActivePad = MutableStateFlow<ControllerConfig?>(null)
     val railAcceptedControllerId = MutableStateFlow<Int?>(null)
+    val railControllerMatchNote = MutableStateFlow<String?>(null)
     val railPhysicalAnalogEvents = MutableStateFlow(0L)
+    val railTouchAnalogEvents = MutableStateFlow(0L)
+    val railLastTouchAnalog = MutableStateFlow<String?>(null)
+    val railTouchButtonEvents = MutableStateFlow(0L)
+    val railLastTouchButton = MutableStateFlow<String?>(null)
 
     fun setRailPadType(controllerName: String) {
         viewModelScope.launch {
@@ -251,9 +260,14 @@ class BaseGameScreenViewModel(
             }
         }
         viewModelScope.launch {
-            inputs.getControllerConfigState().collect { configs ->
-                railSelectedPad.value = configs[0]
+            // Live-selected pad; railActivePad keeps the boot
+            // pad for switch-back recovery.
+            inputs.selectedPadState.collect { pad ->
+                railSelectedPad.value = pad
             }
+        }
+        viewModelScope.launch {
+            inputs.activePad.collect { pad -> railActivePad.value = pad }
         }
         viewModelScope.launch {
             inputs.acceptedControllerIds.collect { ids ->
@@ -261,8 +275,33 @@ class BaseGameScreenViewModel(
             }
         }
         viewModelScope.launch {
+            inputs.controllerMatchNote.collect { note ->
+                railControllerMatchNote.value = note
+            }
+        }
+        viewModelScope.launch {
             inputs.physicalAnalogEvents.collect { count ->
                 railPhysicalAnalogEvents.value = count
+            }
+        }
+        viewModelScope.launch {
+            touchControls.touchAnalogEvents.collect { count ->
+                railTouchAnalogEvents.value = count
+            }
+        }
+        viewModelScope.launch {
+            touchControls.lastTouchAnalog.collect { last ->
+                railLastTouchAnalog.value = last
+            }
+        }
+        viewModelScope.launch {
+            touchControls.touchButtonEvents.collect { count ->
+                railTouchButtonEvents.value = count
+            }
+        }
+        viewModelScope.launch {
+            touchControls.lastTouchButton.collect { last ->
+                railLastTouchButton.value = last
             }
         }
     }
@@ -605,6 +644,10 @@ class BaseGameScreenViewModel(
     ) {
         // Multitap is honesty-disabled: never persist or push it.
         if (PcsxRearmedOptions.isMultitapKey(key)) return
+        // Pad type is synced from the Controller tab per game;
+        // persisting it here would write a system-scoped cv_ pref
+        // that leaks one game's pad into every PS1 game.
+        if (PcsxRearmedOptions.isPadTypeKey(key)) return
         val option = railCoreOptions.value.firstOrNull { it.key == key }
         railCoreOptions.value =
             railCoreOptions.value.map {
@@ -829,7 +872,13 @@ class BaseGameScreenViewModel(
                 // Native reset can wait on the emulation thread; a busy
                 // Play! core must not block input dispatch on main, and
                 // reset must serialize with surface/viewport transitions.
+                // Live pad variables/device are already applied;
+                // the reboot polls the selected pad from boot,
+                // which is the recovery path for games that
+                // reject a live switch. Boot pad updates only
+                // after the restart actually ran.
                 retroGameView.resetCore()
+                inputs.markPadActiveAfterRestart()
             } catch (e: Throwable) {
                 Timber.e(e, "Error in reset")
             }

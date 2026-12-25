@@ -104,6 +104,7 @@ import com.swordfish.lemuroid.app.utils.android.settings.booleanPreferenceState
 import com.swordfish.lemuroid.app.utils.android.settings.indexPreferenceState
 import com.swordfish.lemuroid.app.utils.android.settings.intPreferenceState
 import com.swordfish.lemuroid.lib.controller.ControllerConfig
+import com.swordfish.lemuroid.lib.core.PcsxRearmedOptions
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.touchinput.apex.ApexControlKind
 import com.swordfish.touchinput.apex.ApexLayoutMath
@@ -314,8 +315,14 @@ internal fun MenuEditTouchControls(
     val isPsx = viewModel.menuSystemId == "psx"
     val psxBiosStatus by viewModel.railPsxBiosStatus.collectAsState()
     val selectedPad by viewModel.railSelectedPad.collectAsState()
+    val activePad by viewModel.railActivePad.collectAsState()
     val acceptedControllerId by viewModel.railAcceptedControllerId.collectAsState()
+    val controllerMatchNote by viewModel.railControllerMatchNote.collectAsState()
     val physicalAnalogEvents by viewModel.railPhysicalAnalogEvents.collectAsState()
+    val touchAnalogEvents by viewModel.railTouchAnalogEvents.collectAsState()
+    val lastTouchAnalog by viewModel.railLastTouchAnalog.collectAsState()
+    val touchButtonEvents by viewModel.railTouchButtonEvents.collectAsState()
+    val lastTouchButton by viewModel.railLastTouchButton.collectAsState()
     val headerCover = remember(openCount) { viewModel.menuCoverUrl }
     val headerTitle = remember(openCount) { viewModel.touchControlsGameTitle() }
     val headerFormat = remember(openCount) { viewModel.menuFormat }
@@ -1509,23 +1516,114 @@ internal fun MenuEditTouchControls(
                         MenuCard(stringResource(R.string.apex_menu_analog_sticks)) {
                             val padOptions = viewModel.railPadOptions
                             if (padOptions.size > 1) {
+                                val padRecovery =
+                                    isPsx &&
+                                        PcsxRearmedOptions.liveSwitchRecoveryNeeded(
+                                            activePad?.name,
+                                            selectedPad?.name,
+                                        )
+                                // Recovery banner FIRST in the card,
+                                // never below diagnostics/fold. Live
+                                // switch is proven on supporting
+                                // games (Parasite Eve II); a game
+                                // that rejects it (MK4 insert-
+                                // controller) gets Restart / Switch
+                                // back visible immediately, not a
+                                // dead pad with no way out.
+                                if (padRecovery) {
+                                    Text(
+                                        stringResource(
+                                            R.string.apex_menu_pad_recovery,
+                                            selectedPad?.name ?: "?",
+                                            activePad?.name ?: "?",
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = ApexDanger,
+                                    )
+                                    ActionRow(
+                                        stringResource(R.string.apex_menu_pad_restart_now),
+                                        stringResource(
+                                            R.string.apex_menu_pad_restart_now_hint,
+                                        ),
+                                    ) { confirmAction = "restart" }
+                                    ActionRow(
+                                        stringResource(
+                                            R.string.apex_menu_pad_switch_back,
+                                            activePad?.name ?: "?",
+                                        ),
+                                        stringResource(
+                                            R.string.apex_menu_pad_switch_back_hint,
+                                        ),
+                                    ) {
+                                        activePad?.name?.let { bootName ->
+                                            viewModel.setRailPadType(bootName)
+                                        }
+                                    }
+                                }
                                 ChipRow(
                                     stringResource(R.string.apex_menu_pad_type),
                                     stringResource(R.string.apex_menu_pad_type_hint),
-                                    padOptions.map { stringResource(it.displayName) },
+                                    padOptions.map { option ->
+                                        val label = stringResource(option.displayName)
+                                        if (padRecovery && option.name == activePad?.name) {
+                                            stringResource(
+                                                R.string.apex_menu_pad_boot_chip,
+                                                label,
+                                            )
+                                        } else {
+                                            label
+                                        }
+                                    },
                                     padOptions
                                         .indexOfFirst { it.name == selectedPad?.name }
                                         .coerceAtLeast(0),
                                 ) { index ->
+                                    // Live apply, no dialog friction.
                                     viewModel.setRailPadType(padOptions[index].name)
                                 }
+                                // Diagnostics name the LIVE pad
+                                // (core/overlay now) plus boot pad
+                                // when recovery is showing.
                                 Text(
                                     stringResource(
                                         R.string.apex_menu_pad_diagnostics,
-                                        selectedPad?.name ?: "?",
-                                        selectedPad?.libretroDescriptor ?: "?",
+                                        selectedPad?.name ?: activePad?.name ?: "?",
+                                        selectedPad?.libretroDescriptor
+                                            ?: activePad?.libretroDescriptor ?: "?",
                                         acceptedControllerId?.toString() ?: "?",
+                                        PcsxRearmedOptions.padTypeFor(
+                                            selectedPad?.name ?: activePad?.name,
+                                        ) ?: "?",
                                         physicalAnalogEvents.toString(),
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = ApexSecondaryText,
+                                )
+                                if (padRecovery) {
+                                    Text(
+                                        stringResource(
+                                            R.string.apex_menu_pad_boot_diagnostics,
+                                            activePad?.name ?: "?",
+                                            selectedPad?.name ?: "?",
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = ApexDanger,
+                                    )
+                                }
+                                controllerMatchNote?.let { note ->
+                                    Text(
+                                        note,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = ApexSecondaryText,
+                                    )
+                                }
+                                Text(
+                                    stringResource(
+                                        R.string.apex_menu_touch_analog_diagnostics,
+                                        touchButtonEvents.toString(),
+                                        lastTouchButton ?: "—",
+                                        touchAnalogEvents.toString(),
+                                        lastTouchAnalog ?: "—",
                                     ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = ApexSecondaryText,

@@ -737,6 +737,15 @@
           "    private fun isSessionClosed() = isDestroyed || isAborted\n\n    private fun <T> runOnEmulationThread(useEmulationThread: Boolean, block: () -> T): T {"
         ]
       ]
+    },
+{
+        "path": "libretrodroid/src/main/cpp/vfs/vfs.cpp",
+        "replacements": [
+            [
+                "    int duplicateFD = dup(virtualFile->getFD());\n    FILE* file = fdopen(duplicateFD, \"rb\");\n    size_t size = Utils::getFileSize(file);\n\n    LOGV(\"VFS Virtual file size: %i\", size);\n\n    stream->fd = duplicateFD;\n    stream->hints = hints;",
+                "    // Sole ownership: fdopen takes over the dup, so stream->fp\n    // owns it and stream->fd must stay -1. Storing the same\n    // number in both made libretro-common close it twice\n    // (fclose, then close(fd)); under Android 17 fdsan that\n    // aborts when the number is reused by a tagged fd between\n    // the two closes (MK4 CUE fresh-launch crash 2026-12-25).\n    int duplicateFD = dup(virtualFile->getFD());\n    if (duplicateFD < 0) {\n        delete stream;\n        return nullptr;\n    }\n    FILE* file = fdopen(duplicateFD, \"rb\");\n    if (file == nullptr) {\n        ::close(duplicateFD);\n        delete stream;\n        return nullptr;\n    }\n    size_t size = Utils::getFileSize(file);\n\n    LOGV(\"VFS Virtual file size: %i\", size);\n\n    stream->fd = -1;\n    // Clear RFILE_HINT_UNBUFFERED (1 << 8): this stream is\n    // buffered through fp, and every libretro-common branch\n    // must use fp (close via fclose only), never the raw fd.\n    // ::close above: unqualified close is VFS::close(stream).\n    stream->hints = hints & ~(1u << 8);"
+            ]
+        ]
     }
   ],
   "additions": [

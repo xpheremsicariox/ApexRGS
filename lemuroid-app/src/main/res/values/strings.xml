@@ -365,8 +365,16 @@
     <string name="apex_menu_psx_memory_card_multidisc">All discs in this playlist share this one card.</string>
     <string name="apex_menu_psx_memory_card_note">Separate Disc 1 / Disc 2 entries get separate cards; use one .m3u playlist to share. Slot 2 (pcsx-card2.mcd) is shared by all games when enabled.</string>
     <string name="apex_menu_pad_type">Pad type (this game)</string>
-    <string name="apex_menu_pad_type_hint">DualShock = sticks + rumble (default). Standard for early games that ignore analog pads. Saved per game.</string>
-    <string name="apex_menu_pad_diagnostics">Pad: %1$s · descriptor: %2$s · core type id: %3$s · physical analog events: %4$s</string>
+    <string name="apex_menu_pad_type_hint">DualShock = sticks + rumble (default). Standard for early games that ignore analog pads. Saved per game. Switching applies live. Some games ignore a live switch or say insert controller: switch back to the boot pad or restart, both shown above. DualShock analog toggle in game: L1+R1+Select.</string>
+    <string name="apex_menu_pad_diagnostics">Live pad: %1$s · descriptor: %2$s · matched core id: %3$s · core pad type: %4$s · physical analog events: %5$s</string>
+    <string name="apex_menu_pad_recovery">Live pad: %1$s · Boot pad: %2$s. If this game says insert controller or input is dead, switch back or restart. Supporting games work live.</string>
+    <string name="apex_menu_pad_boot_chip">%1$s (boot)</string>
+    <string name="apex_menu_pad_boot_diagnostics">Boot: %1$s · Live: %2$s</string>
+    <string name="apex_menu_pad_switch_back">Switch back to %1$s</string>
+    <string name="apex_menu_pad_switch_back_hint">Restores the boot pad live, no restart.</string>
+    <string name="apex_menu_pad_restart_now">Restart game now</string>
+    <string name="apex_menu_pad_restart_now_hint">Reboots the game polling the live pad from boot. Unsaved progress may be lost.</string>
+    <string name="apex_menu_touch_analog_diagnostics">Touch sent to core: buttons %1$s (last %2$s) · stick %3$s (last %4$s)</string>
     <string name="apex_menu_renderer_opengl">OpenGL</string>
     <string name="apex_menu_renderer_vulkan">Vulkan</string>
     <string name="apex_menu_renderer_software">Software</string>

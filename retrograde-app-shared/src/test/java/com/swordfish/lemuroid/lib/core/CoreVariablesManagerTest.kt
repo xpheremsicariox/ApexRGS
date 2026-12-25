@@ -1,9 +1,137 @@
 package com.swordfish.lemuroid.lib.core
 
+import android.content.SharedPreferences
+import com.swordfish.lemuroid.lib.controller.ControllerConfig
+import com.swordfish.lemuroid.lib.controller.ControllerTypePrefs
+import com.swordfish.lemuroid.lib.library.CoreID
+import com.swordfish.lemuroid.lib.library.SystemCoreConfig
+import com.swordfish.lemuroid.lib.library.SystemID
+import com.swordfish.touchinput.radial.settings.TouchControllerID
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.lang.reflect.Proxy
 
 class CoreVariablesManagerTest {
+    private val psxConfig =
+        SystemCoreConfig(
+            coreID = CoreID.PCSX_REARMED,
+            controllerConfigs =
+                hashMapOf(
+                    0 to
+                        arrayListOf(
+                            ControllerConfig(
+                                "dualshock",
+                                0,
+                                TouchControllerID.PSX_DUALSHOCK,
+                                libretroDescriptor = "dualshock",
+                            ),
+                            ControllerConfig(
+                                "standard",
+                                0,
+                                TouchControllerID.PSX,
+                                libretroDescriptor = "standard",
+                            ),
+                        ),
+                ),
+        )
+
+    private fun managerWith(saved: MutableMap<String, Any?>): CoreVariablesManager {
+        val prefs =
+            Proxy.newProxyInstance(
+                javaClass.classLoader,
+                arrayOf(SharedPreferences::class.java),
+            ) { _, method, args ->
+                when (method.name) {
+                    "getAll" -> saved.toMap()
+                    "getString" -> saved[args[0] as String] as String? ?: args[1]
+                    // Any write attempt fails the test: the pad-type
+                    // override must never persist a cv_ preference.
+                    else -> error("Unexpected SharedPreferences call: ${method.name}")
+                }
+            } as SharedPreferences
+        return CoreVariablesManager { prefs }
+    }
+
+    @Test
+    fun psxPadTypeInjectedFromPerGameSelectionOverSavedValue() =
+        runBlocking {
+            val gameKey = "psx|content://roms/game.cue"
+            val saved =
+                mutableMapOf<String, Any?>(
+                    // Stale system-scoped core option that used to
+                    // override the frontend DualShock selection.
+                    CoreVariablesManager.computeSharedPreferenceKey(
+                        PcsxRearmedOptions.PAD1TYPE,
+                        SystemID.PSX.dbname,
+                    ) to "standard",
+                    ControllerTypePrefs.gameSharedPreferencesId(
+                        SystemID.PSX.dbname,
+                        CoreID.PCSX_REARMED.coreName,
+                        0,
+                        gameKey,
+                    ) to "dualshock",
+                )
+            val before = saved.toMap()
+            val options =
+                managerWith(saved)
+                    .getOptionsForCore(SystemID.PSX, psxConfig, gameKey)
+                    .associate { it.key to it.value }
+            assertEquals("dualshock", options[PcsxRearmedOptions.PAD1TYPE])
+            assertEquals("dualshock", options[PcsxRearmedOptions.PAD2TYPE])
+            // Nothing persisted back into preferences.
+            assertEquals(before, saved)
+        }
+
+    @Test
+    fun psxPadTypeStandardPerGameLegacyAndFreshDefault() =
+        runBlocking {
+            val gameKey = "psx|content://roms/early.cue"
+            val perGameStandard =
+                mutableMapOf<String, Any?>(
+                    ControllerTypePrefs.gameSharedPreferencesId(
+                        SystemID.PSX.dbname,
+                        CoreID.PCSX_REARMED.coreName,
+                        0,
+                        gameKey,
+                    ) to "standard",
+                    ControllerTypePrefs.sharedPreferencesId(
+                        SystemID.PSX.dbname,
+                        CoreID.PCSX_REARMED.coreName,
+                        0,
+                    ) to "dualshock",
+                )
+            val standardOptions =
+                managerWith(perGameStandard)
+                    .getOptionsForCore(SystemID.PSX, psxConfig, gameKey)
+                    .associate { it.key to it.value }
+            assertEquals("standard", standardOptions[PcsxRearmedOptions.PAD1TYPE])
+            assertEquals("standard", standardOptions[PcsxRearmedOptions.PAD2TYPE])
+
+            // No per-game value: legacy system choice is fallback.
+            val legacyOnly =
+                mutableMapOf<String, Any?>(
+                    ControllerTypePrefs.sharedPreferencesId(
+                        SystemID.PSX.dbname,
+                        CoreID.PCSX_REARMED.coreName,
+                        0,
+                    ) to "standard",
+                )
+            val legacyOptions =
+                managerWith(legacyOnly)
+                    .getOptionsForCore(SystemID.PSX, psxConfig, gameKey)
+                    .associate { it.key to it.value }
+            assertEquals("standard", legacyOptions[PcsxRearmedOptions.PAD1TYPE])
+
+            // Fresh install: DualShock first config is the default.
+            val freshOptions =
+                managerWith(mutableMapOf())
+                    .getOptionsForCore(SystemID.PSX, psxConfig, gameKey)
+                    .associate { it.key to it.value }
+            assertEquals("dualshock", freshOptions[PcsxRearmedOptions.PAD1TYPE])
+            assertEquals("dualshock", freshOptions[PcsxRearmedOptions.PAD2TYPE])
+        }
+
     @Test
     fun playVariablesKeepOnlyAdvertisedKeysAndValues() {
         val clean =

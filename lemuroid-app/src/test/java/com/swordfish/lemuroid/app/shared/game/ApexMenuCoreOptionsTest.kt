@@ -170,6 +170,26 @@ class ApexMenuCoreOptionsTest {
     }
 
     @Test
+    fun psxPadTypeRowsHiddenDuplicateControl() {
+        // Pad1/2 type is synced from the Controller tab chips;
+        // the duplicate core rows buried in Fixes > GameDB are
+        // how DualShock ended up whole-pad-dead. Pad3 stays
+        // visible (multitap honesty), pad keys still categorize
+        // as controller options.
+        val pad1 = option("pcsx_rearmed_pad1type", "Pad 1 Type", "standard")
+        val pad2 = option("pcsx_rearmed_pad2type", "Pad 2 Type", "standard")
+        val pad3 = option("pcsx_rearmed_pad3type", "Pad 3 Type", "none")
+        val visible =
+            ApexMenuCoreOptions.visibleOptions(
+                listOf(pad1, pad2, pad3),
+                "Sony - PlayStation",
+            )
+        assertEquals(listOf("pcsx_rearmed_pad3type"), visible.map { it.key })
+        assertTrue(ApexMenuCoreOptions.isController(pad1))
+        assertFalse(ApexMenuCoreOptions.isRestartRequired(pad1))
+    }
+
+    @Test
     fun analogOptionsCategorizeToControllerNotDisplay() {
         val analog = option("ppsspp_analog_axis_scale", "Analog Axis Scale", "1.0")
         val all = dolphin + analog
