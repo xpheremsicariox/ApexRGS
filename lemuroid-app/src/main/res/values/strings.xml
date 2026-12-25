@@ -340,6 +340,16 @@
     <string name="apex_menu_skin_console">Console</string>
     <string name="apex_menu_skin_apex">Apex black/red</string>
     <string name="apex_menu_skin_ghost">Ghost</string>
+    <string name="apex_menu_button_style">Button style</string>
+    <string name="apex_menu_style_retro">Retro</string>
+    <string name="apex_menu_style_arcade">Arcade</string>
+    <string name="apex_menu_style_console">Console</string>
+    <string name="apex_menu_style_mobile">Mobile</string>
+    <string name="apex_menu_style_retro_hint">Separated cross arms, concave round buttons, chunky pills</string>
+    <string name="apex_menu_style_arcade_hint">Big round buttons, separate arrow buttons, ball-top stick</string>
+    <string name="apex_menu_style_console_hint">Console shapes for this system, separated D-pad arms</string>
+    <string name="apex_menu_style_mobile_hint">Translucent floating controls, chevron D-pad, widest spacing</string>
+    <string name="apex_menu_skin_color">Skin color</string>
     <string name="apex_menu_hotkeys">Combo / hotkey button</string>
     <string name="apex_menu_swap_disc">Swap disc</string>
     <string name="apex_menu_single_disc">Single disc</string>

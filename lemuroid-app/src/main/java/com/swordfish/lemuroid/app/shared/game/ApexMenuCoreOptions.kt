@@ -35,7 +35,7 @@ enum class ApexFixGroup {
 enum class ApexControllerSection {
     ON_SCREEN,
     EDIT_LAYOUT,
-    SKINS_SIZE_OPACITY,
+    BUTTON_STYLE_SKIN,
     ANALOG,
     HOTKEYS_MACROS,
     MAPPING,

@@ -393,6 +393,7 @@ fun ApexController(
                     controlScale = currentSettings.scaleFor(control.id),
                     offsetX = offset.first,
                     offsetY = offset.second,
+                    style = ApexButtonStyle.fromSetting(currentSettings.buttonStyle),
                 )
             return ApexGeometry(
                 control = control,
@@ -606,6 +607,7 @@ fun ApexController(
                 }
             }
             val opacity = settings.opacity.coerceIn(0.25f, 1f)
+            val buttonStyle = ApexButtonStyle.fromSetting(settings.buttonStyle)
             val pressed = engine.pressedControlIds()
             // Wells/crosses under buttons: a stick well drawn after
             // the face buttons painted over their lower edge and
@@ -655,10 +657,12 @@ fun ApexController(
                 // opacity is low; labels stay full alpha. Dark-on-black
                 // near-invisible controls are the bug this fixes.
                 val bodyAlpha =
-                    if (ghost) {
-                        maxOf(alpha, 0.9f) * 0.58f
-                    } else {
-                        alpha
+                    when {
+                        ghost -> maxOf(alpha, 0.9f) * 0.58f
+                        // Mobile style floats translucent over the game;
+                        // labels stay at full saved opacity below.
+                        buttonStyle == ApexButtonStyle.MOBILE -> alpha * 0.82f
+                        else -> alpha
                     }
                 val labelAlpha = if (ghost) 1f else alpha
                 val apexSkin = skinMode == TouchControllerSettingsManager.SKIN_APEX
@@ -680,6 +684,19 @@ fun ApexController(
                                 if (editMode && control.id == selectedControlId) 1.08f else 1f
                             val pillWidth = geometry.halfWidthPx * 2f * selectedScale
                             val pillHeight = geometry.halfHeightPx * 2f * selectedScale
+                            // Shoulder/system pill form per style:
+                            // retro chunky, arcade full-round,
+                            // mobile soft, console current.
+                            val pillCorner =
+                                CornerRadius(
+                                    pillHeight *
+                                        when (buttonStyle) {
+                                            ApexButtonStyle.RETRO -> 0.28f
+                                            ApexButtonStyle.ARCADE -> 0.5f
+                                            ApexButtonStyle.MOBILE -> 0.38f
+                                            ApexButtonStyle.CONSOLE -> 0.5f
+                                        },
+                                )
                             drawRoundRect(
                                 color =
                                     if (ghost) {
@@ -693,7 +710,7 @@ fun ApexController(
                                         center.y - pillHeight / 2f,
                                     ),
                                 size = Size(pillWidth, pillHeight),
-                                cornerRadius = CornerRadius(pillHeight / 2f),
+                                cornerRadius = pillCorner,
                             )
                             drawRoundRect(
                                 color = fill.copy(alpha = bodyAlpha),
@@ -707,46 +724,141 @@ fun ApexController(
                                         pillWidth - radius * 0.12f,
                                         pillHeight - radius * 0.12f,
                                     ),
-                                cornerRadius = CornerRadius(pillHeight / 2f),
+                                cornerRadius = pillCorner,
                             )
+                            if (buttonStyle == ApexButtonStyle.ARCADE && !isPressed) {
+                                drawRoundRect(
+                                    color = ApexWhite.copy(alpha = alpha * 0.20f),
+                                    topLeft =
+                                        Offset(
+                                            center.x - pillWidth * 0.36f,
+                                            center.y - pillHeight * 0.34f,
+                                        ),
+                                    size = Size(pillWidth * 0.72f, pillHeight * 0.26f),
+                                    cornerRadius = CornerRadius(pillHeight * 0.13f),
+                                )
+                            }
                             drawLabel(
                                 labelCache,
                                 textMeasurer = textMeasurer,
                                 label = control.label,
                                 center = center,
-                                radius = radius * 0.52f,
+                                radius =
+                                    radius *
+                                        when (buttonStyle) {
+                                            ApexButtonStyle.RETRO -> 0.58f
+                                            ApexButtonStyle.MOBILE -> 0.48f
+                                            else -> 0.52f
+                                        },
                                 alpha = labelAlpha,
                                 color = if (isPressed || selected) ApexWhite else skin.label,
                                 maxWidthPx = pillWidth - 8f * densityValue,
                             )
                         } else {
-                            // Layered disc: dark bezel, console-colored
-                            // body, soft top highlight. Filled shapes
-                            // only, so hiding leaves nothing behind.
-                            drawCircle(
-                                color =
-                                    if (ghost) {
-                                        fill.copy(alpha = bodyAlpha)
-                                    } else {
-                                        edgeColor.copy(alpha = bodyAlpha * 0.85f)
-                                    },
-                                radius = radius,
-                                center = center,
-                            )
-                            drawCircle(
-                                color = fill.copy(alpha = bodyAlpha),
-                                radius = radius * 0.88f,
-                                center = center,
-                            )
-                            drawOval(
-                                color = ApexWhite.copy(alpha = alpha * if (ghost) 0.30f else 0.16f),
-                                topLeft =
-                                    Offset(
-                                        center.x - radius * 0.42f,
-                                        center.y - radius * 0.62f,
-                                    ),
-                                size = Size(radius * 0.84f, radius * 0.42f),
-                            )
+                            // Face button form per style. Filled
+                            // shapes only, so hiding leaves nothing
+                            // behind; pressed/selected fill and the
+                            // legend stay identical in every style.
+                            val bezel =
+                                if (ghost) {
+                                    fill.copy(alpha = bodyAlpha)
+                                } else {
+                                    edgeColor.copy(alpha = bodyAlpha * 0.85f)
+                                }
+                            when (buttonStyle) {
+                                ApexButtonStyle.MOBILE -> {
+                                    // Soft rounded-square floating button.
+                                    drawRoundRect(
+                                        color = bezel,
+                                        topLeft = Offset(center.x - radius, center.y - radius),
+                                        size = Size(radius * 2f, radius * 2f),
+                                        cornerRadius = CornerRadius(radius * 0.34f),
+                                    )
+                                    drawRoundRect(
+                                        color = fill.copy(alpha = bodyAlpha),
+                                        topLeft =
+                                            Offset(
+                                                center.x - radius * 0.90f,
+                                                center.y - radius * 0.90f,
+                                            ),
+                                        size = Size(radius * 1.80f, radius * 1.80f),
+                                        cornerRadius = CornerRadius(radius * 0.30f),
+                                    )
+                                }
+                                ApexButtonStyle.RETRO -> {
+                                    // Concave classic button: bezel, body,
+                                    // darker dished center the legend sits in.
+                                    drawCircle(color = bezel, radius = radius, center = center)
+                                    drawCircle(
+                                        color = fill.copy(alpha = bodyAlpha),
+                                        radius = radius * 0.88f,
+                                        center = center,
+                                    )
+                                    drawCircle(
+                                        color =
+                                            Color(0xFF050506)
+                                                .copy(alpha = bodyAlpha * 0.38f),
+                                        radius = radius * 0.64f,
+                                        center = center,
+                                    )
+                                    drawCircle(
+                                        color = fill.copy(alpha = bodyAlpha * 0.55f),
+                                        radius = radius * 0.58f,
+                                        center = center,
+                                    )
+                                }
+                                ApexButtonStyle.ARCADE -> {
+                                    // Convex arcade button: shade crescent
+                                    // below, glossy highlight above.
+                                    drawCircle(color = bezel, radius = radius, center = center)
+                                    drawCircle(
+                                        color =
+                                            Color(0xFF050506)
+                                                .copy(alpha = bodyAlpha * 0.45f),
+                                        radius = radius * 0.90f,
+                                        center = Offset(center.x, center.y + radius * 0.08f),
+                                    )
+                                    drawCircle(
+                                        color = fill.copy(alpha = bodyAlpha),
+                                        radius = radius * 0.90f,
+                                        center = Offset(center.x, center.y - radius * 0.05f),
+                                    )
+                                    drawOval(
+                                        color =
+                                            ApexWhite.copy(
+                                                alpha = alpha * if (ghost) 0.38f else 0.30f,
+                                            ),
+                                        topLeft =
+                                            Offset(
+                                                center.x - radius * 0.48f,
+                                                center.y - radius * 0.72f,
+                                            ),
+                                        size = Size(radius * 0.96f, radius * 0.48f),
+                                    )
+                                }
+                                ApexButtonStyle.CONSOLE -> {
+                                    // Layered disc: dark bezel, body,
+                                    // soft top highlight.
+                                    drawCircle(color = bezel, radius = radius, center = center)
+                                    drawCircle(
+                                        color = fill.copy(alpha = bodyAlpha),
+                                        radius = radius * 0.88f,
+                                        center = center,
+                                    )
+                                    drawOval(
+                                        color =
+                                            ApexWhite.copy(
+                                                alpha = alpha * if (ghost) 0.30f else 0.16f,
+                                            ),
+                                        topLeft =
+                                            Offset(
+                                                center.x - radius * 0.42f,
+                                                center.y - radius * 0.62f,
+                                            ),
+                                        size = Size(radius * 0.84f, radius * 0.42f),
+                                    )
+                                }
+                            }
                             drawLabel(
                                 labelCache,
                                 textMeasurer = textMeasurer,
@@ -760,10 +872,17 @@ fun ApexController(
                         }
                     }
                     ApexControlKind.DPAD -> {
-                        val arm = radius * 0.34f
+                        // Four SEPARATED direction arms/buttons with
+                        // clear gaps and a visible center deadzone,
+                        // in every style. The old connected plus
+                        // cross crowded the arrows at the center;
+                        // Mike kept hitting two directions at once.
+                        // Hit logic is unchanged angle-sector +
+                        // hysteresis (ApexStickMath), so a diagonal
+                        // still needs a deliberate corner press/slide.
                         val direction = engine.dpadDirection(control.id)
                         val isCButtons = control.label == "C buttons"
-                        val crossFill =
+                        val armFill =
                             when {
                                 selected -> EditSelectedFill
                                 ghost -> GhostFill
@@ -773,23 +892,17 @@ fun ApexController(
                                 apexSkin -> Color(0xE62C2C34)
                                 else -> Color(0xE61B1B20)
                             }
-                        // Plus-shaped D-pad: two rounded bars, no disc.
-                        drawRoundRect(
-                            color = crossFill.copy(alpha = bodyAlpha),
-                            topLeft = Offset(center.x - arm, center.y - radius),
-                            size = Size(arm * 2, radius * 2),
-                            cornerRadius = CornerRadius(arm * 0.5f),
-                        )
-                        drawRoundRect(
-                            color = crossFill.copy(alpha = bodyAlpha),
-                            topLeft = Offset(center.x - radius, center.y - arm),
-                            size = Size(radius * 2, arm * 2),
-                            cornerRadius = CornerRadius(arm * 0.5f),
-                        )
-                        // Center pivot dimple, like a real cross.
+                        val activeFill = if (ghost) GhostAccent else ApexRed
+                        val dpadGeometry =
+                            ApexLayoutMath.dpadGeometry(radius / densityValue, buttonStyle)
+                        val armDistance = dpadGeometry.armCenterDistanceDp * densityValue
+                        val armHalfWidth = dpadGeometry.armWidthDp / 2f * densityValue
+                        val armHalfLength = dpadGeometry.armLengthDp / 2f * densityValue
+                        // Visible center deadzone: touches inside it
+                        // are neutral (0.22 of radius in the engine).
                         drawCircle(
-                            color = Color(0xFF050506).copy(alpha = bodyAlpha * 0.7f),
-                            radius = radius * 0.14f,
+                            color = Color(0xFF050506).copy(alpha = bodyAlpha * 0.35f),
+                            radius = dpadGeometry.deadzoneRadiusDp * densityValue,
                             center = center,
                         )
                         val arrows =
@@ -803,29 +916,118 @@ fun ApexController(
                             val active =
                                 (dx != 0f && direction.first == dx) ||
                                     (dy != 0f && direction.second == dy)
-                            if (active) {
-                                drawCircle(
-                                    color =
-                                        (if (ghost) GhostAccent else ApexRed)
-                                            .copy(alpha = alpha * 0.85f),
-                                    radius = radius * 0.30f,
-                                    center =
-                                        Offset(
-                                            center.x + dx * radius * 0.70f,
-                                            center.y + dy * radius * 0.70f,
-                                        ),
+                            val armCenter =
+                                Offset(
+                                    center.x + dx * armDistance,
+                                    center.y + dy * armDistance,
                                 )
+                            val fill = if (active) activeFill else armFill
+                            when (buttonStyle) {
+                                ApexButtonStyle.ARCADE -> {
+                                    // Separate round arrow buttons in a
+                                    // diamond, wide gaps, convex gloss.
+                                    drawCircle(
+                                        color =
+                                            if (ghost) {
+                                                fill.copy(alpha = bodyAlpha)
+                                            } else {
+                                                edgeColor.copy(alpha = bodyAlpha * 0.85f)
+                                            },
+                                        radius = armHalfWidth,
+                                        center = armCenter,
+                                    )
+                                    drawCircle(
+                                        color = fill.copy(alpha = bodyAlpha),
+                                        radius = armHalfWidth * 0.88f,
+                                        center = armCenter,
+                                    )
+                                    if (!active) {
+                                        drawOval(
+                                            color =
+                                                ApexWhite.copy(
+                                                    alpha = alpha * if (ghost) 0.38f else 0.26f,
+                                                ),
+                                            topLeft =
+                                                Offset(
+                                                    armCenter.x - armHalfWidth * 0.48f,
+                                                    armCenter.y - armHalfWidth * 0.72f,
+                                                ),
+                                            size =
+                                                Size(
+                                                    armHalfWidth * 0.96f,
+                                                    armHalfWidth * 0.48f,
+                                                ),
+                                        )
+                                    }
+                                }
+                                else -> {
+                                    // Separated arm: retro chunky,
+                                    // console rounded, mobile soft
+                                    // chevron segment. Vertical arms
+                                    // are tall, horizontal arms wide;
+                                    // corners never touch the neighbor.
+                                    val vertical = dx == 0f
+                                    val armWidth =
+                                        if (vertical) armHalfWidth * 2f else armHalfLength * 2f
+                                    val armHeight =
+                                        if (vertical) armHalfLength * 2f else armHalfWidth * 2f
+                                    val corner =
+                                        CornerRadius(
+                                            armHalfWidth *
+                                                when (buttonStyle) {
+                                                    ApexButtonStyle.RETRO -> 0.35f
+                                                    ApexButtonStyle.MOBILE -> 0.95f
+                                                    else -> 0.55f
+                                                },
+                                        )
+                                    drawRoundRect(
+                                        color =
+                                            if (ghost) {
+                                                fill.copy(alpha = bodyAlpha)
+                                            } else {
+                                                edgeColor.copy(alpha = bodyAlpha * 0.85f)
+                                            },
+                                        topLeft =
+                                            Offset(
+                                                armCenter.x - armWidth / 2f,
+                                                armCenter.y - armHeight / 2f,
+                                            ),
+                                        size = Size(armWidth, armHeight),
+                                        cornerRadius = corner,
+                                    )
+                                    val inset = radius * 0.045f
+                                    drawRoundRect(
+                                        color = fill.copy(alpha = bodyAlpha),
+                                        topLeft =
+                                            Offset(
+                                                armCenter.x - armWidth / 2f + inset,
+                                                armCenter.y - armHeight / 2f + inset,
+                                            ),
+                                        size =
+                                            Size(
+                                                armWidth - inset * 2f,
+                                                armHeight - inset * 2f,
+                                            ),
+                                        cornerRadius = corner,
+                                    )
+                                    if (buttonStyle == ApexButtonStyle.RETRO && !active) {
+                                        // Dished retro arm center.
+                                        drawCircle(
+                                            color =
+                                                Color(0xFF050506)
+                                                    .copy(alpha = bodyAlpha * 0.30f),
+                                            radius = armHalfWidth * 0.62f,
+                                            center = armCenter,
+                                        )
+                                    }
+                                }
                             }
                             drawLabel(
                                 labelCache,
                                 textMeasurer = textMeasurer,
                                 label = arrow,
-                                center =
-                                    Offset(
-                                        center.x + dx * radius * 0.70f,
-                                        center.y + dy * radius * 0.70f,
-                                    ),
-                                radius = radius * 0.42f,
+                                center = armCenter,
+                                radius = armHalfWidth * 1.45f,
                                 alpha = labelAlpha,
                                 color =
                                     when {
@@ -868,7 +1070,7 @@ fun ApexController(
                             radius = radius * 0.78f,
                             center = baseCenter,
                         )
-                        for (tickIndex in 0 until 4) {
+                        for (tickIndex in 0 until if (buttonStyle == ApexButtonStyle.MOBILE) 0 else 4) {
                             val angle = tickIndex * (Math.PI / 2).toFloat()
                             drawCircle(
                                 color =
@@ -892,6 +1094,25 @@ fun ApexController(
                                 baseCenter.x + vector.first * radius * 0.55f,
                                 baseCenter.y + vector.second * radius * 0.55f,
                             )
+                        // Knob form per style: arcade ball-top on a
+                        // shaft, retro chunky grip knob, mobile
+                        // small clean knob, console current.
+                        val knobRadius =
+                            radius *
+                                when (buttonStyle) {
+                                    ApexButtonStyle.ARCADE -> 0.52f
+                                    ApexButtonStyle.RETRO -> 0.47f
+                                    ApexButtonStyle.MOBILE -> 0.40f
+                                    ApexButtonStyle.CONSOLE -> 0.43f
+                                }
+                        if (buttonStyle == ApexButtonStyle.ARCADE) {
+                            drawLine(
+                                color = Color(0xFF8A8F98).copy(alpha = bodyAlpha),
+                                start = baseCenter,
+                                end = knob,
+                                strokeWidth = radius * 0.14f,
+                            )
+                        }
                         val knobFill =
                             if (selected) {
                                 EditSelectedFill
@@ -904,34 +1125,57 @@ fun ApexController(
                             color =
                                 (if (ghost) knobFill else edgeColor)
                                     .copy(alpha = bodyAlpha * 0.9f),
-                            radius = radius * 0.48f,
+                            radius = knobRadius * 1.12f,
                             center = knob,
                         )
                         drawCircle(
                             color = knobFill.copy(alpha = bodyAlpha),
-                            radius = radius * 0.43f,
+                            radius = knobRadius,
                             center = knob,
                         )
-                        for (dotIndex in 0 until 8) {
+                        // Grip dots: retro/console texture only;
+                        // arcade ball and mobile knob stay smooth.
+                        for (
+                        dotIndex in
+                        0 until
+                            if (
+                                buttonStyle == ApexButtonStyle.ARCADE ||
+                                buttonStyle == ApexButtonStyle.MOBILE
+                            ) {
+                                0
+                            } else {
+                                8
+                            }
+                        ) {
                             val angle = dotIndex * (Math.PI / 4).toFloat()
                             drawCircle(
                                 color = ApexWhite.copy(alpha = if (ghost) 0.40f else alpha * 0.22f),
                                 radius = radius * 0.04f,
                                 center =
                                     Offset(
-                                        knob.x + cos(angle) * radius * 0.34f,
-                                        knob.y + sin(angle) * radius * 0.34f,
+                                        knob.x + cos(angle) * knobRadius * 0.79f,
+                                        knob.y + sin(angle) * knobRadius * 0.79f,
                                     ),
                             )
                         }
                         drawOval(
-                            color = ApexWhite.copy(alpha = alpha * if (ghost) 0.30f else 0.18f),
+                            color =
+                                ApexWhite.copy(
+                                    alpha =
+                                        alpha *
+                                            when {
+                                                ghost -> 0.30f
+                                                buttonStyle == ApexButtonStyle.ARCADE -> 0.34f
+                                                buttonStyle == ApexButtonStyle.MOBILE -> 0.12f
+                                                else -> 0.18f
+                                            },
+                                ),
                             topLeft =
                                 Offset(
-                                    knob.x - radius * 0.24f,
-                                    knob.y - radius * 0.34f,
+                                    knob.x - knobRadius * 0.56f,
+                                    knob.y - knobRadius * 0.79f,
                                 ),
-                            size = Size(radius * 0.48f, radius * 0.26f),
+                            size = Size(knobRadius * 1.12f, knobRadius * 0.60f),
                         )
                         if (!isPressed &&
                             skinMode == TouchControllerSettingsManager.SKIN_CONSOLE &&

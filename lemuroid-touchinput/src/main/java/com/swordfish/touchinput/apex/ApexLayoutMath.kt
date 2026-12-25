@@ -12,6 +12,7 @@ import kotlin.math.min
  * fixed-dp offsets cannot fit a 360dp-wide screen (the right face
  * button landed past the edge and was clamped on top of its neighbor).
  */
+
 data class ApexControlBounds(
     val control: ApexControl,
     val centerXDp: Float,
@@ -25,6 +26,60 @@ data class ApexControlBounds(
     val rightDp: Float get() = centerXDp + halfWidthDp
     val bottomDp: Float get() = centerYDp + halfHeightDp
 }
+
+/**
+ * Button style family: shape/spacing, orthogonal to skin color.
+ * Mike's D-pad verdict across three builds: arrows too close
+ * together on the connected cross, hitting two directions at once.
+ * Every style therefore draws the D-pad as four visibly separated
+ * direction arms/buttons with clear gaps and a visible center
+ * deadzone; styles differ in arm form, footprint, cluster spacing
+ * and button/knob treatment. Console is the migration default
+ * (current console-accurate shapes, separated D-pad).
+ */
+enum class ApexButtonStyle(
+    val settingValue: String,
+    /** D-pad footprint multiplier over the spec size. */
+    val dpadFootprintScale: Float,
+    /** Face-cluster offset (diamond/grid spacing) multiplier. */
+    val spacingScale: Float,
+    /** Face/shoulder button size multiplier (menu excluded). */
+    val buttonScale: Float,
+    /** Stick well size multiplier; knob treatment is renderer-side. */
+    val stickScale: Float,
+    /** D-pad arm center distance from pad center, fraction of radius. */
+    val dpadArmDistance: Float,
+    /** D-pad arm half-width, fraction of radius (arcade: arm radius). */
+    val dpadArmHalfWidth: Float,
+) {
+    RETRO("retro", 1.14f, 1.06f, 1.02f, 1.00f, 0.70f, 0.29f),
+    ARCADE("arcade", 1.20f, 1.12f, 1.07f, 1.04f, 0.66f, 0.34f),
+    CONSOLE("console", 1.12f, 1.00f, 1.00f, 1.00f, 0.69f, 0.27f),
+    MOBILE("mobile", 1.16f, 1.10f, 1.03f, 0.98f, 0.69f, 0.27f),
+    ;
+
+    companion object {
+        fun fromSetting(value: String?): ApexButtonStyle = entries.firstOrNull { it.settingValue == value } ?: CONSOLE
+    }
+}
+
+/**
+ * Separated D-pad arm geometry for one footprint radius, pure dp.
+ * Arms are individual buttons: outer edge at the footprint radius,
+ * inner edge clear of the center deadzone, and a real gap between
+ * neighboring arm corners (the connected cross had none).
+ */
+data class ApexDpadGeometry(
+    val footprintDp: Float,
+    val armCenterDistanceDp: Float,
+    val armWidthDp: Float,
+    val armLengthDp: Float,
+    /** Gap between adjacent arm corners (arcade: between circles). */
+    val cornerGapDp: Float,
+    /** Distance between neighboring arrow centers. */
+    val arrowSpacingDp: Float,
+    val deadzoneRadiusDp: Float,
+)
 
 object ApexLayoutMath {
     /** Edge margin every default control keeps inside the safe area. */
@@ -65,6 +120,44 @@ object ApexLayoutMath {
         )
 
     fun isPill(control: ApexControl): Boolean = control.label in pillLabels
+
+    /**
+     * Arm geometry for a D-pad whose rendered footprint radius is
+     * [radiusDp] (bounds radius, scales already applied). Arm outer
+     * edge sits on the footprint circle; the inner edge stops at
+     * (2*distance - radius) from center, leaving the center
+     * deadzone (0.22 of radius, matching ApexStickMath) visible and
+     * untouched. Corner gap is the straight-line distance between
+     * neighboring arm corners, or between arcade arm circles.
+     */
+    fun dpadGeometry(
+        radiusDp: Float,
+        style: ApexButtonStyle,
+    ): ApexDpadGeometry {
+        val distance = radiusDp * style.dpadArmDistance
+        val halfWidth = radiusDp * style.dpadArmHalfWidth
+        val armLength = (radiusDp - distance) * 2f
+        val innerEdge = distance - armLength / 2f
+        val cornerGap =
+            if (style == ApexButtonStyle.ARCADE) {
+                // Round arm buttons: center spacing minus diameters.
+                distance * 1.41421f - halfWidth * 2f
+            } else {
+                // Up-arm corner (halfWidth, -innerEdge) to right-arm
+                // corner (innerEdge, -halfWidth).
+                val dx = innerEdge - halfWidth
+                kotlin.math.hypot(dx, dx)
+            }
+        return ApexDpadGeometry(
+            footprintDp = radiusDp * 2f,
+            armCenterDistanceDp = distance,
+            armWidthDp = halfWidth * 2f,
+            armLengthDp = armLength,
+            cornerGapDp = cornerGap,
+            arrowSpacingDp = distance * 1.41421f,
+            deadzoneRadiusDp = radiusDp * 0.22f,
+        )
+    }
 
     /**
      * Size multiplier for a pad-scale slider value. The slider reads
@@ -166,10 +259,26 @@ object ApexLayoutMath {
         controlScale: Float = 1f,
         offsetX: Float = 0f,
         offsetY: Float = 0f,
+        style: ApexButtonStyle = ApexButtonStyle.CONSOLE,
     ): ApexControlBounds {
         val portrait = heightDp > widthDp
         val fit = fitScale(widthDp, heightDp)
-        val sizeScale = padScaleFactor(padScale) * controlScale.coerceIn(0.6f, 1.8f) * fit
+        // Button style scales shape/spacing only: bigger separated
+        // D-pad footprint, wider face-cluster spacing, slightly
+        // larger arcade/mobile buttons. IDs, anchors, saved offsets
+        // and hidden state are untouched, so switching style never
+        // moves a control the player placed. Portrait D-pads take a
+        // small extra shrink: the bottom-half control area is tight
+        // (WonderSwan Y-pad vs D-pad arm) and fit already caps 0.92.
+        val styleScale =
+            when (control.kind) {
+                ApexControlKind.DPAD ->
+                    style.dpadFootprintScale * if (portrait) 0.94f else 1f
+                ApexControlKind.STICK -> style.stickScale
+                ApexControlKind.BUTTON -> if (control.isMenu) 1f else style.buttonScale
+            }
+        val sizeScale =
+            padScaleFactor(padScale) * controlScale.coerceIn(0.6f, 1.8f) * fit * styleScale
         val radius = control.sizeDp / 2f * sizeScale
         val halfWidth = if (isPill(control)) control.sizeDp * 0.625f * sizeScale else radius
         val halfHeight = if (isPill(control)) control.sizeDp * 0.275f * sizeScale else radius
@@ -189,14 +298,14 @@ object ApexLayoutMath {
         // buttons, so spacing and diameter shrink together on small
         // screens instead of buttons collapsing onto each other.
         val centerX =
-            ((anchorX + offsetX) * widthDp + control.offsetXDp * fit)
+            ((anchorX + offsetX) * widthDp + control.offsetXDp * fit * style.spacingScale)
                 .coerceIn(
                     halfWidth + EDGE_MARGIN_DP,
                     (widthDp - halfWidth - EDGE_MARGIN_DP)
                         .coerceAtLeast(halfWidth + EDGE_MARGIN_DP),
                 )
         val centerY =
-            ((anchorY + offsetY) * heightDp + control.offsetYDp * fit)
+            ((anchorY + offsetY) * heightDp + control.offsetYDp * fit * style.spacingScale)
                 .coerceIn(
                     halfHeight + EDGE_MARGIN_DP,
                     (heightDp - halfHeight - EDGE_MARGIN_DP)

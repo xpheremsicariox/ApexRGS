@@ -164,7 +164,7 @@ class ApexMenuCoreOptionsTest {
             listOf(
                 ApexControllerSection.ON_SCREEN,
                 ApexControllerSection.EDIT_LAYOUT,
-                ApexControllerSection.SKINS_SIZE_OPACITY,
+                ApexControllerSection.BUTTON_STYLE_SKIN,
                 ApexControllerSection.ANALOG,
                 ApexControllerSection.HOTKEYS_MACROS,
                 ApexControllerSection.MAPPING,

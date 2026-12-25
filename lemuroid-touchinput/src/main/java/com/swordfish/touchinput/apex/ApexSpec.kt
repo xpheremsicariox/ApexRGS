@@ -323,7 +323,9 @@ object ApexSpecs {
                         "△",
                         "□",
                         centerX = 0.875f,
-                        centerY = 0.49f,
+                        // 0.51, not 0.49: arcade spacing/button scale
+                        // pushed the top symbol into the R1 pill.
+                        centerY = 0.51f,
                         spacingDp = 56f,
                         size = 54f,
                     ),
@@ -365,7 +367,7 @@ object ApexSpecs {
 
     private fun psp(): List<ApexControl> =
         buildList {
-            add(dpad(y = 0.53f, size = 112f))
+            add(dpad(y = 0.51f, size = 112f))
             add(stick("nub", "Analog nub", ApexMotionSource.LEFT_STICK, 0.11f, 0.85f, size = 108f))
             addAll(faceDiamond("○", "×", "△", "□", centerY = 0.66f, spacingDp = 56f, size = 54f))
             addAll(shoulders())
@@ -380,7 +382,7 @@ object ApexSpecs {
             add(
                 dpad(
                     x = 0.885f,
-                    y = 0.38f,
+                    y = 0.36f,
                     size = 108f,
                     source = ApexMotionSource.RIGHT_DPAD,
                     slug = "cbuttons",
@@ -390,7 +392,7 @@ object ApexSpecs {
             )
             add(btn("a", "A", KeyEvent.KEYCODE_BUTTON_B, 0.915f, 0.80f, size = 62f))
             add(btn("b", "B", KeyEvent.KEYCODE_BUTTON_Y, 0.815f, 0.67f, size = 56f))
-            add(btn("z-right", "Z", KeyEvent.KEYCODE_BUTTON_L2, 0.935f, 0.60f, size = 52f))
+            add(btn("z-right", "Z", KeyEvent.KEYCODE_BUTTON_L2, 0.935f, 0.62f, size = 52f))
             add(btn("z-left", "Z", KeyEvent.KEYCODE_BUTTON_L2, 0.17f, 0.13f, size = 54f, legacy = false))
             addAll(shoulders())
             add(btn("start", "START", KeyEvent.KEYCODE_BUTTON_START, 0.60f, 0.93f, size = 46f))
@@ -400,7 +402,7 @@ object ApexSpecs {
     private fun gameCube(): List<ApexControl> =
         buildList {
             add(stick("control", "Control stick", ApexMotionSource.LEFT_STICK, 0.11f, 0.76f, size = 108f))
-            add(dpad(y = 0.39f, size = 108f))
+            add(dpad(y = 0.43f, size = 108f))
             addAll(
                 faceDiamond(
                     "A",
@@ -428,8 +430,8 @@ object ApexSpecs {
 
     private fun nintendo3ds(): List<ApexControl> =
         buildList {
-            add(stick("circle", "Circle Pad", ApexMotionSource.LEFT_STICK, 0.11f, 0.70f, size = 112f))
-            add(dpad(y = 0.39f, size = 108f))
+            add(stick("circle", "Circle Pad", ApexMotionSource.LEFT_STICK, 0.11f, 0.72f, size = 112f))
+            add(dpad(y = 0.38f, size = 108f))
             addAll(faceDiamond("A", "B", "X", "Y", centerY = 0.52f, spacingDp = 56f, size = 54f))
             add(stick("c", "C-stick", ApexMotionSource.RIGHT_STICK, 0.885f, 0.86f, size = 88f))
             add(btn("l", "L", KeyEvent.KEYCODE_BUTTON_L1, 0.06f, 0.13f, size = 54f))
@@ -552,7 +554,7 @@ object ApexSpecs {
 
     private fun dos(): List<ApexControl> =
         buildList {
-            add(dpad(y = 0.53f, size = 112f))
+            add(dpad(y = 0.51f, size = 112f))
             add(
                 stick(
                     "left",
@@ -589,7 +591,7 @@ object ApexSpecs {
         buildList {
             add(dpad(label = "X pad"))
             // Y pad as four individual buttons, same keys as the old layout.
-            val cx = 0.73f
+            val cx = 0.76f
             val cy = 0.70f
             add(btn("y1", "Y1", KeyEvent.KEYCODE_BUTTON_R2, cx, cy, 50f, dy = -54f))
             add(btn("y2", "Y2", KeyEvent.KEYCODE_BUTTON_R1, cx, cy, 50f, dx = 54f))
@@ -605,7 +607,7 @@ object ApexSpecs {
     private fun wonderSwanPortrait(): List<ApexControl> =
         buildList {
             add(dpad(label = "X pad"))
-            val cx = 0.73f
+            val cx = 0.76f
             val cy = 0.70f
             add(btn("x2", "X2", KeyEvent.KEYCODE_BUTTON_X, cx, cy, 50f, dy = -54f))
             add(btn("x3", "X3", KeyEvent.KEYCODE_BUTTON_A, cx, cy, 50f, dx = 54f))

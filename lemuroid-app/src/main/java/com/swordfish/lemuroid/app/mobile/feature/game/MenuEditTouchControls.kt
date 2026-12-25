@@ -1294,7 +1294,7 @@ internal fun MenuEditTouchControls(
     /**
      * Controller tab flattened into ONE scroll in logical order
      * (ApexControllerSection.entries): on-screen mode, edit layout,
-     * skins + size + opacity together, analog (+ core controller
+     * button style, skin color + size + opacity, analog (+ core
      * options), hotkeys/macros, mapping, rumble, presets/reset.
      * Mike: "controller options in different places" — no more
      * hunting subpages. The Edit page remains only as the toolbar's
@@ -1365,45 +1365,84 @@ internal fun MenuEditTouchControls(
                             }
                         }
                     }
-                ApexControllerSection.SKINS_SIZE_OPACITY ->
-                    item(key = "controller-skins") {
-                        MenuCard(stringResource(R.string.apex_menu_skins)) {
-                            ChipRow(
-                                stringResource(R.string.apex_menu_skin),
-                                controllerDisplayName(controllerConfig.touchControllerID),
-                                listOf(
-                                    stringResource(R.string.apex_menu_skin_apex),
-                                    stringResource(R.string.apex_menu_skin_ghost),
-                                    stringResource(R.string.apex_menu_skin_console),
-                                ),
-                                listOf(
-                                    TouchControllerSettingsManager.SKIN_APEX,
-                                    TouchControllerSettingsManager.SKIN_GHOST,
-                                    TouchControllerSettingsManager.SKIN_CONSOLE,
-                                ).indexOf(settings.skin).coerceAtLeast(0),
-                            ) { index ->
-                                onUpdate(
-                                    settings.copy(
-                                        skin =
-                                            listOf(
-                                                TouchControllerSettingsManager.SKIN_APEX,
-                                                TouchControllerSettingsManager.SKIN_GHOST,
-                                                TouchControllerSettingsManager.SKIN_CONSOLE,
-                                            )[index],
+                ApexControllerSection.BUTTON_STYLE_SKIN ->
+                    item(key = "controller-style-skin") {
+                        // Button style (shape/spacing) and skin color
+                        // are separate choices, labeled as such.
+                        // Style applies live: overlay controls beside
+                        // the panel redraw in the new style at once,
+                        // and it saves per game with the skin.
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            MenuCard(stringResource(R.string.apex_menu_button_style)) {
+                                val styles =
+                                    listOf(
+                                        TouchControllerSettingsManager.STYLE_RETRO,
+                                        TouchControllerSettingsManager.STYLE_ARCADE,
+                                        TouchControllerSettingsManager.STYLE_CONSOLE,
+                                        TouchControllerSettingsManager.STYLE_MOBILE,
+                                    )
+                                ChipRow(
+                                    stringResource(R.string.apex_menu_button_style),
+                                    stringResource(
+                                        when (settings.buttonStyle) {
+                                            TouchControllerSettingsManager.STYLE_RETRO ->
+                                                R.string.apex_menu_style_retro_hint
+                                            TouchControllerSettingsManager.STYLE_ARCADE ->
+                                                R.string.apex_menu_style_arcade_hint
+                                            TouchControllerSettingsManager.STYLE_MOBILE ->
+                                                R.string.apex_menu_style_mobile_hint
+                                            else -> R.string.apex_menu_style_console_hint
+                                        },
                                     ),
-                                )
+                                    listOf(
+                                        stringResource(R.string.apex_menu_style_retro),
+                                        stringResource(R.string.apex_menu_style_arcade),
+                                        stringResource(R.string.apex_menu_style_console),
+                                        stringResource(R.string.apex_menu_style_mobile),
+                                    ),
+                                    styles.indexOf(settings.buttonStyle).coerceAtLeast(0),
+                                ) { index ->
+                                    onUpdate(settings.copy(buttonStyle = styles[index]))
+                                }
                             }
-                            PadSizeSliderRow(
-                                settings.pad(Side.BOTH).scale,
-                            ) { value ->
-                                onUpdate(settings.edit(Side.BOTH) { it.copy(scale = value) })
+                            MenuCard(stringResource(R.string.apex_menu_skin_color)) {
+                                ChipRow(
+                                    stringResource(R.string.apex_menu_skin_color),
+                                    controllerDisplayName(controllerConfig.touchControllerID),
+                                    listOf(
+                                        stringResource(R.string.apex_menu_skin_apex),
+                                        stringResource(R.string.apex_menu_skin_ghost),
+                                        stringResource(R.string.apex_menu_skin_console),
+                                    ),
+                                    listOf(
+                                        TouchControllerSettingsManager.SKIN_APEX,
+                                        TouchControllerSettingsManager.SKIN_GHOST,
+                                        TouchControllerSettingsManager.SKIN_CONSOLE,
+                                    ).indexOf(settings.skin).coerceAtLeast(0),
+                                ) { index ->
+                                    onUpdate(
+                                        settings.copy(
+                                            skin =
+                                                listOf(
+                                                    TouchControllerSettingsManager.SKIN_APEX,
+                                                    TouchControllerSettingsManager.SKIN_GHOST,
+                                                    TouchControllerSettingsManager.SKIN_CONSOLE,
+                                                )[index],
+                                        ),
+                                    )
+                                }
+                                PadSizeSliderRow(
+                                    settings.pad(Side.BOTH).scale,
+                                ) { value ->
+                                    onUpdate(settings.edit(Side.BOTH) { it.copy(scale = value) })
+                                }
+                                SliderRow(
+                                    stringResource(R.string.touch_opacity),
+                                    settings.opacity,
+                                    0.25f..1f,
+                                    formatPercent = true,
+                                ) { onUpdate(settings.copy(opacity = it.coerceAtLeast(0.25f))) }
                             }
-                            SliderRow(
-                                stringResource(R.string.touch_opacity),
-                                settings.opacity,
-                                0.25f..1f,
-                                formatPercent = true,
-                            ) { onUpdate(settings.copy(opacity = it.coerceAtLeast(0.25f))) }
                         }
                     }
                 ApexControllerSection.ANALOG -> {

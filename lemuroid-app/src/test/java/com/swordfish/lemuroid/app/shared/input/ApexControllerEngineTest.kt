@@ -1,6 +1,7 @@
 package com.swordfish.lemuroid.app.shared.input
 
 import android.view.KeyEvent
+import com.swordfish.touchinput.apex.ApexButtonStyle
 import com.swordfish.touchinput.apex.ApexControlKind
 import com.swordfish.touchinput.apex.ApexEvent
 import com.swordfish.touchinput.apex.ApexGeometry
@@ -455,24 +456,27 @@ class ApexControllerEngineTest {
             )
         for (id in TouchControllerID.entries) {
             for ((width, height) in sizes) {
-                for (control in ApexSpecs.controls(id)) {
-                    val bounds = ApexLayoutMath.bounds(control, width, height)
-                    assertTrue(
-                        "$id ${control.id} left ${bounds.leftDp} at ${width}x$height",
-                        bounds.leftDp >= 4f,
-                    )
-                    assertTrue(
-                        "$id ${control.id} top ${bounds.topDp} at ${width}x$height",
-                        bounds.topDp >= 4f,
-                    )
-                    assertTrue(
-                        "$id ${control.id} right ${bounds.rightDp} at ${width}x$height",
-                        bounds.rightDp <= width - 4f,
-                    )
-                    assertTrue(
-                        "$id ${control.id} bottom ${bounds.bottomDp} at ${width}x$height",
-                        bounds.bottomDp <= height - 4f,
-                    )
+                for (style in ApexButtonStyle.entries) {
+                    for (control in ApexSpecs.controls(id)) {
+                        val bounds =
+                            ApexLayoutMath.bounds(control, width, height, style = style)
+                        assertTrue(
+                            "$id $style ${control.id} left ${bounds.leftDp} at ${width}x$height",
+                            bounds.leftDp >= 4f,
+                        )
+                        assertTrue(
+                            "$id $style ${control.id} top ${bounds.topDp} at ${width}x$height",
+                            bounds.topDp >= 4f,
+                        )
+                        assertTrue(
+                            "$id $style ${control.id} right ${bounds.rightDp} at ${width}x$height",
+                            bounds.rightDp <= width - 4f,
+                        )
+                        assertTrue(
+                            "$id $style ${control.id} bottom ${bounds.bottomDp} at ${width}x$height",
+                            bounds.bottomDp <= height - 4f,
+                        )
+                    }
                 }
             }
         }
@@ -486,28 +490,128 @@ class ApexControllerEngineTest {
         val sizes = listOf(800f to 360f, 640f to 360f, 360f to 800f, 320f to 640f)
         for (id in TouchControllerID.entries) {
             for ((width, height) in sizes) {
-                val buttons =
-                    ApexSpecs
-                        .controls(id)
-                        .filter { it.kind == ApexControlKind.BUTTON }
-                        .map { ApexLayoutMath.bounds(it, width, height) }
-                for (i in buttons.indices) {
-                    for (j in i + 1 until buttons.size) {
-                        val a = buttons[i]
-                        val b = buttons[j]
-                        val overlapW =
-                            minOf(a.rightDp, b.rightDp) - maxOf(a.leftDp, b.leftDp)
-                        val overlapH =
-                            minOf(a.bottomDp, b.bottomDp) - maxOf(a.topDp, b.topDp)
-                        assertFalse(
-                            "$id ${a.control.id} overlaps ${b.control.id} " +
-                                "by ${overlapW}x$overlapH at ${width}x$height",
-                            overlapW > 4f && overlapH > 4f,
-                        )
+                for (style in ApexButtonStyle.entries) {
+                    val buttons =
+                        ApexSpecs
+                            .controls(id)
+                            .filter { it.kind == ApexControlKind.BUTTON }
+                            .map { ApexLayoutMath.bounds(it, width, height, style = style) }
+                    for (i in buttons.indices) {
+                        for (j in i + 1 until buttons.size) {
+                            val a = buttons[i]
+                            val b = buttons[j]
+                            val overlapW =
+                                minOf(a.rightDp, b.rightDp) - maxOf(a.leftDp, b.leftDp)
+                            val overlapH =
+                                minOf(a.bottomDp, b.bottomDp) - maxOf(a.topDp, b.topDp)
+                            assertFalse(
+                                "$id $style ${a.control.id} overlaps ${b.control.id} " +
+                                    "by ${overlapW}x$overlapH at ${width}x$height",
+                                overlapW > 4f && overlapH > 4f,
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+
+    @Test
+    fun buttonStyleDefaultsConsoleInvalidMigratesAndFeelCarriesIt() {
+        // Migration default is Console (current look, separated
+        // D-pad); unknown values fall back, explicit choices stick.
+        assertEquals("console", Settings().buttonStyle)
+        assertEquals("console", Settings(buttonStyle = "bogus").normalized().buttonStyle)
+        for (style in listOf("retro", "arcade", "console", "mobile")) {
+            assertEquals(style, Settings(buttonStyle = style).normalized().buttonStyle)
+            assertEquals(style, ApexButtonStyle.fromSetting(style).settingValue)
+        }
+        assertEquals(ApexButtonStyle.CONSOLE, ApexButtonStyle.fromSetting(null))
+        assertEquals(ApexButtonStyle.CONSOLE, ApexButtonStyle.fromSetting("bogus"))
+        // Style rides the orientation-independent feel entry with
+        // skin, so rotate/relaunch cannot silently change it, and
+        // merging feel never touches layout fields.
+        val portrait =
+            Settings(
+                scale = 0.7f,
+                hiddenControls = setOf("apex:btn:face-top"),
+            ).withControlOffset(
+                "apex:btn:menu",
+                com.swordfish.touchinput.radial.settings
+                    .TouchControlOffset(0.1f, -0.05f),
+            )
+        val feel = Settings(buttonStyle = "arcade", skin = "ghost").feelOnly()
+        val merged = portrait.withFeel(feel)
+        assertEquals("arcade", merged.buttonStyle)
+        assertEquals("ghost", merged.skin)
+        assertEquals(0.7f, merged.scale, 0.001f)
+        assertEquals(portrait.hiddenControls, merged.hiddenControls)
+        assertEquals(portrait.controlOffsets, merged.controlOffsets)
+        // Switching style alone preserves saved offsets/hidden/scales.
+        val switched = portrait.copy(buttonStyle = "mobile").normalized()
+        assertEquals(portrait.controlOffsets, switched.controlOffsets)
+        assertEquals(portrait.hiddenControls, switched.hiddenControls)
+        assertEquals(portrait.controlScales, switched.controlScales)
+    }
+
+    @Test
+    fun dpadArmsSeparatedWithGapsInEveryStyle() {
+        // Mike, three builds running: arrows too close together.
+        // Every style must draw four separated arms/buttons: real
+        // corner gap, arrow centers farther apart than the old
+        // connected cross (GC arrows sat 0.70 x 54dp radius from
+        // center = 53.5dp neighbor spacing), arm inner edge clear
+        // of the visible center deadzone.
+        val gc = ApexSpecs.controls(TouchControllerID.GAMECUBE)
+        val dpad = gc.single { it.kind == ApexControlKind.DPAD }
+        for (style in ApexButtonStyle.entries) {
+            val bounds = ApexLayoutMath.bounds(dpad, 800f, 360f, style = style)
+            val geometry = ApexLayoutMath.dpadGeometry(bounds.radiusDp, style)
+            assertTrue(
+                "$style GC footprint ${geometry.footprintDp}dp not bigger than spec",
+                geometry.footprintDp > dpad.sizeDp,
+            )
+            assertTrue(
+                "$style GC corner gap ${geometry.cornerGapDp}dp too small",
+                geometry.cornerGapDp >= 6f,
+            )
+            assertTrue(
+                "$style GC arrow spacing ${geometry.arrowSpacingDp}dp still crowded",
+                geometry.arrowSpacingDp >= 57f,
+            )
+            assertTrue(
+                "$style GC arm width ${geometry.armWidthDp}dp too narrow",
+                geometry.armWidthDp >= 32f,
+            )
+            val innerEdge =
+                geometry.armCenterDistanceDp - geometry.armLengthDp / 2f
+            assertTrue(
+                "$style arm inner edge $innerEdge inside deadzone " +
+                    "${geometry.deadzoneRadiusDp}",
+                innerEdge > geometry.deadzoneRadiusDp,
+            )
+            // Portrait footprint still separated at phone width.
+            val portraitBounds = ApexLayoutMath.bounds(dpad, 360f, 800f, style = style)
+            val portraitGeometry =
+                ApexLayoutMath.dpadGeometry(portraitBounds.radiusDp, style)
+            assertTrue(
+                "$style portrait corner gap ${portraitGeometry.cornerGapDp}dp too small",
+                portraitGeometry.cornerGapDp >= 5f,
+            )
+            assertTrue(
+                "$style portrait arrow spacing ${portraitGeometry.arrowSpacingDp}dp crowded",
+                portraitGeometry.arrowSpacingDp >= 50f,
+            )
+        }
+        // Arcade round arrow buttons get the widest gaps of all.
+        val arcade =
+            ApexLayoutMath.dpadGeometry(
+                ApexLayoutMath
+                    .bounds(dpad, 800f, 360f, style = ApexButtonStyle.ARCADE)
+                    .radiusDp,
+                ApexButtonStyle.ARCADE,
+            )
+        assertTrue("arcade gap ${arcade.cornerGapDp}", arcade.cornerGapDp >= 14f)
     }
 
     @Test

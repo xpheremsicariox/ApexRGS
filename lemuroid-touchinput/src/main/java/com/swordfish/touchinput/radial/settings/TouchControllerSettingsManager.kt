@@ -112,6 +112,16 @@ class TouchControllerSettingsManager(
          */
         val skinDefaultVersion: Int = 0,
         /**
+         * Button style: shape/spacing family, orthogonal to skin
+         * color. "console" (default, console-accurate shapes),
+         * "retro", "arcade" or "mobile". Every style draws the
+         * D-pad as four separated direction arms/buttons with gaps
+         * (Mike: arrows too close together on the connected cross).
+         * Lives in the feel entry with skin, so it is per game,
+         * orientation-independent, and survives relaunch/rotate.
+         */
+        val buttonStyle: String = STYLE_CONSOLE,
+        /**
          * Pad-scale mapping generation. Legacy entries (0) stored
          * scale under the old 0.7 + 0.6x size mapping whose slider
          * label showed the raw value ("19%"); [normalized] converts
@@ -243,6 +253,7 @@ class TouchControllerSettingsManager(
                         else -> skin
                     },
                 skinDefaultVersion = maxOf(skinDefaultVersion, SKIN_DEFAULT_VERSION),
+                buttonStyle = if (buttonStyle in BUTTON_STYLES) buttonStyle else STYLE_CONSOLE,
             )
         }
 
@@ -263,6 +274,7 @@ class TouchControllerSettingsManager(
                 stickSensitivity = stickSensitivity,
                 skin = skin,
                 skinDefaultVersion = skinDefaultVersion,
+                buttonStyle = buttonStyle,
             )
 
         fun withFeel(feel: Settings): Settings =
@@ -275,6 +287,7 @@ class TouchControllerSettingsManager(
                 stickSensitivity = feel.stickSensitivity,
                 skin = feel.skin,
                 skinDefaultVersion = feel.skinDefaultVersion,
+                buttonStyle = feel.buttonStyle,
             )
 
         private fun withPads(
@@ -525,6 +538,12 @@ class TouchControllerSettingsManager(
 
         /** Bump when the default skin changes; see Settings.skinDefaultVersion. */
         const val SKIN_DEFAULT_VERSION = 2
+
+        const val STYLE_RETRO = "retro"
+        const val STYLE_ARCADE = "arcade"
+        const val STYLE_CONSOLE = "console"
+        const val STYLE_MOBILE = "mobile"
+        val BUTTON_STYLES = setOf(STYLE_RETRO, STYLE_ARCADE, STYLE_CONSOLE, STYLE_MOBILE)
 
         /** Orientation-independent input-feel entry for a game/system. */
         fun feelKey(
