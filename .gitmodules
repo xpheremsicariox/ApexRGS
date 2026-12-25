@@ -1,4 +1,4 @@
-[submodule "lemuroid-cores"]
-	path = lemuroid-cores
+[submodule "apex-cores"]
+	path = apex-cores
 	url = https://github.com/Swordfish90/LemuroidCores
 	branch = master

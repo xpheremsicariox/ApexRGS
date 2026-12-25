@@ -6,7 +6,7 @@ ApexRGS focuses on modern retro styling, customizable controls, performance prof
 
 ## Open-source license and credits
 
-The modified Lemuroid frontend is distributed under GNU GPL version 3; see [COPYING](COPYING). Individual cores and libraries have separate licenses. See [NOTICE.md](NOTICE.md), [bundled notices](lemuroid-app/src/main/assets/licenses/) and the [release compliance checklist](docs/LICENSE-COMPLIANCE.md).
+The modified Lemuroid frontend is distributed under GNU GPL version 3; see [COPYING](COPYING). Individual cores and libraries have separate licenses. See [NOTICE.md](NOTICE.md), [bundled notices](apex-app/src/main/assets/licenses/) and the [release compliance checklist](docs/LICENSE-COMPLIANCE.md).
 
 Development/test builds only pending the corresponding-source and component-license review. Some inherited cores restrict commercial use. Do not sell or commercially distribute a bundle containing those cores without applicable permission. This is a maintainer release policy, not an additional restriction on GPL-covered code.
 
@@ -202,7 +202,7 @@ sync are unavailable for this core. Clearing app data or uninstalling removes pr
 - **PS2** and **PSP** do not need a firmware download.
 
 Compatibility and performance depend on the device and game.
-[Core versions, sources and licenses](lemuroid-app/src/main/assets/licenses/PlayStation.md)
+[Core versions, sources and licenses](apex-app/src/main/assets/licenses/PlayStation.md)
 
 ### Opening games from storage
 

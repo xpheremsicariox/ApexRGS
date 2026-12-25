@@ -10,7 +10,7 @@ import zipfile
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 CORE = "https://buildbot.libretro.com/nightly/android/latest/arm64-v8a/dolphin_libretro_android.so.zip"
 ASSETS = "https://buildbot.libretro.com/assets/system/Dolphin.zip"
-APP = ROOT / "lemuroid-app/src/main"
+APP = ROOT / "apex-app/src/main"
 
 
 def download(url):

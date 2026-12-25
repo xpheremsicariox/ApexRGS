@@ -18,8 +18,8 @@ dependencies {
     implementation("org.apache.commons:commons-compress:1.27.1")
     implementation("org.tukaani:xz:1.10")
 
-    implementation(project(":retrograde-util"))
-    implementation(project(":lemuroid-touchinput"))
+    implementation(project(":apex-util"))
+    implementation(project(":apex-touchinput"))
 
     api(deps.libs.androidx.lifecycle.commonJava8)
 

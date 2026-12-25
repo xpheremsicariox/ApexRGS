@@ -24,7 +24,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    targetProjectPath = ":lemuroid-app"
+    targetProjectPath = ":apex-app"
 
     flavorDimensions += listOf("opensource", "cores")
     productFlavors {

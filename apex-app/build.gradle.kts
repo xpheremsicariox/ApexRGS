@@ -136,18 +136,18 @@ android {
 dependencies {
     testImplementation("junit:junit:4.13.2")
 
-    implementation(project(":retrograde-util"))
-    implementation(project(":retrograde-app-shared"))
-    implementation(project(":lemuroid-metadata-libretro-db"))
-    implementation(project(":lemuroid-touchinput"))
+    implementation(project(":apex-util"))
+    implementation(project(":apex-shared"))
+    implementation(project(":apex-metadata-libretro-db"))
+    implementation(project(":apex-touchinput"))
 
     "baselineProfile"(project(":baselineprofile"))
     implementation(deps.libs.androidx.profileInstaller)
 
     "bundleImplementation"(project(":bundled-cores"))
 
-    "freeImplementation"(project(":lemuroid-app-ext-free"))
-    "playImplementation"(project(":lemuroid-app-ext-play"))
+    "freeImplementation"(project(":apex-app-ext-free"))
+    "playImplementation"(project(":apex-app-ext-play"))
 
     implementation(deps.libs.androidx.navigation.navigationFragment)
     implementation(deps.libs.androidx.navigation.navigationUi)
