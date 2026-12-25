@@ -115,6 +115,7 @@ class GameViewModelRetroGameView(
     }
 
     private var sessionCoreConfig = systemCoreConfig
+    private var loadDiagnostic = "system=${system.id} core=${systemCoreConfig.coreID.coreName}"
     private var sessionRumbleEnabled = false
     private val gameState: MutableStateFlow<GameState> = MutableStateFlow(GameState.Uninitialized)
 
@@ -177,6 +178,14 @@ class GameViewModelRetroGameView(
             )
         sessionRumbleEnabled = sessionCoreConfig.rumbleSupported && settingsManager.enableRumble()
         val directLoad = settingsManager.allowDirectGameLoad()
+        // Decisive crash context without title/path: which system/core the
+        // library row selected, container, source scheme and load route.
+        loadDiagnostic =
+            "system=${game.systemId} core=${sessionCoreConfig.coreID.coreName} " +
+            "ext=${game.fileName.substringAfterLast('.', "none").lowercase()} " +
+            "source=${game.fileUri.substringBefore(':', "unknown")} " +
+            "directLoad=$directLoad ps2SafeMode=$ps2SafeMode"
+        recordNativeStage("Loading $loadDiagnostic")
 
         val hasMicrophonePermission =
             ContextCompat.checkSelfPermission(
@@ -549,7 +558,7 @@ class GameViewModelRetroGameView(
 
     private fun handleRetroViewError(errorCode: Int) {
         Timber.e("Error in GLRetroView $errorCode")
-        recordNativeStage("Native view error: $errorCode")
+        recordNativeStage("Native view error: $errorCode $loadDiagnostic")
         val gameLoaderError =
             when (errorCode) {
                 GLRetroView.ERROR_GL_NOT_COMPATIBLE -> GameLoaderError.GLIncompatible
