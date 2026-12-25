@@ -150,14 +150,11 @@ class HomeViewModel(
     private fun indexingInProgress(appContext: Context) =
         PendingOperationsMonitor(appContext).anyLibraryOperationInProgress()
 
-    private fun discoveryGames(apexDb: ApexDatabase) =
-        apexDb.gameDao().selectFirstNotPlayed(CAROUSEL_MAX_ITEMS)
+    private fun discoveryGames(apexDb: ApexDatabase) = apexDb.gameDao().selectFirstNotPlayed(CAROUSEL_MAX_ITEMS)
 
-    private fun recentGames(apexDb: ApexDatabase) =
-        apexDb.gameDao().observeRecents(CAROUSEL_MAX_ITEMS + 1)
+    private fun recentGames(apexDb: ApexDatabase) = apexDb.gameDao().observeRecents(CAROUSEL_MAX_ITEMS + 1)
 
-    private fun favoritesGames(apexDb: ApexDatabase) =
-        apexDb.gameDao().selectFirstFavorites(CAROUSEL_MAX_ITEMS)
+    private fun favoritesGames(apexDb: ApexDatabase) = apexDb.gameDao().selectFirstFavorites(CAROUSEL_MAX_ITEMS)
 
     private fun dsGamesCount(apexDb: ApexDatabase): Flow<Int> {
         return apexDb.gameDao().selectSystemsWithCount()

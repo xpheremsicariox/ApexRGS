@@ -340,8 +340,7 @@ abstract class ApexApplicationModule {
         @Provides
         @PerApp
         @JvmStatic
-        fun postGameHandler(apexDatabase: ApexDatabase) =
-            GameLaunchTaskHandler(ReviewManager(), apexDatabase)
+        fun postGameHandler(apexDatabase: ApexDatabase) = GameLaunchTaskHandler(ReviewManager(), apexDatabase)
 
         @Provides
         @PerApp
