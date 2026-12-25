@@ -50,8 +50,8 @@ class StorageAccessFrameworkProvider(
 
     override fun ownsUri(uri: String): Boolean {
         val folder = getExternalFolder() ?: return false
-        val treeId = runCatching { DocumentsContract.getTreeDocumentId(Uri.parse(folder)) }.getOrNull()
-            ?: return false
+        val treeId =
+            runCatching { DocumentsContract.getTreeDocumentId(Uri.parse(folder)) }.getOrNull() ?: return false
         val documentId =
             runCatching { DocumentsContract.getDocumentId(Uri.parse(uri)) }.getOrNull() ?: return false
         return isDocumentUnderTree(documentId, treeId)

@@ -61,11 +61,9 @@ class SettingsViewModel(
         settingsInteractor.changeLocalStorageFolder()
     }
 
-    suspend fun scanMissingGames(): LibraryMaintenanceManager.MissingReport =
-        libraryMaintenance.scanMissing()
+    suspend fun scanMissingGames() = libraryMaintenance.scanMissing()
 
-    suspend fun removeMissingEntries(gameIds: Collection<Int>): Int =
-        libraryMaintenance.removeEntries(gameIds)
+    suspend fun removeMissingEntries(gameIds: Collection<Int>) = libraryMaintenance.removeEntries(gameIds)
 
     suspend fun resetLibraryIndex(): Int = libraryMaintenance.resetLibraryIndex()
 }
