@@ -12,8 +12,8 @@ android {
 }
 
 dependencies {
-    implementation(project(":retrograde-util"))
-    implementation(project(":retrograde-app-shared"))
+    implementation(project(":apex-util"))
+    implementation(project(":apex-shared"))
 
     implementation(deps.libs.retrofit)
     implementation(deps.libs.kotlinxCoroutinesAndroid)

@@ -1,4 +1,4 @@
-# Apexroid Release Checklist
+# ApexRGS Release Checklist
 
 ## Regression (before any release APK)
 - [ ] CI green on the release commit (assemble + ktlint + unit tests)
@@ -13,8 +13,8 @@
 - [ ] Save/load state, quick save, cloud sync untouched
 
 ## Release APK
-- [ ] versionCode/versionName bumped in lemuroid-app/build.gradle.kts
-- [ ] App label shows Apexroid (debug: ApexroidDebug)
+- [ ] versionCode/versionName bumped in apex-app/build.gradle.kts
+- [ ] App label shows ApexRGS (debug: ApexRGS Debug)
 - [ ] Signed with the release keystore (never commit a new keystore/password)
 - [ ] APK installs over the previous version without data loss
 - [ ] Release notes list user-facing changes only

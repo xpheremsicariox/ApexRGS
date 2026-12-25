@@ -64,7 +64,7 @@ def audit(apk, native_report, output, inventory):
     report = json.loads(native_report.read_text())
     if report["apk_sha256"] != digest(apk):
         raise ValueError("APK and native compatibility report do not match")
-    if git_revision(ROOT / "lemuroid-cores") != inventory["binary_collection"]["revision"]:
+    if git_revision(ROOT / "apex-cores") != inventory["binary_collection"]["revision"]:
         raise ValueError("Unexpected bundled-core collection revision")
     if git_revision(FRONTEND) != inventory["native_frontend"]["revision"]:
         raise ValueError("Unexpected LibretroDroid revision")
@@ -81,10 +81,10 @@ def audit(apk, native_report, output, inventory):
             if item["sha256"] != record["known_sha256"]:
                 raise ValueError("Play! binary hash changed")
         elif name == "dolphin":
-            source = ROOT / "lemuroid-app/src/main/jniLibs/arm64-v8a" / Path(item["file"]).name
+            source = ROOT / "apex-app/src/main/jniLibs/arm64-v8a" / Path(item["file"]).name
             row["matches_prepared_binary"] = digest(source) == item["sha256"]
         else:
-            source = (ROOT / "lemuroid-cores" / ("lemuroid_core_" + name) /
+            source = (ROOT / "apex-cores" / ("lemuroid_core_" + name) /
                       "src/main/jniLibs" / item["abi"] / Path(item["file"]).name)
             row["matches_pinned_collection"] = source.is_file() and digest(source) == item["sha256"]
         packaged.append(row)
@@ -101,7 +101,7 @@ def audit(apk, native_report, output, inventory):
         "status": "TEST_ONLY_NOT_CLEARED_FOR_RELEASE",
         "apk_sha256": report["apk_sha256"],
         "app_revision": git_revision(ROOT),
-        "core_collection_revision": git_revision(ROOT / "lemuroid-cores"),
+        "core_collection_revision": git_revision(ROOT / "apex-cores"),
         "native_frontend_revision": git_revision(FRONTEND),
         "native_submodules": git(FRONTEND, "submodule", "status", "--recursive").decode().splitlines(),
         "patch_manifest_sha256": digest(PATCH),

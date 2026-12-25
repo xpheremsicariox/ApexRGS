@@ -20,7 +20,7 @@ def main():
     raw = MANIFEST.read_bytes()
     manifest = json.loads(raw)
     stamp = hashlib.sha256(raw).hexdigest()
-    marker = DEST / ".apexroid-patch"
+    marker = DEST / ".apexrgs-patch"
     if DEST.exists():
         if marker.is_file() and marker.read_text().strip() == stamp:
             return
@@ -46,7 +46,7 @@ def main():
             if path.exists():
                 raise RuntimeError(f"Unexpected upstream file: {path}")
             path.write_text(item["content"], encoding="utf-8")
-        (checkout / ".apexroid-patch").write_text(stamp + "\n")
+        (checkout / ".apexrgs-patch").write_text(stamp + "\n")
         checkout.rename(DEST)
     print(f"Prepared LibretroDroid {manifest['base']} with shared EGL context support.")
 

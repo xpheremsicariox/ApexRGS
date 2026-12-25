@@ -9,8 +9,8 @@ pluginManagement {
 
 // Preserve the 0.14.0 Android view API while building the shared-context native backport.
 val frontend = file("third_party/libretrodroid")
-check(frontend.resolve(".apexroid-patch").isFile) {
-    "Run python3 tools/prepare-libretrodroid.py before building Apexroid."
+check(frontend.resolve(".apexrgs-patch").isFile) {
+    "Run python3 tools/prepare-libretrodroid.py before building ApexRGS."
 }
 includeBuild(frontend) {
     dependencySubstitution {
@@ -19,18 +19,18 @@ includeBuild(frontend) {
 }
 
 include(
-    ":retrograde-util",
-    ":retrograde-app-shared",
-    ":lemuroid-touchinput",
-    ":lemuroid-app",
-    ":lemuroid-metadata-libretro-db",
-    ":lemuroid-app-ext-free",
-    ":lemuroid-app-ext-play",
+    ":apex-util",
+    ":apex-shared",
+    ":apex-touchinput",
+    ":apex-app",
+    ":apex-metadata-libretro-db",
+    ":apex-app-ext-free",
+    ":apex-app-ext-play",
     ":bundled-cores",
     ":baselineprofile"
 )
 
-project(":bundled-cores").projectDir = File("lemuroid-cores/bundled-cores")
+project(":bundled-cores").projectDir = File("apex-cores/bundled-cores")
 
 fun usePlayDynamicFeatures(): Boolean {
     val task = gradle.startParameter.taskRequests.toString()
@@ -61,24 +61,24 @@ if (usePlayDynamicFeatures()) {
         ":lemuroid_core_citra"
     )
 
-    project(":lemuroid_core_gambatte").projectDir = File("lemuroid-cores/lemuroid_core_gambatte")
-    project(":lemuroid_core_desmume").projectDir = File("lemuroid-cores/lemuroid_core_desmume")
-    project(":lemuroid_core_melonds").projectDir = File("lemuroid-cores/lemuroid_core_melonds")
-    project(":lemuroid_core_fbneo").projectDir = File("lemuroid-cores/lemuroid_core_fbneo")
-    project(":lemuroid_core_fceumm").projectDir = File("lemuroid-cores/lemuroid_core_fceumm")
-    project(":lemuroid_core_genesis_plus_gx").projectDir = File("lemuroid-cores/lemuroid_core_genesis_plus_gx")
-    project(":lemuroid_core_mame2003_plus").projectDir = File("lemuroid-cores/lemuroid_core_mame2003_plus")
-    project(":lemuroid_core_mgba").projectDir = File("lemuroid-cores/lemuroid_core_mgba")
-    project(":lemuroid_core_mupen64plus_next_gles3").projectDir = File("lemuroid-cores/lemuroid_core_mupen64plus_next_gles3")
-    project(":lemuroid_core_pcsx_rearmed").projectDir = File("lemuroid-cores/lemuroid_core_pcsx_rearmed")
-    project(":lemuroid_core_ppsspp").projectDir = File("lemuroid-cores/lemuroid_core_ppsspp")
-    project(":lemuroid_core_snes9x").projectDir = File("lemuroid-cores/lemuroid_core_snes9x")
-    project(":lemuroid_core_stella").projectDir = File("lemuroid-cores/lemuroid_core_stella")
-    project(":lemuroid_core_handy").projectDir = File("lemuroid-cores/lemuroid_core_handy")
-    project(":lemuroid_core_prosystem").projectDir = File("lemuroid-cores/lemuroid_core_prosystem")
-    project(":lemuroid_core_mednafen_pce_fast").projectDir = File("lemuroid-cores/lemuroid_core_mednafen_pce_fast")
-    project(":lemuroid_core_mednafen_ngp").projectDir = File("lemuroid-cores/lemuroid_core_mednafen_ngp")
-    project(":lemuroid_core_mednafen_wswan").projectDir = File("lemuroid-cores/lemuroid_core_mednafen_wswan")
-    project(":lemuroid_core_dosbox_pure").projectDir = File("lemuroid-cores/lemuroid_core_dosbox_pure")
-    project(":lemuroid_core_citra").projectDir = File("lemuroid-cores/lemuroid_core_citra")
+    project(":lemuroid_core_gambatte").projectDir = File("apex-cores/lemuroid_core_gambatte")
+    project(":lemuroid_core_desmume").projectDir = File("apex-cores/lemuroid_core_desmume")
+    project(":lemuroid_core_melonds").projectDir = File("apex-cores/lemuroid_core_melonds")
+    project(":lemuroid_core_fbneo").projectDir = File("apex-cores/lemuroid_core_fbneo")
+    project(":lemuroid_core_fceumm").projectDir = File("apex-cores/lemuroid_core_fceumm")
+    project(":lemuroid_core_genesis_plus_gx").projectDir = File("apex-cores/lemuroid_core_genesis_plus_gx")
+    project(":lemuroid_core_mame2003_plus").projectDir = File("apex-cores/lemuroid_core_mame2003_plus")
+    project(":lemuroid_core_mgba").projectDir = File("apex-cores/lemuroid_core_mgba")
+    project(":lemuroid_core_mupen64plus_next_gles3").projectDir = File("apex-cores/lemuroid_core_mupen64plus_next_gles3")
+    project(":lemuroid_core_pcsx_rearmed").projectDir = File("apex-cores/lemuroid_core_pcsx_rearmed")
+    project(":lemuroid_core_ppsspp").projectDir = File("apex-cores/lemuroid_core_ppsspp")
+    project(":lemuroid_core_snes9x").projectDir = File("apex-cores/lemuroid_core_snes9x")
+    project(":lemuroid_core_stella").projectDir = File("apex-cores/lemuroid_core_stella")
+    project(":lemuroid_core_handy").projectDir = File("apex-cores/lemuroid_core_handy")
+    project(":lemuroid_core_prosystem").projectDir = File("apex-cores/lemuroid_core_prosystem")
+    project(":lemuroid_core_mednafen_pce_fast").projectDir = File("apex-cores/lemuroid_core_mednafen_pce_fast")
+    project(":lemuroid_core_mednafen_ngp").projectDir = File("apex-cores/lemuroid_core_mednafen_ngp")
+    project(":lemuroid_core_mednafen_wswan").projectDir = File("apex-cores/lemuroid_core_mednafen_wswan")
+    project(":lemuroid_core_dosbox_pure").projectDir = File("apex-cores/lemuroid_core_dosbox_pure")
+    project(":lemuroid_core_citra").projectDir = File("apex-cores/lemuroid_core_citra")
 }
