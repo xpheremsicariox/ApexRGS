@@ -71,96 +71,41 @@ class GameViewModelInput(
     fun availablePadOptions(): List<ControllerConfig> = systemCoreConfig.controllerConfigs[0].orEmpty()
 
     /**
-     * Per-game saved pad selection. On PCSX this is only a
-     * selection while a game runs: if it differs from
-     * [activePad] it is pending until restart/relaunch and must
-     * not reach the core or overlay (see setPadType).
-     * [controllerConfigsState] always holds the ACTIVE configs
-     * driving overlay, physical mapping and setControllerType.
+     * Per-game pad selection, applied live. [controllerConfigsState]
+     * holds the LIVE configs driving overlay, physical mapping
+     * and setControllerType; [activePad] remembers the BOOT pad
+     * (at load/last restart) so the menu can offer switch-back
+     * recovery when a game rejects a live switch.
      */
     val selectedPadState = MutableStateFlow<ControllerConfig?>(null)
 
     fun selectedPad(): ControllerConfig? = selectedPadState.value ?: controllerConfigsState.value[0]
 
     /**
-     * Pad that was active when the core booted (or last restarted).
-     * A live switch away from it is pending until restart on PCSX:
-     * the game/core latch the pad at boot and a mid-game switch
-     * can leave the new pad wholly dead (MK4 video 2026-12-25).
+     * Boot pad: active when the core loaded or last restarted.
+     * Live switches do not overwrite it; differing from the
+     * selected pad is what shows Restart / Switch-back recovery.
      */
     val activePad = MutableStateFlow<ControllerConfig?>(null)
 
-    /**
-     * After a core reset/relaunch the selected pad is the boot
-     * pad again. Called only after the restart actually ran;
-     * [applyPendingPadBeforeRestart] does the core-facing work
-     * immediately before that reset so the reboot polls the
-     * pending pad, exactly like a fresh load.
-     */
+    /** After restart/relaunch the selected pad is the boot pad. */
     fun markPadActiveAfterRestart() {
         activePad.value = selectedPad() ?: activePad.value
     }
 
     /**
-     * Apply a pending PCSX pad as part of restarting: pad
-     * variables first, then device type, then the caller resets
-     * the core so the game boots polling the new pad. Never
-     * called mid-game. No pending pad = no-op, so a plain
-     * restart keeps the active pad and pushes nothing.
-     * Returns true when a pending pad was applied.
-     */
-    suspend fun applyPendingPadBeforeRestart(): Boolean {
-        val selected = selectedPad() ?: return false
-        if (!PcsxRearmedOptions.padSwitchPending(activePad.value?.name, selected.name)) {
-            return false
-        }
-        if (systemCoreConfig.coreID == CoreID.PCSX_REARMED) {
-            retroGameView.pushCoreVariables(
-                PcsxRearmedOptions.padVariables(selected.name),
-            )
-        }
-        val updated = controllerConfigsState.value + (0 to selected)
-        controllerConfigsState.value = updated
-        withContext(Dispatchers.IO) { updateControllers(updated) }
-        return true
-    }
-
-    /**
-     * Reset failed after [applyPendingPadBeforeRestart]: put the
-     * still-active pad back on the core/overlay so the running
-     * game is not stranded with the pending pad unplugged.
-     * Selection stays pending for the next restart/relaunch.
-     */
-    suspend fun revertPendingPadAfterFailedRestart() {
-        val active = activePad.value ?: return
-        if (systemCoreConfig.coreID == CoreID.PCSX_REARMED) {
-            retroGameView.pushCoreVariables(
-                PcsxRearmedOptions.padVariables(active.name),
-            )
-        }
-        val updated = controllerConfigsState.value + (0 to active)
-        controllerConfigsState.value = updated
-        withContext(Dispatchers.IO) { updateControllers(updated) }
-    }
-
-    /**
-     * Record the per-game pad selection.
-     *
-     * PCSX pending-only: PCSX ReARMed decides the emulated pad
-     * from pad1type/pad2type, and pushing those variables plus
-     * setControllerType mid-game unplugged the pad entirely in
-     * Mortal Kombat 4 ("PLEASE INSERT CONTROLLER IN CONTROLLER
-     * PORT 1", all buttons dead, Mike's video 2026-12-25) even
-     * though diagnostics showed dualshock/517. So a different
-     * pad tap while running only saves the selection as
-     * pending: no variables, no device type, no overlay/input
-     * switch. The active pad keeps working; the menu dialog
-     * offers Restart game now / Keep playing, and restart (or
-     * relaunch, where load injection sends pad1type before core
-     * creation) is what activates it. Selecting the active pad
-     * clears pending and pushes nothing. Non-PCSX cores keep
-     * the previous live-apply behavior. Variables are never
-     * persisted as system-scoped cv_ prefs.
+     * Switch port-1 pad type for this game only, applied live:
+     * pad1type/pad2type variables first, then device type and
+     * overlay. Proven correct on Parasite Eve II (live
+     * DualShock, left stick navigated menus, Mike's video
+     * 2026-12-25). Mortal Kombat 4 answered the same switch
+     * with "PLEASE INSERT CONTROLLER" -- game support/boot-poll
+     * difference, not mapping; the menu recovery banner
+     * (Restart / Switch back to boot pad) is the way out, and
+     * Standard per-game is an acceptable outcome there.
+     * Variables are never persisted as system-scoped cv_ prefs;
+     * load injection sends them before core creation on
+     * relaunch, overriding any saved value.
      */
     suspend fun setPadType(controllerName: String) {
         val option = availablePadOptions().firstOrNull { it.name == controllerName } ?: return
@@ -172,18 +117,6 @@ class GameViewModelInput(
             gameKey,
         )
         selectedPadState.value = option
-        when (
-            PcsxRearmedOptions.padSwitchDecision(
-                isPcsx = systemCoreConfig.coreID == CoreID.PCSX_REARMED,
-                activePadName = activePad.value?.name,
-                selectedPadName = controllerName,
-            )
-        ) {
-            PcsxRearmedOptions.PadSwitchDecision.PENDING_ONLY,
-            PcsxRearmedOptions.PadSwitchDecision.CLEAR_PENDING,
-            -> return
-            PcsxRearmedOptions.PadSwitchDecision.APPLY_LIVE -> Unit
-        }
         val updated = controllerConfigsState.value + (0 to option)
         controllerConfigsState.value = updated
         if (systemCoreConfig.coreID == CoreID.PCSX_REARMED) {
@@ -191,8 +124,10 @@ class GameViewModelInput(
                 PcsxRearmedOptions.padVariables(controllerName),
             )
         }
+        // Force even when the state map is unchanged (re-tapping
+        // the selected pad): StateFlow would not re-emit, and a
+        // dead pad needs the reapply, not a no-op.
         withContext(Dispatchers.IO) { updateControllers(updated) }
-        activePad.value = option
     }
 
     private var buttonsByDevice = emptyMap<Int, GamePadButtons>()
@@ -467,12 +402,10 @@ class GameViewModelInput(
             retroGameView.waitRetroGameViewInitialized()
             val controllers =
                 controllerConfigsManager.getControllerConfigs(system.id, systemCoreConfig, gameKey)
-            // First config resolution is the boot pad: the saved
-            // selection loads as active, nothing pending. Later
-            // resume/rotate re-resolution reads the saved
-            // selection, which may be a pending pad -- it must
-            // not overwrite the active configs/overlay or apply
-            // pending live. selectedPadState already tracks it.
+            // First config resolution is the boot pad. Later
+            // resume/rotate re-resolution must not overwrite the
+            // live configs or the remembered boot pad;
+            // selectedPadState already tracks live selection.
             if (activePad.value == null) {
                 controllerConfigsState.value = controllers
                 activePad.value = controllers[0]

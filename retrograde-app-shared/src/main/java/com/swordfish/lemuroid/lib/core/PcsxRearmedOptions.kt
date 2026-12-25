@@ -82,78 +82,50 @@ object PcsxRearmedOptions {
     }
 
     /**
-     * A live Standard <-> DualShock switch is restart-required in
-     * practice: the core/game latch the pad at boot, and pushing
-     * pad1type + setControllerType mid-game left the whole
-     * DualShock dead in Mortal Kombat 4 while diagnostics showed
-     * dualshock/517 (Mike's video, 2026-12-25). Switching back to
-     * the boot pad worked immediately. So the UI must treat a
-     * selected pad that differs from the pad active at boot (or
-     * last restart) as pending -- "applies next start" with a
-     * Restart button -- never as silently live. Unknown active
-     * pad (not yet initialized) is not pending.
+     * Live Standard <-> DualShock switching is proven working on
+     * supporting games: Parasite Eve II live-switched to
+     * DualShock, left stick navigated menus, D-pad/X worked
+     * (Mike's video 2026-12-25), so pad1type=dualshock + device
+     * 517 mapping is correct and live apply must be preserved.
+     * Mortal Kombat 4 instead answered a live switch with
+     * "PLEASE INSERT CONTROLLER" -- a game support/boot-poll
+     * difference, not a mapping bug, and Standard per-game is
+     * an acceptable outcome there. What must never happen is
+     * that trap with no visible way out: when the live pad
+     * differs from the boot pad, the pad section top shows
+     * Restart game now + Switch back to the boot pad.
      */
-    fun padSwitchPending(
-        activePadName: String?,
+    fun liveSwitchRecoveryNeeded(
+        bootPadName: String?,
         selectedPadName: String?,
     ): Boolean =
-        activePadName != null &&
+        bootPadName != null &&
             selectedPadName != null &&
-            !activePadName.equals(selectedPadName, ignoreCase = true)
-
-    /** What a pad-chip tap may do to the running core. */
-    enum class PadSwitchDecision {
-        /** PCSX, different pad: save selection only. No core
-         * variables, no setControllerType, no overlay switch --
-         * pushing any of those live unplugged the pad in MK4
-         * ("PLEASE INSERT CONTROLLER", Mike's video 2026-12-25).
-         * The active pad keeps working until restart/relaunch. */
-        PENDING_ONLY,
-
-        /** Selected pad is the active pad: pending clears, the
-         * running core already has this pad, nothing to push. */
-        CLEAR_PENDING,
-
-        /** Non-PCSX core (or pad not yet initialized): the
-         * existing live-apply path is unchanged. */
-        APPLY_LIVE,
-    }
-
-    fun padSwitchDecision(
-        isPcsx: Boolean,
-        activePadName: String?,
-        selectedPadName: String?,
-    ): PadSwitchDecision =
-        when {
-            !isPcsx || activePadName == null || selectedPadName == null ->
-                PadSwitchDecision.APPLY_LIVE
-            activePadName.equals(selectedPadName, ignoreCase = true) ->
-                PadSwitchDecision.CLEAR_PENDING
-            else -> PadSwitchDecision.PENDING_ONLY
-        }
+            !bootPadName.equals(selectedPadName, ignoreCase = true)
 
     /**
-     * Active vs pending pad state. [select] only records the
-     * per-game choice; [applyOnRestart] is the sole transition
-     * that makes a pending pad active, and it runs as part of
-     * the restart/relaunch boot, never mid-game.
+     * Boot vs live-selected pad state. [select] applies live
+     * (core variables + device + overlay); [applyOnRestart]
+     * makes the selected pad the boot pad after a restart or
+     * relaunch. Recovery UI shows while they differ.
      */
     data class PadSelection(
-        val activePadName: String?,
+        val bootPadName: String?,
         val selectedPadName: String?,
     ) {
-        val pending: Boolean get() = padSwitchPending(activePadName, selectedPadName)
+        val recoveryNeeded: Boolean
+            get() = liveSwitchRecoveryNeeded(bootPadName, selectedPadName)
 
         fun select(name: String): PadSelection = copy(selectedPadName = name)
 
-        fun applyOnRestart(): PadSelection = copy(activePadName = selectedPadName)
+        fun applyOnRestart(): PadSelection = copy(bootPadName = selectedPadName)
 
-        /** Diagnostics label naming both pads honestly. */
+        /** Diagnostics label naming boot and live pads honestly. */
         fun diagnosticsLabel(): String =
-            if (pending) {
-                "Active: ${activePadName ?: "?"} · Pending: ${selectedPadName ?: "?"}"
+            if (recoveryNeeded) {
+                "Boot: ${bootPadName ?: "?"} · Live: ${selectedPadName ?: "?"}"
             } else {
-                "Active: ${activePadName ?: selectedPadName ?: "?"}"
+                "Live: ${selectedPadName ?: bootPadName ?: "?"} (boot pad)"
             }
     }
 
@@ -253,7 +225,7 @@ object PcsxRearmedOptions {
             isPadTypeKey(key) ->
                 "Synced from the Controller tab pad type for this game; changing it here " +
                     "would fight that choice, so this row is hidden there. Switching " +
-                    "is pending until restart; the active pad keeps working."
+                    "applies live; if a game ignores it, switch back or restart."
             isMultitapKey(key) ->
                 "Not routed by ApexRGS yet: enabling it can break normal pad input. Leave disabled."
             "analog" in key && "combo" in key ->

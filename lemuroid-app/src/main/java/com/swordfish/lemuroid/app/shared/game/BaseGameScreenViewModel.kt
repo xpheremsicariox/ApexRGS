@@ -190,7 +190,7 @@ class BaseGameScreenViewModel(
     val railPadOptions: List<ControllerConfig> get() = inputs.availablePadOptions()
     val railSelectedPad = MutableStateFlow<ControllerConfig?>(null)
 
-    /** Pad active at boot/last restart; differs from selected = pending. */
+    /** Boot pad at load/last restart; differs from selected = show recovery. */
     val railActivePad = MutableStateFlow<ControllerConfig?>(null)
     val railAcceptedControllerId = MutableStateFlow<Int?>(null)
     val railControllerMatchNote = MutableStateFlow<String?>(null)
@@ -260,8 +260,8 @@ class BaseGameScreenViewModel(
             }
         }
         viewModelScope.launch {
-            // Selected may be pending on PCSX; active configs
-            // (overlay/core) stay on the boot pad until restart.
+            // Live-selected pad; railActivePad keeps the boot
+            // pad for switch-back recovery.
             inputs.selectedPadState.collect { pad ->
                 railSelectedPad.value = pad
             }
@@ -867,26 +867,20 @@ class BaseGameScreenViewModel(
 
     suspend fun reset() =
         withLoading {
-            var pendingPadApplied = false
             try {
                 delay(appContext.longAnimationDuration().toLong())
                 // Native reset can wait on the emulation thread; a busy
                 // Play! core must not block input dispatch on main, and
                 // reset must serialize with surface/viewport transitions.
-                // Pending PCSX pad applies as part of this
-                // restart: variables + device immediately before
-                // the reset, so the reboot polls the new pad like
-                // a fresh load. No pending = pushes nothing.
-                pendingPadApplied = inputs.applyPendingPadBeforeRestart()
+                // Live pad variables/device are already applied;
+                // the reboot polls the selected pad from boot,
+                // which is the recovery path for games that
+                // reject a live switch. Boot pad updates only
+                // after the restart actually ran.
                 retroGameView.resetCore()
-                // Active updates only after the restart ran.
                 inputs.markPadActiveAfterRestart()
             } catch (e: Throwable) {
                 Timber.e(e, "Error in reset")
-                if (pendingPadApplied) {
-                    runCatching { inputs.revertPendingPadAfterFailedRestart() }
-                        .onFailure { Timber.e(it, "Error reverting pending pad") }
-                }
             }
         }
 

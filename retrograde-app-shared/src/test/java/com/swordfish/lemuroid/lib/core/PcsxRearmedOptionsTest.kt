@@ -198,20 +198,6 @@ class PcsxRearmedOptionsTest {
     }
 
     @Test
-    fun livePadSwitchAwayFromBootPadIsPendingUntilRestart() {
-        // MK4 video 2026-12-25: Standard at boot, live switch to
-        // DualShock showed dualshock/517 diagnostics but the whole
-        // pad was dead; switching back to Standard worked at once.
-        assertTrue(PcsxRearmedOptions.padSwitchPending("standard", "dualshock"))
-        assertTrue(PcsxRearmedOptions.padSwitchPending("dualshock", "standard"))
-        assertFalse(PcsxRearmedOptions.padSwitchPending("standard", "standard"))
-        assertFalse(PcsxRearmedOptions.padSwitchPending("DualShock", "dualshock"))
-        // Unknown boot pad (not initialized yet) is not pending.
-        assertFalse(PcsxRearmedOptions.padSwitchPending(null, "dualshock"))
-        assertFalse(PcsxRearmedOptions.padSwitchPending("standard", null))
-    }
-
-    @Test
     fun multitapKeysAreHonestyDisabled() {
         assertTrue(PcsxRearmedOptions.isMultitapKey("pcsx_rearmed_multitap"))
         assertTrue(PcsxRearmedOptions.isMultitapKey("pcsx_rearmed_multitap2"))
@@ -220,56 +206,37 @@ class PcsxRearmedOptionsTest {
     }
 
     @Test
-    fun padSwitchIsPendingOnlyOnPcsx() {
-        // The MK4 insert-controller fix: a different PCSX pad tap
-        // must not touch the running core/overlay at all.
-        assertEquals(
-            PcsxRearmedOptions.PadSwitchDecision.PENDING_ONLY,
-            PcsxRearmedOptions.padSwitchDecision(true, "standard", "dualshock"),
-        )
-        assertEquals(
-            PcsxRearmedOptions.PadSwitchDecision.PENDING_ONLY,
-            PcsxRearmedOptions.padSwitchDecision(true, "dualshock", "standard"),
-        )
-        // Re-selecting the active pad clears pending, pushes nothing.
-        assertEquals(
-            PcsxRearmedOptions.PadSwitchDecision.CLEAR_PENDING,
-            PcsxRearmedOptions.padSwitchDecision(true, "standard", "standard"),
-        )
-        assertEquals(
-            PcsxRearmedOptions.PadSwitchDecision.CLEAR_PENDING,
-            PcsxRearmedOptions.padSwitchDecision(true, "DualShock", "dualshock"),
-        )
-        // Non-PCSX and not-yet-initialized keep the live path.
-        assertEquals(
-            PcsxRearmedOptions.PadSwitchDecision.APPLY_LIVE,
-            PcsxRearmedOptions.padSwitchDecision(false, "standard", "dualshock"),
-        )
-        assertEquals(
-            PcsxRearmedOptions.PadSwitchDecision.APPLY_LIVE,
-            PcsxRearmedOptions.padSwitchDecision(true, null, "dualshock"),
-        )
+    fun liveSwitchRecoveryOnlyWhenLiveDiffersFromBoot() {
+        // PE2 proves live DualShock switch works on supporting
+        // games; MK4 insert-controller needs visible recovery,
+        // not a forced restart for every game.
+        assertTrue(PcsxRearmedOptions.liveSwitchRecoveryNeeded("standard", "dualshock"))
+        assertTrue(PcsxRearmedOptions.liveSwitchRecoveryNeeded("dualshock", "standard"))
+        assertFalse(PcsxRearmedOptions.liveSwitchRecoveryNeeded("standard", "standard"))
+        assertFalse(PcsxRearmedOptions.liveSwitchRecoveryNeeded("DualShock", "dualshock"))
+        assertFalse(PcsxRearmedOptions.liveSwitchRecoveryNeeded(null, "dualshock"))
+        assertFalse(PcsxRearmedOptions.liveSwitchRecoveryNeeded("standard", null))
     }
 
     @Test
     fun padSelectionTransitions() {
         val boot = PcsxRearmedOptions.PadSelection("standard", "standard")
-        assertFalse(boot.pending)
-        assertEquals("Active: standard", boot.diagnosticsLabel())
+        assertFalse(boot.recoveryNeeded)
+        assertEquals("Live: standard (boot pad)", boot.diagnosticsLabel())
 
-        val pending = boot.select("dualshock")
-        assertTrue(pending.pending)
-        // Selecting never changes the active pad.
-        assertEquals("standard", pending.activePadName)
-        assertEquals("Active: standard · Pending: dualshock", pending.diagnosticsLabel())
+        // Live select: boot pad remembered for switch-back.
+        val live = boot.select("dualshock")
+        assertTrue(live.recoveryNeeded)
+        assertEquals("standard", live.bootPadName)
+        assertEquals("Boot: standard · Live: dualshock", live.diagnosticsLabel())
 
-        // Selecting the active pad again clears pending.
-        assertFalse(pending.select("standard").pending)
+        // Switch back to boot pad clears recovery.
+        assertFalse(live.select("standard").recoveryNeeded)
 
-        // Restart is the only transition that activates pending.
-        val restarted = pending.applyOnRestart()
-        assertFalse(restarted.pending)
-        assertEquals("dualshock", restarted.activePadName)
-        assertEquals("Active: dualshock", restarted.diagnosticsLabel())
+        // Restart/relaunch makes selected the boot pad.
+        val restarted = live.applyOnRestart()
+        assertFalse(restarted.recoveryNeeded)
+        assertEquals("dualshock", restarted.bootPadName)
+        assertEquals("Live: dualshock (boot pad)", restarted.diagnosticsLabel())
     }
 }
