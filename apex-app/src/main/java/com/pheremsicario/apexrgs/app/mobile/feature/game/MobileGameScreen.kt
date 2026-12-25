@@ -54,12 +54,12 @@ import com.pheremsicario.apexrgs.app.shared.settings.HapticFeedbackMode
 import com.pheremsicario.apexrgs.app.utils.android.settings.booleanPreferenceState
 import com.pheremsicario.apexrgs.app.utils.android.settings.indexPreferenceState
 import com.pheremsicario.apexrgs.lib.preferences.SharedPreferencesHelper
-import com.swordfish.libretrodroid.LibretroDroid
 import com.pheremsicario.apexrgs.touchinput.apex.ApexControl
 import com.pheremsicario.apexrgs.touchinput.apex.ApexController
 import com.pheremsicario.apexrgs.touchinput.apex.apexOffset
 import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControlOffset
 import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControllerSettingsManager
+import com.swordfish.libretrodroid.LibretroDroid
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 

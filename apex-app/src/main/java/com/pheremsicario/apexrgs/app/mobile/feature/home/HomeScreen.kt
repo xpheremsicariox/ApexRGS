@@ -35,8 +35,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import com.pheremsicario.apexrgs.R
 import com.pheremsicario.apexrgs.app.mobile.feature.systems.MetaSystemsViewModel
-import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexRgsBrand
 import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexGameCard
+import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexRgsBrand
 import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.rememberInterfacePreference
 import com.pheremsicario.apexrgs.app.shared.library.LibraryIndexScheduler
 import com.pheremsicario.apexrgs.app.shared.systems.MetaSystemInfo

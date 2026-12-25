@@ -14,9 +14,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.pheremsicario.apexrgs.R
 import com.pheremsicario.apexrgs.app.mobile.feature.gamemenu.GameMenuActivity
+import com.pheremsicario.apexrgs.app.shared.coreoptions.ApexCoreOption
 import com.pheremsicario.apexrgs.app.shared.coreoptions.CoreOptionHelp
 import com.pheremsicario.apexrgs.app.shared.coreoptions.CoreOptionsPreferenceHelper
-import com.pheremsicario.apexrgs.app.shared.coreoptions.ApexCoreOption
 import com.pheremsicario.apexrgs.app.shared.settings.ControllerConfigsManager
 import com.pheremsicario.apexrgs.app.utils.android.settings.ApexSettingsGroup
 import com.pheremsicario.apexrgs.app.utils.android.settings.ApexSettingsList

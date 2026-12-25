@@ -11,10 +11,6 @@ import com.pheremsicario.apexrgs.app.shared.settings.HapticFeedbackMode
 import com.pheremsicario.apexrgs.common.coroutines.launchOnState
 import com.pheremsicario.apexrgs.common.coroutines.safeCollect
 import com.pheremsicario.apexrgs.lib.controller.ControllerConfig
-import com.swordfish.libretrodroid.GLRetroView
-import com.swordfish.libretrodroid.GLRetroView.Companion.MOTION_SOURCE_ANALOG_LEFT
-import com.swordfish.libretrodroid.GLRetroView.Companion.MOTION_SOURCE_ANALOG_RIGHT
-import com.swordfish.libretrodroid.GLRetroView.Companion.MOTION_SOURCE_DPAD
 import com.pheremsicario.apexrgs.touchinput.apex.ApexEvent
 import com.pheremsicario.apexrgs.touchinput.apex.ApexMotionSource
 import com.pheremsicario.apexrgs.touchinput.apex.ApexSpecs
@@ -22,6 +18,10 @@ import com.pheremsicario.apexrgs.touchinput.apex.apexHidden
 import com.pheremsicario.apexrgs.touchinput.radial.sensors.ApexTiltState
 import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControllerID
 import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControllerSettingsManager
+import com.swordfish.libretrodroid.GLRetroView
+import com.swordfish.libretrodroid.GLRetroView.Companion.MOTION_SOURCE_ANALOG_LEFT
+import com.swordfish.libretrodroid.GLRetroView.Companion.MOTION_SOURCE_ANALOG_RIGHT
+import com.swordfish.libretrodroid.GLRetroView.Companion.MOTION_SOURCE_DPAD
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi

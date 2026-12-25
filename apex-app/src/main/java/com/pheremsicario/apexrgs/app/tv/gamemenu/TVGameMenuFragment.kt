@@ -7,8 +7,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.preference.Preference
 import androidx.preference.PreferenceScreen
 import com.pheremsicario.apexrgs.R
-import com.pheremsicario.apexrgs.app.shared.coreoptions.CoreOptionsPreferenceHelper
 import com.pheremsicario.apexrgs.app.shared.coreoptions.ApexCoreOption
+import com.pheremsicario.apexrgs.app.shared.coreoptions.CoreOptionsPreferenceHelper
 import com.pheremsicario.apexrgs.app.shared.gamemenu.GameMenuHelper
 import com.pheremsicario.apexrgs.app.shared.input.InputDeviceManager
 import com.pheremsicario.apexrgs.common.coroutines.launchOnState

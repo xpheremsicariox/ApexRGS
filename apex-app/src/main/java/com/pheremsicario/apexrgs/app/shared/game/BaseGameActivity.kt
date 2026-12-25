@@ -21,8 +21,8 @@ import com.pheremsicario.apexrgs.app.mobile.feature.settings.SettingsManager
 import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.AppTheme
 import com.pheremsicario.apexrgs.app.shared.GameMenuContract
 import com.pheremsicario.apexrgs.app.shared.ImmersiveActivity
-import com.pheremsicario.apexrgs.app.shared.coreoptions.CoreOption
 import com.pheremsicario.apexrgs.app.shared.coreoptions.ApexCoreOption
+import com.pheremsicario.apexrgs.app.shared.coreoptions.CoreOption
 import com.pheremsicario.apexrgs.app.shared.game.viewmodel.ApexRailTab
 import com.pheremsicario.apexrgs.app.shared.game.viewmodel.GameViewModelSideEffects
 import com.pheremsicario.apexrgs.app.shared.gamecrash.GameExitDiagnostics
