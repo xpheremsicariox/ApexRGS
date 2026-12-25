@@ -1,7 +1,6 @@
 package com.swordfish.touchinput.apex
 
 import kotlin.math.abs
-import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
@@ -37,34 +36,44 @@ object ApexStickMath {
     /**
      * Discrete D-pad direction from a vector in units of the D-pad radius.
      * Returns components in -1/0/1 (y down). [threshold] is the dead radius.
+     *
+     * Mike's verdict on the old 45-degree sectors: directions too close
+     * together, hitting two at once. Cardinal sectors are now wide and
+     * the diagonal band narrow: a diagonal needs the touch angle within
+     * ~13 degrees of the diagonal axis (minor/major axis ratio above
+     * tan(32deg)), and hysteresis around [previous] means sliding
+     * slightly off a cardinal does not add a second direction, while a
+     * deliberate diagonal holds until the angle clearly leaves it.
      */
     fun discreteDirection(
         x: Float,
         y: Float,
         allowDiagonals: Boolean,
-        threshold: Float = 0.18f,
+        threshold: Float = 0.22f,
+        previous: Pair<Float, Float> = 0f to 0f,
     ): Pair<Float, Float> {
         val magnitude = hypot(x, y)
         if (magnitude < threshold) return 0f to 0f
-        if (!allowDiagonals) {
-            return if (abs(x) >= abs(y)) {
+        val cardinal =
+            if (abs(x) >= abs(y)) {
                 (if (x > 0) 1f else -1f) to 0f
             } else {
                 0f to (if (y > 0) 1f else -1f)
             }
-        }
-        // 8 sectors of 45 degrees, centered on the cardinal directions.
-        val sector = ((atan2(y, x) / (Math.PI / 4)) + 8.5).toInt() % 8
-        return when (sector) {
-            0 -> 1f to 0f
-            1 -> 1f to 1f
-            2 -> 0f to 1f
-            3 -> -1f to 1f
-            4 -> -1f to 0f
-            5 -> -1f to -1f
-            6 -> 0f to -1f
-            else -> 1f to -1f
-        }
+        if (!allowDiagonals) return cardinal
+        val ratio = minOf(abs(x), abs(y)) / maxOf(abs(x), abs(y)).coerceAtLeast(0.0001f)
+        val wasDiagonal = previous.first != 0f && previous.second != 0f
+        // Enter a diagonal only near the diagonal axis (ratio above
+        // tan(34deg) from a cardinal, tan(32deg) from neutral); leave
+        // it only when clearly cardinal again (below tan(26deg)).
+        val diagonalThreshold =
+            when {
+                wasDiagonal -> 0.488f
+                previous.first != 0f || previous.second != 0f -> 0.675f
+                else -> 0.625f
+            }
+        if (ratio <= diagonalThreshold) return cardinal
+        return (if (x > 0) 1f else -1f) to (if (y > 0) 1f else -1f)
     }
 }
 
@@ -96,11 +105,13 @@ class ApexInputEngine(
         val downY: Float,
         val downTimeMs: Long,
         val radiusPx: Float,
+        var dpadDirection: Pair<Float, Float> = 0f to 0f,
     )
 
     private val pointers = mutableMapOf<Long, Pointer>()
     private var emittedKeys: Set<Int> = emptySet()
     private var emittedDirections: Map<Int, Pair<Float, Float>> = emptyMap()
+    private var mirrorDirection: Pair<Float, Float> = 0f to 0f
 
     fun pressedControlIds(): Set<String> = pointers.values.map { it.control.id }.toSet()
 
@@ -125,11 +136,9 @@ class ApexInputEngine(
     fun dpadDirection(controlId: String): Pair<Float, Float> {
         val pointer = pointers.values.firstOrNull { it.control.id == controlId } ?: return 0f to 0f
         if (pointer.control.kind != ApexControlKind.DPAD) return 0f to 0f
-        return ApexStickMath.discreteDirection(
-            (pointer.x - pointer.baseX) / pointer.radiusPx,
-            (pointer.y - pointer.baseY) / pointer.radiusPx,
-            allowDiagonals,
-        )
+        // Stored on the pointer by currentDirections() so hysteresis
+        // state and the rendered active arm always agree.
+        return pointer.dpadDirection
     }
 
     fun onDown(
@@ -224,6 +233,7 @@ class ApexInputEngine(
     /** Release everything: pause, edit mode, hide, rotation, dispose. */
     fun releaseAll(): List<ApexEvent> {
         pointers.clear()
+        mirrorDirection = 0f to 0f
         return diffEvents()
     }
 
@@ -283,7 +293,9 @@ class ApexInputEngine(
                             (pointer.x - pointer.baseX) / pointer.radiusPx,
                             (pointer.y - pointer.baseY) / pointer.radiusPx,
                             allowDiagonals,
+                            previous = pointer.dpadDirection,
                         )
+                    pointer.dpadDirection = direction
                     result[source] = direction
                     if (source == ApexMotionSource.DPAD) physicalDpad = direction
                 }
@@ -304,13 +316,15 @@ class ApexInputEngine(
                 it.kind == ApexControlKind.DPAD && it.motionSource == ApexMotionSource.DPAD
             }
         if (mirrorStickToDpad && hasDpadControl && physicalDpad == null && leftStick != null) {
-            result[ApexMotionSource.DPAD] =
+            mirrorDirection =
                 ApexStickMath.discreteDirection(
                     leftStick.first,
                     leftStick.second,
                     allowDiagonals,
                     threshold = 0.35f,
+                    previous = mirrorDirection,
                 )
+            result[ApexMotionSource.DPAD] = mirrorDirection
         }
         return result
     }

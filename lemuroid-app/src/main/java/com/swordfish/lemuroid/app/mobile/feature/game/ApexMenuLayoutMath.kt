@@ -22,6 +22,7 @@ data class ApexMenuLayout(
     val cardContentDp: Float,
     val chipMaxDp: Float,
     val slotChipDp: Float,
+    val landscape: Boolean,
 )
 
 object ApexMenuLayoutMath {
@@ -62,8 +63,57 @@ object ApexMenuLayoutMath {
             cardContentDp = cardContent,
             chipMaxDp = cardContent,
             slotChipDp = slotChip,
+            landscape = landscape,
         )
     }
+
+    /**
+     * Scroll progress 0..1 for the slim scrollbar thumb, from the
+     * first visible item and its pixel offset. Pure so the thumb
+     * position and drag target are unit-tested, not eyeballed.
+     */
+    fun scrollProgress(
+        firstVisibleIndex: Int,
+        firstVisibleOffsetPx: Int,
+        firstVisibleSizePx: Int,
+        totalCount: Int,
+    ): Float {
+        if (totalCount <= 1) return 0f
+        val within =
+            if (firstVisibleSizePx > 0) {
+                (firstVisibleOffsetPx.toFloat() / firstVisibleSizePx).coerceIn(0f, 1f)
+            } else {
+                0f
+            }
+        return ((firstVisibleIndex + within) / (totalCount - 1)).coerceIn(0f, 1f)
+    }
+
+    /** Item index a scrollbar drag/tap at [fraction] of the track targets. */
+    fun scrollTargetIndex(
+        fraction: Float,
+        totalCount: Int,
+    ): Int {
+        if (totalCount <= 0) return 0
+        return (fraction.coerceIn(0f, 1f) * (totalCount - 1))
+            .toInt()
+            .coerceIn(0, totalCount - 1)
+    }
+
+    /**
+     * True when the last item's bottom is inside the viewport: the
+     * More pill must hide there (Mike saw it still showing over the
+     * final Presets section) and offer Top instead, so scrolling
+     * back up never depends on a hard reverse fling.
+     */
+    fun isAtBottom(
+        lastVisibleIndex: Int,
+        lastVisibleBottomPx: Int,
+        viewportEndPx: Int,
+        totalCount: Int,
+    ): Boolean =
+        totalCount > 0 &&
+            lastVisibleIndex >= totalCount - 1 &&
+            lastVisibleBottomPx <= viewportEndPx + 2
 
     /**
      * Item index the "More" pill scrolls to: one page down from the

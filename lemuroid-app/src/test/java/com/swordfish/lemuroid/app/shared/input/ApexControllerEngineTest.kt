@@ -111,6 +111,67 @@ class ApexControllerEngineTest {
         assertEquals(0f to 0f, ApexStickMath.discreteDirection(0.05f, 0.05f, true))
     }
 
+    @Test
+    fun dpadCardinalSectorsWideDiagonalBandNarrowWithHysteresis() {
+        // Slightly off-cardinal touches stay cardinal: Mike hit two
+        // directions at once with the old 45-degree sectors.
+        // 20 degrees off right (ratio 0.36) and 30 degrees (0.58).
+        assertEquals(1f to 0f, ApexStickMath.discreteDirection(0.94f, -0.34f, true))
+        assertEquals(1f to 0f, ApexStickMath.discreteDirection(0.87f, -0.50f, true))
+        // Deliberate diagonal near the 45-degree axis still works.
+        assertEquals(1f to -1f, ApexStickMath.discreteDirection(0.71f, -0.71f, true))
+        assertEquals(1f to -1f, ApexStickMath.discreteDirection(0.80f, -0.60f, true))
+        // Hysteresis from a cardinal: ratio 0.65 is not enough to add
+        // a second direction; 0.75 (near axis) is.
+        assertEquals(
+            1f to 0f,
+            ApexStickMath.discreteDirection(0.84f, -0.55f, true, previous = 1f to 0f),
+        )
+        assertEquals(
+            1f to -1f,
+            ApexStickMath.discreteDirection(0.80f, -0.60f, true, previous = 1f to 0f),
+        )
+        // Hysteresis holding a diagonal: ratio 0.55 keeps it, 0.40
+        // (clearly cardinal) releases to the cardinal.
+        assertEquals(
+            1f to -1f,
+            ApexStickMath.discreteDirection(0.88f, -0.48f, true, previous = 1f to -1f),
+        )
+        assertEquals(
+            1f to 0f,
+            ApexStickMath.discreteDirection(0.93f, -0.37f, true, previous = 1f to -1f),
+        )
+        // Center deadzone: small offsets near the pivot are neutral.
+        assertEquals(0f to 0f, ApexStickMath.discreteDirection(0.15f, -0.10f, true))
+        assertEquals(0f to 0f, ApexStickMath.discreteDirection(0f, 0f, true))
+    }
+
+    @Test
+    fun gameCubeDpadBigEnoughAndMenuButtonMovableWithinBounds() {
+        val gc = ApexSpecs.controls(TouchControllerID.GAMECUBE)
+        val dpad = gc.single { it.kind == ApexControlKind.DPAD }
+        assertTrue("GC dpad ${dpad.sizeDp}dp too small", dpad.sizeDp >= 108f)
+        // Menu button dragged to extremes stays fully on-screen in
+        // both orientations (saved per-game offset, clamped bounds).
+        val menu = gc.single { it.isMenu }
+        for ((w, h) in listOf(800f to 360f, 360f to 800f, 320f to 640f)) {
+            for ((ox, oy) in listOf(-1f to -1f, 1f to 1f, -1f to 1f, 1f to -1f)) {
+                val bounds =
+                    com.swordfish.touchinput.apex.ApexLayoutMath.bounds(
+                        menu,
+                        w,
+                        h,
+                        offsetX = ox,
+                        offsetY = oy,
+                    )
+                assertTrue("menu left ${bounds.leftDp} at ${w}x$h", bounds.leftDp >= 0f)
+                assertTrue("menu top ${bounds.topDp} at ${w}x$h", bounds.topDp >= 0f)
+                assertTrue("menu right ${bounds.rightDp} at ${w}x$h", bounds.rightDp <= w)
+                assertTrue("menu bottom ${bounds.bottomDp} at ${w}x$h", bounds.bottomDp <= h)
+            }
+        }
+    }
+
     private fun geometry(
         id: TouchControllerID,
         controlId: String,

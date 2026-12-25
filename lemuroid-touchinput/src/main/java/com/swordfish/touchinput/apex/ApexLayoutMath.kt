@@ -102,7 +102,11 @@ object ApexLayoutMath {
         if (widthDp >= heightDp) {
             min(widthDp / 800f, heightDp / 360f).coerceIn(0.6f, 1f)
         } else {
-            (0.78f * min(widthDp / 360f, heightDp / 800f)).coerceIn(0.55f, 0.78f)
+            // Portrait controls live in the bottom half below the game;
+            // the old 0.78 cap shrank them into a tiny centered cluster
+            // on Mike's phone. 0.92 keeps them thumb-sized while the
+            // portrait anchor remap + edge clamp keep bounds inside.
+            (0.92f * min(widthDp / 360f, heightDp / 800f)).coerceIn(0.6f, 0.92f)
         }
 
     // Landscape anchor fraction -> portrait anchor fraction. Left and
@@ -111,23 +115,23 @@ object ApexLayoutMath {
     private val portraitXPoints =
         listOf(
             0f to 0.02f,
-            0.07f to 0.13f,
-            0.11f to 0.20f,
+            0.07f to 0.11f,
+            0.11f to 0.17f,
             0.16f to 0.30f,
             0.18f to 0.33f,
-            0.36f to 0.30f,
-            0.375f to 0.315f,
-            0.455f to 0.425f,
+            0.36f to 0.26f,
+            0.375f to 0.27f,
+            0.455f to 0.42f,
             0.5f to 0.5f,
-            0.545f to 0.575f,
-            0.625f to 0.70f,
+            0.545f to 0.58f,
+            0.625f to 0.73f,
             0.74f to 0.56f,
             0.75f to 0.56f,
             0.815f to 0.68f,
             0.845f to 0.72f,
-            0.885f to 0.79f,
-            0.915f to 0.86f,
-            0.93f to 0.88f,
+            0.885f to 0.82f,
+            0.915f to 0.88f,
+            0.93f to 0.90f,
             0.94f to 0.90f,
             1f to 0.97f,
         )
@@ -173,7 +177,12 @@ object ApexLayoutMath {
         val anchorY =
             when {
                 control.isMenu -> control.anchorY
-                portrait -> 0.50f + control.anchorY * 0.46f
+                // Bottom system-pill row (SELECT/START/L3/R3 at
+                // landscape y=0.93) pins near the portrait foot so
+                // the enlarged portrait face diamond cannot overlap
+                // START (SNES face-bottom overlapped it at fit 0.92).
+                portrait && control.anchorY >= 0.90f -> 0.955f
+                portrait -> 0.52f + control.anchorY * 0.44f
                 else -> control.anchorY
             }
         // Diamond/row spacing scales with the same fit factor as the

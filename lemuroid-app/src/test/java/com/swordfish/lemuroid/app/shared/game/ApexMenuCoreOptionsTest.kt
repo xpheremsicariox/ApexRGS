@@ -27,6 +27,20 @@ class ApexMenuCoreOptionsTest {
         )
 
     @Test
+    fun wiimoteOptionsHiddenUnlessWii() {
+        val options =
+            dolphin +
+                option("dolphin_wiimote_ir_deadzone", "Wiimote IR > Wiimote IR Deadzone", "0") +
+                option("dolphin_wiimote_ir_offset", "Wiimote IR Offset", "0")
+        val gameCube =
+            ApexMenuCoreOptions.visibleOptions(options, "Nintendo GameCube").map { it.key }
+        assertTrue(gameCube.none { "wiimote" in it })
+        assertEquals(dolphin.size, gameCube.size)
+        val wii = ApexMenuCoreOptions.visibleOptions(options, "Nintendo Wii").map { it.key }
+        assertEquals(options.size, wii.size)
+    }
+
+    @Test
     fun displayAndPerformanceSplitDolphinOptions() {
         val display = ApexMenuCoreOptions.displayOptions(dolphin).map { it.key }
         val performance = ApexMenuCoreOptions.performanceOptions(dolphin).map { it.key }

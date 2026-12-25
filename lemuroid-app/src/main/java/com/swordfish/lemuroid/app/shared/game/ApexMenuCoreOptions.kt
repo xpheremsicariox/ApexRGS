@@ -266,6 +266,20 @@ object ApexMenuCoreOptions {
             else -> ApexFixGroup.GAMEDB
         }
 
+    /**
+     * Options relevant to the running system. Dolphin exposes Wiimote
+     * IR options for GameCube games too; Mike saw "Wiimote IR
+     * Deadzone" in a GameCube Controller tab. Wiimote options only
+     * show when the system is actually Wii.
+     */
+    fun visibleOptions(
+        options: List<ApexMenuCoreOption>,
+        systemLabel: String,
+    ): List<ApexMenuCoreOption> {
+        if ("wii" in systemLabel.lowercase()) return options
+        return options.filter { "wiimote" !in haystack(it) && "wii_remote" !in haystack(it) }
+    }
+
     fun displayOptions(options: List<ApexMenuCoreOption>): List<ApexMenuCoreOption> = options.filter { isDisplay(it) }
 
     fun performanceOptions(options: List<ApexMenuCoreOption>): List<ApexMenuCoreOption> =

@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -150,11 +151,18 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             }.collectAsState(null)
 
         // Optimistic copy so rapid drag deltas never apply to a stale base.
-        var pendingSettings by remember {
-            mutableStateOf<TouchControllerSettingsManager.Settings?>(null)
-        }
-        var selectedControlId by remember { mutableStateOf<String?>(null) }
-        var draggingControl by remember { mutableStateOf(false) }
+        // Holders (not bare delegates) so every callback handed to the
+        // overlay/menu can be remembered once: fresh lambdas each
+        // recomposition made ApexController/MenuEdit unskippable, so a
+        // rail tab tap recomposed + redrew the whole overlay canvas
+        // and game container -- the tab-switch delay Mike feels.
+        val pendingSettingsState =
+            remember { mutableStateOf<TouchControllerSettingsManager.Settings?>(null) }
+        var pendingSettings by pendingSettingsState
+        val selectedControlIdState = remember { mutableStateOf<String?>(null) }
+        var selectedControlId by selectedControlIdState
+        val draggingControlState = remember { mutableStateOf(false) }
+        var draggingControl by draggingControlState
         val rawTouchControllerSettings = touchControllerSettingsState.value
         val touchControllerSettings = pendingSettings ?: rawTouchControllerSettings
         LaunchedEffect(rawTouchControllerSettings, draggingControl) {
@@ -176,56 +184,102 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
         // lastRailTab remembers where collapse came from: collapsed
         // from Controller still drags full-screen, collapsed from any
         // other tab never touches controls behind the panel.
-        var railTab by remember { mutableStateOf<ApexRailTab?>(null) }
-        var lastRailTab by remember { mutableStateOf<ApexRailTab?>(null) }
-        val controllerEditActive =
-            editControlsMode &&
-                (
-                    railTab == ApexRailTab.CONTROLLER ||
-                        (railTab == null && lastRailTab == ApexRailTab.CONTROLLER)
-                )
+        val railTabState = remember { mutableStateOf<ApexRailTab?>(null) }
+        var railTab by railTabState
+        val lastRailTabState = remember { mutableStateOf<ApexRailTab?>(null) }
+        var lastRailTab by lastRailTabState
+        // True only in collapsed edit mode (panel+rail hidden, slim
+        // toolbar, controls draggable). While any menu panel is open
+        // the overlay is input-blocked: no game input, no edit select,
+        // no stuck pressed visuals fighting menu scroll.
+        val menuEditingState = remember { mutableStateOf(false) }
+        var menuEditing by menuEditingState
+        val controllerEditActive = editControlsMode && menuEditing
         LaunchedEffect(editControlsMode) {
             if (!editControlsMode) {
                 railTab = null
                 lastRailTab = null
+                menuEditing = false
                 selectedControlId = null
                 draggingControl = false
             }
         }
-        var snapDrag by remember { mutableStateOf(false) }
+        val snapDragState = remember { mutableStateOf(false) }
+        var snapDrag by snapDragState
 
-        val updateTouchSettings: (TouchControllerSettingsManager.Settings) -> Unit = { next ->
-            // Normalize at the boundary so legacy values (old pad-scale
-            // mapping, old skin default) migrate before the preview
-            // renders, not only after the debounced persist lands.
-            val normalized = next.normalized()
-            pendingSettings = normalized
-            viewModel.updateTouchControllerSettings(normalized)
-        }
-        val moveControl: (ApexControl, Float, Float) -> Unit = { control, deltaX, deltaY ->
-            val base = pendingSettings ?: touchControllerSettings
-            base?.let { settings ->
-                val current = settings.apexOffset(control)
-                var newX = current.first + deltaX
-                var newY = current.second + deltaY
-                if (snapDrag) {
-                    newX = TouchControllerSettingsManager.snapOffset(newX)
-                    newY = TouchControllerSettingsManager.snapOffset(newY)
+        val updateTouchSettings: (TouchControllerSettingsManager.Settings) -> Unit =
+            remember(viewModel) {
+                { next ->
+                    // Normalize at the boundary so legacy values (old
+                    // pad-scale mapping, old skin default) migrate
+                    // before the preview renders, not only after the
+                    // debounced persist lands.
+                    val normalized = next.normalized()
+                    pendingSettingsState.value = normalized
+                    viewModel.updateTouchControllerSettings(normalized)
                 }
-                // Drop the migrated legacy entry so the Apex offset is the
-                // single source of truth from the first drag on.
-                val withoutLegacy =
-                    control.legacyId?.let {
-                        settings.copy(controlOffsets = settings.controlOffsets - it)
-                    } ?: settings
-                updateTouchSettings(
-                    withoutLegacy.withControlOffset(
-                        control.id,
-                        TouchControlOffset(newX, newY),
-                    ),
-                )
             }
-        }
+        val latestSettings = rememberUpdatedState(touchControllerSettings)
+        val moveControl: (ApexControl, Float, Float) -> Unit =
+            remember(updateTouchSettings) {
+                { control, deltaX, deltaY ->
+                    val base = pendingSettingsState.value ?: latestSettings.value
+                    base?.let { settings ->
+                        val current = settings.apexOffset(control)
+                        var newX = current.first + deltaX
+                        var newY = current.second + deltaY
+                        if (snapDragState.value) {
+                            newX = TouchControllerSettingsManager.snapOffset(newX)
+                            newY = TouchControllerSettingsManager.snapOffset(newY)
+                        }
+                        // Drop the migrated legacy entry so the Apex
+                        // offset is the single source of truth from
+                        // the first drag on.
+                        val withoutLegacy =
+                            control.legacyId?.let {
+                                settings.copy(controlOffsets = settings.controlOffsets - it)
+                            } ?: settings
+                        updateTouchSettings(
+                            withoutLegacy.withControlOffset(
+                                control.id,
+                                TouchControlOffset(newX, newY),
+                            ),
+                        )
+                    }
+                }
+            }
+
+        val onSelectControl = remember { { id: String? -> selectedControlIdState.value = id } }
+        val onDragActiveChange = remember { { active: Boolean -> draggingControlState.value = active } }
+        val onOverlayEvents =
+            remember(viewModel) {
+                { events: List<com.swordfish.touchinput.apex.ApexEvent> ->
+                    viewModel.handleVirtualInputEvent(events)
+                }
+            }
+        val onSnapChange = remember { { snap: Boolean -> snapDragState.value = snap } }
+        val onEditModeChange = remember { { editing: Boolean -> menuEditingState.value = editing } }
+        val onTabChange =
+            remember {
+                { tab: ApexRailTab? ->
+                    railTabState.value = tab
+                    if (tab != null) {
+                        lastRailTabState.value = tab
+                        if (tab != ApexRailTab.CONTROLLER) {
+                            // Leaving Controller: no stale selection
+                            // or drag leaks into another tab.
+                            selectedControlIdState.value = null
+                            draggingControlState.value = false
+                        }
+                    }
+                }
+            }
+        val onShowFpsOsdChange = remember(showFpsOsd) { { show: Boolean -> showFpsOsd.value = show } }
+        val onOsdColorChange = remember(osdColorState) { { index: Int -> osdColorState.value = index } }
+        val onOsdPositionChange =
+            remember(osdPositionState) { { index: Int -> osdPositionState.value = index } }
+        val onTouchModeChange =
+            remember(touchModeState) { { index: Int -> touchModeState.value = index } }
 
         val hapticFeedbackMode =
             viewModel
@@ -318,11 +372,12 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 controllerId = currentControllerConfig.touchControllerID,
                 settings = touchControllerSettings,
                 editMode = controllerEditActive,
+                inputBlocked = editControlsMode && !controllerEditActive,
                 selectedControlId = selectedControlId,
-                onSelectControl = { selectedControlId = it },
+                onSelectControl = onSelectControl,
                 onMoveControl = moveControl,
-                onDragActiveChange = { draggingControl = it },
-                onEvents = { viewModel.handleVirtualInputEvent(it) },
+                onDragActiveChange = onDragActiveChange,
+                onEvents = onOverlayEvents,
                 pressHaptics = hapticFeedbackMode.value != HapticFeedbackMode.NONE,
                 showSnapGrid = snapDrag,
                 modifier =
@@ -415,30 +470,20 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 selectedControlId = selectedControlId,
                 dragging = draggingControl,
                 snap = snapDrag,
-                onSnapChange = { snapDrag = it },
+                onSnapChange = onSnapChange,
                 onUpdate = updateTouchSettings,
                 showFpsOsd = showFpsOsd.value,
-                onShowFpsOsdChange = { showFpsOsd.value = it },
+                onShowFpsOsdChange = onShowFpsOsdChange,
                 osdColorIndex = osdColorState.value,
-                onOsdColorChange = { osdColorState.value = it },
+                onOsdColorChange = onOsdColorChange,
                 osdPositionIndex = osdPositionState.value,
-                onOsdPositionChange = { osdPositionState.value = it },
+                onOsdPositionChange = onOsdPositionChange,
                 touchModeIndex = touchModeState.value,
-                onTouchModeChange = { touchModeState.value = it },
+                onTouchModeChange = onTouchModeChange,
                 initialTab = railInitialTab,
                 openCount = railOpenCount,
-                onTabChange = { tab ->
-                    railTab = tab
-                    if (tab != null) {
-                        lastRailTab = tab
-                        if (tab != ApexRailTab.CONTROLLER) {
-                            // Leaving Controller: no stale selection or
-                            // drag can leak into another tab.
-                            selectedControlId = null
-                            draggingControl = false
-                        }
-                    }
-                },
+                onEditModeChange = onEditModeChange,
+                onTabChange = onTabChange,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
         }
@@ -515,7 +560,7 @@ private fun FpsSpeedOsd(
             fontSize = 11.sp,
             modifier =
                 modifier
-                    .background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
+                    .background(Color.Black.copy(alpha = 0.62f), RoundedCornerShape(6.dp))
                     .padding(horizontal = 6.dp, vertical = 3.dp),
         )
     }

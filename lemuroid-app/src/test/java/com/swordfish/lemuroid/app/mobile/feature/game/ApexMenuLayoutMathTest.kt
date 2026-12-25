@@ -91,6 +91,27 @@ class ApexMenuLayoutMathTest {
     }
 
     @Test
+    fun scrollbarProgressTargetAndBottomDetection() {
+        // Top, middle, bottom progress for the scrollbar thumb.
+        assertEquals(0f, ApexMenuLayoutMath.scrollProgress(0, 0, 200, 11), 0.001f)
+        assertEquals(0.5f, ApexMenuLayoutMath.scrollProgress(5, 0, 200, 11), 0.001f)
+        assertEquals(1f, ApexMenuLayoutMath.scrollProgress(10, 0, 200, 11), 0.001f)
+        assertEquals(0.55f, ApexMenuLayoutMath.scrollProgress(5, 100, 200, 11), 0.001f)
+        assertEquals(0f, ApexMenuLayoutMath.scrollProgress(0, 0, 0, 1), 0.001f)
+        // Dragging the thumb to the track ends targets first/last item:
+        // scrolling back up never needs a reverse fling.
+        assertEquals(0, ApexMenuLayoutMath.scrollTargetIndex(0f, 11))
+        assertEquals(10, ApexMenuLayoutMath.scrollTargetIndex(1f, 11))
+        assertEquals(5, ApexMenuLayoutMath.scrollTargetIndex(0.5f, 11))
+        assertEquals(0, ApexMenuLayoutMath.scrollTargetIndex(0.5f, 0))
+        // More pill hides only when the last item bottom is visible.
+        assertTrue(ApexMenuLayoutMath.isAtBottom(10, 700, 720, 11))
+        assertTrue(!ApexMenuLayoutMath.isAtBottom(10, 900, 720, 11))
+        assertTrue(!ApexMenuLayoutMath.isAtBottom(9, 700, 720, 11))
+        assertTrue(!ApexMenuLayoutMath.isAtBottom(-1, 0, 720, 0))
+    }
+
+    @Test
     fun moreButtonPagesDownWithOverlapAndClamps() {
         // 76-option Fixes tab, 5 items visible: page to item 4.
         assertEquals(4, ApexMenuLayoutMath.moreScrollTarget(0, 5, 76))

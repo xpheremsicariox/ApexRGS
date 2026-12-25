@@ -311,6 +311,12 @@ fun ApexController(
     controllerId: TouchControllerID,
     settings: TouchControllerSettingsManager.Settings,
     editMode: Boolean,
+    // True while the rail menu panel is open: the overlay must not
+    // send game input, select edit controls, or keep a pressed visual
+    // (Mike's Z stayed blue through menu frames because the pointer-up
+    // landed on the panel and this canvas never saw it; the stale
+    // pointer then also fought menu scroll drags).
+    inputBlocked: Boolean = false,
     selectedControlId: String?,
     onSelectControl: (String?) -> Unit,
     onMoveControl: (ApexControl, Float, Float) -> Unit,
@@ -341,8 +347,9 @@ fun ApexController(
     val currentOnDrag by rememberUpdatedState(onDragActiveChange)
     val currentHaptics by rememberUpdatedState(pressHaptics)
 
-    // Entering edit mode or leaving the screen must never leave input stuck.
-    LaunchedEffect(editMode, controllerId) {
+    // Entering edit mode, opening the menu panel, or leaving the
+    // screen must never leave input stuck.
+    LaunchedEffect(editMode, inputBlocked, controllerId) {
         val events = engine.releaseAll()
         if (events.isNotEmpty()) currentOnEvents(events)
         tick++
@@ -397,11 +404,29 @@ fun ApexController(
             )
         }
 
-        val geometries = controls.map { geometryFor(it) }
+        // Cached: recomputing every control's bounds on each parent
+        // recomposition (e.g. a rail tab tap) put overlay math +
+        // full-canvas redraw between the tap and the tab paint.
+        val geometries =
+            remember(controls, widthDp, heightDp, settings) {
+                controls.map { geometryFor(it) }
+            }
         val currentGeometries by rememberUpdatedState(geometries)
         val hiddenIds =
-            controls.filter { currentSettings.apexHidden(it) }.map { it.id }.toSet()
+            remember(controls, settings) {
+                controls.filter { settings.apexHidden(it) }.map { it.id }.toSet()
+            }
         val currentHidden by rememberUpdatedState(hiddenIds)
+
+        // Rotation: a pointer-up can be lost across the resize, so
+        // clear every pressed state when orientation flips -- no
+        // stuck blue button after turning the phone.
+        val isLandscapeNow = widthDp > heightDp
+        LaunchedEffect(isLandscapeNow) {
+            val events = engine.releaseAll()
+            if (events.isNotEmpty()) currentOnEvents(events)
+            tick++
+        }
 
         // Label layouts measured once per label/size, not per frame:
         // measuring ~20 labels on every pointer tick was render-path
@@ -411,7 +436,16 @@ fun ApexController(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .pointerInput(controllerId, editMode) {
+                    .pointerInput(controllerId, editMode, inputBlocked) {
+                        if (inputBlocked) {
+                            // Panel open: swallow nothing, send nothing.
+                            // Menu touches belong to the menu alone.
+                            awaitPointerEventScope {
+                                while (true) {
+                                    awaitPointerEvent(PointerEventPass.Main)
+                                }
+                            }
+                        }
                         awaitPointerEventScope {
                             var editPointerId: Long? = null
                             var editControlId: String? = null
@@ -588,6 +622,28 @@ fun ApexController(
             for (geometry in drawOrder) {
                 val control = geometry.control
                 if (settings.apexHidden(control)) continue
+                if (editMode && control.id == selectedControlId) {
+                    // Name tag above the selected control: the dragging
+                    // finger covers the button itself, never its tag.
+                    val tagY =
+                        (geometry.centerY - geometry.halfHeightPx - 18f * densityValue)
+                            .coerceAtLeast(14f * densityValue)
+                    drawCircle(
+                        color = EditSelectedFill.copy(alpha = 0.95f),
+                        radius = geometry.radiusPx * 1.18f,
+                        center = Offset(geometry.centerX, geometry.centerY),
+                        alpha = 0.25f,
+                    )
+                    drawLabel(
+                        labelCache,
+                        textMeasurer = textMeasurer,
+                        label = if (control.isMenu) "Menu" else control.label,
+                        center = Offset(geometry.centerX, tagY),
+                        radius = 22f * densityValue,
+                        alpha = 1f,
+                        color = EditSelectedFill,
+                    )
+                }
                 val alpha = opacity
                 val center = Offset(geometry.centerX, geometry.centerY)
                 val radius = geometry.radiusPx * if (editMode && control.id == selectedControlId) 1.08f else 1f
@@ -704,7 +760,7 @@ fun ApexController(
                         }
                     }
                     ApexControlKind.DPAD -> {
-                        val arm = radius * 0.38f
+                        val arm = radius * 0.34f
                         val direction = engine.dpadDirection(control.id)
                         val isCButtons = control.label == "C buttons"
                         val crossFill =
@@ -733,7 +789,7 @@ fun ApexController(
                         // Center pivot dimple, like a real cross.
                         drawCircle(
                             color = Color(0xFF050506).copy(alpha = bodyAlpha * 0.7f),
-                            radius = radius * 0.17f,
+                            radius = radius * 0.14f,
                             center = center,
                         )
                         val arrows =
@@ -755,8 +811,8 @@ fun ApexController(
                                     radius = radius * 0.30f,
                                     center =
                                         Offset(
-                                            center.x + dx * radius * 0.68f,
-                                            center.y + dy * radius * 0.68f,
+                                            center.x + dx * radius * 0.70f,
+                                            center.y + dy * radius * 0.70f,
                                         ),
                                 )
                             }
@@ -766,8 +822,8 @@ fun ApexController(
                                 label = arrow,
                                 center =
                                     Offset(
-                                        center.x + dx * radius * 0.68f,
-                                        center.y + dy * radius * 0.68f,
+                                        center.x + dx * radius * 0.70f,
+                                        center.y + dy * radius * 0.70f,
                                     ),
                                 radius = radius * 0.42f,
                                 alpha = labelAlpha,
