@@ -3,6 +3,8 @@ package com.swordfish.lemuroid.lib.game
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
 
 /** Bounded ISO9660 inspection for uncompressed PS2 discs, including raw CD sectors. */
 internal object Ps2DiscInspector {
@@ -18,7 +20,68 @@ internal object Ps2DiscInspector {
     private const val MAX_DIRECTORY = 1024 * 1024
     private const val MAX_CONFIG = 64 * 1024
 
-    fun inspect(file: File): Result = inspectWithConfig(file).first
+    fun inspect(file: File): Result =
+        try {
+            RandomAccessFile(file, "r").use { inspect(it.channel) }
+        } catch (_: IOException) {
+            Result.UNREADABLE
+        }
+
+    // Positional reads only: a virtual SAF descriptor stays open and its
+    // offset is untouched, so Direct Load games can be checked without
+    // copying a multi-gigabyte disc into cache first.
+    fun inspect(channel: FileChannel): Result =
+        try {
+            val layouts = listOf(2048 to 0, 2352 to 16, 2352 to 24)
+            var result = Result.UNREADABLE
+            for ((stride, offset) in layouts) {
+                result = inspectLayout(channel, stride, offset)
+                if (result != Result.UNREADABLE) break
+            }
+            result
+        } catch (_: IOException) {
+            Result.UNREADABLE
+        }
+
+    fun referencedFileNames(cueText: String): List<String> =
+        Regex("""(?im)^\s*FILE\s+(?:"([^"]+)"|(\S+))""")
+            .findAll(cueText)
+            .map { it.groupValues[1].ifEmpty { it.groupValues[2] } }
+            .map { it.substringAfterLast('/').substringAfterLast('\\') }
+            .filter { it.isNotEmpty() }
+            .toList()
+
+    private fun inspectLayout(
+        input: FileChannel,
+        stride: Int,
+        offset: Int,
+    ): Result = inspectLayoutWithConfig(input, stride, offset).first
+
+    private fun readSector(
+        input: FileChannel,
+        sector: Long,
+        stride: Int,
+        offset: Int,
+    ): ByteArray? {
+        val position = sector * stride + offset
+        if (position < 0 || position > input.size() - SECTOR) return null
+        val buffer = ByteBuffer.allocate(SECTOR)
+        var readPosition = position
+        while (buffer.hasRemaining()) {
+            val read = input.read(buffer, readPosition)
+            if (read < 0) return null
+            readPosition += read
+        }
+        return buffer.array()
+    }
+
+    private fun u32(
+        data: ByteArray,
+        offset: Int,
+    ): Long =
+        (0..3).fold(0L) { value, index ->
+            value or ((data[offset + index].toLong() and 255L) shl (index * 8))
+        }
 
     /**
      * Disc serial from SYSTEM.CNF BOOT2 path, e.g.
@@ -27,7 +90,12 @@ internal object Ps2DiscInspector {
      * Diagnostics/compatibility profiles only; never a load gate.
      */
     fun serial(file: File): String? {
-        val config = inspectWithConfig(file).second ?: return null
+        val config =
+            try {
+                RandomAccessFile(file, "r").use { inspectWithConfig(it.channel).second }
+            } catch (_: IOException) {
+                null
+            } ?: return null
         val boot =
             Regex("(?im)^\\s*BOOT2\\s*=\\s*(\\S+)").find(config)?.groupValues?.get(1)
                 ?: return null
@@ -37,23 +105,21 @@ internal object Ps2DiscInspector {
         return "${match.groupValues[1].uppercase()}-${match.groupValues[2]}${match.groupValues[3]}"
     }
 
-    private fun inspectWithConfig(file: File): Pair<Result, String?> {
-        return try {
-            RandomAccessFile(file, "r").use { input ->
-                val layouts = listOf(2048 to 0, 2352 to 16, 2352 to 24)
-                for ((stride, offset) in layouts) {
-                    val result = inspectLayout(input, stride, offset)
-                    if (result.first != Result.UNREADABLE) return result
-                }
-                Result.UNREADABLE to null
+    private fun inspectWithConfig(channel: FileChannel): Pair<Result, String?> =
+        try {
+            val layouts = listOf(2048 to 0, 2352 to 16, 2352 to 24)
+            var result = Result.UNREADABLE to null
+            for ((stride, offset) in layouts) {
+                result = inspectLayoutWithConfig(channel, stride, offset)
+                if (result.first != Result.UNREADABLE) break
             }
+            result
         } catch (_: IOException) {
             Result.UNREADABLE to null
         }
-    }
 
-    private fun inspectLayout(
-        input: RandomAccessFile,
+    private fun inspectLayoutWithConfig(
+        input: FileChannel,
         stride: Int,
         offset: Int,
     ): Pair<Result, String?> {
@@ -101,24 +167,4 @@ internal object Ps2DiscInspector {
         }
         return Result.NOT_PS2 to null
     }
-
-    private fun readSector(
-        input: RandomAccessFile,
-        sector: Long,
-        stride: Int,
-        offset: Int,
-    ): ByteArray? {
-        val position = sector * stride + offset
-        if (position < 0 || position > input.length() - SECTOR) return null
-        input.seek(position)
-        return ByteArray(SECTOR).also { input.readFully(it) }
-    }
-
-    private fun u32(
-        data: ByteArray,
-        offset: Int,
-    ): Long =
-        (0..3).fold(0L) { value, index ->
-            value or ((data[offset + index].toLong() and 255L) shl (index * 8))
-        }
 }

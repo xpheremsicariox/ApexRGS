@@ -5,6 +5,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -25,10 +26,24 @@ class Ps2DiscInspectorTest {
     }
 
     @Test
-    fun extractsSerialFromBoot2Path() {
-        // Synthetic disc boots SLUS_123.45 -> SLUS-12345.
-        assertEquals("SLUS-12345", Ps2DiscInspector.serial(disc("BOOT2", 2048, 0)))
-        assertEquals("SLUS-12345", Ps2DiscInspector.serial(disc("BOOT2", 2352, 24)))
+    fun inspectsThroughOpenChannelWithoutMovingOffset() {
+        val file = disc("BOOT2", 2048, 0)
+        RandomAccessFile(file, "r").use { input ->
+            input.seek(1234)
+            assertEquals(Ps2DiscInspector.Result.PS2, Ps2DiscInspector.inspect(input.channel))
+            assertEquals(1234L, input.filePointer)
+        }
+    }
+
+    @Test
+    fun parsesCueReferencedFiles() {
+        val cue =
+            """
+            FILE "Game Disc.bin" BINARY
+              TRACK 01 MODE2/2352
+            FILE second.iso BINARY
+            """.trimIndent()
+        assertEquals(listOf("Game Disc.bin", "second.iso"), Ps2DiscInspector.referencedFileNames(cue))
     }
 
     @Test
@@ -36,6 +51,13 @@ class Ps2DiscInspectorTest {
         val file = folder.newFile()
         file.writeBytes(ByteArray(32))
         assertEquals(Ps2DiscInspector.Result.UNREADABLE, Ps2DiscInspector.inspect(file))
+    }
+
+    @Test
+    fun extractsSerialFromBoot2Path() {
+        // Synthetic disc boots SLUS_123.45 -> SLUS-12345.
+        assertEquals("SLUS-12345", Ps2DiscInspector.serial(disc("BOOT2", 2048, 0)))
+        assertEquals("SLUS-12345", Ps2DiscInspector.serial(disc("BOOT2", 2352, 24)))
     }
 
     private fun disc(

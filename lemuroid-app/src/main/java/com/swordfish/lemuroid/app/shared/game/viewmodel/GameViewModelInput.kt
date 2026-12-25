@@ -29,11 +29,13 @@ import com.swordfish.libretrodroid.GLRetroView.Companion.MOTION_SOURCE_ANALOG_LE
 import com.swordfish.libretrodroid.GLRetroView.Companion.MOTION_SOURCE_ANALOG_RIGHT
 import com.swordfish.libretrodroid.GLRetroView.Companion.MOTION_SOURCE_DPAD
 import com.swordfish.touchinput.radial.sensors.TiltConfiguration
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 
 class GameViewModelInput(
@@ -188,7 +190,9 @@ class GameViewModelInput(
     private suspend fun initializeControllerConfigsFlow() {
         retroGameView.waitGLEvent<GLRetroView.GLRetroEvents.FrameRendered>()
         controllerConfigsState.safeCollect {
-            updateControllers(it)
+            // getControllers/setControllerType take the native core lock;
+            // a busy Play! core must not block the main thread into an ANR.
+            withContext(Dispatchers.IO) { updateControllers(it) }
         }
     }
 
