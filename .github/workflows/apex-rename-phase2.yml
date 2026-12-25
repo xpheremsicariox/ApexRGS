@@ -139,14 +139,17 @@ jobs:
           # ---------- 2. manifest: add apexrgs:// deep link alongside lemuroid:// ----------
           manifest = ROOT / "apex-app/src/main/AndroidManifest.xml"
           ms = manifest.read_text(encoding="utf-8")
+          # Build the Gradle placeholder without a literal Actions expression
+          # opener in this workflow file, or Actions parses it and rejects the run.
+          HOST = "$" + "{applicationId}"
           for path in ["/play-game/id/.*", "/open-leanback"]:
               old = f'''                <data
-                              android:host="${{applicationId}}"
+                              android:host="{HOST}"
                               android:pathPattern="{path}"
                               android:scheme="lemuroid" />'''
               new = old + f'''
                           <data
-                              android:host="${{applicationId}}"
+                              android:host="{HOST}"
                               android:pathPattern="{path}"
                               android:scheme="apexrgs" />'''
               assert old in ms, path
