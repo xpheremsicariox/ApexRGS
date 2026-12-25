@@ -78,7 +78,7 @@ jobs:
     - name: Verify bundled attribution and license notices
       run: |
         unzip -t "$RUNNER_TEMP/ApexRGS-debug.apk" \
-          assets/licenses/NOTICE.txt assets/licenses/Lemuroid-GPLv3.txt \
+          assets/licenses/NOTICE.txt assets/licenses/ApexRGS-GPLv3.txt \
           assets/licenses/LibretroDroid-GPLv3.txt assets/licenses/Play.txt \
           assets/licenses/Dolphin-COPYING.txt assets/licenses/Genesis-Plus-GX.txt \
           assets/licenses/Snes9x.txt assets/licenses/FinalBurn-Neo.txt \
