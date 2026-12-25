@@ -21,7 +21,9 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 
-class StorageAccessFrameworkProvider(private val context: Context) : StorageProvider {
+class StorageAccessFrameworkProvider(
+    private val context: Context,
+) : StorageProvider {
     override val id: String = "access_framework"
 
     override val name: String = context.getString(R.string.local_storage)
@@ -32,15 +34,16 @@ class StorageAccessFrameworkProvider(private val context: Context) : StorageProv
 
     override val enabledByDefault = true
 
-    override fun listBaseStorageFiles(): Flow<List<BaseStorageFile>> {
-        return getExternalFolder()?.let { folder ->
+    override val isConfigured: Boolean
+        get() = getExternalFolder() != null
+
+    override fun listBaseStorageFiles(): Flow<List<BaseStorageFile>> =
+        getExternalFolder()?.let { folder ->
             traverseDirectoryEntries(Uri.parse(folder))
         } ?: emptyFlow()
-    }
 
-    override fun getStorageFile(baseStorageFile: BaseStorageFile): StorageFile? {
-        return DocumentFileParser.parseDocumentFile(context, baseStorageFile)
-    }
+    override fun getStorageFile(baseStorageFile: BaseStorageFile): StorageFile? =
+        DocumentFileParser.parseDocumentFile(context, baseStorageFile)
 
     private fun getExternalFolder(): String? {
         val prefString = context.getString(R.string.pref_key_extenral_folder)
@@ -56,15 +59,16 @@ class StorageAccessFrameworkProvider(private val context: Context) : StorageProv
             val rootDocument = DocumentsContract.buildDocumentUriUsingTree(rootUri, root)
             val displayName =
                 runCatching {
-                    context.contentResolver.query(
-                        rootDocument,
-                        arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
-                        null,
-                        null,
-                        null,
-                    )?.use { cursor ->
-                        if (cursor.moveToFirst()) cursor.getString(0) else null
-                    }
+                    context.contentResolver
+                        .query(
+                            rootDocument,
+                            arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+                            null,
+                            null,
+                            null,
+                        )?.use { cursor ->
+                            if (cursor.moveToFirst()) cursor.getString(0) else null
+                        }
                 }.getOrNull()
             val rootPath = if (displayName.isNullOrBlank()) root else "$root/$displayName"
             directoryDocumentIds.addLast(root to rootPath)
@@ -218,9 +222,7 @@ class StorageAccessFrameworkProvider(private val context: Context) : StorageProv
         return RomFiles.Virtual.Entry("$VIRTUAL_FILE_PATH/$name", descriptor)
     }
 
-    override fun getInputStream(uri: Uri): InputStream? {
-        return context.contentResolver.openInputStream(uri)
-    }
+    override fun getInputStream(uri: Uri): InputStream? = context.contentResolver.openInputStream(uri)
 
     companion object {
         const val SAF_CACHE_SUBFOLDER = "storage-framework-games"

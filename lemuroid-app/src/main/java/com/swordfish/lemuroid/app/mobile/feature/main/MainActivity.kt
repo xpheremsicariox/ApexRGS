@@ -80,7 +80,9 @@ import kotlinx.coroutines.GlobalScope
 import javax.inject.Inject
 
 @OptIn(DelicateCoroutinesApi::class)
-class MainActivity : RetrogradeComponentActivity(), BusyActivity {
+class MainActivity :
+    RetrogradeComponentActivity(),
+    BusyActivity {
     @Inject
     lateinit var gameLaunchTaskHandler: GameLaunchTaskHandler
 
@@ -138,7 +140,8 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             val navBackStackEntry = navController.currentBackStackEntryAsState()
             val currentDestination = navBackStackEntry.value?.destination
             val currentRoute =
-                currentDestination?.route
+                currentDestination
+                    ?.route
                     ?.let { MainRoute.findByRoute(it) }
                     ?: MainRoute.HOME
 
@@ -378,14 +381,16 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 onClearCustomName = { game -> gameInteractor.onClearCustomName(game) },
                 onSetCustomCoverUri = { game, uri -> gameInteractor.onSetCustomCoverUri(game, uri) },
                 onClearCustomCoverUri = { game -> gameInteractor.onClearCustomCoverUri(game) },
-                onDeleteGame = { game -> gameInteractor.onDeleteGame(game) },
+                onLoadDeletePlan = { game -> gameInteractor.loadDeletePlan(game) },
+                onDeleteGame = { game, deleteFiles -> gameInteractor.onDeleteGame(game, deleteFiles) },
             )
 
             if (infoDialogDisplayed.value) {
                 val message =
                     remember {
                         val systemFolders =
-                            SystemID.values()
+                            SystemID
+                                .values()
                                 .joinToString(", ") { "<i>${it.dbname}</i>" }
 
                         getString(R.string.lemuroid_help_content)

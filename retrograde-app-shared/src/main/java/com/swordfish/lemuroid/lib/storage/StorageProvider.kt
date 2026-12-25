@@ -37,6 +37,13 @@ interface StorageProvider {
 
     val enabledByDefault: Boolean
 
+    /**
+     * False when no folder is selected for this provider. An unconfigured
+     * provider listing nothing proves nothing, so its games must be kept.
+     */
+    val isConfigured: Boolean
+        get() = true
+
     fun listBaseStorageFiles(): Flow<List<BaseStorageFile>>
 
     fun getInputStream(uri: Uri): InputStream?

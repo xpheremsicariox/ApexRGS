@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.app.shared.library
 
+import android.app.NotificationManager
 import android.content.Context
 import android.widget.Toast
 import androidx.work.CoroutineWorker
@@ -20,8 +21,10 @@ import kotlinx.coroutines.withContext
 import timber.log.Timber
 import javax.inject.Inject
 
-class LibraryIndexWork(context: Context, workerParams: WorkerParameters) :
-    CoroutineWorker(context, workerParams) {
+class LibraryIndexWork(
+    context: Context,
+    workerParams: WorkerParameters,
+) : CoroutineWorker(context, workerParams) {
     @Inject
     lateinit var lemuroidLibrary: LemuroidLibrary
 
@@ -39,7 +42,40 @@ class LibraryIndexWork(context: Context, workerParams: WorkerParameters) :
         setForegroundAsync(foregroundInfo)
 
         try {
-            withContext(Dispatchers.IO) { lemuroidLibrary.indexLibrary() }
+            val cleanup = withContext(Dispatchers.IO) { lemuroidLibrary.indexLibrary() }
+            if (cleanup.hasNotice) {
+                val lines = mutableListOf<String>()
+                if (cleanup.removedGameNames.isNotEmpty()) {
+                    lines.add(
+                        applicationContext.getString(
+                            R.string.library_cleanup_removed,
+                            cleanup.removedGameNames.size,
+                            cleanup.removedGameNames.joinToString(", "),
+                        ),
+                    )
+                }
+                if (cleanup.orphanLinkedFileNames.isNotEmpty()) {
+                    lines.add(
+                        applicationContext.getString(
+                            R.string.library_cleanup_orphan_linked,
+                            cleanup.orphanLinkedFileNames.joinToString(", "),
+                        ),
+                    )
+                }
+                if (cleanup.incompleteProviderIds.isNotEmpty() || cleanup.keptMissingCount > 0) {
+                    lines.add(applicationContext.getString(R.string.library_cleanup_incomplete))
+                }
+                val message = lines.joinToString("\n\n")
+                val notificationManager =
+                    applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                notificationManager?.notify(
+                    NotificationsManager.LIBRARY_CLEANUP_NOTIFICATION_ID,
+                    notificationsManager.libraryCleanupNotification(message),
+                )
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(applicationContext, message, Toast.LENGTH_LONG).show()
+                }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

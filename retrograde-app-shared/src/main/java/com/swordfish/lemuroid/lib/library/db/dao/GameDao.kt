@@ -41,6 +41,9 @@ interface GameDao {
     @Query("SELECT * FROM games WHERE id IN (:ids)")
     fun selectByIds(ids: List<Int>): List<Game>
 
+    @Query("SELECT * FROM games WHERE fileUri IN (:uris)")
+    fun selectByFileUris(uris: List<String>): List<Game>
+
     @Query("SELECT * FROM games WHERE isFavorite = 1 ORDER BY COALESCE(customName, title) ASC")
     fun selectFavorites(): PagingSource<Int, Game>
 
@@ -129,6 +132,13 @@ interface GameDao {
     ): Int
 }
 
-data class IndexedGame(val id: Int, val fileUri: String, val systemId: String)
+data class IndexedGame(
+    val id: Int,
+    val fileUri: String,
+    val systemId: String,
+)
 
-data class SystemCount(val systemId: String, val count: Int)
+data class SystemCount(
+    val systemId: String,
+    val count: Int,
+)

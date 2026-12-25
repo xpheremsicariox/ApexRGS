@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContent
@@ -64,8 +65,10 @@ import com.swordfish.lemuroid.app.mobile.feature.gamemenu.CheatDialog
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidGameTexts
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidSmallGameImage
 import com.swordfish.lemuroid.app.shared.game.CheatFormat
+import com.swordfish.lemuroid.lib.library.GameDeletePlan
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.db.entity.Game
+import com.swordfish.lemuroid.lib.library.formatFileSize
 import com.swordfish.lemuroid.lib.saves.SavesManager
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -82,7 +85,8 @@ fun MainGameContextActions(
     onClearCustomName: (Game) -> Unit,
     onSetCustomCoverUri: (Game, String) -> Unit,
     onClearCustomCoverUri: (Game) -> Unit,
-    onDeleteGame: (Game) -> Unit,
+    onLoadDeletePlan: suspend (Game) -> GameDeletePlan?,
+    onDeleteGame: (Game, Boolean) -> Unit,
 ) {
     val modalSheetState = rememberModalBottomSheetState(true)
     val selectedGame = selectedGameState.value
@@ -115,6 +119,7 @@ fun MainGameContextActions(
                 onClearCustomName = onClearCustomName,
                 onSetCustomCoverUri = onSetCustomCoverUri,
                 onClearCustomCoverUri = onClearCustomCoverUri,
+                onLoadDeletePlan = onLoadDeletePlan,
                 onDeleteGame = onDeleteGame,
             )
         }
@@ -135,7 +140,8 @@ private fun ContextActionContent(
     onClearCustomName: (Game) -> Unit,
     onSetCustomCoverUri: (Game, String) -> Unit,
     onClearCustomCoverUri: (Game) -> Unit,
-    onDeleteGame: (Game) -> Unit,
+    onLoadDeletePlan: suspend (Game) -> GameDeletePlan?,
+    onDeleteGame: (Game, Boolean) -> Unit,
 ) {
     var showCustomNameDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember(selectedGame.id) { mutableStateOf(false) }
@@ -268,16 +274,87 @@ private fun ContextActionContent(
     }
 
     if (showDeleteDialog) {
+        var deletePlan by remember(selectedGame.id) { mutableStateOf<GameDeletePlan?>(null) }
+        var planLoaded by remember(selectedGame.id) { mutableStateOf(false) }
+        LaunchedEffect(selectedGame.id) {
+            deletePlan = runCatching { onLoadDeletePlan(selectedGame) }.getOrNull()
+            planLoaded = true
+        }
+        val plan = deletePlan
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
             title = { Text(stringResource(R.string.library_delete_title)) },
-            text = { Text(stringResource(R.string.library_delete_confirm, selectedGame.displayName())) },
+            text = {
+                Column(
+                    modifier =
+                        Modifier
+                            .heightIn(max = 440.dp)
+                            .verticalScroll(rememberScrollState()),
+                ) {
+                    Text(stringResource(R.string.library_delete_confirm, selectedGame.displayName()))
+                    when {
+                        !planLoaded ->
+                            Text(
+                                modifier = Modifier.padding(top = 12.dp),
+                                text = stringResource(R.string.library_delete_loading),
+                            )
+                        plan == null ->
+                            Text(
+                                modifier = Modifier.padding(top = 12.dp),
+                                text = stringResource(R.string.library_delete_failed),
+                            )
+                        else -> {
+                            if (plan.filesToDelete.isNotEmpty()) {
+                                Text(
+                                    modifier = Modifier.padding(top = 12.dp),
+                                    text = stringResource(R.string.library_delete_files_heading),
+                                )
+                                plan.filesToDelete.forEach { file ->
+                                    Text("• ${file.name} (${formatFileSize(file.sizeBytes)})")
+                                }
+                            }
+                            if (plan.sharedFilesKept.isNotEmpty()) {
+                                Text(
+                                    modifier = Modifier.padding(top = 12.dp),
+                                    text = stringResource(R.string.library_delete_shared_heading),
+                                )
+                                plan.sharedFilesKept.forEach { file ->
+                                    Text("• ${file.name} (${formatFileSize(file.sizeBytes)})")
+                                }
+                            }
+                            if (plan.needsWritePermission) {
+                                Text(
+                                    modifier = Modifier.padding(top = 12.dp),
+                                    text = stringResource(R.string.library_delete_read_only),
+                                )
+                            }
+                            Text(
+                                modifier = Modifier.padding(top = 12.dp),
+                                text = stringResource(R.string.library_delete_saves_kept),
+                            )
+                            TextButton(
+                                modifier = Modifier.padding(top = 8.dp),
+                                onClick = {
+                                    showDeleteDialog = false
+                                    onDeleteGame(selectedGame, false)
+                                    selectedGameState.value = null
+                                },
+                            ) {
+                                Text(stringResource(R.string.library_remove_only))
+                            }
+                        }
+                    }
+                }
+            },
             confirmButton = {
-                TextButton(onClick = {
-                    showDeleteDialog = false
-                    onDeleteGame(selectedGame)
-                    selectedGameState.value = null
-                }) {
+                TextButton(
+                    enabled = plan != null && !plan.needsWritePermission,
+                    onClick = {
+                        showDeleteDialog = false
+                        onDeleteGame(selectedGame, true)
+                        selectedGameState.value = null
+                    },
+                ) {
                     Text(stringResource(R.string.library_delete_game))
                 }
             },

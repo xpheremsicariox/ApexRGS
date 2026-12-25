@@ -25,6 +25,8 @@ class StorageFrameworkPickerLauncher : RetrogradeActivity() {
             val intent =
                 Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
                     this.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    // Write access lets "delete game" remove disc files from the phone too.
+                    this.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
                     this.addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
                     this.addFlags(Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
                     this.putExtra(Intent.EXTRA_LOCAL_ONLY, true)
@@ -58,13 +60,24 @@ class StorageFrameworkPickerLauncher : RetrogradeActivity() {
             val newValue = resultData?.data
 
             if (newValue != null) {
-                // Reselecting the same folder should recover a revoked or expired read grant.
+                // Reselecting the same folder should recover a revoked grant and
+                // upgrade older read-only grants so game files can be deleted.
                 try {
-                    contentResolver.takePersistableUriPermission(newValue, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    contentResolver.takePersistableUriPermission(
+                        newValue,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                    )
                 } catch (e: SecurityException) {
-                    Toast.makeText(this, R.string.library_scan_failed, Toast.LENGTH_LONG).show()
-                    finish()
-                    return
+                    try {
+                        contentResolver.takePersistableUriPermission(
+                            newValue,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                        )
+                    } catch (e2: SecurityException) {
+                        Toast.makeText(this, R.string.library_scan_failed, Toast.LENGTH_LONG).show()
+                        finish()
+                        return
+                    }
                 }
                 if (newValue.toString() != currentValue) {
                     sharedPreferences.edit().putString(preferenceKey, newValue.toString()).apply()
@@ -78,7 +91,10 @@ class StorageFrameworkPickerLauncher : RetrogradeActivity() {
 
     private fun releasePreviousFolder(uri: Uri) {
         try {
-            contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            contentResolver.releasePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
         } catch (e: SecurityException) {
             // The old grant may already have been revoked.
         }
