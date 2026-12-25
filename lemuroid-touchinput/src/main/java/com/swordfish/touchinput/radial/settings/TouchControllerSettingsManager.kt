@@ -12,7 +12,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -99,6 +98,37 @@ class TouchControllerSettingsManager(
         val stickDeadzone: Float = 0.15f,
         /** Apex engine: stick sensitivity multiplier, 0.5..2. */
         val stickSensitivity: Float = 1f,
+        /**
+         * Pad skin: "apex" (black/red, the default), "ghost"
+         * (translucent grey) or "console" (per-system colors/shapes).
+         * Original art only.
+         */
+        val skin: String = SKIN_APEX,
+        /**
+         * Skin-default generation. Legacy entries (0, written while
+         * Ghost was the default) migrate a saved Ghost skin to Apex
+         * black/red once in [normalized]; a Ghost/Console choice made
+         * after that carries the current version and sticks.
+         */
+        val skinDefaultVersion: Int = 0,
+        /**
+         * Button style: shape/spacing family, orthogonal to skin
+         * color. "console" (default, console-accurate shapes),
+         * "retro", "arcade" or "mobile". Every style draws the
+         * D-pad as four separated direction arms/buttons with gaps
+         * (Mike: arrows too close together on the connected cross).
+         * Lives in the feel entry with skin, so it is per game,
+         * orientation-independent, and survives relaunch/rotate.
+         */
+        val buttonStyle: String = STYLE_CONSOLE,
+        /**
+         * Pad-scale mapping generation. Legacy entries (0) stored
+         * scale under the old 0.7 + 0.6x size mapping whose slider
+         * label showed the raw value ("19%"); [normalized] converts
+         * them once to the 50-150% / 100%-default mapping, preserving
+         * the rendered size, and stamps the current version.
+         */
+        val scaleVersion: Int = SCALE_VERSION,
     ) {
         fun pad(side: Side): Pad {
             if (side == Side.RIGHT && right != null) return right
@@ -184,9 +214,23 @@ class TouchControllerSettingsManager(
         }
 
         fun normalized(): Settings {
-            val left = pad(Side.LEFT).normalized()
-            val rightPad = pad(Side.RIGHT).normalized()
+            val rawLeft = pad(Side.LEFT).normalized()
+            val rawRight = pad(Side.RIGHT).normalized()
+            val migrateScale = scaleVersion < SCALE_VERSION
+            val left =
+                if (migrateScale) {
+                    rawLeft.copy(scale = migrateLegacyScale(rawLeft.scale))
+                } else {
+                    rawLeft
+                }
+            val rightPad =
+                if (migrateScale) {
+                    rawRight.copy(scale = migrateLegacyScale(rawRight.scale))
+                } else {
+                    rawRight
+                }
             return withPads(left, rightPad).copy(
+                scaleVersion = maxOf(scaleVersion, SCALE_VERSION),
                 opacity = opacity.finiteOr(1f).coerceIn(0.25f, 1f),
                 hiddenControls = hiddenControls.filter { it.isNotBlank() }.toSet(),
                 controlOffsets =
@@ -201,8 +245,50 @@ class TouchControllerSettingsManager(
                         .filterValues { it != 1f },
                 stickDeadzone = stickDeadzone.finiteOr(0.15f).coerceIn(0f, 0.4f),
                 stickSensitivity = stickSensitivity.finiteOr(1f).coerceIn(0.5f, 2f),
+                skin =
+                    when {
+                        skin !in SKINS -> SKIN_APEX
+                        skinDefaultVersion < SKIN_DEFAULT_VERSION && skin == SKIN_GHOST ->
+                            SKIN_APEX
+                        else -> skin
+                    },
+                skinDefaultVersion = maxOf(skinDefaultVersion, SKIN_DEFAULT_VERSION),
+                buttonStyle = if (buttonStyle in BUTTON_STYLES) buttonStyle else STYLE_CONSOLE,
             )
         }
+
+        /**
+         * Input-feel fields only (mirror, diagonals, floating sticks,
+         * deadzone, sensitivity, skin). These live in an
+         * orientation-independent entry so rotating the phone can never
+         * silently change how the stick behaves; positions, sizes and
+         * hidden state stay per orientation.
+         */
+        fun feelOnly(): Settings =
+            Settings(
+                allowDiagonals = allowDiagonals,
+                floatingLeftStick = floatingLeftStick,
+                floatingRightStick = floatingRightStick,
+                mirrorStickToDpad = mirrorStickToDpad,
+                stickDeadzone = stickDeadzone,
+                stickSensitivity = stickSensitivity,
+                skin = skin,
+                skinDefaultVersion = skinDefaultVersion,
+                buttonStyle = buttonStyle,
+            )
+
+        fun withFeel(feel: Settings): Settings =
+            copy(
+                allowDiagonals = feel.allowDiagonals,
+                floatingLeftStick = feel.floatingLeftStick,
+                floatingRightStick = feel.floatingRightStick,
+                mirrorStickToDpad = feel.mirrorStickToDpad,
+                stickDeadzone = feel.stickDeadzone,
+                stickSensitivity = feel.stickSensitivity,
+                skin = feel.skin,
+                skinDefaultVersion = feel.skinDefaultVersion,
+                buttonStyle = feel.buttonStyle,
+            )
 
         private fun withPads(
             left: Pad,
@@ -273,12 +359,19 @@ class TouchControllerSettingsManager(
                 marginY = verticalPadding.value / MAX_MARGINS,
             )
         val systemFlow = settingsFlow(preferenceKey(touchControllerID, orientation, null))
+        val systemFeelFlow = settingsFlow(feelKey(touchControllerID, null))
         if (gameKey == null) {
-            return systemFlow.map { resolveSettings(null, it, defaultSettings) }
+            return combine(systemFlow, systemFeelFlow) { system, feel ->
+                val resolved = resolveSettings(null, system, defaultSettings)
+                if (feel == null) resolved else resolved.withFeel(feel)
+            }
         }
         val gameFlow = settingsFlow(preferenceKey(touchControllerID, orientation, gameKey))
-        return combine(gameFlow, systemFlow) { game, system ->
-            resolveSettings(game, system, defaultSettings)
+        val gameFeelFlow = settingsFlow(feelKey(touchControllerID, gameKey))
+        return combine(gameFlow, systemFlow, gameFeelFlow, systemFeelFlow) { game, system, gameFeel, systemFeel ->
+            val resolved = resolveSettings(game, system, defaultSettings)
+            val feel = gameFeel ?: systemFeel
+            if (feel == null) resolved else resolved.withFeel(feel)
         }
     }
 
@@ -288,7 +381,11 @@ class TouchControllerSettingsManager(
         settings: Settings,
         gameKey: String? = null,
     ) {
-        persist(preferenceKey(touchControllerID, orientation, gameKey), settings.normalized())
+        val normalized = settings.normalized()
+        persist(preferenceKey(touchControllerID, orientation, gameKey), normalized)
+        // Feel is orientation-independent: one entry per game/system,
+        // whichever way the phone is held when it is edited.
+        persist(feelKey(touchControllerID, gameKey), normalized.feelOnly())
     }
 
     /** Clears the game layout (falls back to system) or, with no [gameKey], the system default. */
@@ -298,6 +395,7 @@ class TouchControllerSettingsManager(
         gameKey: String? = null,
     ) {
         persist(preferenceKey(touchControllerID, orientation, gameKey), null)
+        persist(feelKey(touchControllerID, gameKey), null)
     }
 
     fun observePresets(
@@ -371,6 +469,7 @@ class TouchControllerSettingsManager(
         settings: Settings?,
     ) {
         val cached = cachedSettings.getOrPut(key) { MutableStateFlow(settings) }
+        if (cached.value == settings) return
         cached.value = settings
         // Preview immediately, but never let a slow slider write overwrite a newer edit or reset.
         writeMutex.withLock {
@@ -389,6 +488,17 @@ class TouchControllerSettingsManager(
 
     companion object {
         const val DEFAULT_SCALE = 0.5f
+
+        /** Current pad-scale mapping generation; see Settings.scaleVersion. */
+        const val SCALE_VERSION = 1
+
+        /**
+         * Old 0.7 + 0.6x mapping to new 0.5 + x (50-150%, 100% at
+         * the 0.5 default), preserving rendered size. Mirrors
+         * ApexLayoutMath.migrateLegacyPadScale.
+         */
+        fun migrateLegacyScale(legacy: Float): Float = (0.2f + 0.6f * legacy.coerceIn(0f, 1f)).coerceIn(0f, 1f)
+
         const val DEFAULT_ROTATION = 0.0f
         const val DEFAULT_MARGIN_X = 0.0f
         const val DEFAULT_MARGIN_Y = 0.0f
@@ -421,6 +531,30 @@ class TouchControllerSettingsManager(
             default: Settings,
         ): Settings = (game ?: system ?: default).normalized()
 
+        const val SKIN_CONSOLE = "console"
+        const val SKIN_APEX = "apex"
+        const val SKIN_GHOST = "ghost"
+        val SKINS = setOf(SKIN_CONSOLE, SKIN_APEX, SKIN_GHOST)
+
+        /** Bump when the default skin changes; see Settings.skinDefaultVersion. */
+        const val SKIN_DEFAULT_VERSION = 2
+
+        const val STYLE_RETRO = "retro"
+        const val STYLE_ARCADE = "arcade"
+        const val STYLE_CONSOLE = "console"
+        const val STYLE_MOBILE = "mobile"
+        val BUTTON_STYLES = setOf(STYLE_RETRO, STYLE_ARCADE, STYLE_CONSOLE, STYLE_MOBILE)
+
+        /** Orientation-independent input-feel entry for a game/system. */
+        fun feelKey(
+            controllerID: TouchControllerID,
+            gameKey: String?,
+        ): String {
+            val base = "touch_controller_feel_$controllerID"
+            if (gameKey.isNullOrBlank()) return base
+            return "${base}_game_${hashKey(gameKey)}"
+        }
+
         fun preferenceKey(
             controllerID: TouchControllerID,
             orientation: Orientation,
@@ -447,7 +581,17 @@ class TouchControllerSettingsManager(
         fun decodeSettings(raw: String): Settings? =
             runCatching { Json.decodeFromString(Settings.serializer(), raw) }
                 .getOrNull()
-                ?.normalized()
+                ?.let { decoded ->
+                    // Entries saved before the scaleVersion field
+                    // existed carry legacy pad-scale values; fresh
+                    // Settings default to the current version, so
+                    // absence in the raw JSON is the legacy marker.
+                    if ("\"scaleVersion\"" in raw) {
+                        decoded
+                    } else {
+                        decoded.copy(scaleVersion = 0)
+                    }
+                }?.normalized()
 
         fun encodePresets(presets: Map<String, Settings>): String =
             Json.encodeToString(
@@ -463,7 +607,16 @@ class TouchControllerSettingsManager(
                 )
             }.getOrNull()
                 ?.filterKeys { it.isNotBlank() }
-                ?.mapValues { it.value.normalized() }
+                ?.mapValues { (_, preset) ->
+                    // Same legacy marker as decodeSettings: preset
+                    // maps saved before scaleVersion existed hold
+                    // legacy pad-scale values throughout.
+                    if ("\"scaleVersion\"" in raw) {
+                        preset.normalized()
+                    } else {
+                        preset.copy(scaleVersion = 0).normalized()
+                    }
+                }
                 ?: emptyMap()
 
         fun duplicatePresetMap(

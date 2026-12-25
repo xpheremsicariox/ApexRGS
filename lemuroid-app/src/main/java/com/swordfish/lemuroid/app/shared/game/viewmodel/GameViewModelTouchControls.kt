@@ -37,6 +37,42 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/**
+ * Tabs of the primary in-game rail menu (right-side icon rail + panel,
+ * reference setup). The old game-menu dialog is only the core-options
+ * surface now; touch opens this rail.
+ */
+enum class ApexRailTab {
+    PLAY,
+    DISPLAY,
+    FIXES,
+    PERFORMANCE,
+    CONTROLLER,
+}
+
+/**
+ * Quantizes analog/dpad direction updates before they cross into the
+ * native core. Pointer-move floods during a stick drag otherwise call
+ * sendMotionEvent per move event on the main thread; if the core's
+ * input path contends with a busy emulation thread (Play! FMV), that
+ * is input-dispatch ANR exposure. 1/64 steps are below thumb
+ * precision. Release (0,0) always passes when anything was held.
+ */
+internal object ApexMotionGate {
+    const val STEP = 1f / 64f
+
+    fun quantize(value: Float): Float = (kotlin.math.round(value / STEP) * STEP).coerceIn(-1f, 1f)
+
+    fun shouldSend(
+        last: Pair<Float, Float>?,
+        x: Float,
+        y: Float,
+    ): Boolean {
+        if (last == null) return true
+        return quantize(x) != last.first || quantize(y) != last.second
+    }
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class GameViewModelTouchControls(
     private val settingsManager: SettingsManager,
@@ -44,7 +80,6 @@ class GameViewModelTouchControls(
     private val retroGameView: GameViewModelRetroGameView,
     private val inputs: GameViewModelInput,
     private val tilt: GameViewModelTilt,
-    private val sideEffects: GameViewModelSideEffects,
     private val scope: CoroutineScope,
     /** Identity of the current game; layouts save per game, never shared. */
     private val gameKey: String? = null,
@@ -52,11 +87,14 @@ class GameViewModelTouchControls(
 ) : DefaultLifecycleObserver {
     private val touchControlId = MutableStateFlow(TouchControllerID.GB)
     private val screenOrientation = MutableStateFlow(TouchControllerSettingsManager.Orientation.PORTRAIT)
-    private val menuPressed = MutableStateFlow(false)
-    private val showEditControls = MutableStateFlow(false)
-    private val hapticFeedbackMode = MutableStateFlow(HapticFeedbackMode.NONE)
 
-    private var loadingMenuJob: Job? = null
+    // Rail menu open state. While open, game input is swallowed below
+    // (releases always pass so nothing sticks). Named showEditControls
+    // for continuity; it now means the whole rail menu, not just edit.
+    private val showEditControls = MutableStateFlow(false)
+    private val railInitialTab = MutableStateFlow(ApexRailTab.PLAY)
+    private val railOpenCount = MutableStateFlow(0)
+    private val hapticFeedbackMode = MutableStateFlow(HapticFeedbackMode.NONE)
 
     @Volatile
     private var currentSettings: TouchControllerSettingsManager.Settings? = null
@@ -111,8 +149,6 @@ class GameViewModelTouchControls(
             ApexMotionSource.RIGHT_STICK,
             ApexMotionSource.RIGHT_DPAD,
         ).forEach { handleVirtualInputDirection(it, 0f, 0f) }
-        loadingMenuJob?.cancel()
-        menuPressed.value = false
     }
 
     override fun onPause(owner: LifecycleOwner) {
@@ -182,15 +218,24 @@ class GameViewModelTouchControls(
 
     fun getTouchHapticFeedbackMode(): Flow<HapticFeedbackMode> = hapticFeedbackMode
 
+    private var persistJob: Job? = null
+
     fun updateTouchControllerSettings(touchControllerSettings: TouchControllerSettingsManager.Settings) {
-        scope.launch {
-            touchControllerSettingsManager.storeSettings(
-                touchControlId.value,
-                screenOrientation.value,
-                touchControllerSettings,
-                gameKey,
-            )
-        }
+        // Slider/drag ticks call this per move event. The UI already
+        // previews from pending settings, so persistence debounces:
+        // only the settled value is JSON-encoded and written, instead
+        // of a write per tick contending with input/rendering.
+        persistJob?.cancel()
+        persistJob =
+            scope.launch {
+                delay(250)
+                touchControllerSettingsManager.storeSettings(
+                    touchControlId.value,
+                    screenOrientation.value,
+                    touchControllerSettings,
+                    gameKey,
+                )
+            }
     }
 
     /** Reset this game's layout; it falls back to the system default. */
@@ -275,28 +320,41 @@ class GameViewModelTouchControls(
         }
     }
 
+    /**
+     * Touch ≡ opens the rail menu immediately on press, Game tab first,
+     * like the reference hamburger. No hold delay, no old dialog.
+     * Release does nothing, so letting go never closes it; Done closes.
+     * While the rail is open the gate in handleVirtualInputEvent
+     * swallows further presses, so ≡ cannot re-trigger or toggle it.
+     */
     private fun onMenuPressed(pressed: Boolean) {
-        menuPressed.value = pressed
-
-        if (pressed) {
-            loadingMenuJob?.cancel()
-            loadingMenuJob =
-                scope.launch {
-                    delay(MENU_LOADING_ANIMATION_MILLIS.toLong())
-                    sideEffects.showMenu(tilt, inputs)
-                }
-        } else {
-            loadingMenuJob?.cancel()
-            loadingMenuJob = null
-        }
+        if (pressed) openRailMenu(ApexRailTab.PLAY)
     }
 
-    fun isMenuPressed(): Flow<Boolean> = menuPressed
+    /** Open the primary rail menu on [initialTab]. */
+    fun openRailMenu(initialTab: ApexRailTab = ApexRailTab.PLAY) {
+        showEditControls(show = true, initialTab = initialTab)
+    }
 
     fun isEditControlsShown(): Flow<Boolean> = showEditControls
 
-    fun showEditControls(show: Boolean) {
-        if (show) releaseAllTouchInput()
+    /** Tab the rail must start on for the current opening. */
+    fun railMenuInitialTab(): Flow<ApexRailTab> = railInitialTab
+
+    /** Increments per opening so tab state resets instead of going stale. */
+    fun railMenuOpenCount(): Flow<Int> = railOpenCount
+
+    fun showEditControls(
+        show: Boolean,
+        initialTab: ApexRailTab = ApexRailTab.PLAY,
+    ) {
+        // Release on open and close: no button/stick can stick across
+        // the menu, and Done resumes play from a clean input state.
+        releaseAllTouchInput()
+        if (show) {
+            railInitialTab.value = initialTab
+            railOpenCount.value += 1
+        }
         showEditControls.value = show
     }
 
@@ -326,11 +384,17 @@ class GameViewModelTouchControls(
         (after - before).forEach { retroGameView.retroGameView?.sendKeyEvent(KeyEvent.ACTION_DOWN, it) }
     }
 
+    private val lastSentDirection = mutableMapOf<Int, Pair<Float, Float>>()
+
     private fun handleVirtualInputDirection(
         id: Int,
-        xAxis: Float,
-        yAxis: Float,
+        rawXAxis: Float,
+        rawYAxis: Float,
     ) {
+        if (!ApexMotionGate.shouldSend(lastSentDirection[id], rawXAxis, rawYAxis)) return
+        val xAxis = ApexMotionGate.quantize(rawXAxis)
+        val yAxis = ApexMotionGate.quantize(rawYAxis)
+        lastSentDirection[id] = xAxis to yAxis
         when (id) {
             ApexMotionSource.DPAD -> {
                 retroGameView.retroGameView?.sendMotionEvent(GLRetroView.MOTION_SOURCE_DPAD, xAxis, yAxis)
@@ -369,9 +433,5 @@ class GameViewModelTouchControls(
                 )
             }
         }
-    }
-
-    companion object {
-        const val MENU_LOADING_ANIMATION_MILLIS = 500
     }
 }

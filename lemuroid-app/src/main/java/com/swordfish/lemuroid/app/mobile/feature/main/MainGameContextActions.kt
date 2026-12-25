@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContent
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material3.AlertDialog
@@ -57,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.R
@@ -64,8 +67,11 @@ import com.swordfish.lemuroid.app.mobile.feature.gamemenu.CheatDialog
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidGameTexts
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.LemuroidSmallGameImage
 import com.swordfish.lemuroid.app.shared.game.CheatFormat
+import com.swordfish.lemuroid.app.shared.game.ExternalLaunch
+import com.swordfish.lemuroid.lib.library.GameDeletePlan
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.db.entity.Game
+import com.swordfish.lemuroid.lib.library.formatFileSize
 import com.swordfish.lemuroid.lib.saves.SavesManager
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -82,7 +88,8 @@ fun MainGameContextActions(
     onClearCustomName: (Game) -> Unit,
     onSetCustomCoverUri: (Game, String) -> Unit,
     onClearCustomCoverUri: (Game) -> Unit,
-    onDeleteGame: (Game) -> Unit,
+    onLoadDeletePlan: suspend (Game) -> GameDeletePlan?,
+    onDeleteGame: (Game, Boolean) -> Unit,
 ) {
     val modalSheetState = rememberModalBottomSheetState(true)
     val selectedGame = selectedGameState.value
@@ -115,6 +122,7 @@ fun MainGameContextActions(
                 onClearCustomName = onClearCustomName,
                 onSetCustomCoverUri = onSetCustomCoverUri,
                 onClearCustomCoverUri = onClearCustomCoverUri,
+                onLoadDeletePlan = onLoadDeletePlan,
                 onDeleteGame = onDeleteGame,
             )
         }
@@ -135,10 +143,13 @@ private fun ContextActionContent(
     onClearCustomName: (Game) -> Unit,
     onSetCustomCoverUri: (Game, String) -> Unit,
     onClearCustomCoverUri: (Game) -> Unit,
-    onDeleteGame: (Game) -> Unit,
+    onLoadDeletePlan: suspend (Game) -> GameDeletePlan?,
+    onDeleteGame: (Game, Boolean) -> Unit,
 ) {
     var showCustomNameDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember(selectedGame.id) { mutableStateOf(false) }
+    var showExternalLaunchDialog by remember(selectedGame.id) { mutableStateOf(false) }
+    val context = LocalContext.current
 
     val imagePickerLauncher =
         rememberLauncherForActivityResult(
@@ -177,6 +188,16 @@ private fun ContextActionContent(
                     onGameRestart(selectedGame)
                     selectedGameState.value = null
                 },
+            )
+        }
+
+        // Optional fallback for titles the internal PS2 core cannot
+        // run. Per-game tap only, never default or automatic.
+        if (ExternalLaunch.isSupported(selectedGame)) {
+            ContextActionEntry(
+                label = stringResource(id = R.string.external_launch_action),
+                icon = Icons.Default.OpenInNew,
+                onClick = { showExternalLaunchDialog = true },
             )
         }
 
@@ -267,17 +288,117 @@ private fun ContextActionContent(
         )
     }
 
+    if (showExternalLaunchDialog) {
+        AlertDialog(
+            onDismissRequest = { showExternalLaunchDialog = false },
+            title = { Text(stringResource(R.string.external_launch_title)) },
+            text = { Text(stringResource(R.string.external_launch_note)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showExternalLaunchDialog = false
+                        if (ExternalLaunch.launch(context, selectedGame)) {
+                            selectedGameState.value = null
+                        }
+                    },
+                ) {
+                    Text(stringResource(R.string.external_launch_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExternalLaunchDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
     if (showDeleteDialog) {
+        var deletePlan by remember(selectedGame.id) { mutableStateOf<GameDeletePlan?>(null) }
+        var planLoaded by remember(selectedGame.id) { mutableStateOf(false) }
+        LaunchedEffect(selectedGame.id) {
+            deletePlan = runCatching { onLoadDeletePlan(selectedGame) }.getOrNull()
+            planLoaded = true
+        }
+        val plan = deletePlan
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
             title = { Text(stringResource(R.string.library_delete_title)) },
-            text = { Text(stringResource(R.string.library_delete_confirm, selectedGame.displayName())) },
+            text = {
+                Column(
+                    modifier =
+                        Modifier
+                            .heightIn(max = 440.dp)
+                            .verticalScroll(rememberScrollState()),
+                ) {
+                    Text(stringResource(R.string.library_delete_confirm, selectedGame.displayName()))
+                    when {
+                        !planLoaded ->
+                            Text(
+                                modifier = Modifier.padding(top = 12.dp),
+                                text = stringResource(R.string.library_delete_loading),
+                            )
+                        plan == null ->
+                            Text(
+                                modifier = Modifier.padding(top = 12.dp),
+                                text = stringResource(R.string.library_delete_failed),
+                            )
+                        else -> {
+                            if (plan.filesToDelete.isNotEmpty()) {
+                                Text(
+                                    modifier = Modifier.padding(top = 12.dp),
+                                    text = stringResource(R.string.library_delete_files_heading),
+                                )
+                                plan.filesToDelete.forEach { file ->
+                                    Text("• ${file.name} (${formatFileSize(file.sizeBytes)})")
+                                }
+                            }
+                            if (plan.sharedFilesKept.isNotEmpty()) {
+                                Text(
+                                    modifier = Modifier.padding(top = 12.dp),
+                                    text = stringResource(R.string.library_delete_shared_heading),
+                                )
+                                plan.sharedFilesKept.forEach { file ->
+                                    Text("• ${file.name} (${formatFileSize(file.sizeBytes)})")
+                                }
+                            }
+                            if (plan.needsWritePermission) {
+                                Text(
+                                    modifier = Modifier.padding(top = 12.dp),
+                                    text = stringResource(R.string.library_delete_read_only),
+                                )
+                            }
+                            Text(
+                                modifier = Modifier.padding(top = 12.dp),
+                                text = stringResource(R.string.library_delete_saves_kept),
+                            )
+                            Text(
+                                modifier = Modifier.padding(top = 12.dp),
+                                text = stringResource(R.string.library_delete_how_it_works),
+                            )
+                            TextButton(
+                                modifier = Modifier.padding(top = 8.dp),
+                                onClick = {
+                                    showDeleteDialog = false
+                                    onDeleteGame(selectedGame, false)
+                                    selectedGameState.value = null
+                                },
+                            ) {
+                                Text(stringResource(R.string.library_remove_only))
+                            }
+                        }
+                    }
+                }
+            },
             confirmButton = {
-                TextButton(onClick = {
-                    showDeleteDialog = false
-                    onDeleteGame(selectedGame)
-                    selectedGameState.value = null
-                }) {
+                TextButton(
+                    enabled = plan != null && !plan.needsWritePermission,
+                    onClick = {
+                        showDeleteDialog = false
+                        onDeleteGame(selectedGame, true)
+                        selectedGameState.value = null
+                    },
+                ) {
                     Text(stringResource(R.string.library_delete_game))
                 }
             },

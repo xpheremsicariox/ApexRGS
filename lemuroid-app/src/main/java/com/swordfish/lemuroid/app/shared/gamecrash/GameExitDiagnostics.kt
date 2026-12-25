@@ -6,9 +6,53 @@ import android.content.Context
 import android.os.Build
 import android.util.AtomicFile
 import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 // Small, private cross-process breadcrumb. Never store ROM names, paths or game data.
 internal object GameExitDiagnostics {
+    // All breadcrumb/stage writes run here, never on the caller's
+    // thread: AtomicFile.finishWrite fsyncs, and a slow fsync on the
+    // main thread during gameplay is exactly how an input-dispatch
+    // ANR (exit reason 6) starts. Single thread keeps writes ordered.
+    private val writer =
+        Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "apex-diagnostics").apply { isDaemon = true }
+        }
+    private val breadcrumbs = ApexBreadcrumbRing()
+
+    @Volatile private var sessionStartedAtMs = 0L
+
+    private fun writeAsync(
+        file: AtomicFile,
+        text: String,
+    ) {
+        runCatching { writer.execute { write(file, text) } }
+    }
+
+    /** Game-process session clock for action elapsed times. */
+    fun sessionStarted(timestampMs: Long) {
+        sessionStartedAtMs = timestampMs
+        breadcrumbs.clear()
+    }
+
+    /** Last user/lifecycle action before a freeze; async persist. */
+    fun recordAction(
+        context: Context,
+        action: String,
+    ) {
+        val now = System.currentTimeMillis()
+        val elapsed = if (sessionStartedAtMs > 0) now - sessionStartedAtMs else 0L
+        val snapshot = breadcrumbs.add(elapsed, action)
+        val appContext = context.applicationContext
+        writeAsync(actionFile(appContext), ApexBreadcrumbRing.format(now, snapshot))
+    }
+
+    private fun lastActions(
+        context: Context,
+        sinceMs: Long,
+    ): List<String> = ApexBreadcrumbRing.parse(read(actionFile(context)), sinceMs)
+
     private fun launchFile(context: Context) = AtomicFile(File(context.filesDir, "game-launch-diagnostic"))
 
     private fun stageFile(context: Context) = AtomicFile(File(context.filesDir, "game-stage-diagnostic"))
@@ -17,12 +61,17 @@ internal object GameExitDiagnostics {
 
     private fun outcomeFile(context: Context) = AtomicFile(File(context.filesDir, "game-outcome-diagnostic"))
 
+    private fun actionFile(context: Context) = AtomicFile(File(context.filesDir, "game-action-diagnostic"))
+
     fun begin(
         context: Context,
         timestamp: Long,
     ) {
-        write(launchFile(context), timestamp.toString())
-        write(lastLaunchFile(context), timestamp.toString())
+        sessionStartedAtMs = timestamp
+        breadcrumbs.clear()
+        writeAsync(launchFile(context), timestamp.toString())
+        writeAsync(lastLaunchFile(context), timestamp.toString())
+        writeAsync(actionFile(context), ApexBreadcrumbRing.format(timestamp, emptyList()))
     }
 
     fun startedAt(context: Context): Long = read(launchFile(context))?.toLongOrNull() ?: 0L
@@ -35,14 +84,19 @@ internal object GameExitDiagnostics {
         context: Context,
         stage: String,
     ) {
-        write(stageFile(context), "${System.currentTimeMillis()}\n${stage.take(240)}")
+        writeAsync(stageFile(context), "${System.currentTimeMillis()}\n${stage.take(240)}")
     }
 
     fun outcome(
         context: Context,
         message: String,
     ) {
-        write(outcomeFile(context), "${System.currentTimeMillis()}\n${message.take(240)}")
+        // Exit path: the process may exitProcess right after this, so
+        // persist bounded-blocking instead of fire-and-forget.
+        val text = "${System.currentTimeMillis()}\n${message.take(240)}"
+        runCatching {
+            writer.submit { write(outcomeFile(context), text) }.get(1, TimeUnit.SECONDS)
+        }
     }
 
     // Full Java-error breadcrumb: exception, message, top frames, thread and
@@ -54,10 +108,13 @@ internal object GameExitDiagnostics {
     ) {
         val previousStage =
             read(stageFile(context))?.split("\n", limit = 2)?.getOrNull(1).orEmpty()
-        write(
-            stageFile(context),
-            "${System.currentTimeMillis()}\n${formatJavaError(exception, systemInfo, previousStage)}",
-        )
+        val text =
+            "${System.currentTimeMillis()}\n${formatJavaError(exception, systemInfo, previousStage)}"
+        // Crash path: persist before the process dies, but bounded so a
+        // stuck disk cannot hang the handler forever.
+        runCatching {
+            writer.submit { write(stageFile(context), text) }.get(2, TimeUnit.SECONDS)
+        }
     }
 
     fun formatJavaError(
@@ -102,6 +159,10 @@ internal object GameExitDiagnostics {
             val stageTime = stage?.firstOrNull()?.toLongOrNull() ?: 0L
             append("Last native stage: ${stage?.getOrNull(1) ?: "Not recorded"}\n")
             append("Stage timestamp: $stageTime\n")
+            val actions = lastActions(context, startedAt)
+            if (actions.isNotEmpty()) {
+                append("Last actions: ${actions.joinToString(" | ")}\n")
+            }
             val outcome = read(outcomeFile(context))?.split("\n", limit = 2)
             val outcomeTime = outcome?.firstOrNull()?.toLongOrNull() ?: 0L
             if (outcomeTime > 0 && outcomeTime >= startedAt) {
@@ -124,7 +185,8 @@ internal object GameExitDiagnostics {
         val manager = context.getSystemService(ActivityManager::class.java)
         val exits =
             runCatching {
-                manager?.getHistoricalProcessExitReasons(context.packageName, 0, 30)
+                manager
+                    ?.getHistoricalProcessExitReasons(context.packageName, 0, 30)
                     .orEmpty()
                     .filter { it.processName == "${context.packageName}:game" }
                     .sortedByDescending { it.timestamp }
@@ -160,7 +222,8 @@ internal object GameExitDiagnostics {
         val manager = context.getSystemService(ActivityManager::class.java) ?: return false
         val exit =
             runCatching {
-                manager.getHistoricalProcessExitReasons(context.packageName, 0, 30)
+                manager
+                    .getHistoricalProcessExitReasons(context.packageName, 0, 30)
                     .orEmpty()
                     .filter { it.processName == "${context.packageName}:game" }
                     .maxByOrNull { it.timestamp }
@@ -190,6 +253,10 @@ internal object GameExitDiagnostics {
             }
             if (startedAt > 0) {
                 append("Elapsed: ${(System.currentTimeMillis() - startedAt).coerceAtLeast(0) / 1000} seconds\n")
+            }
+            val actions = lastActions(context, startedAt)
+            if (actions.isNotEmpty()) {
+                append("Last actions: ${actions.joinToString(" | ")}\n")
             }
             append("If Android exit details are absent, the reason has not been identified.")
         }

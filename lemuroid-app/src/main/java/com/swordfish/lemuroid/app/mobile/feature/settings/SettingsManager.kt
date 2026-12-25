@@ -16,7 +16,10 @@ import dagger.Lazy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-class SettingsManager(private val context: Context, sharedPreferences: Lazy<SharedPreferences>) {
+class SettingsManager(
+    private val context: Context,
+    sharedPreferences: Lazy<SharedPreferences>,
+) {
     private val sharedPreferences by lazy { sharedPreferences.get() }
 
     private fun getString(resId: Int) = context.getString(resId)
@@ -79,6 +82,9 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
     suspend fun enableRumble() = booleanPreference(R.string.pref_key_enable_rumble, false)
 
     suspend fun enableDeviceRumble() = booleanPreference(R.string.pref_key_enable_device_rumble, false)
+
+    /** 0-100, read synchronously by the rumble output on every event. */
+    fun vibrationStrengthValue(): Int = sharedPreferences.getInt("apex_vibration_strength", 100).coerceIn(0, 100)
 
     suspend fun cacheSizeBytes() =
         stringPreference(

@@ -145,8 +145,8 @@ object ApexSpecs {
 
     private fun dpad(
         x: Float = 0.11f,
-        y: Float = 0.72f,
-        size: Float = 140f,
+        y: Float = 0.70f,
+        size: Float = 128f,
         source: Int = ApexMotionSource.DPAD,
         slug: String = "dpad",
         label: String = "D-pad",
@@ -182,25 +182,33 @@ object ApexSpecs {
         stickPressKey = pressKey,
     )
 
-    private fun menu() =
-        ApexControl(
-            id = "apex:btn:menu",
-            label = "Menu",
-            kind = ApexControlKind.BUTTON,
-            keyCode = KeyEvent.KEYCODE_BUTTON_MODE,
-            anchorX = 0.955f,
-            anchorY = 0.08f,
-            sizeDp = 44f,
-            legacyId = "key:${KeyEvent.KEYCODE_BUTTON_MODE}",
-            isMenu = true,
-        )
+    // Small 44dp button top-right of center: out of the game title
+    // in the middle, clear of the R shoulder stack (x~0.92) and the
+    // ZR/R2 side-by-side pills (left edge ~0.79), the FPS OSD
+    // (top-left by default), and the face diamond.
+    private fun menu(
+        x: Float = 0.75f,
+        y: Float = 0.085f,
+    ) = ApexControl(
+        id = "apex:btn:menu",
+        label = "Menu",
+        kind = ApexControlKind.BUTTON,
+        keyCode = KeyEvent.KEYCODE_BUTTON_MODE,
+        anchorX = x,
+        anchorY = y,
+        sizeDp = 44f,
+        legacyId = "key:${KeyEvent.KEYCODE_BUTTON_MODE}",
+        isMenu = true,
+    )
 
     private fun selectStart(
         selectLabel: String = "SELECT",
         startLabel: String = "START",
+        selectX: Float = 0.40f,
+        startX: Float = 0.60f,
     ) = listOf(
-        btn("select", selectLabel, KeyEvent.KEYCODE_BUTTON_SELECT, 0.40f, 0.93f, size = 46f),
-        btn("start", startLabel, KeyEvent.KEYCODE_BUTTON_START, 0.60f, 0.93f, size = 46f),
+        btn("select", selectLabel, KeyEvent.KEYCODE_BUTTON_SELECT, selectX, 0.93f, size = 46f),
+        btn("start", startLabel, KeyEvent.KEYCODE_BUTTON_START, startX, 0.93f, size = 46f),
     )
 
     private fun shoulders(
@@ -223,10 +231,10 @@ object ApexSpecs {
         bottom: String,
         top: String,
         left: String,
-        centerX: Float = 0.885f,
-        centerY: Float = 0.70f,
-        spacingDp: Float = 62f,
-        size: Float = 58f,
+        centerX: Float = 0.875f,
+        centerY: Float = 0.68f,
+        spacingDp: Float = 60f,
+        size: Float = 56f,
         slugPrefix: String = "face",
     ) = listOf(
         btn("$slugPrefix-right", right, KeyEvent.KEYCODE_BUTTON_A, centerX, centerY, size, dx = spacingDp),
@@ -238,8 +246,8 @@ object ApexSpecs {
     private fun twoButton(shoulders: Boolean = false): List<ApexControl> =
         buildList {
             add(dpad())
-            add(btn("a", "A", KeyEvent.KEYCODE_BUTTON_A, 0.92f, 0.66f, size = 62f))
-            add(btn("b", "B", KeyEvent.KEYCODE_BUTTON_B, 0.82f, 0.78f, size = 62f))
+            add(btn("a", "A", KeyEvent.KEYCODE_BUTTON_A, 0.915f, 0.66f, size = 60f))
+            add(btn("b", "B", KeyEvent.KEYCODE_BUTTON_B, 0.815f, 0.78f, size = 60f))
             if (shoulders) addAll(shoulders())
             addAll(selectStart())
             add(menu())
@@ -266,7 +274,7 @@ object ApexSpecs {
     ): List<ApexControl> =
         buildList {
             add(dpad())
-            addAll(faceDiamond("A", "B", "X", "Y"))
+            addAll(faceDiamond("A", "B", "X", "Y", centerY = 0.66f, spacingDp = 56f, size = 54f))
             addAll(shoulders())
             add(btn("mic", "MIC", micKey, 0.07f, 0.30f, size = 46f))
             add(btn("lid", "LID", lidKey, 0.07f, 0.44f, size = 46f))
@@ -274,17 +282,26 @@ object ApexSpecs {
             add(menu())
         }
 
+    /**
+     * PlayStation layout matching the reference setup: stacked shoulder
+     * pills (L2 above wider L1, R2 above wider R1), D-pad left-middle,
+     * face diamond right-middle, sticks lower corners, L3/SELECT/START/R3
+     * pills bottom-center, menu pill top-right of center. Control ids are
+     * unchanged, so saved per-game offsets/hidden state still apply on
+     * top of the new anchors; only the default positions moved.
+     */
     private fun playStation(dualShock: Boolean): List<ApexControl> =
         buildList {
             if (dualShock) {
-                add(dpad(y = 0.58f, size = 128f))
+                add(dpad(x = 0.095f, y = 0.50f, size = 112f))
                 add(
                     stick(
                         "left",
                         "Left stick",
                         ApexMotionSource.LEFT_STICK,
-                        0.11f,
-                        0.87f,
+                        0.105f,
+                        0.85f,
+                        size = 108f,
                         pressKey = KeyEvent.KEYCODE_BUTTON_THUMBL,
                     ),
                 )
@@ -293,29 +310,66 @@ object ApexSpecs {
                         "right",
                         "Right stick",
                         ApexMotionSource.RIGHT_STICK,
-                        0.885f,
-                        0.87f,
+                        0.895f,
+                        0.85f,
+                        size = 108f,
                         pressKey = KeyEvent.KEYCODE_BUTTON_THUMBR,
                     ),
                 )
-                addAll(faceDiamond("○", "×", "△", "□", centerY = 0.58f))
+                addAll(
+                    faceDiamond(
+                        "○",
+                        "×",
+                        "△",
+                        "□",
+                        centerX = 0.875f,
+                        // 0.51, not 0.49: arcade spacing/button scale
+                        // pushed the top symbol into the R1 pill.
+                        centerY = 0.51f,
+                        spacingDp = 56f,
+                        size = 54f,
+                    ),
+                )
+                // Visible L3/R3 pills; stick center-tap sends the same keys.
+                add(
+                    btn(
+                        "l3",
+                        "L3",
+                        KeyEvent.KEYCODE_BUTTON_THUMBL,
+                        0.375f,
+                        0.93f,
+                        size = 42f,
+                        legacy = false,
+                    ),
+                )
+                add(
+                    btn(
+                        "r3",
+                        "R3",
+                        KeyEvent.KEYCODE_BUTTON_THUMBR,
+                        0.625f,
+                        0.93f,
+                        size = 42f,
+                        legacy = false,
+                    ),
+                )
             } else {
-                add(dpad())
-                addAll(faceDiamond("○", "×", "△", "□"))
+                add(dpad(x = 0.09f, y = 0.62f, size = 124f))
+                addAll(faceDiamond("○", "×", "△", "□", centerX = 0.875f, centerY = 0.60f, spacingDp = 56f, size = 54f))
             }
-            add(btn("l1", "L1", KeyEvent.KEYCODE_BUTTON_L1, 0.06f, 0.13f, size = 54f))
-            add(btn("l2", "L2", KeyEvent.KEYCODE_BUTTON_L2, 0.16f, 0.13f, size = 54f))
-            add(btn("r1", "R1", KeyEvent.KEYCODE_BUTTON_R1, 0.94f, 0.13f, size = 54f))
-            add(btn("r2", "R2", KeyEvent.KEYCODE_BUTTON_R2, 0.84f, 0.13f, size = 54f))
-            addAll(selectStart())
+            add(btn("l2", "L2", KeyEvent.KEYCODE_BUTTON_L2, 0.07f, 0.10f, size = 50f))
+            add(btn("l1", "L1", KeyEvent.KEYCODE_BUTTON_L1, 0.08f, 0.205f, size = 58f))
+            add(btn("r2", "R2", KeyEvent.KEYCODE_BUTTON_R2, 0.93f, 0.10f, size = 50f))
+            add(btn("r1", "R1", KeyEvent.KEYCODE_BUTTON_R1, 0.92f, 0.205f, size = 58f))
+            addAll(selectStart(selectX = 0.455f, startX = 0.545f))
             add(menu())
         }
 
     private fun psp(): List<ApexControl> =
         buildList {
-            add(dpad(y = 0.58f, size = 128f))
-            add(stick("nub", "Analog nub", ApexMotionSource.LEFT_STICK, 0.11f, 0.87f, size = 124f))
-            addAll(faceDiamond("○", "×", "△", "□"))
+            add(dpad(y = 0.51f, size = 112f))
+            add(stick("nub", "Analog nub", ApexMotionSource.LEFT_STICK, 0.11f, 0.85f, size = 108f))
+            addAll(faceDiamond("○", "×", "△", "□", centerY = 0.66f, spacingDp = 56f, size = 54f))
             addAll(shoulders())
             addAll(selectStart())
             add(menu())
@@ -323,23 +377,23 @@ object ApexSpecs {
 
     private fun n64(): List<ApexControl> =
         buildList {
-            add(stick("analog", "Analog stick", ApexMotionSource.LEFT_STICK, 0.11f, 0.74f, size = 128f))
-            add(dpad(y = 0.42f, size = 104f))
+            add(stick("analog", "Analog stick", ApexMotionSource.LEFT_STICK, 0.11f, 0.75f, size = 120f))
+            add(dpad(y = 0.40f, size = 112f))
             add(
                 dpad(
                     x = 0.885f,
-                    y = 0.40f,
-                    size = 104f,
+                    y = 0.36f,
+                    size = 108f,
                     source = ApexMotionSource.RIGHT_DPAD,
                     slug = "cbuttons",
                     label = "C buttons",
                     legacyId = "cross:cbuttons",
                 ),
             )
-            add(btn("a", "A", KeyEvent.KEYCODE_BUTTON_B, 0.92f, 0.80f, size = 62f))
-            add(btn("b", "B", KeyEvent.KEYCODE_BUTTON_Y, 0.82f, 0.68f, size = 58f))
-            add(btn("z-right", "Z", KeyEvent.KEYCODE_BUTTON_L2, 0.94f, 0.62f, size = 54f))
-            add(btn("z-left", "Z", KeyEvent.KEYCODE_BUTTON_L2, 0.16f, 0.13f, size = 54f, legacy = false))
+            add(btn("a", "A", KeyEvent.KEYCODE_BUTTON_B, 0.915f, 0.80f, size = 62f))
+            add(btn("b", "B", KeyEvent.KEYCODE_BUTTON_Y, 0.815f, 0.67f, size = 56f))
+            add(btn("z-right", "Z", KeyEvent.KEYCODE_BUTTON_L2, 0.935f, 0.62f, size = 52f))
+            add(btn("z-left", "Z", KeyEvent.KEYCODE_BUTTON_L2, 0.17f, 0.13f, size = 54f, legacy = false))
             addAll(shoulders())
             add(btn("start", "START", KeyEvent.KEYCODE_BUTTON_START, 0.60f, 0.93f, size = 46f))
             add(menu())
@@ -347,29 +401,43 @@ object ApexSpecs {
 
     private fun gameCube(): List<ApexControl> =
         buildList {
-            add(stick("control", "Control stick", ApexMotionSource.LEFT_STICK, 0.11f, 0.72f, size = 128f))
-            add(dpad(y = 0.42f, size = 100f))
-            addAll(faceDiamond("A", "B", "X", "Y", centerY = 0.58f))
-            add(stick("c", "C-stick", ApexMotionSource.RIGHT_STICK, 0.885f, 0.87f, size = 104f))
-            add(btn("l", "L", KeyEvent.KEYCODE_BUTTON_L2, 0.06f, 0.13f, size = 54f))
-            add(btn("l-half", "L½", KeyEvent.KEYCODE_BUTTON_THUMBL, 0.16f, 0.13f, size = 50f))
-            add(btn("r", "R", KeyEvent.KEYCODE_BUTTON_R2, 0.94f, 0.13f, size = 54f))
-            add(btn("r-half", "R½", KeyEvent.KEYCODE_BUTTON_THUMBR, 0.84f, 0.13f, size = 50f))
-            add(btn("z", "Z", KeyEvent.KEYCODE_BUTTON_R1, 0.94f, 0.28f, size = 54f))
-            add(btn("start", "START", KeyEvent.KEYCODE_BUTTON_START, 0.60f, 0.93f, size = 46f))
+            add(stick("control", "Control stick", ApexMotionSource.LEFT_STICK, 0.11f, 0.76f, size = 108f))
+            add(dpad(y = 0.43f, size = 108f))
+            addAll(
+                faceDiamond(
+                    "A",
+                    "B",
+                    "X",
+                    "Y",
+                    centerX = 0.875f,
+                    centerY = 0.49f,
+                    spacingDp = 50f,
+                    size = 46f,
+                ),
+            )
+            add(stick("c", "C-stick", ApexMotionSource.RIGHT_STICK, 0.875f, 0.84f, size = 104f))
+            // Stacked trigger pills like the PlayStation shoulders:
+            // soft (analog) pill above the full-click pill, labels fit.
+            add(btn("l-half", "L soft", KeyEvent.KEYCODE_BUTTON_THUMBL, 0.07f, 0.09f, size = 50f))
+            add(btn("l", "L", KeyEvent.KEYCODE_BUTTON_L2, 0.08f, 0.20f, size = 58f))
+            add(btn("r-half", "R soft", KeyEvent.KEYCODE_BUTTON_THUMBR, 0.93f, 0.09f, size = 50f))
+            add(btn("r", "R", KeyEvent.KEYCODE_BUTTON_R2, 0.92f, 0.20f, size = 58f))
+            // Z sits left of the face diamond, clear of X (top button).
+            add(btn("z", "Z", KeyEvent.KEYCODE_BUTTON_R1, 0.80f, 0.28f, size = 46f))
+            add(btn("start", "START", KeyEvent.KEYCODE_BUTTON_START, 0.50f, 0.93f, size = 50f))
             add(menu())
         }
 
     private fun nintendo3ds(): List<ApexControl> =
         buildList {
-            add(stick("circle", "Circle Pad", ApexMotionSource.LEFT_STICK, 0.11f, 0.68f, size = 124f))
-            add(dpad(y = 0.40f, size = 104f))
-            addAll(faceDiamond("A", "B", "X", "Y", centerY = 0.58f))
-            add(stick("c", "C-stick", ApexMotionSource.RIGHT_STICK, 0.885f, 0.87f, size = 96f))
+            add(stick("circle", "Circle Pad", ApexMotionSource.LEFT_STICK, 0.11f, 0.72f, size = 112f))
+            add(dpad(y = 0.38f, size = 108f))
+            addAll(faceDiamond("A", "B", "X", "Y", centerY = 0.52f, spacingDp = 56f, size = 54f))
+            add(stick("c", "C-stick", ApexMotionSource.RIGHT_STICK, 0.885f, 0.86f, size = 88f))
             add(btn("l", "L", KeyEvent.KEYCODE_BUTTON_L1, 0.06f, 0.13f, size = 54f))
-            add(btn("zl", "ZL", KeyEvent.KEYCODE_BUTTON_L2, 0.16f, 0.13f, size = 54f))
+            add(btn("zl", "ZL", KeyEvent.KEYCODE_BUTTON_L2, 0.165f, 0.13f, size = 54f))
             add(btn("r", "R", KeyEvent.KEYCODE_BUTTON_R1, 0.94f, 0.13f, size = 54f))
-            add(btn("zr", "ZR", KeyEvent.KEYCODE_BUTTON_R2, 0.84f, 0.13f, size = 54f))
+            add(btn("zr", "ZR", KeyEvent.KEYCODE_BUTTON_R2, 0.835f, 0.13f, size = 54f))
             add(btn("home", "HOME", KeyEvent.KEYCODE_BUTTON_THUMBL, 0.50f, 0.93f, size = 46f))
             add(btn("select", "SELECT", KeyEvent.KEYCODE_BUTTON_SELECT, 0.36f, 0.93f, size = 46f))
             add(btn("start", "START", KeyEvent.KEYCODE_BUTTON_START, 0.64f, 0.93f, size = 46f))
@@ -380,20 +448,20 @@ object ApexSpecs {
         buildList {
             add(dpad())
             if (six) {
-                val cx = 0.87f
-                val cy = 0.72f
-                add(btn("x", "X", KeyEvent.KEYCODE_BUTTON_L1, cx, cy, 56f, dx = -64f, dy = -36f))
-                add(btn("y", "Y", KeyEvent.KEYCODE_BUTTON_X, cx, cy, 56f, dy = -36f))
-                add(btn("z", "Z", KeyEvent.KEYCODE_BUTTON_R1, cx, cy, 56f, dx = 64f, dy = -36f))
-                add(btn("a", "A", KeyEvent.KEYCODE_BUTTON_Y, cx, cy, 56f, dx = -64f, dy = 36f))
-                add(btn("b", "B", KeyEvent.KEYCODE_BUTTON_B, cx, cy, 56f, dy = 36f))
-                add(btn("c", "C", KeyEvent.KEYCODE_BUTTON_A, cx, cy, 56f, dx = 64f, dy = 36f))
+                val cx = 0.865f
+                val cy = 0.70f
+                add(btn("x", "X", KeyEvent.KEYCODE_BUTTON_L1, cx, cy, 54f, dx = -62f, dy = -34f))
+                add(btn("y", "Y", KeyEvent.KEYCODE_BUTTON_X, cx, cy, 54f, dy = -34f))
+                add(btn("z", "Z", KeyEvent.KEYCODE_BUTTON_R1, cx, cy, 54f, dx = 62f, dy = -34f))
+                add(btn("a", "A", KeyEvent.KEYCODE_BUTTON_Y, cx, cy, 54f, dx = -62f, dy = 34f))
+                add(btn("b", "B", KeyEvent.KEYCODE_BUTTON_B, cx, cy, 54f, dy = 34f))
+                add(btn("c", "C", KeyEvent.KEYCODE_BUTTON_A, cx, cy, 54f, dx = 62f, dy = 34f))
                 add(btn("mode", "MODE", KeyEvent.KEYCODE_BUTTON_SELECT, 0.40f, 0.93f, size = 46f))
                 add(btn("start", "START", KeyEvent.KEYCODE_BUTTON_START, 0.60f, 0.93f, size = 46f))
             } else {
-                add(btn("a", "A", KeyEvent.KEYCODE_BUTTON_Y, 0.78f, 0.78f, size = 60f))
-                add(btn("b", "B", KeyEvent.KEYCODE_BUTTON_B, 0.86f, 0.72f, size = 60f))
-                add(btn("c", "C", KeyEvent.KEYCODE_BUTTON_A, 0.94f, 0.66f, size = 60f))
+                add(btn("a", "A", KeyEvent.KEYCODE_BUTTON_Y, 0.75f, 0.81f, size = 54f))
+                add(btn("b", "B", KeyEvent.KEYCODE_BUTTON_B, 0.845f, 0.72f, size = 54f))
+                add(btn("c", "C", KeyEvent.KEYCODE_BUTTON_A, 0.93f, 0.63f, size = 54f))
                 add(btn("start", "START", KeyEvent.KEYCODE_BUTTON_START, 0.60f, 0.93f, size = 46f))
             }
             add(menu())
@@ -402,8 +470,8 @@ object ApexSpecs {
     private fun sms(startLabel: String): List<ApexControl> =
         buildList {
             add(dpad())
-            add(btn("2", "2", KeyEvent.KEYCODE_BUTTON_A, 0.92f, 0.66f, size = 62f))
-            add(btn("1", "1", KeyEvent.KEYCODE_BUTTON_B, 0.82f, 0.78f, size = 62f))
+            add(btn("2", "2", KeyEvent.KEYCODE_BUTTON_A, 0.915f, 0.66f, size = 60f))
+            add(btn("1", "1", KeyEvent.KEYCODE_BUTTON_B, 0.815f, 0.78f, size = 60f))
             add(btn("start", startLabel, KeyEvent.KEYCODE_BUTTON_START, 0.60f, 0.93f, size = 46f))
             add(menu())
         }
@@ -422,8 +490,8 @@ object ApexSpecs {
     private fun atari7800(): List<ApexControl> =
         buildList {
             add(dpad(label = "Joystick"))
-            add(btn("2", "2", KeyEvent.KEYCODE_BUTTON_A, 0.92f, 0.66f, size = 62f))
-            add(btn("1", "1", KeyEvent.KEYCODE_BUTTON_B, 0.82f, 0.78f, size = 62f))
+            add(btn("2", "2", KeyEvent.KEYCODE_BUTTON_A, 0.915f, 0.66f, size = 60f))
+            add(btn("1", "1", KeyEvent.KEYCODE_BUTTON_B, 0.815f, 0.78f, size = 60f))
             add(btn("select", "SELECT", KeyEvent.KEYCODE_BUTTON_SELECT, 0.40f, 0.93f, size = 46f))
             add(btn("pause", "PAUSE", KeyEvent.KEYCODE_BUTTON_START, 0.60f, 0.93f, size = 46f))
             add(menu())
@@ -438,14 +506,14 @@ object ApexSpecs {
                 ),
             )
             if (six) {
-                val cx = 0.87f
-                val cy = 0.72f
-                add(btn("1", "1", KeyEvent.KEYCODE_BUTTON_Y, cx, cy, 56f, dx = -64f, dy = -36f))
-                add(btn("2", "2", KeyEvent.KEYCODE_BUTTON_X, cx, cy, 56f, dy = -36f))
-                add(btn("3", "3", KeyEvent.KEYCODE_BUTTON_L1, cx, cy, 56f, dx = 64f, dy = -36f))
-                add(btn("4", "4", KeyEvent.KEYCODE_BUTTON_B, cx, cy, 56f, dx = -64f, dy = 36f))
-                add(btn("5", "5", KeyEvent.KEYCODE_BUTTON_A, cx, cy, 56f, dy = 36f))
-                add(btn("6", "6", KeyEvent.KEYCODE_BUTTON_R1, cx, cy, 56f, dx = 64f, dy = 36f))
+                val cx = 0.865f
+                val cy = 0.70f
+                add(btn("1", "1", KeyEvent.KEYCODE_BUTTON_Y, cx, cy, 54f, dx = -62f, dy = -34f))
+                add(btn("2", "2", KeyEvent.KEYCODE_BUTTON_X, cx, cy, 54f, dy = -34f))
+                add(btn("3", "3", KeyEvent.KEYCODE_BUTTON_L1, cx, cy, 54f, dx = 62f, dy = -34f))
+                add(btn("4", "4", KeyEvent.KEYCODE_BUTTON_B, cx, cy, 54f, dx = -62f, dy = 34f))
+                add(btn("5", "5", KeyEvent.KEYCODE_BUTTON_A, cx, cy, 54f, dy = 34f))
+                add(btn("6", "6", KeyEvent.KEYCODE_BUTTON_R1, cx, cy, 54f, dx = 62f, dy = 34f))
             } else {
                 addAll(faceDiamond("2", "1", "4", "3"))
             }
@@ -457,8 +525,8 @@ object ApexSpecs {
     private fun lynx(): List<ApexControl> =
         buildList {
             add(dpad())
-            add(btn("a", "A", KeyEvent.KEYCODE_BUTTON_A, 0.92f, 0.66f, size = 62f))
-            add(btn("b", "B", KeyEvent.KEYCODE_BUTTON_B, 0.82f, 0.78f, size = 62f))
+            add(btn("a", "A", KeyEvent.KEYCODE_BUTTON_A, 0.915f, 0.66f, size = 60f))
+            add(btn("b", "B", KeyEvent.KEYCODE_BUTTON_B, 0.815f, 0.78f, size = 60f))
             add(btn("option1", "OPT 1", KeyEvent.KEYCODE_BUTTON_L1, 0.07f, 0.13f, size = 50f))
             add(btn("option2", "OPT 2", KeyEvent.KEYCODE_BUTTON_R1, 0.93f, 0.13f, size = 50f))
             add(btn("pause", "PAUSE", KeyEvent.KEYCODE_BUTTON_START, 0.60f, 0.93f, size = 46f))
@@ -468,8 +536,8 @@ object ApexSpecs {
     private fun pce(): List<ApexControl> =
         buildList {
             add(dpad())
-            add(btn("ii", "II", KeyEvent.KEYCODE_BUTTON_A, 0.92f, 0.66f, size = 62f))
-            add(btn("i", "I", KeyEvent.KEYCODE_BUTTON_B, 0.82f, 0.78f, size = 62f))
+            add(btn("ii", "II", KeyEvent.KEYCODE_BUTTON_A, 0.915f, 0.66f, size = 60f))
+            add(btn("i", "I", KeyEvent.KEYCODE_BUTTON_B, 0.815f, 0.78f, size = 60f))
             add(btn("select", "SELECT", KeyEvent.KEYCODE_BUTTON_SELECT, 0.40f, 0.93f, size = 46f))
             add(btn("run", "RUN", KeyEvent.KEYCODE_BUTTON_START, 0.60f, 0.93f, size = 46f))
             add(menu())
@@ -478,40 +546,42 @@ object ApexSpecs {
     private fun ngp(): List<ApexControl> =
         buildList {
             add(dpad())
-            add(btn("a", "A", KeyEvent.KEYCODE_BUTTON_B, 0.92f, 0.66f, size = 62f))
-            add(btn("b", "B", KeyEvent.KEYCODE_BUTTON_A, 0.82f, 0.78f, size = 62f))
+            add(btn("a", "A", KeyEvent.KEYCODE_BUTTON_B, 0.915f, 0.66f, size = 60f))
+            add(btn("b", "B", KeyEvent.KEYCODE_BUTTON_A, 0.815f, 0.78f, size = 60f))
             add(btn("option", "OPTION", KeyEvent.KEYCODE_BUTTON_START, 0.60f, 0.93f, size = 46f))
             add(menu())
         }
 
     private fun dos(): List<ApexControl> =
         buildList {
-            add(dpad(y = 0.58f, size = 128f))
+            add(dpad(y = 0.51f, size = 112f))
             add(
                 stick(
                     "left",
                     "Left stick",
                     ApexMotionSource.LEFT_STICK,
                     0.11f,
-                    0.87f,
+                    0.85f,
+                    size = 108f,
                     pressKey = KeyEvent.KEYCODE_BUTTON_THUMBL,
                 ),
             )
-            addAll(faceDiamond("A", "B", "X", "Y", centerY = 0.58f))
+            addAll(faceDiamond("A", "B", "X", "Y", centerY = 0.52f, spacingDp = 56f, size = 54f))
             add(
                 stick(
                     "right",
                     "Right stick",
                     ApexMotionSource.RIGHT_STICK,
                     0.885f,
-                    0.87f,
+                    0.85f,
+                    size = 108f,
                     pressKey = KeyEvent.KEYCODE_BUTTON_THUMBR,
                 ),
             )
             add(btn("l1", "L1", KeyEvent.KEYCODE_BUTTON_L1, 0.06f, 0.13f, size = 54f))
-            add(btn("l2", "L2", KeyEvent.KEYCODE_BUTTON_L2, 0.16f, 0.13f, size = 54f))
+            add(btn("l2", "L2", KeyEvent.KEYCODE_BUTTON_L2, 0.165f, 0.13f, size = 54f))
             add(btn("r1", "R1", KeyEvent.KEYCODE_BUTTON_R1, 0.94f, 0.13f, size = 54f))
-            add(btn("r2", "R2", KeyEvent.KEYCODE_BUTTON_R2, 0.84f, 0.13f, size = 54f))
+            add(btn("r2", "R2", KeyEvent.KEYCODE_BUTTON_R2, 0.835f, 0.13f, size = 54f))
             add(btn("keyboard", "⌨", KeyEvent.KEYCODE_BUTTON_THUMBL, 0.50f, 0.08f, size = 46f, legacy = false))
             addAll(selectStart())
             add(menu())
@@ -521,14 +591,14 @@ object ApexSpecs {
         buildList {
             add(dpad(label = "X pad"))
             // Y pad as four individual buttons, same keys as the old layout.
-            val cx = 0.74f
-            val cy = 0.72f
-            add(btn("y1", "Y1", KeyEvent.KEYCODE_BUTTON_R2, cx, cy, 52f, dy = -56f))
-            add(btn("y2", "Y2", KeyEvent.KEYCODE_BUTTON_R1, cx, cy, 52f, dx = 56f))
-            add(btn("y3", "Y3", KeyEvent.KEYCODE_BUTTON_L2, cx, cy, 52f, dy = 56f))
-            add(btn("y4", "Y4", KeyEvent.KEYCODE_BUTTON_L1, cx, cy, 52f, dx = -56f))
-            add(btn("a", "A", KeyEvent.KEYCODE_BUTTON_A, 0.93f, 0.62f, size = 60f))
-            add(btn("b", "B", KeyEvent.KEYCODE_BUTTON_B, 0.93f, 0.80f, size = 60f))
+            val cx = 0.76f
+            val cy = 0.70f
+            add(btn("y1", "Y1", KeyEvent.KEYCODE_BUTTON_R2, cx, cy, 50f, dy = -54f))
+            add(btn("y2", "Y2", KeyEvent.KEYCODE_BUTTON_R1, cx, cy, 50f, dx = 54f))
+            add(btn("y3", "Y3", KeyEvent.KEYCODE_BUTTON_L2, cx, cy, 50f, dy = 54f))
+            add(btn("y4", "Y4", KeyEvent.KEYCODE_BUTTON_L1, cx, cy, 50f, dx = -54f))
+            add(btn("a", "A", KeyEvent.KEYCODE_BUTTON_A, 0.935f, 0.58f, size = 58f))
+            add(btn("b", "B", KeyEvent.KEYCODE_BUTTON_B, 0.935f, 0.82f, size = 58f))
             add(btn("rotate", "ROTATE", KeyEvent.KEYCODE_BUTTON_SELECT, 0.40f, 0.93f, size = 46f))
             add(btn("start", "START", KeyEvent.KEYCODE_BUTTON_START, 0.60f, 0.93f, size = 46f))
             add(menu())
@@ -537,14 +607,14 @@ object ApexSpecs {
     private fun wonderSwanPortrait(): List<ApexControl> =
         buildList {
             add(dpad(label = "X pad"))
-            val cx = 0.74f
-            val cy = 0.72f
-            add(btn("x2", "X2", KeyEvent.KEYCODE_BUTTON_X, cx, cy, 52f, dy = -56f))
-            add(btn("x3", "X3", KeyEvent.KEYCODE_BUTTON_A, cx, cy, 52f, dx = 56f))
-            add(btn("x4", "X4", KeyEvent.KEYCODE_BUTTON_B, cx, cy, 52f, dy = 56f))
-            add(btn("x1", "X1", KeyEvent.KEYCODE_BUTTON_Y, cx, cy, 52f, dx = -56f))
-            add(btn("a", "A", KeyEvent.KEYCODE_BUTTON_L1, 0.93f, 0.62f, size = 60f))
-            add(btn("b", "B", KeyEvent.KEYCODE_BUTTON_R1, 0.93f, 0.80f, size = 60f))
+            val cx = 0.76f
+            val cy = 0.70f
+            add(btn("x2", "X2", KeyEvent.KEYCODE_BUTTON_X, cx, cy, 50f, dy = -54f))
+            add(btn("x3", "X3", KeyEvent.KEYCODE_BUTTON_A, cx, cy, 50f, dx = 54f))
+            add(btn("x4", "X4", KeyEvent.KEYCODE_BUTTON_B, cx, cy, 50f, dy = 54f))
+            add(btn("x1", "X1", KeyEvent.KEYCODE_BUTTON_Y, cx, cy, 50f, dx = -54f))
+            add(btn("a", "A", KeyEvent.KEYCODE_BUTTON_L1, 0.935f, 0.58f, size = 58f))
+            add(btn("b", "B", KeyEvent.KEYCODE_BUTTON_R1, 0.935f, 0.82f, size = 58f))
             add(btn("rotate", "ROTATE", KeyEvent.KEYCODE_BUTTON_SELECT, 0.40f, 0.93f, size = 46f))
             add(btn("start", "START", KeyEvent.KEYCODE_BUTTON_START, 0.60f, 0.93f, size = 46f))
             add(menu())

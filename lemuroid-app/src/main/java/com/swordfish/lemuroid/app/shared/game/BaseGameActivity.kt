@@ -23,6 +23,7 @@ import com.swordfish.lemuroid.app.shared.GameMenuContract
 import com.swordfish.lemuroid.app.shared.ImmersiveActivity
 import com.swordfish.lemuroid.app.shared.coreoptions.CoreOption
 import com.swordfish.lemuroid.app.shared.coreoptions.LemuroidCoreOption
+import com.swordfish.lemuroid.app.shared.game.viewmodel.ApexRailTab
 import com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelSideEffects
 import com.swordfish.lemuroid.app.shared.gamecrash.GameExitDiagnostics
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
@@ -105,7 +106,9 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         game = intent.getSerializableExtra(EXTRA_GAME) as Game
         systemCoreConfig = intent.getSerializableExtra(EXTRA_SYSTEM_CORE_CONFIG) as SystemCoreConfig
         system = GameSystem.findById(game.systemId)
+        GameExitDiagnostics.sessionStarted(startGameTime)
         GameExitDiagnostics.record(applicationContext, "Starting ${systemCoreConfig.coreID.coreName} game activity")
+        GameExitDiagnostics.recordAction(applicationContext, "game activity created")
 
         val preferences = sharedPreferences.get()
         immediateTouch = preferences.getBoolean(getString(R.string.pref_key_immediate_touch), false)
@@ -179,7 +182,8 @@ abstract class BaseGameActivity : ImmersiveActivity() {
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        if (immediateTouch && event.actionMasked == MotionEvent.ACTION_DOWN &&
+        if (immediateTouch &&
+            event.actionMasked == MotionEvent.ACTION_DOWN &&
             event.isFromSource(InputDevice.SOURCE_TOUCHSCREEN) &&
             baseGameScreenViewModel.retroGameView.retroGameView != null
         ) {
@@ -207,11 +211,10 @@ abstract class BaseGameActivity : ImmersiveActivity() {
     private fun transformExposedSetting(
         exposedSetting: ExposedSetting,
         coreOptions: List<CoreOption>,
-    ): LemuroidCoreOption? {
-        return coreOptions
+    ): LemuroidCoreOption? =
+        coreOptions
             .firstOrNull { it.variable.key == exposedSetting.key }
             ?.let { LemuroidCoreOption(exposedSetting, it) }
-    }
 
     private fun displayOptionsDialog(
         currentTiltConfiguration: TiltConfiguration,
@@ -305,7 +308,8 @@ abstract class BaseGameActivity : ImmersiveActivity() {
     }
 
     private suspend fun initializeViewModelsEffectsFlow() {
-        baseGameScreenViewModel.getSideEffects()
+        baseGameScreenViewModel
+            .getSideEffects()
             .collect {
                 when (it) {
                     is GameViewModelSideEffects.UiEffect.ShowMenu ->
@@ -326,7 +330,8 @@ abstract class BaseGameActivity : ImmersiveActivity() {
 
     private fun showSaveFailure() {
         if (isFinishing || isDestroyed) return
-        AlertDialog.Builder(this)
+        AlertDialog
+            .Builder(this)
             .setMessage(R.string.game_save_exit_failed)
             .setPositiveButton(R.string.game_retry_save) { _, _ -> baseGameScreenViewModel.requestFinish() }
             .setNegativeButton(R.string.cancel, null)
@@ -426,6 +431,22 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         finishTriggered = true
     }
 
+    override fun onResume() {
+        val startedAt = android.os.SystemClock.elapsedRealtime()
+        super.onResume()
+        val tookMs = android.os.SystemClock.elapsedRealtime() - startedAt
+        if (tookMs > 250) Timber.w("Game onResume took ${tookMs}ms")
+        GameExitDiagnostics.recordAction(applicationContext, "activity resumed (${tookMs}ms)")
+    }
+
+    override fun onPause() {
+        val startedAt = android.os.SystemClock.elapsedRealtime()
+        super.onPause()
+        val tookMs = android.os.SystemClock.elapsedRealtime() - startedAt
+        if (tookMs > 250) Timber.w("Game onPause took ${tookMs}ms")
+        GameExitDiagnostics.recordAction(applicationContext, "activity paused (${tookMs}ms)")
+    }
+
     override fun onStop() {
         if (!finishTriggered && !isFinishing && !isChangingConfigurations) {
             baseGameScreenViewModel.requestBackgroundSave()
@@ -468,7 +489,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
             }
             if (data?.hasExtra(GameMenuContract.RESULT_CHANGE_DISK) == true) {
                 val index = data.getIntExtra(GameMenuContract.RESULT_CHANGE_DISK, 0)
-                baseGameScreenViewModel.retroGameView.retroGameView?.changeDisk(index)
+                baseGameScreenViewModel.changeRailDisk(index)
             }
             if (data?.hasExtra(GameMenuContract.RESULT_ENABLE_AUDIO) == true) {
                 baseGameScreenViewModel.setGameAudio(data.getBooleanExtra(GameMenuContract.RESULT_ENABLE_AUDIO, true))
@@ -479,7 +500,9 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                 )
             }
             if (data?.getBooleanExtra(GameMenuContract.RESULT_EDIT_TOUCH_CONTROLS, false) == true) {
-                baseGameScreenViewModel.showEditControls(true)
+                // Edit Controls from the core-options dialog lands
+                // straight on the rail's Controller tab.
+                baseGameScreenViewModel.showEditControls(true, ApexRailTab.CONTROLLER)
             }
             if (data?.hasExtra(GameMenuContract.RESULT_CHANGE_TILT_CONFIG) == true) {
                 val tiltConfig = data.serializable<TiltConfiguration>(GameMenuContract.RESULT_CHANGE_TILT_CONFIG)

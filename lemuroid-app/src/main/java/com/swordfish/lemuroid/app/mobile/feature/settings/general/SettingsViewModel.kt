@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.fredporciuncula.flow.preferences.FlowSharedPreferences
 import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.shared.library.LibraryMaintenanceManager
 import com.swordfish.lemuroid.app.shared.library.PendingOperationsMonitor
 import com.swordfish.lemuroid.app.shared.settings.SettingsInteractor
 import com.swordfish.lemuroid.lib.savesync.SaveSyncManager
@@ -20,12 +21,14 @@ class SettingsViewModel(
     private val settingsInteractor: SettingsInteractor,
     saveSyncManager: SaveSyncManager,
     sharedPreferences: FlowSharedPreferences,
+    private val libraryMaintenance: LibraryMaintenanceManager,
 ) : ViewModel() {
     class Factory(
         private val context: Context,
         private val settingsInteractor: SettingsInteractor,
         private val saveSyncManager: SaveSyncManager,
         private val sharedPreferences: FlowSharedPreferences,
+        private val libraryMaintenance: LibraryMaintenanceManager,
     ) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return SettingsViewModel(
@@ -33,6 +36,7 @@ class SettingsViewModel(
                 settingsInteractor,
                 saveSyncManager,
                 sharedPreferences,
+                libraryMaintenance,
             ) as T
         }
     }
@@ -56,4 +60,10 @@ class SettingsViewModel(
     fun changeLocalStorageFolder() {
         settingsInteractor.changeLocalStorageFolder()
     }
+
+    suspend fun scanMissingGames() = libraryMaintenance.scanMissing()
+
+    suspend fun removeMissingEntries(gameIds: Collection<Int>) = libraryMaintenance.removeEntries(gameIds)
+
+    suspend fun resetLibraryIndex(): Int = libraryMaintenance.resetLibraryIndex()
 }

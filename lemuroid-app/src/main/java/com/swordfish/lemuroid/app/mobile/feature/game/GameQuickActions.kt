@@ -74,7 +74,7 @@ internal fun GameQuickActions(
                     )
                 }
             }
-            IconButton(modifier = touchOnly, onClick = viewModel::openGameMenu) {
+            IconButton(modifier = touchOnly, onClick = viewModel::openRailMenu) {
                 Icon(Icons.Default.Menu, stringResource(R.string.game_menu_title))
             }
         }

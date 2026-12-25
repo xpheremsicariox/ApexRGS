@@ -48,6 +48,15 @@ class GameVideoSettingsTest {
     }
 
     @Test
+    fun fixedSurfaceEdgesAreEven() {
+        // Mike's Moto G portrait view at SPEED profile produced
+        // 431x960 before; EGL/GS surfaces stay even-edged now.
+        val speed = auto.copy(profile = PerformanceProfile.SPEED)
+        assertEquals(430 to 960, speed.fixedSurfaceSize(718, 1600))
+        assertEquals(960 to 430, speed.fixedSurfaceSize(1600, 718))
+    }
+
+    @Test
     fun smallerWindowsAndNormalModeUseLayoutSize() {
         assertNull(auto.fixedSurfaceSize(3840, 2160))
         assertNull(performance.fixedSurfaceSize(1280, 720))

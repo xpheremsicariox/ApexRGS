@@ -21,6 +21,7 @@ package com.swordfish.lemuroid.lib.storage
 
 import android.net.Uri
 import androidx.leanback.preference.LeanbackPreferenceFragment
+import com.swordfish.lemuroid.lib.library.EntryPresence
 import com.swordfish.lemuroid.lib.library.db.entity.DataFile
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import kotlinx.coroutines.flow.Flow
@@ -36,6 +37,37 @@ interface StorageProvider {
     val prefsFragmentClass: Class<out LeanbackPreferenceFragment>?
 
     val enabledByDefault: Boolean
+
+    /**
+     * False when no folder is selected for this provider. An unconfigured
+     * provider listing nothing proves nothing, so its games must be kept.
+     */
+    val isConfigured: Boolean
+        get() = true
+
+    /**
+     * False when the last listing could not read every folder (permission
+     * revoked, storage unmounted, provider still loading). An incomplete
+     * listing proves nothing about missing entries. Identification errors
+     * for individual files must not flip this: listing and identifying are
+     * separate steps.
+     */
+    val lastListingComplete: Boolean
+        get() = true
+
+    /** Plain reason the last listing was incomplete, for the scan report. */
+    val lastListingError: String?
+        get() = null
+
+    /**
+     * True when [uri] lives inside the folder this provider scans. Scheme
+     * alone is not ownership: file:// entries from Downloads are not owned
+     * by a completed listing of the internal ROMs folder.
+     */
+    fun ownsUri(uri: String): Boolean = uri.substringBefore(':', "") in uriSchemes
+
+    /** Direct existence check for one entry URI. Cache copies never count. */
+    fun probeUri(uri: String): EntryPresence = EntryPresence.UNCHECKABLE
 
     fun listBaseStorageFiles(): Flow<List<BaseStorageFile>>
 

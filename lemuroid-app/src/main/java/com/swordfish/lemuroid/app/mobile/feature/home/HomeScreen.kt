@@ -62,6 +62,11 @@ fun HomeScreen(
         when (event) {
             Lifecycle.Event.ON_RESUME -> {
                 viewModel.updatePermissions(applicationContext)
+                // Files deleted in the file manager clear their library
+                // entries when the library opens again, not only after a
+                // manual rescan hunt. Throttled; guards keep entries when
+                // a folder is inaccessible.
+                LibraryIndexScheduler.scheduleLibrarySyncThrottled(applicationContext)
             }
             else -> { }
         }

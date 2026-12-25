@@ -1,6 +1,7 @@
 package com.swordfish.lemuroid.app.shared.game.viewmodel
 
 import android.content.Context
+import android.graphics.Bitmap
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
 import com.swordfish.lemuroid.common.graphics.GraphicsUtils
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import kotlin.math.roundToInt
 
@@ -53,6 +55,41 @@ class GameViewModelSaves(
             return
         }
         runCatching { takeScreenshotPreview(index) }
+    }
+
+    /** Slot existence + timestamps for the rail menu save card. */
+    suspend fun slotInfo() =
+        if (systemCoreConfig.statesSupported) {
+            runCatching { statesManager.getSavedSlotsInfo(game, systemCoreConfig.coreID) }
+                .getOrDefault(emptyList())
+        } else {
+            emptyList()
+        }
+
+    /** Automatic-progress existence + timestamp for the rail menu. */
+    suspend fun autoSaveInfo() =
+        if (systemCoreConfig.statesSupported) {
+            runCatching { statesManager.getAutoSaveInfo(game, systemCoreConfig.coreID) }
+                .getOrNull()
+        } else {
+            null
+        }
+
+    suspend fun deleteAutoSave(): Boolean =
+        systemCoreConfig.statesSupported &&
+            runCatching { statesManager.deleteAutoSave(game, systemCoreConfig.coreID) }
+                .getOrDefault(false)
+
+    /**
+     * Full-frame capture for the rail menu screenshot row. Bounded: if
+     * the GL thread is stalled inside the core (Play! FMV), PixelCopy
+     * may never answer — fail the capture instead of hanging forever.
+     */
+    suspend fun captureScreenshot(): Bitmap? {
+        val size = GraphicsUtils.convertDpToPixel(720f, appContext).roundToInt()
+        return withTimeoutOrNull(3_000) {
+            runCatching { retroGameView.retroGameView?.takeScreenshot(size, 3) }.getOrNull()
+        }
     }
 
     suspend fun loadSlot(index: Int) {
@@ -132,9 +169,7 @@ class GameViewModelSaves(
         )
     }
 
-    private suspend fun isAutoSaveEnabled(): Boolean {
-        return systemCoreConfig.statesSupported && settingsManager.autoSave()
-    }
+    private suspend fun isAutoSaveEnabled(): Boolean = systemCoreConfig.statesSupported && settingsManager.autoSave()
 
     private suspend fun takeScreenshotPreview(index: Int) {
         val sizeInDp = StatesPreviewManager.PREVIEW_SIZE_DP

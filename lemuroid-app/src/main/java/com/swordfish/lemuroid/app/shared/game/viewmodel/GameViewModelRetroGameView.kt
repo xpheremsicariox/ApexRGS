@@ -11,7 +11,6 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
-import com.swordfish.lemuroid.BuildConfig
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
 import com.swordfish.lemuroid.app.shared.game.CheatCodes
@@ -59,8 +58,10 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import timber.log.Timber
-import kotlin.time.Duration.Companion.seconds
 
 @OptIn(FlowPreview::class)
 class GameViewModelRetroGameView(
@@ -76,7 +77,9 @@ class GameViewModelRetroGameView(
     sealed interface GameState {
         data object Uninitialized : GameState
 
-        data class Loading(val message: String) : GameState
+        data class Loading(
+            val message: String,
+        ) : GameState
 
         data class Loaded(
             val gameData: GameLoader.GameData,
@@ -93,9 +96,29 @@ class GameViewModelRetroGameView(
     private var gameSize = "100"
     private var alignment = "center"
 
+    // Surface lifecycle gate: native viewport/reset work only ever
+    // lands on the live surface generation, serialized on one mutex.
+    // #163 moved the viewport setter off main (ANR fix) but left it
+    // unordered against surface create/destroy: an async apply could
+    // land before the surface existed or after rotate tore it down,
+    // racing Play!'s GS present path (SIGSEGV, exit reason 2).
+    private val surfaceGate = ApexSurfaceGate()
+    private val nativeSurfaceMutex = Mutex()
+    private var lastViewport: RectF? = null
+    private var lastViewportGeneration = 0
+
+    @Volatile
+    private var pendingViewport: RectF? = null
+
     suspend fun updateViewport(area: RectF) {
-        val view = retroGameViewFlow()
-        val viewport =
+        updateViewport(area, surfaceGate.currentGeneration())
+    }
+
+    private suspend fun updateViewport(
+        area: RectF,
+        requestedGeneration: Int,
+    ) {
+        val scaled =
             if (gameSize == "100") {
                 area
             } else {
@@ -103,15 +126,75 @@ class GameViewModelRetroGameView(
                     GameViewport(area.left, area.top, area.right, area.bottom).scaled(gameSize, alignment)
                 RectF(bounds.left, bounds.top, bounds.right, bounds.bottom)
             }
-        // Layout can still change after a native load error closed the
-        // session. That viewport update is moot; the load error already
-        // reported to the user must not be masked by a secondary crash.
-        try {
-            view.viewport = viewport
-        } catch (e: IllegalStateException) {
-            if (e.message?.contains("session is closed") != true) throw e
-            Timber.w("Ignoring viewport update after emulator session closed")
+        val clean =
+            ApexSurfaceGate.sanitize(
+                ApexSurfaceGate.Rect(scaled.left, scaled.top, scaled.right, scaled.bottom),
+            ) ?: return
+        val viewport = RectF(clean.left, clean.top, clean.right, clean.bottom)
+        when (val decision = surfaceGate.decide(requestedGeneration)) {
+            is ApexSurfaceGate.Decision.DropStale -> {
+                Timber.w("Dropping stale viewport for dead surface generation")
+                return
+            }
+            ApexSurfaceGate.Decision.Defer -> {
+                // No live surface yet (early layout, mid-rotate): keep
+                // the newest intent, apply on surfaceChanged.
+                pendingViewport = viewport
+                return
+            }
+            is ApexSurfaceGate.Decision.Apply -> applyViewport(viewport, decision.generation)
         }
+    }
+
+    private suspend fun applyViewport(
+        viewport: RectF,
+        generation: Int,
+    ) {
+        // Layout passes repeat identical bounds (menu open, OSD ticks);
+        // only a real change for this generation touches native.
+        if (viewport == lastViewport && generation == lastViewportGeneration) return
+        val view = retroGameViewFlow()
+        nativeSurfaceMutex.withLock {
+            // Recheck inside the lock: rotate may have destroyed the
+            // surface while this apply waited its turn.
+            if (!surfaceGate.isAlive(generation)) {
+                pendingViewport = viewport
+                return
+            }
+            if (viewport == lastViewport && generation == lastViewportGeneration) return
+            lastViewport = RectF(viewport)
+            lastViewportGeneration = generation
+            pendingViewport = null
+            val startedAt = android.os.SystemClock.elapsedRealtime()
+            try {
+                withContext(Dispatchers.IO) { view.viewport = viewport }
+            } catch (e: IllegalStateException) {
+                if (e.message?.contains("session is closed") != true) throw e
+                Timber.w("Ignoring viewport update after emulator session closed")
+            }
+            val tookMs = android.os.SystemClock.elapsedRealtime() - startedAt
+            if (tookMs > 250) Timber.w("Viewport update took ${tookMs}ms")
+            val surface = surfaceGate.surfaceSize()
+            GameExitDiagnostics.recordAction(
+                appContext,
+                "viewport applied gen=$generation rect=" +
+                    "%.3f,%.3f-%.3f,%.3f".format(
+                        viewport.left,
+                        viewport.top,
+                        viewport.right,
+                        viewport.bottom,
+                    ) + " surface=${surface?.let { "${it.first}x${it.second}" } ?: "none"}",
+            )
+        }
+    }
+
+    /** Native reset, serialized with viewport/surface transitions. */
+    suspend fun resetCore() {
+        val view = retroGameViewFlow()
+        nativeSurfaceMutex.withLock {
+            withContext(Dispatchers.IO) { view.reset() }
+        }
+        GameExitDiagnostics.recordAction(appContext, "core reset")
     }
 
     private var sessionCoreConfig = systemCoreConfig
@@ -122,9 +205,7 @@ class GameViewModelRetroGameView(
     private val retroGameViewFlow = MutableStateFlow<GLRetroView?>(null)
     var retroGameView: GLRetroView? by MutableStateProperty(retroGameViewFlow)
 
-    fun getGameState(): Flow<GameState> {
-        return gameState
-    }
+    fun getGameState(): Flow<GameState> = gameState
 
     suspend fun initialize(
         applicationContext: Context,
@@ -151,18 +232,20 @@ class GameViewModelRetroGameView(
             recordNativeStage("Play! safe mode: forcing SPEED profile")
         }
         val video =
-            settingsManager.gameVideoSettings(system.id).let { settings ->
-                if (ps2SafeMode) settings.copy(profile = PerformanceProfile.SPEED) else settings
-            }.resolve(
-                lowRam = lowRamDevice,
-                glesVersion = appContext.getGLSLVersion(),
-            ).let {
-                if (system.id == SystemID.PS2 || system.id == SystemID.GAMECUBE) {
-                    it.copy(screenFilter = "smooth", hdQuality = null, immersiveMode = false)
-                } else {
-                    it
+            settingsManager
+                .gameVideoSettings(system.id)
+                .let { settings ->
+                    if (ps2SafeMode) settings.copy(profile = PerformanceProfile.SPEED) else settings
+                }.resolve(
+                    lowRam = lowRamDevice,
+                    glesVersion = appContext.getGLSLVersion(),
+                ).let {
+                    if (system.id == SystemID.PS2 || system.id == SystemID.GAMECUBE) {
+                        it.copy(screenFilter = "smooth", hdQuality = null, immersiveMode = false)
+                    } else {
+                        it
+                    }
                 }
-            }
         // Keep the same defaults when returning from the in-game options menu.
         sessionCoreConfig = video.profile.configure(systemCoreConfig)
         alignment = settingsManager.viewportAlignment()
@@ -172,7 +255,8 @@ class GameViewModelRetroGameView(
             GameplaySmoothness.resolveLowLatencyAudio(
                 userEnabled =
                     settingsManager.lowLatencyAudio() &&
-                        system.id != SystemID.GAMECUBE && system.id != SystemID.PS2,
+                        system.id != SystemID.GAMECUBE &&
+                        system.id != SystemID.PS2,
                 lowRamDevice = lowRamDevice,
                 speedProfile = video.profile == PerformanceProfile.SPEED,
             )
@@ -214,8 +298,7 @@ class GameViewModelRetroGameView(
                         ""
                     }
                 sideEffects.requestFailureFinish(message)
-            }
-            .debounce(200)
+            }.debounce(200)
             .collect { loadingState ->
                 gameState.value =
                     if (loadingState is GameLoader.LoadingState.Ready) {
@@ -262,7 +345,25 @@ class GameViewModelRetroGameView(
 
         createdGameData = currentState.gameData
         val game = currentState.gameData.game
+        // These variables reach the core through GLRetroViewData at
+        // creation. Seeding the applied set stops the RESUMED flow
+        // re-pushing identical values via updateVariables() into a
+        // core still in early GS boot (PS2 SIGSEGV window).
+        lastAppliedVariables = currentState.gameData.coreVariables.toList()
         recordNativeStage("Preparing ${sessionCoreConfig.coreID.coreName} view")
+        GameExitDiagnostics.recordAction(
+            appContext,
+            "core view created serial=${currentState.gameData.discSerial ?: "unknown"} " +
+                "format=${game.fileName.substringAfterLast('.', "?").lowercase()} " +
+                "load=${if (currentState.gameData.gameFiles is RomFiles.Virtual) "direct" else "file"} " +
+                "core=${sessionCoreConfig.coreID.coreName} " +
+                "profile=${currentState.video.profile.key} " +
+                "surfaceCap=${currentState.video.profile.maxHeight ?: "native"} " +
+                "vars=" +
+                currentState.gameData.coreVariables.joinToString(",") {
+                    "${it.key}=${it.value}"
+                },
+        )
         if (CheatFormat.forSystem(game.systemId) != null) {
             cheats = CheatCodes(SharedPreferencesHelper.getSharedPreferences(appContext), game)
         }
@@ -275,11 +376,22 @@ class GameViewModelRetroGameView(
 
         if (currentState.video.profile.maxHeight != null) {
             val video = currentState.video
+            // Dedupe: layout passes fire constantly (menu, OSD,
+            // overlay); re-issuing setFixedSize for the same size
+            // churns the EGL surface under a booting core.
+            var appliedFixedSize: Pair<Int, Int>? = null
+            var appliedSizeFromLayout = false
             result.addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
                 val size = video.fixedSurfaceSize(view.width, view.height)
                 if (size == null) {
-                    result.holder.setSizeFromLayout()
-                } else {
+                    if (!appliedSizeFromLayout) {
+                        appliedSizeFromLayout = true
+                        appliedFixedSize = null
+                        result.holder.setSizeFromLayout()
+                    }
+                } else if (size != appliedFixedSize) {
+                    appliedFixedSize = size
+                    appliedSizeFromLayout = false
                     result.holder.setFixedSize(size.first, size.second)
                 }
             }
@@ -294,11 +406,9 @@ class GameViewModelRetroGameView(
         recordNativeStage("Initializing ${sessionCoreConfig.coreID.coreName} native core")
         lifecycle.lifecycle.addObserver(result)
 
-        if (BuildConfig.DEBUG) {
-            runCatching {
-                printRetroVariables(result)
-            }
-        }
+        // No debug getVariables() probe here: debug APKs are the
+        // daily-driver build, and querying a busy Play! core on the
+        // main thread is an ANR risk for zero user benefit.
 
         if (currentState.gameData.recoveredSave) {
             sideEffects.showToast(appContext.getString(R.string.game_toast_save_recovered))
@@ -308,8 +418,18 @@ class GameViewModelRetroGameView(
         scope.launch {
             if (system.id == SystemID.PS2) {
                 recordNativeStage("Play! initialized; waiting for native video")
-                repeat(40) {
-                    delay(500)
+                var lastStage = ""
+                var firstFrameRecorded = false
+                repeat(20) {
+                    delay(1000)
+                    val videoFrames = LibretroDroid.getSubmittedVideoFrames()
+                    if (videoFrames > 0 && !firstFrameRecorded) {
+                        firstFrameRecorded = true
+                        GameExitDiagnostics.recordAction(
+                            appContext,
+                            "play first video frame submitted",
+                        )
+                    }
                     if (LibretroDroid.getPlayVideoProbe() == 2) {
                         recordNativeStage("Play! nonblack output detected")
                         // Heartbeat: a later native crash then reports how far
@@ -320,11 +440,14 @@ class GameViewModelRetroGameView(
                         }
                         return@launch
                     }
-                    if (it % 4 == 3) {
-                        val video = LibretroDroid.getSubmittedVideoFrames()
+                    if (it % 2 == 1) {
                         val audio = LibretroDroid.getPlayAudioFrames()
                         val probe = LibretroDroid.getPlayVideoProbe()
-                        recordNativeStage("Play! video=$video audio=$audio probe=$probe")
+                        val stage = "Play! video=$videoFrames audio=$audio probe=$probe"
+                        if (stage != lastStage) {
+                            lastStage = stage
+                            recordNativeStage(stage)
+                        }
                     }
                 }
                 if (lifecycle.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
@@ -348,7 +471,8 @@ class GameViewModelRetroGameView(
         GameExitDiagnostics.record(appContext, stage)
         if (Build.VERSION.SDK_INT >= 30) {
             runCatching {
-                appContext.getSystemService(ActivityManager::class.java)
+                appContext
+                    .getSystemService(ActivityManager::class.java)
                     ?.setProcessStateSummary(stage.toByteArray(Charsets.UTF_8))
             }
         }
@@ -365,33 +489,65 @@ class GameViewModelRetroGameView(
 
     suspend inline fun <reified T> waitGLEvent() {
         val retroView = retroGameViewFlow()
-        retroView.getGLRetroEvents()
+        retroView
+            .getGLRetroEvents()
             .filterIsInstance<T>()
             .first()
     }
 
     /**
-     * Tells Android the game surface presents at a fixed 60 Hz source rate,
-     * so the display pipeline can pace it evenly on high-refresh panels
-     * instead of treating it as variable-rate content. Re-applied whenever
-     * the surface is recreated; a no-op below API 30.
+     * Surface lifecycle gate + fixed 60 Hz source-rate hint. Every
+     * creation starts a new generation; viewport work deferred while
+     * no surface is alive flushes on the first sane surfaceChanged,
+     * and the last viewport reapplies after a recreate (rotate).
+     * Frame-rate hint is a no-op below API 30; gating is not.
      */
     private fun requestFixedFrameRate(view: GLRetroView) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
         view.holder.addCallback(
             object : SurfaceHolder.Callback {
-                override fun surfaceCreated(holder: SurfaceHolder) = applyFrameRate(holder)
+                override fun surfaceCreated(holder: SurfaceHolder) {
+                    val generation = surfaceGate.surfaceCreated()
+                    GameExitDiagnostics.recordAction(
+                        appContext,
+                        "surface created gen=$generation",
+                    )
+                    applyFrameRate(holder)
+                }
 
                 override fun surfaceChanged(
                     holder: SurfaceHolder,
                     format: Int,
                     width: Int,
                     height: Int,
-                ) = applyFrameRate(holder)
+                ) {
+                    val generation = surfaceGate.surfaceChanged(width, height)
+                    GameExitDiagnostics.recordAction(
+                        appContext,
+                        "surface changed ${width}x$height gen=${generation ?: -1}",
+                    )
+                    applyFrameRate(holder)
+                    if (generation != null) {
+                        pendingViewport?.let { pending ->
+                            scope.launch { updateViewport(pending, generation) }
+                        }
+                    }
+                }
 
-                override fun surfaceDestroyed(holder: SurfaceHolder) = Unit
+                override fun surfaceDestroyed(holder: SurfaceHolder) {
+                    // Keep the last viewport as pending so the next
+                    // surface generation reapplies it exactly once.
+                    pendingViewport = pendingViewport ?: lastViewport
+                    lastViewport = null
+                    lastViewportGeneration = 0
+                    val generation = surfaceGate.surfaceDestroyed()
+                    GameExitDiagnostics.recordAction(
+                        appContext,
+                        "surface destroyed gen=$generation",
+                    )
+                }
 
                 private fun applyFrameRate(holder: SurfaceHolder) {
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
                     runCatching {
                         holder.surface.setFrameRate(
                             GameplaySmoothness.CORE_FRAME_RATE,
@@ -412,8 +568,8 @@ class GameViewModelRetroGameView(
         lowLatencyAudio: Boolean,
         requestRumble: Boolean,
         requestMicrophone: Boolean,
-    ): GLRetroViewData {
-        return GLRetroViewData(appContext).apply {
+    ): GLRetroViewData =
+        GLRetroViewData(appContext).apply {
             coreFilePath = gameData.coreLibrary
 
             when (val gameFiles = gameData.gameFiles) {
@@ -443,18 +599,16 @@ class GameViewModelRetroGameView(
             enableMicrophone = requestMicrophone
             immersiveMode = buildImmersiveModeConfiguration(video.immersiveMode)
         }
-    }
 
-    private fun buildImmersiveModeConfiguration(enableImmersiveMode: Boolean): ImmersiveMode? {
-        return if (enableImmersiveMode) {
+    private fun buildImmersiveModeConfiguration(enableImmersiveMode: Boolean): ImmersiveMode? =
+        if (enableImmersiveMode) {
             ImmersiveMode(blendFactor = 0.05f)
         } else {
             null
         }
-    }
 
-    private fun getLoadingMessage(loadingState: GameLoader.LoadingState): String {
-        return when (loadingState) {
+    private fun getLoadingMessage(loadingState: GameLoader.LoadingState): String =
+        when (loadingState) {
             is GameLoader.LoadingState.LoadingCore -> {
                 appContext.getString(com.swordfish.lemuroid.ext.R.string.game_loading_download_core)
             }
@@ -465,17 +619,6 @@ class GameViewModelRetroGameView(
 
             else -> ""
         }
-    }
-
-    private fun printRetroVariables(retroGameView: GLRetroView) {
-        scope.launch {
-            // Some cores do not immediately call SET_VARIABLES so we might need to wait a little bit
-            delay(1.seconds)
-            retroGameView.getVariables().forEach {
-                Timber.i("Libretro variable: $it")
-            }
-        }
-    }
 
     override fun onCreate(owner: LifecycleOwner) {
         super.onCreate(owner)
@@ -534,22 +677,35 @@ class GameViewModelRetroGameView(
     }
 
     private suspend fun initializeRetroGameViewErrorsFlow() {
-        retroGameViewFlow().getGLRetroErrors()
+        retroGameViewFlow()
+            .getGLRetroErrors()
             .catch { Timber.e(it, "Exception in GLRetroErrors. Ironic.") }
             .collect { handleRetroViewError(it) }
     }
 
-    private fun updateCoreVariables(options: List<CoreVariable>) {
-        val updatedVariables =
-            options.map { Variable(it.key, it.value) }
-                .toTypedArray()
+    private var lastAppliedVariables: List<CoreVariable>? = null
 
+    /**
+     * Apply core variables off the main thread, only when they changed.
+     * This runs on every RESUMED (menu return, background/foreground);
+     * re-pushing identical Play! variables into a busy core on main
+     * each resume is needless ANR exposure. Initial values already
+     * reach the core through GLRetroViewData.variables at creation.
+     */
+    private suspend fun updateCoreVariables(options: List<CoreVariable>) {
+        if (options.toSet() == lastAppliedVariables?.toSet()) return
+        lastAppliedVariables = options
+        val updatedVariables =
+            options
+                .map { Variable(it.key, it.value) }
+                .toTypedArray()
         updatedVariables.forEach {
             Timber.i("Updating core variable: ${it.key} ${it.value}")
         }
-
         try {
-            retroGameView?.updateVariables(*updatedVariables)
+            withContext(Dispatchers.IO) {
+                retroGameView?.updateVariables(*updatedVariables)
+            }
         } catch (e: IllegalStateException) {
             if (e.message?.contains("session is closed") != true) throw e
             Timber.w("Ignoring core variable update after emulator session closed")

@@ -33,15 +33,14 @@ object GameScreenLayout {
     }
 
     private fun buildConstraintSetPortrait(): ConstraintSet {
+        // Game pinned full-width to the top, controls live below it.
+        // The old set constrained the game against left/right pad refs
+        // that the Apex overlay no longer creates, which collapsed the
+        // viewport to a tiny centered box in portrait.
         return ConstraintSet {
             val gameView = createRefFor(CONSTRAINTS_GAME_VIEW)
-            val leftPad = createRefFor(CONSTRAINTS_LEFT_PAD)
-            val rightPad = createRefFor(CONSTRAINTS_RIGHT_PAD)
             val gameContainer = createRefFor(CONSTRAINTS_GAME_CONTAINER)
-            val bottomContainer = createRefFor(CONSTRAINTS_BOTTOM_CONTAINER)
-            val controlsTop = createTopBarrier(leftPad, rightPad)
-
-            val gamePadChain = createHorizontalChain(leftPad, rightPad, chainStyle = ChainStyle.SpreadInside)
+            val controlsTop = createGuidelineFromTop(0.48f)
 
             constrain(gameView) {
                 width = Dimension.fillToConstraints
@@ -50,30 +49,6 @@ object GameScreenLayout {
                 absoluteLeft.linkTo(parent.absoluteLeft)
                 absoluteRight.linkTo(parent.absoluteRight)
                 bottom.linkTo(controlsTop)
-            }
-
-            constrain(bottomContainer) {
-                width = Dimension.fillToConstraints
-                height = Dimension.fillToConstraints
-                absoluteLeft.linkTo(parent.absoluteLeft)
-                absoluteRight.linkTo(parent.absoluteRight)
-                top.linkTo(controlsTop)
-                bottom.linkTo(parent.bottom)
-            }
-
-            constrain(gamePadChain) {
-                absoluteLeft.linkTo(parent.absoluteLeft)
-                absoluteRight.linkTo(parent.absoluteRight)
-            }
-
-            constrain(rightPad) {
-                width = Dimension.fillToConstraints
-                bottom.linkTo(parent.bottom)
-            }
-
-            constrain(leftPad) {
-                width = Dimension.fillToConstraints
-                bottom.linkTo(parent.bottom)
             }
 
             constrain(gameContainer) {

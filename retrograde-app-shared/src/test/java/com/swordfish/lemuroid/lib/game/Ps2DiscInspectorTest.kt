@@ -53,6 +53,13 @@ class Ps2DiscInspectorTest {
         assertEquals(Ps2DiscInspector.Result.UNREADABLE, Ps2DiscInspector.inspect(file))
     }
 
+    @Test
+    fun extractsSerialFromBoot2Path() {
+        // Synthetic disc boots SLUS_123.45 -> SLUS-12345.
+        assertEquals("SLUS-12345", Ps2DiscInspector.serial(disc("BOOT2", 2048, 0)))
+        assertEquals("SLUS-12345", Ps2DiscInspector.serial(disc("BOOT2", 2352, 24)))
+    }
+
     private fun disc(
         bootKey: String,
         stride: Int,
