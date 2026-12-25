@@ -55,6 +55,7 @@ import com.swordfish.lemuroid.app.shared.GameInteractor
 import com.swordfish.lemuroid.app.shared.game.BaseGameActivity
 import com.swordfish.lemuroid.app.shared.game.GameLauncher
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
+import com.swordfish.lemuroid.app.shared.library.LibraryMaintenanceManager
 import com.swordfish.lemuroid.app.shared.main.BusyActivity
 import com.swordfish.lemuroid.app.shared.main.GameLaunchTaskHandler
 import com.swordfish.lemuroid.app.shared.settings.SettingsInteractor
@@ -73,6 +74,7 @@ import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.saves.SavesManager
 import com.swordfish.lemuroid.lib.savesync.SaveSyncManager
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
+import com.swordfish.lemuroid.lib.storage.StorageProviderRegistry
 import dagger.Provides
 import de.charlex.compose.material3.HtmlText
 import kotlinx.coroutines.DelicateCoroutinesApi
@@ -109,6 +111,12 @@ class MainActivity :
 
     @Inject
     lateinit var inputDeviceManager: InputDeviceManager
+
+    @Inject
+    lateinit var storageProviderRegistry: StorageProviderRegistry
+
+    @Inject
+    lateinit var customCoverManager: CustomCoverManager
 
     private val reviewManager = ReviewManager()
 
@@ -296,6 +304,11 @@ class MainActivity :
                                                 SharedPreferencesHelper.getLegacySharedPreferences(
                                                     applicationContext,
                                                 ),
+                                            ),
+                                            LibraryMaintenanceManager(
+                                                retrogradeDb,
+                                                storageProviderRegistry,
+                                                customCoverManager,
                                             ),
                                         ),
                                 ),

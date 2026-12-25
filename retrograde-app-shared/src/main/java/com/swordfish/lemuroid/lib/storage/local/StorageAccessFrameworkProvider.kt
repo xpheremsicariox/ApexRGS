@@ -6,8 +6,11 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.leanback.preference.LeanbackPreferenceFragment
 import com.swordfish.lemuroid.lib.R
+import com.swordfish.lemuroid.lib.library.EntryPresence
+import com.swordfish.lemuroid.lib.library.classifyDocumentProbe
 import com.swordfish.lemuroid.lib.library.db.entity.DataFile
 import com.swordfish.lemuroid.lib.library.db.entity.Game
+import com.swordfish.lemuroid.lib.library.isDocumentUnderTree
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.storage.BaseStorageFile
 import com.swordfish.lemuroid.lib.storage.RomFiles
@@ -37,6 +40,74 @@ class StorageAccessFrameworkProvider(
     override val isConfigured: Boolean
         get() = getExternalFolder() != null
 
+    @Volatile
+    override var lastListingComplete: Boolean = true
+        private set
+
+    @Volatile
+    override var lastListingError: String? = null
+        private set
+
+    override fun ownsUri(uri: String): Boolean {
+        val folder = getExternalFolder() ?: return false
+        val treeId = runCatching { DocumentsContract.getTreeDocumentId(Uri.parse(folder)) }.getOrNull()
+            ?: return false
+        val documentId =
+            runCatching { DocumentsContract.getDocumentId(Uri.parse(uri)) }.getOrNull() ?: return false
+        return isDocumentUnderTree(documentId, treeId)
+    }
+
+    override fun probeUri(uri: String): EntryPresence {
+        val parsed = runCatching { Uri.parse(uri) }.getOrNull() ?: return EntryPresence.UNCHECKABLE
+        if (!DocumentsContract.isDocumentUri(context, parsed)) return EntryPresence.UNCHECKABLE
+        val documentFound: Boolean? =
+            try {
+                context.contentResolver
+                    .query(
+                        parsed,
+                        arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+                        null,
+                        null,
+                        null,
+                    )?.use { cursor -> cursor.moveToFirst() }
+            } catch (_: Exception) {
+                null
+            }
+        if (documentFound == true) return EntryPresence.EXISTS
+        return classifyDocumentProbe(documentFound, folderRootAccessible(parsed))
+    }
+
+    /**
+     * An empty document result only proves deletion when the granted folder
+     * root still answers. Unmounted card or revoked grant: keep entries.
+     */
+    private fun folderRootAccessible(documentUri: Uri): Boolean {
+        val documentId =
+            runCatching { DocumentsContract.getDocumentId(documentUri) }.getOrNull() ?: return false
+        val grant =
+            context.contentResolver.persistedUriPermissions.firstOrNull { permission ->
+                permission.isReadPermission &&
+                    permission.uri.authority == documentUri.authority &&
+                    runCatching { DocumentsContract.getTreeDocumentId(permission.uri) }
+                        .getOrNull()
+                        ?.let { treeId -> isDocumentUnderTree(documentId, treeId) } == true
+            } ?: return false
+        val treeId = runCatching { DocumentsContract.getTreeDocumentId(grant.uri) }.getOrNull() ?: return false
+        val rootDocument = DocumentsContract.buildDocumentUriUsingTree(grant.uri, treeId)
+        return try {
+            context.contentResolver
+                .query(
+                    rootDocument,
+                    arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+                    null,
+                    null,
+                    null,
+                )?.use { cursor -> cursor.moveToFirst() } == true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     override fun listBaseStorageFiles(): Flow<List<BaseStorageFile>> =
         getExternalFolder()?.let { folder ->
             traverseDirectoryEntries(Uri.parse(folder))
@@ -53,6 +124,8 @@ class StorageAccessFrameworkProvider(
 
     private fun traverseDirectoryEntries(rootUri: Uri): Flow<List<BaseStorageFile>> =
         flow {
+            lastListingComplete = true
+            lastListingError = null
             // Document IDs may be opaque. Track folder names separately for platform detection.
             val directoryDocumentIds = ArrayDeque<Pair<String, String>>()
             val root = DocumentsContract.getTreeDocumentId(rootUri)
@@ -73,10 +146,27 @@ class StorageAccessFrameworkProvider(
             val rootPath = if (displayName.isNullOrBlank()) root else "$root/$displayName"
             directoryDocumentIds.addLast(root to rootPath)
             val visited = mutableSetOf<String>()
+            var isRoot = true
             while (directoryDocumentIds.isNotEmpty()) {
                 val (directory, path) = directoryDocumentIds.removeFirst()
                 if (!visited.add(directory)) continue
-                val (files, directories) = listBaseStorageFiles(rootUri, directory, path)
+                val listing =
+                    try {
+                        listBaseStorageFiles(rootUri, directory, path)
+                    } catch (e: Exception) {
+                        // One unreadable subfolder (deleted mid-scan, grant
+                        // hiccup, provider still loading) must not poison
+                        // the whole scan. The listing is marked incomplete
+                        // so missing entries are kept and reported with the
+                        // reason, while every readable folder still scans.
+                        lastListingComplete = false
+                        lastListingError = e.message ?: e.javaClass.simpleName
+                        Timber.w(e, "Could not list folder $path; scan continues")
+                        if (isRoot) throw e
+                        continue
+                    }
+                isRoot = false
+                val (files, directories) = listing
                 emit(files)
                 directoryDocumentIds.addAll(directories)
             }
@@ -101,14 +191,30 @@ class StorageAccessFrameworkProvider(
                 DocumentsContract.Document.COLUMN_SIZE,
                 DocumentsContract.Document.COLUMN_MIME_TYPE,
             )
-        val cursor =
+        // Some providers (Downloads, cloud) answer the first query with
+        // EXTRA_LOADING and an empty cursor. Treating that as a failed scan
+        // kept every ghost entry forever; requery briefly instead.
+        var cursor =
             context.contentResolver.query(childrenUri, projection, null, null, null)
                 ?: throw IOException("Could not list the selected folder")
+        var attempt = 1
+        while (cursor.extras.getBoolean(DocumentsContract.EXTRA_LOADING) && attempt < 3) {
+            cursor.close()
+            Thread.sleep(400)
+            cursor =
+                context.contentResolver.query(childrenUri, projection, null, null, null)
+                    ?: throw IOException("Could not list the selected folder")
+            attempt++
+        }
         cursor.use {
             val extras = it.extras
             val loading = extras.getBoolean(DocumentsContract.EXTRA_LOADING)
-            if (loading || extras.getString(DocumentsContract.EXTRA_ERROR) != null) {
-                throw IOException("Incomplete directory listing")
+            val providerError = extras.getString(DocumentsContract.EXTRA_ERROR)
+            if (loading) {
+                throw IOException("Folder listing still loading after retries: $path")
+            }
+            if (providerError != null) {
+                throw IOException("Folder listing error: $providerError")
             }
             while (it.moveToNext()) {
                 val documentId = it.getString(0)

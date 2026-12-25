@@ -126,6 +126,131 @@ class GameDeletionTest {
     }
 
     @Test
+    fun missingRemovedByCompletedOwningScanIncludingEmptyFolder() {
+        // Folder emptied in the file manager, listing completed, entry
+        // owned by that folder: remove.
+        val assessment =
+            assessMissingEntry(
+                ownedByCompletedScan = true,
+                probe = EntryPresence.MISSING,
+                anyListingIncomplete = false,
+            )
+        assertTrue(assessment.remove)
+    }
+
+    @Test
+    fun schemeMismatchMissingProvedByProbe() {
+        // file:// entry while the selected SAF folder scanned (or the
+        // reverse): scheme completion proves nothing, but a direct probe
+        // with a readable folder and absent file does.
+        val assessment =
+            assessMissingEntry(
+                ownedByCompletedScan = false,
+                probe = EntryPresence.MISSING,
+                anyListingIncomplete = false,
+            )
+        assertTrue(assessment.remove)
+    }
+
+    @Test
+    fun inaccessibleFolderKeepsEntryWithReason() {
+        val incomplete =
+            assessMissingEntry(
+                ownedByCompletedScan = false,
+                probe = EntryPresence.UNCHECKABLE,
+                anyListingIncomplete = true,
+            )
+        assertFalse(incomplete.remove)
+        assertEquals(MissingKeepReason.LISTING_INCOMPLETE, incomplete.keepReason)
+
+        val inaccessible =
+            assessMissingEntry(
+                ownedByCompletedScan = false,
+                probe = EntryPresence.UNCHECKABLE,
+                anyListingIncomplete = false,
+            )
+        assertFalse(inaccessible.remove)
+        assertEquals(MissingKeepReason.FOLDER_INACCESSIBLE, inaccessible.keepReason)
+    }
+
+    @Test
+    fun fileStillExistsElsewhereKeepsEntry() {
+        // Duplicate copy outside the scanned folder: entry file exists, so
+        // it is kept and the report says why. A cache copy never probes as
+        // the entry URI, so it cannot keep a ghost alive.
+        val assessment =
+            assessMissingEntry(
+                ownedByCompletedScan = false,
+                probe = EntryPresence.EXISTS,
+                anyListingIncomplete = false,
+            )
+        assertFalse(assessment.remove)
+        assertEquals(MissingKeepReason.FILE_STILL_EXISTS, assessment.keepReason)
+    }
+
+    @Test
+    fun probeClassificationGuards() {
+        assertEquals(EntryPresence.EXISTS, classifyFileProbe(exists = true, parentReadable = false))
+        assertEquals(EntryPresence.MISSING, classifyFileProbe(exists = false, parentReadable = true))
+        // Scoped storage hiding a shared-storage file is not proof.
+        assertEquals(EntryPresence.UNCHECKABLE, classifyFileProbe(exists = false, parentReadable = false))
+
+        assertEquals(
+            EntryPresence.EXISTS,
+            classifyDocumentProbe(documentFound = true, folderAccessible = false),
+        )
+        assertEquals(
+            EntryPresence.MISSING,
+            classifyDocumentProbe(documentFound = false, folderAccessible = true),
+        )
+        // Unmounted card / revoked grant: empty result proves nothing.
+        assertEquals(
+            EntryPresence.UNCHECKABLE,
+            classifyDocumentProbe(documentFound = false, folderAccessible = false),
+        )
+        assertEquals(
+            EntryPresence.UNCHECKABLE,
+            classifyDocumentProbe(documentFound = null, folderAccessible = true),
+        )
+    }
+
+    @Test
+    fun ownershipIsSegmentAware() {
+        assertTrue(isPathUnderRoot("/storage/emulated/0/ROMs/ps2/game.iso", "/storage/emulated/0/ROMs"))
+        assertTrue(isPathUnderRoot("/storage/emulated/0/ROMs", "/storage/emulated/0/ROMs/"))
+        assertFalse(isPathUnderRoot("/storage/emulated/0/ROMs2/game.iso", "/storage/emulated/0/ROMs"))
+        assertFalse(isPathUnderRoot("/storage/emulated/0/Download/game.iso", "/storage/emulated/0/ROMs"))
+
+        assertTrue(isDocumentUnderTree("primary:ROMs/ps2/game.iso", "primary:ROMs"))
+        assertFalse(isDocumentUnderTree("primary:ROMs2/game.iso", "primary:ROMs"))
+        assertFalse(isDocumentUnderTree("primary:Download/game.iso", "primary:ROMs"))
+    }
+
+    @Test
+    fun manualCleanupPartitionsMissingAndUncheckable() {
+        val entries =
+            listOf(
+                MissingGameEntry(1, "Ghost", "ps2", "ghost.iso", EntryPresence.MISSING),
+                MissingGameEntry(2, "Locked", "ps2", "locked.iso", EntryPresence.UNCHECKABLE),
+                MissingGameEntry(3, "Gone", "gc", "gone.iso", EntryPresence.MISSING),
+            )
+        val (missing, uncheckable) = partitionMissingEntries(entries)
+        assertEquals(listOf(1, 3), missing.map { it.gameId })
+        assertEquals(listOf(2), uncheckable.map { it.gameId })
+    }
+
+    @Test
+    fun resetIndexPreservesSavesSettingsAndLayouts() {
+        assertTrue(LibraryResetScope.cleared.contains("game entries"))
+        assertTrue(LibraryResetScope.cleared.contains("favorites"))
+        assertTrue(LibraryResetScope.preserved.contains("game files"))
+        assertTrue(LibraryResetScope.preserved.contains("saves"))
+        assertTrue(LibraryResetScope.preserved.contains("settings"))
+        assertTrue(LibraryResetScope.preserved.contains("controller layouts"))
+        assertTrue(LibraryResetScope.cleared.intersect(LibraryResetScope.preserved.toSet()).isEmpty())
+    }
+
+    @Test
     fun cleanupNoticeOnlyWhenSomethingHappened() {
         assertFalse(LibraryCleanupResult().hasNotice)
         assertTrue(LibraryCleanupResult(removedGameNames = listOf("Resident Evil")).hasNotice)

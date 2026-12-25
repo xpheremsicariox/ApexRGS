@@ -28,5 +28,41 @@
     <string name="library_cleanup_title">Library cleanup</string>
     <string name="library_cleanup_removed">Removed %1$d missing game(s) from the library because their files are gone from your phone: %2$s</string>
     <string name="library_cleanup_orphan_linked">These linked disc files are still on your phone and were not deleted: %1$s</string>
-    <string name="library_cleanup_incomplete">A ROM folder could not be read, so games from it were kept. Check folder access and rescan.</string>
+    <string name="library_cleanup_incomplete">A ROM folder could not be read, so games from it were kept. Check folder access and rescan, or use Settings → Remove missing games. Full details: Settings → Last scan report.</string>
+    <string name="library_cleanup_kept">Kept %1$d game(s) that were not found in the scan:</string>
+    <string name="library_kept_folder_inaccessible">folder could not be checked (permission revoked or storage unavailable), so the entry was kept for safety</string>
+    <string name="library_kept_listing_incomplete">folder listing did not finish, so the entry was kept for safety</string>
+    <string name="library_kept_file_exists">file still exists on the phone, just not in the scanned folder</string>
+    <string name="library_delete_how_it_works">Delete game files removes the files from your phone and the entry from the library. Remove from library only keeps the files. If you delete files in your file manager instead, rescan (or reopen the library) and the entry is removed too.</string>
+
+    <string name="library_remove_missing">Remove missing games</string>
+    <string name="library_remove_missing_subtitle">Clear entries whose files are gone. Files and saves are not touched.</string>
+    <string name="library_remove_missing_checking">Checking every game file…</string>
+    <string name="library_remove_missing_none">No missing games. Every library entry\'s file was found (%1$d checked). Nothing was removed.</string>
+    <string name="library_remove_missing_heading">Files gone from your phone — safe to remove these entries (%1$d):</string>
+    <string name="library_remove_missing_uncheckable_heading">Couldn\'t check — folder unreadable, permission revoked, or storage unavailable (%1$d). Kept unless you force-remove:</string>
+    <string name="library_remove_missing_present">%1$d game(s) checked, %2$d file(s) found and kept.</string>
+    <string name="library_remove_missing_confirm">Remove missing entries</string>
+    <string name="library_remove_missing_force">Also force-remove couldn\'t-check entries</string>
+    <string name="library_remove_missing_done">Removed %1$d library entr%2$s. No files were deleted and saves are kept. If a game file is still on your phone, a rescan adds it back.</string>
+    <string name="library_remove_missing_more">…and %1$d more</string>
+
+    <string name="library_reset_index">Reset library index</string>
+    <string name="library_reset_index_subtitle">Rebuild the game list from your folders. Fixes stuck ghost entries.</string>
+    <string name="library_reset_index_confirm">Clear the library index and rescan your folders?\n\nClears: game entries, linked disc file records, custom covers, favorites, recents, search index.\n\nKeeps: game files, saves, save states, memory cards, settings, controller layouts, skins, BIOS files.\n\nFavorites and custom covers do not come back. Games still in your folders are added again by the rescan.</string>
+    <string name="library_reset_index_button">Reset and rescan</string>
+    <string name="library_reset_index_done">Library index cleared (%1$d entries). Rescan started — games still in your folders will reappear. Files, saves, settings and controller layouts were not touched.</string>
+
+    <string name="library_scan_report">Last scan report</string>
+    <string name="library_scan_report_none">No scan has run yet. Tap Rescan, then check here.</string>
+    <string name="library_scan_report_failed">Last scan failed: %1$s\n\nNo entries were removed by that scan. Check folder access in Settings, then rescan. Stuck entries can also be cleared with Remove missing games.</string>
+    <string name="library_scan_folder_selected">Selected ROM folder</string>
+    <string name="library_scan_folder_internal">Internal ROMs folder</string>
+    <string name="library_scan_folder_not_selected">%1$s: not selected, skipped. Its games were kept.</string>
+    <string name="library_scan_folder_done">%1$s: fully scanned, %2$d file(s) found.</string>
+    <string name="library_scan_folder_incomplete">%1$s: listing incomplete, %2$d file(s) found before the problem. Reason: %3$s. Missing entries from this folder were kept unless a direct file check proved them gone.</string>
+    <string name="library_scan_unknown_error">unknown error</string>
+    <string name="library_scan_counts">Entries checked: %1$d\nFiles found: %2$d\nEntries not found in scan: %3$d\nRemoved: %4$d\nKept: %5$d</string>
+    <string name="library_scan_kept_hint">To clear kept ghost entries now, use Settings → Remove missing games. No factory reset or app-data clear is needed.</string>
+    <string name="library_scan_identify_errors">%1$d file(s) could not be identified and were skipped. That no longer blocks cleanup of deleted games.</string>
 </resources>

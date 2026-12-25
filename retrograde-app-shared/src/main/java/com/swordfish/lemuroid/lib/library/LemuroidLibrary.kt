@@ -55,63 +55,125 @@ class LemuroidLibrary(
     @OptIn(ExperimentalCoroutinesApi::class)
     suspend fun indexLibrary(): LibraryCleanupResult {
         val startedAtMs = System.currentTimeMillis()
-        val providers = storageProviderRegistry.get().enabledProviders.toList()
+        val registry = storageProviderRegistry.get()
+        val providers = registry.enabledProviders.toList()
         check(providers.any()) { "No storage providers enabled" }
         val metadata = gameMetadataProvider.get()
         val games = retrogradedb.gameDao()
         val initialIds = games.selectIds()
         val foundIds = mutableSetOf<Int>()
         val scannedFileUris = mutableSetOf<String>()
-        val completedSchemes = mutableSetOf<String>()
-        val incompleteProviders = mutableListOf<String>()
+        val completedProviders = mutableListOf<StorageProvider>()
+        val providerReports = mutableListOf<ProviderScanReport>()
+        var identificationErrors = 0
 
-        // Scan providers one at a time. A provider that is unconfigured or
-        // fails mid-listing (permission revoked, storage unmounted) proves
-        // nothing about its games, so only schemes with a completed listing
-        // of a configured folder may auto-remove missing entries. Deleting
-        // files in the file manager is cleaned up here; losing access is not.
+        // Scan providers one at a time. Listing completion is tracked
+        // separately from identification: one unreadable cue, one
+        // SecurityException identifying a file, or one bad subfolder used
+        // to mark the whole provider incomplete, which kept every ghost
+        // entry forever. Now per-file errors are isolated and counted,
+        // and only a genuinely incomplete listing keeps entries.
         for (provider in providers) {
             currentCoroutineContext().ensureActive()
             if (!provider.isConfigured) {
                 // No folder selected: nothing to list, and not an error to
-                // announce on every scan. Its games are simply kept.
+                // announce on every scan. Its games are simply kept, and
+                // the report says so plainly.
+                providerReports.add(
+                    ProviderScanReport(provider.id, configured = false, completed = false),
+                )
                 continue
             }
+            var providerFiles = 0
+            var providerError: String? = null
             try {
                 provider
                     .listBaseStorageFiles()
-                    .flatMapConcat { StorageFilesMerger.mergeDataFiles(provider, it).asFlow() }
+                    .flatMapConcat { files ->
+                        val groups =
+                            try {
+                                StorageFilesMerger.mergeDataFiles(provider, files)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                // Unreadable manifest: keep files ungrouped
+                                // so their entries count as present instead
+                                // of poisoning the whole provider scan.
+                                identificationErrors++
+                                Timber.w(e, "Could not group disc files; scanning ungrouped")
+                                files.map { GroupedStorageFiles(it, emptyList()) }
+                            }
+                        groups.asFlow()
+                    }
                     .batchWithSizeAndTime(MAX_BUFFER_SIZE, MAX_TIME)
                     .map { processBatch(it, provider, startedAtMs, metadata) }
                     .collect { batch ->
                         foundIds.addAll(batch.gameIds)
                         scannedFileUris.addAll(batch.fileUris)
+                        providerFiles += batch.fileUris.size
+                        identificationErrors += batch.errors
                     }
-                completedSchemes.addAll(provider.uriSchemes)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                providerError = e.message ?: e.javaClass.simpleName
                 Timber.w(e, "Library scan incomplete for provider ${provider.id}; its games are kept")
-                incompleteProviders.add(provider.id)
             }
+            val completed = providerError == null && provider.lastListingComplete
+            if (completed) completedProviders.add(provider)
+            providerReports.add(
+                ProviderScanReport(
+                    providerId = provider.id,
+                    configured = true,
+                    completed = completed,
+                    filesFound = providerFiles,
+                    error = providerError ?: provider.lastListingError,
+                ),
+            )
         }
-        if (completedSchemes.isEmpty()) {
+        val incompleteProviders =
+            providerReports.filter { it.configured && !it.completed }.map { it.providerId }
+        if (completedProviders.isEmpty() && providerReports.none { it.configured }) {
             throw IOException("No ROM folder could be read")
         }
 
+        // Missing from scan results is not enough on its own: the entry
+        // must belong to a folder that was fully listed, or a direct probe
+        // must prove the folder readable and the file gone. This covers
+        // scheme/folder mismatches (file:// entry, SAF folder selected,
+        // folder moved) without ever removing entries for a revoked
+        // grant or unmounted storage.
         val missingIds = initialIds.filterNot { it in foundIds }
         val removed = mutableListOf<Game>()
-        var keptMissing = 0
+        val keptReasons = mutableMapOf<MissingKeepReason, Int>()
         for (ids in missingIds.chunked(MAX_BUFFER_SIZE)) {
             currentCoroutineContext().ensureActive()
             for (game in games.selectByIds(ids)) {
-                if (shouldAutoRemoveMissing(missingGamePresence(game.fileUri, completedSchemes))) {
+                val owned = completedProviders.any { it.ownsUri(game.fileUri) }
+                val probe =
+                    if (owned) {
+                        EntryPresence.MISSING
+                    } else {
+                        registry.providers
+                            .firstOrNull { game.fileUri.substringBefore(':', "") in it.uriSchemes }
+                            ?.probeUri(game.fileUri)
+                            ?: EntryPresence.UNCHECKABLE
+                    }
+                val assessment =
+                    assessMissingEntry(
+                        ownedByCompletedScan = owned,
+                        probe = probe,
+                        anyListingIncomplete = incompleteProviders.isNotEmpty(),
+                    )
+                if (assessment.remove) {
                     removed.add(game)
                 } else {
-                    keptMissing++
+                    val reason = assessment.keepReason ?: MissingKeepReason.FOLDER_INACCESSIBLE
+                    keptReasons[reason] = (keptReasons[reason] ?: 0) + 1
                 }
             }
         }
+        val keptMissing = keptReasons.values.sum()
 
         // Linked files that survived their main disc file are reported, never
         // silently deleted. Files another surviving entry still uses are not orphans.
@@ -129,6 +191,12 @@ class LemuroidLibrary(
             orphanLinkedFileNames = orphanLinked,
             keptMissingCount = keptMissing,
             incompleteProviderIds = incompleteProviders,
+            entriesChecked = initialIds.size,
+            filesFound = scannedFileUris.size,
+            missingFound = missingIds.size,
+            keptReasons = keptReasons,
+            providerReports = providerReports,
+            identificationErrors = identificationErrors,
         )
     }
 
@@ -165,6 +233,7 @@ class LemuroidLibrary(
     private data class BatchResult(
         val gameIds: Collection<Int>,
         val fileUris: Collection<String>,
+        val errors: Int = 0,
     )
 
     private suspend fun processBatch(
@@ -188,6 +257,7 @@ class LemuroidLibrary(
         val cubeCorrections = mutableMapOf<Int, Pair<String, String>>()
         val tracks = mutableListOf<DataFile>()
         val additions = mutableListOf<Pair<GroupedStorageFiles, Game>>()
+        var errors = 0
         for ((uri, group) in files) {
             currentCoroutineContext().ensureActive()
             val file = group.primaryFile
@@ -205,7 +275,11 @@ class LemuroidLibrary(
                                 file.name.takeIf { GameCubeDisc.matches(input, extension) }
                             }
                         }
-                    } catch (e: IOException) {
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // One unreadable disc header must not poison the scan.
+                        errors++
                         Timber.w(e, "Cannot inspect GameCube disc header")
                         null
                     }
@@ -242,7 +316,7 @@ class LemuroidLibrary(
                     if (target == null) continue
                     gameFromFolder(file.copy(name = cubeName ?: file.name), target, startedAtMs)
                 } else {
-                    val detected = identifyGame(group, provider, metadata, startedAtMs)
+                    val detected = identifyGame(group, provider, metadata, startedAtMs) { errors++ }
                     if (target != null && detected?.systemId != target.dbname) {
                         gameFromFolder(file, target, startedAtMs)
                     } else {
@@ -286,7 +360,7 @@ class LemuroidLibrary(
                 if (pending.isNotEmpty()) dataFiles.insert(pending)
             }
         }
-        return BatchResult(ids, scannedUris)
+        return BatchResult(ids, scannedUris, errors)
     }
 
     private fun gameFromFolder(
@@ -326,30 +400,50 @@ class LemuroidLibrary(
         provider: StorageProvider,
         metadata: GameMetadataProvider,
         startedAtMs: Long,
+        onError: () -> Unit = {},
     ): Game? {
         val parsed = mutableListOf<StorageFile>()
         for (file in sortedFilesForScanning(group)) {
             currentCoroutineContext().ensureActive()
+            // A single unreadable file (revoked grant for one document,
+            // corrupt header, provider hiccup) is skipped and counted.
+            // Rethrowing here used to mark the whole provider scan
+            // incomplete, which kept every deleted game's entry forever.
             val storageFile =
                 try {
                     provider.getStorageFile(file)
                 } catch (e: CancellationException) {
                     throw e
-                } catch (e: SecurityException) {
-                    throw e
                 } catch (e: Exception) {
+                    onError()
                     Timber.w(e, "Skipping unreadable file")
                     null
                 } ?: continue
-            val gameMetadata = metadata.retrieveMetadata(storageFile)
+            val gameMetadata =
+                try {
+                    metadata.retrieveMetadata(storageFile)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    onError()
+                    Timber.w(e, "Metadata lookup failed; skipping file")
+                    null
+                }
             val game = convertGameMetadataToGame(group, storageFile, gameMetadata, startedAtMs)
             if (game != null) return game
             parsed.add(storageFile)
         }
         // Reuse the parsed checksum. Only open a stream when a matching BIOS needs copying.
         for (file in parsed) {
-            biosManager.tryAddBiosAfter(file, startedAtMs) {
-                provider.getInputStream(file.uri) ?: throw IOException("Cannot read BIOS")
+            try {
+                biosManager.tryAddBiosAfter(file, startedAtMs) {
+                    provider.getInputStream(file.uri) ?: throw IOException("Cannot read BIOS")
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onError()
+                Timber.w(e, "BIOS check failed; continuing scan")
             }
         }
         return null

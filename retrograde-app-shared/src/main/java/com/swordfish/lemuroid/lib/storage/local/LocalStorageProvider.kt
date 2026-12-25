@@ -24,7 +24,10 @@ import android.net.Uri
 import androidx.core.net.toUri
 import androidx.leanback.preference.LeanbackPreferenceFragment
 import com.swordfish.lemuroid.lib.R
+import com.swordfish.lemuroid.lib.library.EntryPresence
+import com.swordfish.lemuroid.lib.library.classifyFileProbe
 import com.swordfish.lemuroid.lib.library.db.entity.DataFile
+import com.swordfish.lemuroid.lib.library.isPathUnderRoot
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.lemuroid.lib.storage.BaseStorageFile
@@ -52,8 +55,33 @@ class LocalStorageProvider(
 
     override val enabledByDefault = true
 
-    override fun listBaseStorageFiles(): Flow<List<BaseStorageFile>> =
-        walkDirectory(getExternalFolder() ?: directoriesManager.getInternalRomsDirectory())
+    @Volatile
+    override var lastListingComplete: Boolean = true
+        private set
+
+    @Volatile
+    override var lastListingError: String? = null
+        private set
+
+    private fun scanRoot(): File = getExternalFolder() ?: directoriesManager.getInternalRomsDirectory()
+
+    override fun ownsUri(uri: String): Boolean {
+        val path = runCatching { Uri.parse(uri).path }.getOrNull() ?: return false
+        return isPathUnderRoot(path, scanRoot().path)
+    }
+
+    override fun probeUri(uri: String): EntryPresence {
+        val path = runCatching { Uri.parse(uri).path }.getOrNull() ?: return EntryPresence.UNCHECKABLE
+        val file = File(path)
+        val parent = file.parentFile
+        // Scoped storage can make an existing shared-storage file look
+        // absent. Only a listable parent proves the file is really gone.
+        val parentReadable =
+            parent != null && parent.isDirectory && parent.canRead() && parent.listFiles() != null
+        return classifyFileProbe(file.exists(), parentReadable)
+    }
+
+    override fun listBaseStorageFiles(): Flow<List<BaseStorageFile>> = walkDirectory(scanRoot())
 
     override fun getStorageFile(baseStorageFile: BaseStorageFile): StorageFile? {
         return DocumentFileParser.parseDocumentFile(context, baseStorageFile)
@@ -67,14 +95,27 @@ class LocalStorageProvider(
 
     private fun walkDirectory(rootDirectory: File): Flow<List<BaseStorageFile>> =
         flow {
+            lastListingComplete = true
+            lastListingError = null
             val directories = ArrayDeque<File>()
             directories.addLast(rootDirectory)
             val visited = mutableSetOf<String>()
+            var isRoot = true
 
             while (directories.isNotEmpty()) {
                 val directory = directories.removeFirst()
                 if (!visited.add(directory.canonicalPath)) continue
-                val files = directory.listFiles() ?: throw IOException("Could not list ROM folder")
+                val files = directory.listFiles()
+                if (files == null) {
+                    // One unreadable subfolder must not poison the whole
+                    // scan, but the listing is incomplete, so missing
+                    // entries from it are kept and reported, not removed.
+                    lastListingComplete = false
+                    lastListingError = "Could not list folder: ${directory.name}"
+                    if (isRoot) throw IOException("Could not list ROM folder")
+                    continue
+                }
+                isRoot = false
                 val groups = files.filterNot { it.name.startsWith(".") }.groupBy { it.isDirectory }
 
                 val newDirectories = groups[true] ?: listOf()

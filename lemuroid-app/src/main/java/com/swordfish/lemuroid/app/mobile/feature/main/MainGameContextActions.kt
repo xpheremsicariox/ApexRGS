@@ -372,6 +372,10 @@ private fun ContextActionContent(
                                 modifier = Modifier.padding(top = 12.dp),
                                 text = stringResource(R.string.library_delete_saves_kept),
                             )
+                            Text(
+                                modifier = Modifier.padding(top = 12.dp),
+                                text = stringResource(R.string.library_delete_how_it_works),
+                            )
                             TextButton(
                                 modifier = Modifier.padding(top = 8.dp),
                                 onClick = {

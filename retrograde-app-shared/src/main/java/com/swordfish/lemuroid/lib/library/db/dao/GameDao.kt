@@ -41,6 +41,9 @@ interface GameDao {
     @Query("SELECT * FROM games WHERE id IN (:ids)")
     fun selectByIds(ids: List<Int>): List<Game>
 
+    @Query("SELECT * FROM games ORDER BY COALESCE(customName, title) ASC, id DESC")
+    fun selectAll(): List<Game>
+
     @Query("SELECT * FROM games WHERE fileUri IN (:uris)")
     fun selectByFileUris(uris: List<String>): List<Game>
 

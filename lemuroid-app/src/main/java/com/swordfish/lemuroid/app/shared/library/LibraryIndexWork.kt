@@ -11,7 +11,9 @@ import com.swordfish.lemuroid.app.mobile.shared.NotificationsManager
 import com.swordfish.lemuroid.app.utils.android.createSyncForegroundInfo
 import com.swordfish.lemuroid.lib.injection.AndroidWorkerInjection
 import com.swordfish.lemuroid.lib.injection.WorkerKey
+import com.swordfish.lemuroid.lib.library.LibraryCleanupResult
 import com.swordfish.lemuroid.lib.library.LemuroidLibrary
+import com.swordfish.lemuroid.lib.library.MissingKeepReason
 import dagger.Binds
 import dagger.android.AndroidInjector
 import dagger.multibindings.IntoMap
@@ -43,6 +45,10 @@ class LibraryIndexWork(
 
         try {
             val cleanup = withContext(Dispatchers.IO) { lemuroidLibrary.indexLibrary() }
+            // Always keep the full report for Settings > Last scan report,
+            // so a kept ghost entry shows exactly which guard kept it
+            // instead of a vague toast.
+            saveScanReport(buildScanReport(cleanup))
             if (cleanup.hasNotice) {
                 val lines = mutableListOf<String>()
                 if (cleanup.removedGameNames.isNotEmpty()) {
@@ -62,7 +68,9 @@ class LibraryIndexWork(
                         ),
                     )
                 }
-                if (cleanup.incompleteProviderIds.isNotEmpty() || cleanup.keptMissingCount > 0) {
+                if (cleanup.keptMissingCount > 0) {
+                    lines.add(keptSummary(cleanup))
+                } else if (cleanup.incompleteProviderIds.isNotEmpty()) {
                     lines.add(applicationContext.getString(R.string.library_cleanup_incomplete))
                 }
                 val message = lines.joinToString("\n\n")
@@ -80,6 +88,12 @@ class LibraryIndexWork(
             throw e
         } catch (e: Exception) {
             Timber.e(e, "Library scan failed")
+            saveScanReport(
+                applicationContext.getString(
+                    R.string.library_scan_report_failed,
+                    e.message ?: e.javaClass.simpleName,
+                ),
+            )
             withContext(Dispatchers.Main) {
                 Toast.makeText(applicationContext, R.string.library_scan_failed, Toast.LENGTH_LONG).show()
             }
@@ -89,6 +103,105 @@ class LibraryIndexWork(
         LibraryIndexScheduler.scheduleCoreUpdate(applicationContext)
 
         return Result.success()
+    }
+
+    private fun saveScanReport(report: String) {
+        applicationContext
+            .getSharedPreferences(LibraryIndexScheduler.REPORT_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(LibraryIndexScheduler.REPORT_KEY, report)
+            .putLong(LibraryIndexScheduler.REPORT_TIME_KEY, System.currentTimeMillis())
+            .apply()
+    }
+
+    private fun keptReasonLabel(reason: MissingKeepReason): String =
+        applicationContext.getString(
+            when (reason) {
+                MissingKeepReason.FOLDER_INACCESSIBLE -> R.string.library_kept_folder_inaccessible
+                MissingKeepReason.LISTING_INCOMPLETE -> R.string.library_kept_listing_incomplete
+                MissingKeepReason.FILE_STILL_EXISTS -> R.string.library_kept_file_exists
+            },
+        )
+
+    private fun keptSummary(cleanup: LibraryCleanupResult): String {
+        val reasons =
+            cleanup.keptReasons.entries.joinToString("\n") { (reason, count) ->
+                "• $count × ${keptReasonLabel(reason)}"
+            }
+        return applicationContext.getString(R.string.library_cleanup_kept, cleanup.keptMissingCount) +
+            if (reasons.isEmpty()) "" else "\n$reasons"
+    }
+
+    private fun buildScanReport(cleanup: LibraryCleanupResult): String {
+        val lines = mutableListOf<String>()
+        for (report in cleanup.providerReports) {
+            val folder =
+                when (report.providerId) {
+                    "access_framework" ->
+                        applicationContext.getString(R.string.library_scan_folder_selected)
+                    "local" -> applicationContext.getString(R.string.library_scan_folder_internal)
+                    else -> report.providerId
+                }
+            lines.add(
+                when {
+                    !report.configured ->
+                        applicationContext.getString(R.string.library_scan_folder_not_selected, folder)
+                    report.completed ->
+                        applicationContext.getString(
+                            R.string.library_scan_folder_done,
+                            folder,
+                            report.filesFound,
+                        )
+                    else ->
+                        applicationContext.getString(
+                            R.string.library_scan_folder_incomplete,
+                            folder,
+                            report.filesFound,
+                            report.error ?: applicationContext.getString(R.string.library_scan_unknown_error),
+                        )
+                },
+            )
+        }
+        lines.add(
+            applicationContext.getString(
+                R.string.library_scan_counts,
+                cleanup.entriesChecked,
+                cleanup.filesFound,
+                cleanup.missingFound,
+                cleanup.removedGameNames.size,
+                cleanup.keptMissingCount,
+            ),
+        )
+        if (cleanup.removedGameNames.isNotEmpty()) {
+            lines.add(
+                applicationContext.getString(
+                    R.string.library_cleanup_removed,
+                    cleanup.removedGameNames.size,
+                    cleanup.removedGameNames.joinToString(", "),
+                ),
+            )
+        }
+        if (cleanup.keptMissingCount > 0) {
+            lines.add(keptSummary(cleanup))
+            lines.add(applicationContext.getString(R.string.library_scan_kept_hint))
+        }
+        if (cleanup.orphanLinkedFileNames.isNotEmpty()) {
+            lines.add(
+                applicationContext.getString(
+                    R.string.library_cleanup_orphan_linked,
+                    cleanup.orphanLinkedFileNames.joinToString(", "),
+                ),
+            )
+        }
+        if (cleanup.identificationErrors > 0) {
+            lines.add(
+                applicationContext.getString(
+                    R.string.library_scan_identify_errors,
+                    cleanup.identificationErrors,
+                ),
+            )
+        }
+        return lines.joinToString("\n\n")
     }
 
     @dagger.Module(subcomponents = [Subcomponent::class])
