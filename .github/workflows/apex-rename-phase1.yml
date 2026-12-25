@@ -1,0 +1,67 @@
+name: Apex rename Phase 1 (one-time)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  rename:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+      - name: Rename modules to Apex names and push branch
+        run: |
+          git config user.name "Pherem Sicario"
+          git config user.email "pheremsicario@duck.com"
+          git checkout -b refactor/apex-rename-phase1
+          set -euo pipefail
+          for pair in "lemuroid-app apex-app" "retrograde-app-shared apex-shared" "lemuroid-touchinput apex-touchinput" "retrograde-util apex-util" "lemuroid-app-ext-free apex-app-ext-free" "lemuroid-app-ext-play apex-app-ext-play" "lemuroid-metadata-libretro-db apex-metadata-libretro-db" "lemuroid-cores apex-cores"; do
+            set -- $pair
+            git mv "$1" "$2"
+          done
+          python3 - <<'PY'
+          from pathlib import Path
+          files = [
+           ".editorconfig", ".gitignore", ".gitmodules", "README.md", "RELEASE-CHECKLIST.md",
+           "baselineprofile/build.gradle.kts",
+           "baselineprofile/src/main/java/com/swordfish/lemuroid/baselineprofile/BaselineProfileGenerator.kt",
+           "apex-app-ext-free/build.gradle.kts", "apex-app-ext-play/build.gradle.kts",
+           "apex-app/build.gradle.kts", "apex-metadata-libretro-db/build.gradle.kts",
+           "apex-touchinput/build.gradle.kts", "apex-shared/build.gradle.kts",
+           "settings.gradle.kts", "tools/prepare-dolphin.py", "tools/record-provenance.py",
+           "tools/prepare-libretrodroid.py",
+          ]
+          repls = [
+           ("lemuroid-metadata-libretro-db", "apex-metadata-libretro-db"),
+           ("lemuroid-app-ext-free", "apex-app-ext-free"),
+           ("lemuroid-app-ext-play", "apex-app-ext-play"),
+           ("retrograde-app-shared", "apex-shared"),
+           ("lemuroid-touchinput", "apex-touchinput"),
+           ("retrograde-util", "apex-util"),
+           ("lemuroid-cores", "apex-cores"),
+           ("lemuroid-app", "apex-app"),
+           (".apexroid-patch", ".apexrgs-patch"),
+           ("building Apexroid", "building ApexRGS"),
+          ]
+          for f in files:
+              p = Path(f)
+              s = p.read_text(encoding="utf-8")
+              orig = s
+              for old, new in repls:
+                  s = s.replace(old, new)
+              if s != orig:
+                  p.write_text(s, encoding="utf-8")
+          p = Path("RELEASE-CHECKLIST.md")
+          s = p.read_text(encoding="utf-8")
+          s = s.replace("# Apexroid Release Checklist", "# ApexRGS Release Checklist")
+          s = s.replace("App label shows Apexroid (debug: ApexroidDebug)",
+                        "App label shows ApexRGS (debug: ApexRGS Debug)")
+          p.write_text(s, encoding="utf-8")
+          PY
+          git add -A
+          git commit -m "Rename Phase 1: modules to Apex names" -m "lemuroid-app->apex-app, retrograde-app-shared->apex-shared, lemuroid-touchinput->apex-touchinput, retrograde-util->apex-util, ext-free/play, metadata-libretro-db, cores mount lemuroid-cores->apex-cores (submodule URL/pin unchanged, internal lemuroid_core_* kept). Path references only. No package/namespace/class/resource/persisted/appId changes. Workflow file intentionally untouched; 4-line paste in PR description."
+          git push origin refactor/apex-rename-phase1
