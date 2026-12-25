@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import kotlin.math.roundToInt
 
@@ -79,10 +80,16 @@ class GameViewModelSaves(
             runCatching { statesManager.deleteAutoSave(game, systemCoreConfig.coreID) }
                 .getOrDefault(false)
 
-    /** Full-frame capture for the rail menu screenshot row. */
+    /**
+     * Full-frame capture for the rail menu screenshot row. Bounded: if
+     * the GL thread is stalled inside the core (Play! FMV), PixelCopy
+     * may never answer — fail the capture instead of hanging forever.
+     */
     suspend fun captureScreenshot(): Bitmap? {
         val size = GraphicsUtils.convertDpToPixel(720f, appContext).roundToInt()
-        return runCatching { retroGameView.retroGameView?.takeScreenshot(size, 3) }.getOrNull()
+        return withTimeoutOrNull(3_000) {
+            runCatching { retroGameView.retroGameView?.takeScreenshot(size, 3) }.getOrNull()
+        }
     }
 
     suspend fun loadSlot(index: Int) {

@@ -45,6 +45,7 @@ import com.swordfish.lemuroid.lib.core.CoreVariablesManager
 import com.swordfish.lemuroid.lib.game.GameLoader
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
+import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.saves.SavesManager
 import com.swordfish.lemuroid.lib.saves.StatesManager
@@ -539,9 +540,17 @@ class BaseGameScreenViewModel(
             }
             apply()
         }
-        if (option == null || !ApexMenuCoreOptions.isRestartRequired(option)) {
-            runCatching {
-                retroGameView.retroGameView?.updateVariables(Variable(key, value))
+        // PS2/Play! exposes no menu options; never push variables into
+        // it from the menu even if a stale option list somehow exists.
+        // Other cores apply off the main thread: updateVariables can
+        // sync with a busy emulation thread.
+        if (system.id != SystemID.PS2 &&
+            (option == null || !ApexMenuCoreOptions.isRestartRequired(option))
+        ) {
+            viewModelScope.launch(Dispatchers.IO) {
+                runCatching {
+                    retroGameView.retroGameView?.updateVariables(Variable(key, value))
+                }
             }
         }
     }
@@ -738,7 +747,11 @@ class BaseGameScreenViewModel(
         withLoading {
             try {
                 delay(appContext.longAnimationDuration().toLong())
-                retroGameView.retroGameViewFlow().reset()
+                // Native reset can wait on the emulation thread; a busy
+                // Play! core must not block input dispatch on main.
+                withContext(Dispatchers.IO) {
+                    retroGameView.retroGameViewFlow().reset()
+                }
             } catch (e: Throwable) {
                 Timber.e(e, "Error in reset")
             }

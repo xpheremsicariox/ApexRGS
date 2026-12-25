@@ -48,6 +48,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.constraintlayout.compose.ConstraintLayout
 import com.swordfish.lemuroid.app.shared.game.BaseGameScreenViewModel
 import com.swordfish.lemuroid.app.shared.game.viewmodel.ApexRailTab
+import com.swordfish.lemuroid.app.shared.gamecrash.GameExitDiagnostics
 import com.swordfish.lemuroid.app.shared.settings.GameLayoutMode
 import com.swordfish.lemuroid.app.shared.settings.HapticFeedbackMode
 import com.swordfish.lemuroid.app.utils.android.settings.booleanPreferenceState
@@ -137,6 +138,10 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                     TouchControllerSettingsManager.Orientation.PORTRAIT
                 }
             viewModel.onScreenOrientationChanged(orientation)
+            GameExitDiagnostics.recordAction(
+                screenContext,
+                if (isLandscape) "rotated landscape" else "rotated portrait",
+            )
         }
 
         val controllerConfigState = remember(viewModel) { viewModel.getTouchControllerConfig() }.collectAsState(null)
@@ -196,6 +201,10 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
         var menuEditing by menuEditingState
         val controllerEditActive = editControlsMode && menuEditing
         LaunchedEffect(editControlsMode) {
+            GameExitDiagnostics.recordAction(
+                screenContext,
+                if (editControlsMode) "menu opened" else "menu closed",
+            )
             if (!editControlsMode) {
                 railTab = null
                 lastRailTab = null
@@ -262,6 +271,10 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
         val onTabChange =
             remember {
                 { tab: ApexRailTab? ->
+                    GameExitDiagnostics.recordAction(
+                        screenContext,
+                        "menu tab " + (tab?.name ?: "collapsed"),
+                    )
                     railTabState.value = tab
                     if (tab != null) {
                         lastRailTabState.value = tab

@@ -11,7 +11,6 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
-import com.swordfish.lemuroid.BuildConfig
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
 import com.swordfish.lemuroid.app.shared.game.CheatCodes
@@ -59,8 +58,8 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import timber.log.Timber
-import kotlin.time.Duration.Companion.seconds
 
 @OptIn(FlowPreview::class)
 class GameViewModelRetroGameView(
@@ -76,7 +75,9 @@ class GameViewModelRetroGameView(
     sealed interface GameState {
         data object Uninitialized : GameState
 
-        data class Loading(val message: String) : GameState
+        data class Loading(
+            val message: String,
+        ) : GameState
 
         data class Loaded(
             val gameData: GameLoader.GameData,
@@ -93,6 +94,8 @@ class GameViewModelRetroGameView(
     private var gameSize = "100"
     private var alignment = "center"
 
+    private var lastViewport: RectF? = null
+
     suspend fun updateViewport(area: RectF) {
         val view = retroGameViewFlow()
         val viewport =
@@ -103,15 +106,21 @@ class GameViewModelRetroGameView(
                     GameViewport(area.left, area.top, area.right, area.bottom).scaled(gameSize, alignment)
                 RectF(bounds.left, bounds.top, bounds.right, bounds.bottom)
             }
-        // Layout can still change after a native load error closed the
-        // session. That viewport update is moot; the load error already
-        // reported to the user must not be masked by a secondary crash.
+        // Layout passes repeat identical bounds (menu open, OSD ticks);
+        // only a real change may touch the native view. The setter can
+        // sync with the GL/emulation thread, so it never runs on main:
+        // a stalled Play! core must not freeze input dispatch (ANR).
+        if (viewport == lastViewport) return
+        lastViewport = RectF(viewport)
+        val startedAt = android.os.SystemClock.elapsedRealtime()
         try {
-            view.viewport = viewport
+            withContext(Dispatchers.IO) { view.viewport = viewport }
         } catch (e: IllegalStateException) {
             if (e.message?.contains("session is closed") != true) throw e
             Timber.w("Ignoring viewport update after emulator session closed")
         }
+        val tookMs = android.os.SystemClock.elapsedRealtime() - startedAt
+        if (tookMs > 250) Timber.w("Viewport update took ${tookMs}ms")
     }
 
     private var sessionCoreConfig = systemCoreConfig
@@ -121,9 +130,7 @@ class GameViewModelRetroGameView(
     private val retroGameViewFlow = MutableStateFlow<GLRetroView?>(null)
     var retroGameView: GLRetroView? by MutableStateProperty(retroGameViewFlow)
 
-    fun getGameState(): Flow<GameState> {
-        return gameState
-    }
+    fun getGameState(): Flow<GameState> = gameState
 
     suspend fun initialize(
         applicationContext: Context,
@@ -150,18 +157,20 @@ class GameViewModelRetroGameView(
             recordNativeStage("Play! safe mode: forcing SPEED profile")
         }
         val video =
-            settingsManager.gameVideoSettings(system.id).let { settings ->
-                if (ps2SafeMode) settings.copy(profile = PerformanceProfile.SPEED) else settings
-            }.resolve(
-                lowRam = lowRamDevice,
-                glesVersion = appContext.getGLSLVersion(),
-            ).let {
-                if (system.id == SystemID.PS2 || system.id == SystemID.GAMECUBE) {
-                    it.copy(screenFilter = "smooth", hdQuality = null, immersiveMode = false)
-                } else {
-                    it
+            settingsManager
+                .gameVideoSettings(system.id)
+                .let { settings ->
+                    if (ps2SafeMode) settings.copy(profile = PerformanceProfile.SPEED) else settings
+                }.resolve(
+                    lowRam = lowRamDevice,
+                    glesVersion = appContext.getGLSLVersion(),
+                ).let {
+                    if (system.id == SystemID.PS2 || system.id == SystemID.GAMECUBE) {
+                        it.copy(screenFilter = "smooth", hdQuality = null, immersiveMode = false)
+                    } else {
+                        it
+                    }
                 }
-            }
         // Keep the same defaults when returning from the in-game options menu.
         sessionCoreConfig = video.profile.configure(systemCoreConfig)
         alignment = settingsManager.viewportAlignment()
@@ -171,7 +180,8 @@ class GameViewModelRetroGameView(
             GameplaySmoothness.resolveLowLatencyAudio(
                 userEnabled =
                     settingsManager.lowLatencyAudio() &&
-                        system.id != SystemID.GAMECUBE && system.id != SystemID.PS2,
+                        system.id != SystemID.GAMECUBE &&
+                        system.id != SystemID.PS2,
                 lowRamDevice = lowRamDevice,
                 speedProfile = video.profile == PerformanceProfile.SPEED,
             )
@@ -205,8 +215,7 @@ class GameViewModelRetroGameView(
                         ""
                     }
                 sideEffects.requestFailureFinish(message)
-            }
-            .debounce(200)
+            }.debounce(200)
             .collect { loadingState ->
                 gameState.value =
                     if (loadingState is GameLoader.LoadingState.Ready) {
@@ -285,11 +294,9 @@ class GameViewModelRetroGameView(
         recordNativeStage("Initializing ${sessionCoreConfig.coreID.coreName} native core")
         lifecycle.lifecycle.addObserver(result)
 
-        if (BuildConfig.DEBUG) {
-            runCatching {
-                printRetroVariables(result)
-            }
-        }
+        // No debug getVariables() probe here: debug APKs are the
+        // daily-driver build, and querying a busy Play! core on the
+        // main thread is an ANR risk for zero user benefit.
 
         if (currentState.gameData.recoveredSave) {
             sideEffects.showToast(appContext.getString(R.string.game_toast_save_recovered))
@@ -339,7 +346,8 @@ class GameViewModelRetroGameView(
         GameExitDiagnostics.record(appContext, stage)
         if (Build.VERSION.SDK_INT >= 30) {
             runCatching {
-                appContext.getSystemService(ActivityManager::class.java)
+                appContext
+                    .getSystemService(ActivityManager::class.java)
                     ?.setProcessStateSummary(stage.toByteArray(Charsets.UTF_8))
             }
         }
@@ -356,7 +364,8 @@ class GameViewModelRetroGameView(
 
     suspend inline fun <reified T> waitGLEvent() {
         val retroView = retroGameViewFlow()
-        retroView.getGLRetroEvents()
+        retroView
+            .getGLRetroEvents()
             .filterIsInstance<T>()
             .first()
     }
@@ -371,16 +380,27 @@ class GameViewModelRetroGameView(
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
         view.holder.addCallback(
             object : SurfaceHolder.Callback {
-                override fun surfaceCreated(holder: SurfaceHolder) = applyFrameRate(holder)
+                override fun surfaceCreated(holder: SurfaceHolder) {
+                    GameExitDiagnostics.recordAction(appContext, "surface created")
+                    applyFrameRate(holder)
+                }
 
                 override fun surfaceChanged(
                     holder: SurfaceHolder,
                     format: Int,
                     width: Int,
                     height: Int,
-                ) = applyFrameRate(holder)
+                ) {
+                    GameExitDiagnostics.recordAction(
+                        appContext,
+                        "surface changed ${width}x$height",
+                    )
+                    applyFrameRate(holder)
+                }
 
-                override fun surfaceDestroyed(holder: SurfaceHolder) = Unit
+                override fun surfaceDestroyed(holder: SurfaceHolder) {
+                    GameExitDiagnostics.recordAction(appContext, "surface destroyed")
+                }
 
                 private fun applyFrameRate(holder: SurfaceHolder) {
                     runCatching {
@@ -403,8 +423,8 @@ class GameViewModelRetroGameView(
         lowLatencyAudio: Boolean,
         requestRumble: Boolean,
         requestMicrophone: Boolean,
-    ): GLRetroViewData {
-        return GLRetroViewData(appContext).apply {
+    ): GLRetroViewData =
+        GLRetroViewData(appContext).apply {
             coreFilePath = gameData.coreLibrary
 
             when (val gameFiles = gameData.gameFiles) {
@@ -434,18 +454,16 @@ class GameViewModelRetroGameView(
             enableMicrophone = requestMicrophone
             immersiveMode = buildImmersiveModeConfiguration(video.immersiveMode)
         }
-    }
 
-    private fun buildImmersiveModeConfiguration(enableImmersiveMode: Boolean): ImmersiveMode? {
-        return if (enableImmersiveMode) {
+    private fun buildImmersiveModeConfiguration(enableImmersiveMode: Boolean): ImmersiveMode? =
+        if (enableImmersiveMode) {
             ImmersiveMode(blendFactor = 0.05f)
         } else {
             null
         }
-    }
 
-    private fun getLoadingMessage(loadingState: GameLoader.LoadingState): String {
-        return when (loadingState) {
+    private fun getLoadingMessage(loadingState: GameLoader.LoadingState): String =
+        when (loadingState) {
             is GameLoader.LoadingState.LoadingCore -> {
                 appContext.getString(com.swordfish.lemuroid.ext.R.string.game_loading_download_core)
             }
@@ -456,17 +474,6 @@ class GameViewModelRetroGameView(
 
             else -> ""
         }
-    }
-
-    private fun printRetroVariables(retroGameView: GLRetroView) {
-        scope.launch {
-            // Some cores do not immediately call SET_VARIABLES so we might need to wait a little bit
-            delay(1.seconds)
-            retroGameView.getVariables().forEach {
-                Timber.i("Libretro variable: $it")
-            }
-        }
-    }
 
     override fun onCreate(owner: LifecycleOwner) {
         super.onCreate(owner)
@@ -525,22 +532,35 @@ class GameViewModelRetroGameView(
     }
 
     private suspend fun initializeRetroGameViewErrorsFlow() {
-        retroGameViewFlow().getGLRetroErrors()
+        retroGameViewFlow()
+            .getGLRetroErrors()
             .catch { Timber.e(it, "Exception in GLRetroErrors. Ironic.") }
             .collect { handleRetroViewError(it) }
     }
 
-    private fun updateCoreVariables(options: List<CoreVariable>) {
-        val updatedVariables =
-            options.map { Variable(it.key, it.value) }
-                .toTypedArray()
+    private var lastAppliedVariables: List<CoreVariable>? = null
 
+    /**
+     * Apply core variables off the main thread, only when they changed.
+     * This runs on every RESUMED (menu return, background/foreground);
+     * re-pushing identical Play! variables into a busy core on main
+     * each resume is needless ANR exposure. Initial values already
+     * reach the core through GLRetroViewData.variables at creation.
+     */
+    private suspend fun updateCoreVariables(options: List<CoreVariable>) {
+        if (options == lastAppliedVariables) return
+        lastAppliedVariables = options
+        val updatedVariables =
+            options
+                .map { Variable(it.key, it.value) }
+                .toTypedArray()
         updatedVariables.forEach {
             Timber.i("Updating core variable: ${it.key} ${it.value}")
         }
-
         try {
-            retroGameView?.updateVariables(*updatedVariables)
+            withContext(Dispatchers.IO) {
+                retroGameView?.updateVariables(*updatedVariables)
+            }
         } catch (e: IllegalStateException) {
             if (e.message?.contains("session is closed") != true) throw e
             Timber.w("Ignoring core variable update after emulator session closed")

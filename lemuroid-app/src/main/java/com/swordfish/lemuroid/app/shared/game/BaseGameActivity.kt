@@ -106,7 +106,9 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         game = intent.getSerializableExtra(EXTRA_GAME) as Game
         systemCoreConfig = intent.getSerializableExtra(EXTRA_SYSTEM_CORE_CONFIG) as SystemCoreConfig
         system = GameSystem.findById(game.systemId)
+        GameExitDiagnostics.sessionStarted(startGameTime)
         GameExitDiagnostics.record(applicationContext, "Starting ${systemCoreConfig.coreID.coreName} game activity")
+        GameExitDiagnostics.recordAction(applicationContext, "game activity created")
 
         val preferences = sharedPreferences.get()
         immediateTouch = preferences.getBoolean(getString(R.string.pref_key_immediate_touch), false)
@@ -429,6 +431,22 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         finishTriggered = true
     }
 
+    override fun onResume() {
+        val startedAt = android.os.SystemClock.elapsedRealtime()
+        super.onResume()
+        val tookMs = android.os.SystemClock.elapsedRealtime() - startedAt
+        if (tookMs > 250) Timber.w("Game onResume took ${tookMs}ms")
+        GameExitDiagnostics.recordAction(applicationContext, "activity resumed (${tookMs}ms)")
+    }
+
+    override fun onPause() {
+        val startedAt = android.os.SystemClock.elapsedRealtime()
+        super.onPause()
+        val tookMs = android.os.SystemClock.elapsedRealtime() - startedAt
+        if (tookMs > 250) Timber.w("Game onPause took ${tookMs}ms")
+        GameExitDiagnostics.recordAction(applicationContext, "activity paused (${tookMs}ms)")
+    }
+
     override fun onStop() {
         if (!finishTriggered && !isFinishing && !isChangingConfigurations) {
             baseGameScreenViewModel.requestBackgroundSave()
@@ -471,7 +489,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
             }
             if (data?.hasExtra(GameMenuContract.RESULT_CHANGE_DISK) == true) {
                 val index = data.getIntExtra(GameMenuContract.RESULT_CHANGE_DISK, 0)
-                baseGameScreenViewModel.retroGameView.retroGameView?.changeDisk(index)
+                baseGameScreenViewModel.changeRailDisk(index)
             }
             if (data?.hasExtra(GameMenuContract.RESULT_ENABLE_AUDIO) == true) {
                 baseGameScreenViewModel.setGameAudio(data.getBooleanExtra(GameMenuContract.RESULT_ENABLE_AUDIO, true))

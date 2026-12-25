@@ -50,6 +50,29 @@ enum class ApexRailTab {
     CONTROLLER,
 }
 
+/**
+ * Quantizes analog/dpad direction updates before they cross into the
+ * native core. Pointer-move floods during a stick drag otherwise call
+ * sendMotionEvent per move event on the main thread; if the core's
+ * input path contends with a busy emulation thread (Play! FMV), that
+ * is input-dispatch ANR exposure. 1/64 steps are below thumb
+ * precision. Release (0,0) always passes when anything was held.
+ */
+internal object ApexMotionGate {
+    const val STEP = 1f / 64f
+
+    fun quantize(value: Float): Float = (kotlin.math.round(value / STEP) * STEP).coerceIn(-1f, 1f)
+
+    fun shouldSend(
+        last: Pair<Float, Float>?,
+        x: Float,
+        y: Float,
+    ): Boolean {
+        if (last == null) return true
+        return quantize(x) != last.first || quantize(y) != last.second
+    }
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class GameViewModelTouchControls(
     private val settingsManager: SettingsManager,
@@ -361,11 +384,17 @@ class GameViewModelTouchControls(
         (after - before).forEach { retroGameView.retroGameView?.sendKeyEvent(KeyEvent.ACTION_DOWN, it) }
     }
 
+    private val lastSentDirection = mutableMapOf<Int, Pair<Float, Float>>()
+
     private fun handleVirtualInputDirection(
         id: Int,
-        xAxis: Float,
-        yAxis: Float,
+        rawXAxis: Float,
+        rawYAxis: Float,
     ) {
+        if (!ApexMotionGate.shouldSend(lastSentDirection[id], rawXAxis, rawYAxis)) return
+        val xAxis = ApexMotionGate.quantize(rawXAxis)
+        val yAxis = ApexMotionGate.quantize(rawYAxis)
+        lastSentDirection[id] = xAxis to yAxis
         when (id) {
             ApexMotionSource.DPAD -> {
                 retroGameView.retroGameView?.sendMotionEvent(GLRetroView.MOTION_SOURCE_DPAD, xAxis, yAxis)
