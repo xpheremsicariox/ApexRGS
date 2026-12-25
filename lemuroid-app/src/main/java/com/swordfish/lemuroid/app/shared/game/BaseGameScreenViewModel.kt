@@ -260,8 +260,10 @@ class BaseGameScreenViewModel(
             }
         }
         viewModelScope.launch {
-            inputs.getControllerConfigState().collect { configs ->
-                railSelectedPad.value = configs[0]
+            // Selected may be pending on PCSX; active configs
+            // (overlay/core) stay on the boot pad until restart.
+            inputs.selectedPadState.collect { pad ->
+                railSelectedPad.value = pad
             }
         }
         viewModelScope.launch {
@@ -865,17 +867,26 @@ class BaseGameScreenViewModel(
 
     suspend fun reset() =
         withLoading {
+            var pendingPadApplied = false
             try {
                 delay(appContext.longAnimationDuration().toLong())
                 // Native reset can wait on the emulation thread; a busy
                 // Play! core must not block input dispatch on main, and
                 // reset must serialize with surface/viewport transitions.
+                // Pending PCSX pad applies as part of this
+                // restart: variables + device immediately before
+                // the reset, so the reboot polls the new pad like
+                // a fresh load. No pending = pushes nothing.
+                pendingPadApplied = inputs.applyPendingPadBeforeRestart()
                 retroGameView.resetCore()
-                // The reset re-boots the game on the selected pad,
-                // so a pending pad switch is now active.
+                // Active updates only after the restart ran.
                 inputs.markPadActiveAfterRestart()
             } catch (e: Throwable) {
                 Timber.e(e, "Error in reset")
+                if (pendingPadApplied) {
+                    runCatching { inputs.revertPendingPadAfterFailedRestart() }
+                        .onFailure { Timber.e(it, "Error reverting pending pad") }
+                }
             }
         }
 

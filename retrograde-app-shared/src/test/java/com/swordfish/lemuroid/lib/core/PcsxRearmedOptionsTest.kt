@@ -139,7 +139,8 @@ class PcsxRearmedOptionsTest {
         assertTrue(PcsxRearmedOptions.isPadTypeKey("pcsx_rearmed_pad2type"))
         // Pad3-8 stay untouched (multitap honesty).
         assertFalse(PcsxRearmedOptions.isPadTypeKey("pcsx_rearmed_pad3type"))
-        // Live-applied on switch, never restart-classified.
+        // Synced at load/restart only, never restart-classified as a
+        // menu option row (the row itself is hidden).
         assertFalse(PcsxRearmedOptions.isRestartRequired("pcsx_rearmed_pad1type"))
     }
 
@@ -216,5 +217,59 @@ class PcsxRearmedOptionsTest {
         assertTrue(PcsxRearmedOptions.isMultitapKey("pcsx_rearmed_multitap2"))
         assertFalse(PcsxRearmedOptions.isMultitapKey("pcsx_rearmed_drc"))
         assertTrue(PcsxRearmedOptions.helpText("pcsx_rearmed_multitap")!!.contains("Leave disabled"))
+    }
+
+    @Test
+    fun padSwitchIsPendingOnlyOnPcsx() {
+        // The MK4 insert-controller fix: a different PCSX pad tap
+        // must not touch the running core/overlay at all.
+        assertEquals(
+            PcsxRearmedOptions.PadSwitchDecision.PENDING_ONLY,
+            PcsxRearmedOptions.padSwitchDecision(true, "standard", "dualshock"),
+        )
+        assertEquals(
+            PcsxRearmedOptions.PadSwitchDecision.PENDING_ONLY,
+            PcsxRearmedOptions.padSwitchDecision(true, "dualshock", "standard"),
+        )
+        // Re-selecting the active pad clears pending, pushes nothing.
+        assertEquals(
+            PcsxRearmedOptions.PadSwitchDecision.CLEAR_PENDING,
+            PcsxRearmedOptions.padSwitchDecision(true, "standard", "standard"),
+        )
+        assertEquals(
+            PcsxRearmedOptions.PadSwitchDecision.CLEAR_PENDING,
+            PcsxRearmedOptions.padSwitchDecision(true, "DualShock", "dualshock"),
+        )
+        // Non-PCSX and not-yet-initialized keep the live path.
+        assertEquals(
+            PcsxRearmedOptions.PadSwitchDecision.APPLY_LIVE,
+            PcsxRearmedOptions.padSwitchDecision(false, "standard", "dualshock"),
+        )
+        assertEquals(
+            PcsxRearmedOptions.PadSwitchDecision.APPLY_LIVE,
+            PcsxRearmedOptions.padSwitchDecision(true, null, "dualshock"),
+        )
+    }
+
+    @Test
+    fun padSelectionTransitions() {
+        val boot = PcsxRearmedOptions.PadSelection("standard", "standard")
+        assertFalse(boot.pending)
+        assertEquals("Active: standard", boot.diagnosticsLabel())
+
+        val pending = boot.select("dualshock")
+        assertTrue(pending.pending)
+        // Selecting never changes the active pad.
+        assertEquals("standard", pending.activePadName)
+        assertEquals("Active: standard · Pending: dualshock", pending.diagnosticsLabel())
+
+        // Selecting the active pad again clears pending.
+        assertFalse(pending.select("standard").pending)
+
+        // Restart is the only transition that activates pending.
+        val restarted = pending.applyOnRestart()
+        assertFalse(restarted.pending)
+        assertEquals("dualshock", restarted.activePadName)
+        assertEquals("Active: dualshock", restarted.diagnosticsLabel())
     }
 }

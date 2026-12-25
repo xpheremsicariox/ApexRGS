@@ -254,6 +254,7 @@ internal fun MenuEditTouchControls(
     LaunchedEffect(editing) { onEditModeChange(editing) }
     var side by remember { mutableStateOf(Side.BOTH) }
     var confirmAction by remember { mutableStateOf<String?>(null) }
+    var padPendingDialogName by remember { mutableStateOf<String?>(null) }
     var selectedSlot by remember { mutableIntStateOf(0) }
     var muted by remember { mutableStateOf(!viewModel.soundEnabled) }
     val scope = rememberCoroutineScope()
@@ -1516,31 +1517,104 @@ internal fun MenuEditTouchControls(
                         MenuCard(stringResource(R.string.apex_menu_analog_sticks)) {
                             val padOptions = viewModel.railPadOptions
                             if (padOptions.size > 1) {
+                                val padPending =
+                                    isPsx &&
+                                        PcsxRearmedOptions.padSwitchPending(
+                                            activePad?.name,
+                                            selectedPad?.name,
+                                        )
+                                // Pending banner FIRST in the card,
+                                // never below diagnostics/fold: the
+                                // old below-fold warning let a live
+                                // switch unplug the pad silently.
+                                // Selection is pending-only now, so
+                                // the active pad keeps working.
+                                if (padPending) {
+                                    Text(
+                                        stringResource(
+                                            R.string.apex_menu_pad_pending,
+                                            selectedPad?.name ?: "?",
+                                            activePad?.name ?: "?",
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = ApexDanger,
+                                    )
+                                    ActionRow(
+                                        stringResource(R.string.apex_menu_pad_restart_now),
+                                        stringResource(
+                                            R.string.apex_menu_pad_restart_now_hint,
+                                        ),
+                                    ) { confirmAction = "restart" }
+                                    ActionRow(
+                                        stringResource(R.string.apex_menu_pad_keep_playing),
+                                        stringResource(
+                                            R.string.apex_menu_pad_keep_playing_hint,
+                                            activePad?.name ?: "?",
+                                        ),
+                                    ) { viewModel.showEditControls(false) }
+                                }
                                 ChipRow(
                                     stringResource(R.string.apex_menu_pad_type),
                                     stringResource(R.string.apex_menu_pad_type_hint),
-                                    padOptions.map { stringResource(it.displayName) },
+                                    padOptions.map { option ->
+                                        val label = stringResource(option.displayName)
+                                        if (padPending && option.name == selectedPad?.name) {
+                                            stringResource(
+                                                R.string.apex_menu_pad_pending_chip,
+                                                label,
+                                            )
+                                        } else {
+                                            label
+                                        }
+                                    },
                                     padOptions
                                         .indexOfFirst { it.name == selectedPad?.name }
                                         .coerceAtLeast(0),
                                 ) { index ->
-                                    viewModel.setRailPadType(padOptions[index].name)
+                                    val tapped = padOptions[index]
+                                    viewModel.setRailPadType(tapped.name)
+                                    // Immediate visible choice on a
+                                    // pending switch; selecting the
+                                    // active pad clears pending with
+                                    // no dialog.
+                                    if (isPsx &&
+                                        PcsxRearmedOptions.padSwitchPending(
+                                            activePad?.name,
+                                            tapped.name,
+                                        )
+                                    ) {
+                                        padPendingDialogName = tapped.name
+                                    }
                                 }
+                                // Diagnostics name the ACTIVE pad
+                                // (what the core/overlay run now),
+                                // never the pending selection.
                                 Text(
                                     stringResource(
                                         R.string.apex_menu_pad_diagnostics,
-                                        selectedPad?.name ?: "?",
-                                        selectedPad?.libretroDescriptor ?: "?",
+                                        activePad?.name ?: selectedPad?.name ?: "?",
+                                        activePad?.libretroDescriptor
+                                            ?: selectedPad?.libretroDescriptor ?: "?",
                                         acceptedControllerId?.toString() ?: "?",
-                                        // Core pad type actually synced to
-                                        // PCSX; "?" off PSX / unmapped pads.
-                                        PcsxRearmedOptions.padTypeFor(selectedPad?.name)
-                                            ?: "?",
+                                        PcsxRearmedOptions.padTypeFor(
+                                            activePad?.name ?: selectedPad?.name,
+                                        ) ?: "?",
                                         physicalAnalogEvents.toString(),
                                     ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = ApexSecondaryText,
                                 )
+                                if (padPending) {
+                                    Text(
+                                        stringResource(
+                                            R.string.apex_menu_pad_pending_diagnostics,
+                                            activePad?.name ?: "?",
+                                            selectedPad?.name ?: "?",
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = ApexDanger,
+                                    )
+                                }
                                 controllerMatchNote?.let { note ->
                                     Text(
                                         note,
@@ -1559,34 +1633,6 @@ internal fun MenuEditTouchControls(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = ApexSecondaryText,
                                 )
-                                // Live switch latch: selected pad
-                                // differs from the boot pad, so it
-                                // is pending until restart. Never
-                                // leave that silent -- a dead pad
-                                // with dualshock diagnostics is
-                                // exactly what Mike hit in MK4.
-                                if (isPsx &&
-                                    PcsxRearmedOptions.padSwitchPending(
-                                        activePad?.name,
-                                        selectedPad?.name,
-                                    )
-                                ) {
-                                    Text(
-                                        stringResource(
-                                            R.string.apex_menu_pad_pending,
-                                            selectedPad?.name ?: "?",
-                                            activePad?.name ?: "?",
-                                        ),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = ApexDanger,
-                                    )
-                                    ActionRow(
-                                        stringResource(R.string.apex_menu_pad_restart_now),
-                                        stringResource(
-                                            R.string.apex_menu_pad_restart_now_hint,
-                                        ),
-                                    ) { confirmAction = "restart" }
-                                }
                             }
                             SwitchRow(
                                 stringResource(R.string.touch_diagonals),
@@ -2398,6 +2444,46 @@ internal fun MenuEditTouchControls(
                 }
             }
         }
+    }
+
+    padPendingDialogName?.let { pendingName ->
+        val pendingLabel =
+            viewModel.railPadOptions
+                .firstOrNull { it.name == pendingName }
+                ?.let { stringResource(it.displayName) } ?: pendingName
+        AlertDialog(
+            onDismissRequest = { padPendingDialogName = null },
+            title = { Text(stringResource(R.string.apex_menu_pad_pending_title, pendingLabel)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.apex_menu_pad_pending_dialog,
+                        pendingLabel,
+                        activePad?.name ?: "?",
+                    ),
+                )
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        padPendingDialogName = null
+                        viewModel.showEditControls(false)
+                    },
+                ) {
+                    Text(stringResource(R.string.apex_menu_pad_keep_playing))
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        padPendingDialogName = null
+                        confirmAction = "restart"
+                    },
+                ) {
+                    Text(stringResource(R.string.apex_menu_pad_restart_now))
+                }
+            },
+        )
     }
 
     when (confirmAction) {

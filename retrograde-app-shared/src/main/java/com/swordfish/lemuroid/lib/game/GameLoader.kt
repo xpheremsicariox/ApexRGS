@@ -21,6 +21,7 @@ package com.swordfish.lemuroid.lib.game
 
 import android.content.Context
 import android.os.Build
+import android.os.ParcelFileDescriptor
 import android.os.Process
 import android.system.Os
 import com.swordfish.lemuroid.lib.bios.BiosManager
@@ -44,7 +45,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import timber.log.Timber
 import java.io.File
-import java.io.FileInputStream
 import java.nio.ByteBuffer
 
 private const val MAX_CUE_BYTES = 64 * 1024
@@ -211,6 +211,9 @@ class GameLoader(
         val name: String,
         val inspect: () -> Ps2DiscInspector.Result,
         val readText: () -> String,
+        // Closes only an inspection-owned dup stream, never the
+        // descriptor handed to the core. No-op for plain files.
+        val closeInspectionStream: () -> Unit = {},
     )
 
     private fun rejectPs2DiscOnPs1Core(
@@ -242,29 +245,59 @@ class GameLoader(
                             },
                         )
                     }
-                is RomFiles.Virtual ->
-                    files.files.map { entry ->
-                        // Do not close this stream/channel: it wraps the
-                        // descriptor the core still needs if the disc is PS1.
-                        val channel = FileInputStream(entry.fd.fileDescriptor).channel
-                        DiscCandidate(
-                            name = entry.filePath.substringAfterLast('/'),
-                            inspect = { Ps2DiscInspector.inspect(channel) },
-                            readText = {
-                                runCatching {
-                                    val buffer = ByteBuffer.allocate(MAX_CUE_BYTES)
-                                    var position = 0L
-                                    while (buffer.hasRemaining()) {
-                                        val read = channel.read(buffer, position)
-                                        if (read < 0) break
-                                        position += read
-                                    }
-                                    String(buffer.array(), 0, position.toInt(), Charsets.US_ASCII)
-                                }.getOrDefault("")
-                            },
-                        )
+                is RomFiles.Virtual -> {
+                    val virtualCandidates = mutableListOf<DiscCandidate>()
+                    try {
+                        files.files.forEach { entry ->
+                            // Inspect through a dup we own. Wrapping the
+                            // borrowed entry.fd in an owning stream let
+                            // GC/cleaner close the descriptor the core
+                            // still needs (same ownership class as the
+                            // VFS fdsan double-close). The dup stream is
+                            // retained by the candidate and closed in
+                            // the finally below; entry.fd is untouched.
+                            val inspectionStream =
+                                ParcelFileDescriptor.AutoCloseInputStream(entry.fd.dup())
+                            val channel = inspectionStream.channel
+                            DiscCandidate(
+                                name = entry.filePath.substringAfterLast('/'),
+                                inspect = { Ps2DiscInspector.inspect(channel) },
+                                readText = {
+                                    runCatching {
+                                        val buffer = ByteBuffer.allocate(MAX_CUE_BYTES)
+                                        var position = 0L
+                                        while (buffer.hasRemaining()) {
+                                            val read = channel.read(buffer, position)
+                                            if (read < 0) break
+                                            position += read
+                                        }
+                                        String(buffer.array(), 0, position.toInt(), Charsets.US_ASCII)
+                                    }.getOrDefault("")
+                                },
+                                closeInspectionStream = {
+                                    runCatching { inspectionStream.close() }
+                                },
+                            ).also { virtualCandidates += it }
+                        }
+                    } catch (e: Exception) {
+                        // A failed dup must not leak earlier dup streams.
+                        virtualCandidates.forEach { it.closeInspectionStream() }
+                        throw e
                     }
+                    virtualCandidates
+                }
             }
+        try {
+            rejectPs2Candidate(game, candidates)
+        } finally {
+            candidates.forEach { it.closeInspectionStream() }
+        }
+    }
+
+    private fun rejectPs2Candidate(
+        game: Game,
+        candidates: List<DiscCandidate>,
+    ) {
         val primary = candidates.firstOrNull() ?: return
         val extension = primary.name.substringAfterLast('.', "").lowercase()
         val isPs2Disc =
