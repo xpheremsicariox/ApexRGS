@@ -1060,6 +1060,12 @@ internal fun MenuEditTouchControls(
             )
         }
         if (isPs2 && group == ApexFixGroup.RECOMPILER) {
+            Text(
+                stringResource(R.string.apex_menu_ps2_core_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = ApexSecondaryText,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
             MenuCard {
                 DisabledRow(
                     stringResource(R.string.apex_menu_ee_cycle),

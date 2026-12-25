@@ -384,6 +384,14 @@
     <string name="apex_menu_iop_thread">IOP thread</string>
     <string name="apex_menu_recompiler">Recompiler</string>
     <string name="apex_menu_play_core_no_ee">Play! core has no EE/MTVU</string>
+    <string name="external_launch_action">Open in another emulator</string>
+    <string name="external_launch_title">Open in another emulator?</string>
+    <string name="external_launch_note">This hands the disc file to another app you choose. Apex controls, menu and saves do not carry over, and the other app may not accept discs this way. Nothing is copied or uploaded; it gets temporary read access to this one file.</string>
+    <string name="external_launch_confirm">Choose app</string>
+    <string name="external_launch_chooser_title">Open disc with</string>
+    <string name="external_launch_no_app">No app on this phone can open this disc file.</string>
+    <string name="external_launch_unavailable">This disc file cannot be shared with another app from its current location.</string>
+    <string name="apex_menu_ps2_core_note">PS2 core: Play! (HLE, no BIOS). Compatibility differs from PCSX2-family emulators — some games crash or stay black in this core even when the disc is fine.</string>
     <string name="apex_menu_rumble_hint">Applies next time the game starts</string>
     <string name="apex_menu_touch_layout">Edit touch layout</string>
     <string name="apex_menu_analog_sticks">Analog sticks</string>

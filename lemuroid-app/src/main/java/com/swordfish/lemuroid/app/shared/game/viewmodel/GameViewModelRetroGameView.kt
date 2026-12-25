@@ -344,7 +344,11 @@ class GameViewModelRetroGameView(
         recordNativeStage("Preparing ${sessionCoreConfig.coreID.coreName} view")
         GameExitDiagnostics.recordAction(
             appContext,
-            "core view created profile=${currentState.video.profile.key} " +
+            "core view created serial=${currentState.gameData.discSerial ?: "unknown"} " +
+                "format=${game.fileName.substringAfterLast('.', "?").lowercase()} " +
+                "load=${if (currentState.gameData.gameFiles is RomFiles.Virtual) "direct" else "file"} " +
+                "core=${sessionCoreConfig.coreID.coreName} " +
+                "profile=${currentState.video.profile.key} " +
                 "surfaceCap=${currentState.video.profile.maxHeight ?: "native"} " +
                 "vars=" +
                 currentState.gameData.coreVariables.joinToString(",") {

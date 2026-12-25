@@ -25,6 +25,13 @@ class Ps2DiscInspectorTest {
     }
 
     @Test
+    fun extractsSerialFromBoot2Path() {
+        // Synthetic disc boots SLUS_123.45 -> SLUS-12345.
+        assertEquals("SLUS-12345", Ps2DiscInspector.serial(disc("BOOT2", 2048, 0)))
+        assertEquals("SLUS-12345", Ps2DiscInspector.serial(disc("BOOT2", 2352, 24)))
+    }
+
+    @Test
     fun rejectsTruncatedDiscs() {
         val file = folder.newFile()
         file.writeBytes(ByteArray(32))

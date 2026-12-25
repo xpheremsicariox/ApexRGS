@@ -61,7 +61,9 @@ class GameLoader(
 
         object LoadingGame : LoadingState()
 
-        class Ready(val gameData: GameData) : LoadingState()
+        class Ready(
+            val gameData: GameData,
+        ) : LoadingState()
     }
 
     fun load(
@@ -114,7 +116,8 @@ class GameLoader(
 
                 val quickSaveData =
                     prepareSave(GameLoaderError.AutoState) {
-                        if (systemCoreConfig.statesSupported && loadSave &&
+                        if (systemCoreConfig.statesSupported &&
+                            loadSave &&
                             !savesCoherencyEngine.shouldDiscardAutoSaveState(
                                 game,
                                 systemCoreConfig.coreID,
@@ -140,8 +143,24 @@ class GameLoader(
                     }
 
                 val coreVariables =
-                    coreVariablesManager.getOptionsForCore(system.id, systemCoreConfig)
+                    coreVariablesManager
+                        .getOptionsForCore(system.id, systemCoreConfig)
                         .toTypedArray()
+
+                // Diagnostics only: which exact disc revision booted
+                // (e.g. Tekken Tag SLUS-20001 vs PAL SLES-50001 have
+                // different Play! compatibility). Never a load gate.
+                val discSerial =
+                    if (systemCoreConfig.coreID == CoreID.PLAY &&
+                        gameFiles is RomFiles.Standard
+                    ) {
+                        gameFiles.files
+                            .firstOrNull()
+                            ?.takeIf { it.extension.lowercase() in setOf("iso", "bin") }
+                            ?.let { Ps2DiscInspector.serial(it) }
+                    } else {
+                        null
+                    }
 
                 val savesDirectory = directoriesManager.getSavesDirectory()
 
@@ -316,5 +335,6 @@ class GameLoader(
         val systemDirectory: File,
         val savesDirectory: File,
         val recoveredSave: Boolean,
+        val discSerial: String? = null,
     )
 }
