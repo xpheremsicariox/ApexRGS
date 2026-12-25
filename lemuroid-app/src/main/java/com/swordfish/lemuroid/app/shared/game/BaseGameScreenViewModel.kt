@@ -748,10 +748,9 @@ class BaseGameScreenViewModel(
             try {
                 delay(appContext.longAnimationDuration().toLong())
                 // Native reset can wait on the emulation thread; a busy
-                // Play! core must not block input dispatch on main.
-                withContext(Dispatchers.IO) {
-                    retroGameView.retroGameViewFlow().reset()
-                }
+                // Play! core must not block input dispatch on main, and
+                // reset must serialize with surface/viewport transitions.
+                retroGameView.resetCore()
             } catch (e: Throwable) {
                 Timber.e(e, "Error in reset")
             }

@@ -58,6 +58,8 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 
@@ -94,11 +96,29 @@ class GameViewModelRetroGameView(
     private var gameSize = "100"
     private var alignment = "center"
 
+    // Surface lifecycle gate: native viewport/reset work only ever
+    // lands on the live surface generation, serialized on one mutex.
+    // #163 moved the viewport setter off main (ANR fix) but left it
+    // unordered against surface create/destroy: an async apply could
+    // land before the surface existed or after rotate tore it down,
+    // racing Play!'s GS present path (SIGSEGV, exit reason 2).
+    private val surfaceGate = ApexSurfaceGate()
+    private val nativeSurfaceMutex = Mutex()
     private var lastViewport: RectF? = null
+    private var lastViewportGeneration = 0
+
+    @Volatile
+    private var pendingViewport: RectF? = null
 
     suspend fun updateViewport(area: RectF) {
-        val view = retroGameViewFlow()
-        val viewport =
+        updateViewport(area, surfaceGate.currentGeneration())
+    }
+
+    private suspend fun updateViewport(
+        area: RectF,
+        requestedGeneration: Int,
+    ) {
+        val scaled =
             if (gameSize == "100") {
                 area
             } else {
@@ -106,21 +126,68 @@ class GameViewModelRetroGameView(
                     GameViewport(area.left, area.top, area.right, area.bottom).scaled(gameSize, alignment)
                 RectF(bounds.left, bounds.top, bounds.right, bounds.bottom)
             }
-        // Layout passes repeat identical bounds (menu open, OSD ticks);
-        // only a real change may touch the native view. The setter can
-        // sync with the GL/emulation thread, so it never runs on main:
-        // a stalled Play! core must not freeze input dispatch (ANR).
-        if (viewport == lastViewport) return
-        lastViewport = RectF(viewport)
-        val startedAt = android.os.SystemClock.elapsedRealtime()
-        try {
-            withContext(Dispatchers.IO) { view.viewport = viewport }
-        } catch (e: IllegalStateException) {
-            if (e.message?.contains("session is closed") != true) throw e
-            Timber.w("Ignoring viewport update after emulator session closed")
+        val clean =
+            ApexSurfaceGate.sanitize(
+                ApexSurfaceGate.Rect(scaled.left, scaled.top, scaled.right, scaled.bottom),
+            ) ?: return
+        val viewport = RectF(clean.left, clean.top, clean.right, clean.bottom)
+        when (val decision = surfaceGate.decide(requestedGeneration)) {
+            is ApexSurfaceGate.Decision.DropStale -> {
+                Timber.w("Dropping stale viewport for dead surface generation")
+                return
+            }
+            ApexSurfaceGate.Decision.Defer -> {
+                // No live surface yet (early layout, mid-rotate): keep
+                // the newest intent, apply on surfaceChanged.
+                pendingViewport = viewport
+                return
+            }
+            is ApexSurfaceGate.Decision.Apply -> applyViewport(viewport, decision.generation)
         }
-        val tookMs = android.os.SystemClock.elapsedRealtime() - startedAt
-        if (tookMs > 250) Timber.w("Viewport update took ${tookMs}ms")
+    }
+
+    private suspend fun applyViewport(
+        viewport: RectF,
+        generation: Int,
+    ) {
+        // Layout passes repeat identical bounds (menu open, OSD ticks);
+        // only a real change for this generation touches native.
+        if (viewport == lastViewport && generation == lastViewportGeneration) return
+        val view = retroGameViewFlow()
+        nativeSurfaceMutex.withLock {
+            // Recheck inside the lock: rotate may have destroyed the
+            // surface while this apply waited its turn.
+            if (!surfaceGate.isAlive(generation)) {
+                pendingViewport = viewport
+                return
+            }
+            if (viewport == lastViewport && generation == lastViewportGeneration) return
+            lastViewport = RectF(viewport)
+            lastViewportGeneration = generation
+            pendingViewport = null
+            val startedAt = android.os.SystemClock.elapsedRealtime()
+            try {
+                withContext(Dispatchers.IO) { view.viewport = viewport }
+            } catch (e: IllegalStateException) {
+                if (e.message?.contains("session is closed") != true) throw e
+                Timber.w("Ignoring viewport update after emulator session closed")
+            }
+            val tookMs = android.os.SystemClock.elapsedRealtime() - startedAt
+            if (tookMs > 250) Timber.w("Viewport update took ${tookMs}ms")
+            GameExitDiagnostics.recordAction(
+                appContext,
+                "viewport applied gen=$generation",
+            )
+        }
+    }
+
+    /** Native reset, serialized with viewport/surface transitions. */
+    suspend fun resetCore() {
+        val view = retroGameViewFlow()
+        nativeSurfaceMutex.withLock {
+            withContext(Dispatchers.IO) { view.reset() }
+        }
+        GameExitDiagnostics.recordAction(appContext, "core reset")
     }
 
     private var sessionCoreConfig = systemCoreConfig
@@ -371,17 +438,21 @@ class GameViewModelRetroGameView(
     }
 
     /**
-     * Tells Android the game surface presents at a fixed 60 Hz source rate,
-     * so the display pipeline can pace it evenly on high-refresh panels
-     * instead of treating it as variable-rate content. Re-applied whenever
-     * the surface is recreated; a no-op below API 30.
+     * Surface lifecycle gate + fixed 60 Hz source-rate hint. Every
+     * creation starts a new generation; viewport work deferred while
+     * no surface is alive flushes on the first sane surfaceChanged,
+     * and the last viewport reapplies after a recreate (rotate).
+     * Frame-rate hint is a no-op below API 30; gating is not.
      */
     private fun requestFixedFrameRate(view: GLRetroView) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
         view.holder.addCallback(
             object : SurfaceHolder.Callback {
                 override fun surfaceCreated(holder: SurfaceHolder) {
-                    GameExitDiagnostics.recordAction(appContext, "surface created")
+                    val generation = surfaceGate.surfaceCreated()
+                    GameExitDiagnostics.recordAction(
+                        appContext,
+                        "surface created gen=$generation",
+                    )
                     applyFrameRate(holder)
                 }
 
@@ -391,18 +462,34 @@ class GameViewModelRetroGameView(
                     width: Int,
                     height: Int,
                 ) {
+                    val generation = surfaceGate.surfaceChanged(width, height)
                     GameExitDiagnostics.recordAction(
                         appContext,
-                        "surface changed ${width}x$height",
+                        "surface changed ${width}x$height gen=${generation ?: -1}",
                     )
                     applyFrameRate(holder)
+                    if (generation != null) {
+                        pendingViewport?.let { pending ->
+                            scope.launch { updateViewport(pending, generation) }
+                        }
+                    }
                 }
 
                 override fun surfaceDestroyed(holder: SurfaceHolder) {
-                    GameExitDiagnostics.recordAction(appContext, "surface destroyed")
+                    // Keep the last viewport as pending so the next
+                    // surface generation reapplies it exactly once.
+                    pendingViewport = pendingViewport ?: lastViewport
+                    lastViewport = null
+                    lastViewportGeneration = 0
+                    val generation = surfaceGate.surfaceDestroyed()
+                    GameExitDiagnostics.recordAction(
+                        appContext,
+                        "surface destroyed gen=$generation",
+                    )
                 }
 
                 private fun applyFrameRate(holder: SurfaceHolder) {
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
                     runCatching {
                         holder.surface.setFrameRate(
                             GameplaySmoothness.CORE_FRAME_RATE,

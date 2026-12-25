@@ -130,6 +130,10 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
         val viewportInset =
             if (isLandscape) maxWidth * layoutMode.viewportInsetFraction() else 0.dp
 
+        // Breadcrumb only real transitions: the initial effect run
+        // previously recorded a false "rotated portrait" at first
+        // composition, which read as a rotate right before a crash.
+        val previousLandscapeState = remember { mutableStateOf<Boolean?>(null) }
         LaunchedEffect(isLandscape) {
             val orientation =
                 if (isLandscape) {
@@ -138,10 +142,14 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                     TouchControllerSettingsManager.Orientation.PORTRAIT
                 }
             viewModel.onScreenOrientationChanged(orientation)
-            GameExitDiagnostics.recordAction(
-                screenContext,
-                if (isLandscape) "rotated landscape" else "rotated portrait",
-            )
+            val previous = previousLandscapeState.value
+            previousLandscapeState.value = isLandscape
+            if (previous != null && previous != isLandscape) {
+                GameExitDiagnostics.recordAction(
+                    screenContext,
+                    if (isLandscape) "rotated landscape" else "rotated portrait",
+                )
+            }
         }
 
         val controllerConfigState = remember(viewModel) { viewModel.getTouchControllerConfig() }.collectAsState(null)
@@ -200,11 +208,17 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
         val menuEditingState = remember { mutableStateOf(false) }
         var menuEditing by menuEditingState
         val controllerEditActive = editControlsMode && menuEditing
+        // Same false-positive guard: initial false is not a menu close.
+        val previousMenuState = remember { mutableStateOf<Boolean?>(null) }
         LaunchedEffect(editControlsMode) {
-            GameExitDiagnostics.recordAction(
-                screenContext,
-                if (editControlsMode) "menu opened" else "menu closed",
-            )
+            val previousMenu = previousMenuState.value
+            previousMenuState.value = editControlsMode
+            if (previousMenu != null && previousMenu != editControlsMode) {
+                GameExitDiagnostics.recordAction(
+                    screenContext,
+                    if (editControlsMode) "menu opened" else "menu closed",
+                )
+            }
             if (!editControlsMode) {
                 railTab = null
                 lastRailTab = null
