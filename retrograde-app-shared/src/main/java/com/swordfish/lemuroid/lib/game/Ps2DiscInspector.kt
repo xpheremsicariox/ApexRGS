@@ -108,7 +108,7 @@ internal object Ps2DiscInspector {
     private fun inspectWithConfig(channel: FileChannel): Pair<Result, String?> =
         try {
             val layouts = listOf(2048 to 0, 2352 to 16, 2352 to 24)
-            var result = Result.UNREADABLE to null
+            var result: Pair<Result, String?> = Result.UNREADABLE to null
             for ((stride, offset) in layouts) {
                 result = inspectLayoutWithConfig(channel, stride, offset)
                 if (result.first != Result.UNREADABLE) break
