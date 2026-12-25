@@ -56,7 +56,7 @@
 -dontwarn org.apache.commons.codec.binary.Base64
 -dontwarn org.apache.commons.codec.binary.StringUtils
 
-## Retrograde
+## Apex
 -keep class **.model.**
 -keepclassmembers class **.model.** {
   <init>(...);
@@ -75,11 +75,11 @@
 ## Kotlin serialization
 -keepattributes *Annotation*, InnerClasses
 -dontnote kotlinx.serialization.SerializationKt
--keep,includedescriptorclasses class com.swordfish.lemuroid.**$$serializer { *; }
--keepclassmembers class com.swordfish.lemuroid.** {
+-keep,includedescriptorclasses class com.pheremsicario.apexrgs.**$$serializer { *; }
+-keepclassmembers class com.pheremsicario.apexrgs.** {
     *** Companion;
 }
--keepclasseswithmembers class com.swordfish.lemuroid.** {
+-keepclasseswithmembers class com.pheremsicario.apexrgs.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
 

@@ -65,7 +65,7 @@ android {
             }
         }
     }
-    namespace = "com.swordfish.lemuroid.lib"
+    namespace = "com.pheremsicario.apexrgs.lib"
     kotlinOptions {
         this as KotlinJvmOptions
         jvmTarget = "17"

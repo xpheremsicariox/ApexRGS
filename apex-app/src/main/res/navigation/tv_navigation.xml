@@ -6,7 +6,7 @@
 
     <fragment
         android:id="@+id/navigation_home"
-        android:name="com.swordfish.lemuroid.app.tv.home.TVHomeFragment"
+        android:name="com.pheremsicario.apexrgs.app.tv.home.TVHomeFragment"
         android:label="@string/title_home">
 
         <action
@@ -17,12 +17,12 @@
 
     <fragment
         android:id="@+id/navigation_search"
-        android:name="com.swordfish.lemuroid.app.tv.search.TVSearchFragment"
+        android:name="com.pheremsicario.apexrgs.app.tv.search.TVSearchFragment"
         android:label="@string/title_search"/>
 
     <fragment
         android:id="@+id/navigation_games"
-        android:name="com.swordfish.lemuroid.app.tv.games.TVGamesFragment"
+        android:name="com.pheremsicario.apexrgs.app.tv.games.TVGamesFragment"
         android:label="@string/title_games">
 
         <argument
@@ -34,7 +34,7 @@
 
     <fragment
         android:id="@+id/navigation_favorites"
-        android:name="com.swordfish.lemuroid.app.tv.favorites.TVFavoritesFragment"
+        android:name="com.pheremsicario.apexrgs.app.tv.favorites.TVFavoritesFragment"
         android:label="@string/favorites"/>
 
 </navigation>
