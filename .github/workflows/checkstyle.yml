@@ -39,7 +39,7 @@ jobs:
 
     - name: Verify Play Android Java VM initialization entry point
       run: |
-        readelf --dyn-syms --wide lemuroid-app/src/main/jniLibs/arm64-v8a/libplay_libretro_android.so |
+        readelf --dyn-syms --wide apex-app/src/main/jniLibs/arm64-v8a/libplay_libretro_android.so |
           awk '$4 == "FUNC" && $7 != "UND" && $8 ~ /^_ZN9Framework7CJavaVM9SetJavaVMEP7(_JavaVM|JavaVM_)$/ { print; found=1 } END { exit !found }'
 
     - name: Grant execute permission for gradlew
@@ -52,11 +52,11 @@ jobs:
       run: ./gradlew assembleDebug
 
     - name: Test the library and bundled app
-      run: ./gradlew :retrograde-app-shared:testDebugUnitTest :lemuroid-app:testFreeBundleDebugUnitTest
+      run: ./gradlew :apex-shared:testDebugUnitTest :apex-app:testFreeBundleDebugUnitTest
 
     - name: Verify the debug APK with bundled cores
       run: |
-        cp lemuroid-app/build/outputs/apk/freeBundle/debug/*.apk "$RUNNER_TEMP/ApexRGS-debug.apk"
+        cp apex-app/build/outputs/apk/freeBundle/debug/*.apk "$RUNNER_TEMP/ApexRGS-debug.apk"
         apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
         "$apksigner" verify --verbose "$RUNNER_TEMP/ApexRGS-debug.apk"
 
@@ -96,7 +96,7 @@ jobs:
         python3 tools/record-provenance.py --apk "$RUNNER_TEMP/ApexRGS-debug.apk" \
           --native-report "$RUNNER_TEMP/native-compatibility.json" \
           --output "$RUNNER_TEMP/build-provenance"
-        ./gradlew :lemuroid-app:dependencies --configuration freeBundleDebugRuntimeClasspath \
+        ./gradlew :apex-app:dependencies --configuration freeBundleDebugRuntimeClasspath \
           > "$RUNNER_TEMP/build-provenance/gradle-runtime-dependencies.txt"
         echo "Development build only. Corresponding-source and licensing review remains open." >> "$GITHUB_STEP_SUMMARY"
 
