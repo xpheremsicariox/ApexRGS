@@ -75,6 +75,10 @@ internal class ApexSurfaceGate {
     @Synchronized
     fun currentGeneration(): Int = generation
 
+    /** Live surface size in px, or null while no surface is alive. */
+    @Synchronized
+    fun surfaceSize(): Pair<Int, Int>? = if (alive) width to height else null
+
     @Synchronized
     fun isAlive(generation: Int): Boolean = alive && generation == this.generation
 
@@ -92,7 +96,13 @@ internal class ApexSurfaceGate {
 
     companion object {
         const val MIN_SURFACE_EDGE = 2
-        private const val MIN_SPAN = 0.01f
+
+        // A real game viewport is never a sliver: portrait game area is
+        // ~0.48 of height, compact landscape ~0.6 of width, and even
+        // 50% game-size scaling stays above 0.2. Anything under 0.05
+        // is a mid-layout transition rect; handing Play!'s GS a
+        // few-pixel viewport during boot is needless native risk.
+        private const val MIN_SPAN = 0.05f
 
         /**
          * Clamp a normalized viewport rect into the unit square.

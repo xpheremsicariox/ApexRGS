@@ -66,6 +66,30 @@ class ApexSurfaceGateTest {
     }
 
     @Test
+    fun sanitizeRejectsSliverTransitionRectsButKeepsPortraitGameArea() {
+        // Mid-layout sliver (few px tall) must never reach native.
+        assertNull(ApexSurfaceGate.sanitize(ApexSurfaceGate.Rect(0f, 0f, 1f, 0.01f)))
+        assertNull(ApexSurfaceGate.sanitize(ApexSurfaceGate.Rect(0f, 0f, 0.02f, 1f)))
+        // Portrait game area: full width, top 48% of height.
+        assertEquals(
+            ApexSurfaceGate.Rect(0f, 0f, 1f, 0.48f),
+            ApexSurfaceGate.sanitize(ApexSurfaceGate.Rect(0f, 0f, 1f, 0.48f)),
+        )
+    }
+
+    @Test
+    fun surfaceSizeTracksLiveGeneration() {
+        val gate = ApexSurfaceGate()
+        assertNull(gate.surfaceSize())
+        gate.surfaceCreated()
+        assertNull(gate.surfaceSize())
+        gate.surfaceChanged(430, 960)
+        assertEquals(430 to 960, gate.surfaceSize())
+        gate.surfaceDestroyed()
+        assertNull(gate.surfaceSize())
+    }
+
+    @Test
     fun evenEdgeRoundsDownToEven() {
         assertEquals(430, ApexSurfaceGate.evenEdge(431))
         assertEquals(960, ApexSurfaceGate.evenEdge(960))

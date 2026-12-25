@@ -174,9 +174,16 @@ class GameViewModelRetroGameView(
             }
             val tookMs = android.os.SystemClock.elapsedRealtime() - startedAt
             if (tookMs > 250) Timber.w("Viewport update took ${tookMs}ms")
+            val surface = surfaceGate.surfaceSize()
             GameExitDiagnostics.recordAction(
                 appContext,
-                "viewport applied gen=$generation",
+                "viewport applied gen=$generation rect=" +
+                    "%.3f,%.3f-%.3f,%.3f".format(
+                        viewport.left,
+                        viewport.top,
+                        viewport.right,
+                        viewport.bottom,
+                    ) + " surface=${surface?.let { "${it.first}x${it.second}" } ?: "none"}",
             )
         }
     }
@@ -329,7 +336,21 @@ class GameViewModelRetroGameView(
 
         createdGameData = currentState.gameData
         val game = currentState.gameData.game
+        // These variables reach the core through GLRetroViewData at
+        // creation. Seeding the applied set stops the RESUMED flow
+        // re-pushing identical values via updateVariables() into a
+        // core still in early GS boot (PS2 SIGSEGV window).
+        lastAppliedVariables = currentState.gameData.coreVariables.toList()
         recordNativeStage("Preparing ${sessionCoreConfig.coreID.coreName} view")
+        GameExitDiagnostics.recordAction(
+            appContext,
+            "core view created profile=${currentState.video.profile.key} " +
+                "surfaceCap=${currentState.video.profile.maxHeight ?: "native"} " +
+                "vars=" +
+                currentState.gameData.coreVariables.joinToString(",") {
+                    "${it.key}=${it.value}"
+                },
+        )
         if (CheatFormat.forSystem(game.systemId) != null) {
             cheats = CheatCodes(SharedPreferencesHelper.getSharedPreferences(appContext), game)
         }
@@ -342,11 +363,22 @@ class GameViewModelRetroGameView(
 
         if (currentState.video.profile.maxHeight != null) {
             val video = currentState.video
+            // Dedupe: layout passes fire constantly (menu, OSD,
+            // overlay); re-issuing setFixedSize for the same size
+            // churns the EGL surface under a booting core.
+            var appliedFixedSize: Pair<Int, Int>? = null
+            var appliedSizeFromLayout = false
             result.addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
                 val size = video.fixedSurfaceSize(view.width, view.height)
                 if (size == null) {
-                    result.holder.setSizeFromLayout()
-                } else {
+                    if (!appliedSizeFromLayout) {
+                        appliedSizeFromLayout = true
+                        appliedFixedSize = null
+                        result.holder.setSizeFromLayout()
+                    }
+                } else if (size != appliedFixedSize) {
+                    appliedFixedSize = size
+                    appliedSizeFromLayout = false
                     result.holder.setFixedSize(size.first, size.second)
                 }
             }
@@ -373,8 +405,18 @@ class GameViewModelRetroGameView(
         scope.launch {
             if (system.id == SystemID.PS2) {
                 recordNativeStage("Play! initialized; waiting for native video")
-                repeat(40) {
-                    delay(500)
+                var lastStage = ""
+                var firstFrameRecorded = false
+                repeat(20) {
+                    delay(1000)
+                    val videoFrames = LibretroDroid.getSubmittedVideoFrames()
+                    if (videoFrames > 0 && !firstFrameRecorded) {
+                        firstFrameRecorded = true
+                        GameExitDiagnostics.recordAction(
+                            appContext,
+                            "play first video frame submitted",
+                        )
+                    }
                     if (LibretroDroid.getPlayVideoProbe() == 2) {
                         recordNativeStage("Play! nonblack output detected")
                         // Heartbeat: a later native crash then reports how far
@@ -385,11 +427,14 @@ class GameViewModelRetroGameView(
                         }
                         return@launch
                     }
-                    if (it % 4 == 3) {
-                        val video = LibretroDroid.getSubmittedVideoFrames()
+                    if (it % 2 == 1) {
                         val audio = LibretroDroid.getPlayAudioFrames()
                         val probe = LibretroDroid.getPlayVideoProbe()
-                        recordNativeStage("Play! video=$video audio=$audio probe=$probe")
+                        val stage = "Play! video=$videoFrames audio=$audio probe=$probe"
+                        if (stage != lastStage) {
+                            lastStage = stage
+                            recordNativeStage(stage)
+                        }
                     }
                 }
                 if (lifecycle.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
@@ -635,7 +680,7 @@ class GameViewModelRetroGameView(
      * reach the core through GLRetroViewData.variables at creation.
      */
     private suspend fun updateCoreVariables(options: List<CoreVariable>) {
-        if (options == lastAppliedVariables) return
+        if (options.toSet() == lastAppliedVariables?.toSet()) return
         lastAppliedVariables = options
         val updatedVariables =
             options
