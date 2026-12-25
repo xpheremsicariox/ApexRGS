@@ -92,8 +92,22 @@ class TouchControllerSettingsManager(
          */
         val floatingLeftStick: Boolean = false,
         val floatingRightStick: Boolean = false,
-        /** Apex engine: left stick also sends D-pad directions. */
-        val mirrorStickToDpad: Boolean = true,
+        /**
+         * Apex engine: left stick also sends D-pad directions.
+         * Default OFF: on analog pads (DualShock etc.) mirror ON
+         * double-moves in games reading both stick and D-pad.
+         * Toggle stays in Controller > Analog for digital games.
+         */
+        val mirrorStickToDpad: Boolean = false,
+        /**
+         * Mirror-default generation. Legacy entries (0, written while
+         * mirror defaulted ON) migrate mirror to OFF once in
+         * [normalized] -- a saved true from that era is
+         * indistinguishable from the old forced default. Re-enabling
+         * the toggle after upgrade carries the current version and
+         * sticks.
+         */
+        val mirrorDefaultVersion: Int = MIRROR_DEFAULT_VERSION,
         /** Apex engine: radial stick deadzone, 0..0.4. */
         val stickDeadzone: Float = 0.15f,
         /** Apex engine: stick sensitivity multiplier, 0.5..2. */
@@ -254,6 +268,9 @@ class TouchControllerSettingsManager(
                     },
                 skinDefaultVersion = maxOf(skinDefaultVersion, SKIN_DEFAULT_VERSION),
                 buttonStyle = if (buttonStyle in BUTTON_STYLES) buttonStyle else STYLE_CONSOLE,
+                mirrorStickToDpad =
+                    if (mirrorDefaultVersion < MIRROR_DEFAULT_VERSION) false else mirrorStickToDpad,
+                mirrorDefaultVersion = maxOf(mirrorDefaultVersion, MIRROR_DEFAULT_VERSION),
             )
         }
 
@@ -270,6 +287,7 @@ class TouchControllerSettingsManager(
                 floatingLeftStick = floatingLeftStick,
                 floatingRightStick = floatingRightStick,
                 mirrorStickToDpad = mirrorStickToDpad,
+                mirrorDefaultVersion = mirrorDefaultVersion,
                 stickDeadzone = stickDeadzone,
                 stickSensitivity = stickSensitivity,
                 skin = skin,
@@ -283,6 +301,7 @@ class TouchControllerSettingsManager(
                 floatingLeftStick = feel.floatingLeftStick,
                 floatingRightStick = feel.floatingRightStick,
                 mirrorStickToDpad = feel.mirrorStickToDpad,
+                mirrorDefaultVersion = feel.mirrorDefaultVersion,
                 stickDeadzone = feel.stickDeadzone,
                 stickSensitivity = feel.stickSensitivity,
                 skin = feel.skin,
@@ -539,6 +558,9 @@ class TouchControllerSettingsManager(
         /** Bump when the default skin changes; see Settings.skinDefaultVersion. */
         const val SKIN_DEFAULT_VERSION = 2
 
+        /** Bump when the mirror default changes; see Settings.mirrorDefaultVersion. */
+        const val MIRROR_DEFAULT_VERSION = 1
+
         const val STYLE_RETRO = "retro"
         const val STYLE_ARCADE = "arcade"
         const val STYLE_CONSOLE = "console"
@@ -586,11 +608,11 @@ class TouchControllerSettingsManager(
                     // existed carry legacy pad-scale values; fresh
                     // Settings default to the current version, so
                     // absence in the raw JSON is the legacy marker.
-                    if ("\"scaleVersion\"" in raw) {
-                        decoded
-                    } else {
-                        decoded.copy(scaleVersion = 0)
-                    }
+                    decoded.copy(
+                        scaleVersion = if ("\"scaleVersion\"" in raw) decoded.scaleVersion else 0,
+                        mirrorDefaultVersion =
+                            if ("\"mirrorDefaultVersion\"" in raw) decoded.mirrorDefaultVersion else 0,
+                    )
                 }?.normalized()
 
         fun encodePresets(presets: Map<String, Settings>): String =

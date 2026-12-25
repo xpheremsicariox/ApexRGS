@@ -2,6 +2,7 @@ package com.swordfish.lemuroid.app.shared.settings
 
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.lib.core.CoreVariable
+import com.swordfish.lemuroid.lib.core.PcsxRearmedOptions
 import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 import com.swordfish.lemuroid.lib.library.SystemID
@@ -22,6 +23,7 @@ enum class PerformanceProfile(
         val defaults =
             when (this) {
                 SPEED -> speedDefaults(config.coreID)
+                BALANCED -> balancedDefaults(config.coreID)
                 QUALITY -> qualityDefaults(config.coreID)
                 else -> emptyList()
             }
@@ -29,8 +31,20 @@ enum class PerformanceProfile(
         return config.copy(defaultSettings = (defaults + config.defaultSettings).distinctBy { it.key })
     }
 
+    private fun balancedDefaults(core: CoreID): List<CoreVariable> =
+        when (core) {
+            // PSX profile row used to do nothing core-side. Balanced
+            // keeps DRC on and enhancement off; explicit player
+            // options still win in CoreVariablesManager.
+            CoreID.PCSX_REARMED ->
+                PcsxRearmedOptions.profileDefaults(PcsxRearmedOptions.Profile.BALANCED)
+            else -> emptyList()
+        }
+
     private fun speedDefaults(core: CoreID): List<CoreVariable> =
         when (core) {
+            CoreID.PCSX_REARMED ->
+                PcsxRearmedOptions.profileDefaults(PcsxRearmedOptions.Profile.SPEED)
             CoreID.MUPEN64_PLUS_NEXT ->
                 listOf(
                     CoreVariable("mupen64plus-43screensize", "320x240"),
@@ -63,6 +77,8 @@ enum class PerformanceProfile(
 
     private fun qualityDefaults(core: CoreID): List<CoreVariable> =
         when (core) {
+            CoreID.PCSX_REARMED ->
+                PcsxRearmedOptions.profileDefaults(PcsxRearmedOptions.Profile.QUALITY)
             CoreID.MUPEN64_PLUS_NEXT -> listOf(CoreVariable("mupen64plus-43screensize", "640x480"))
             CoreID.PPSSPP -> listOf(CoreVariable("ppsspp_internal_resolution", "960x544"))
             CoreID.DESMUME -> listOf(CoreVariable("desmume_frameskip", "0"))
@@ -73,7 +89,15 @@ enum class PerformanceProfile(
 
     companion object {
         val systems =
-            listOf(SystemID.N64, SystemID.PSP, SystemID.NDS, SystemID.NINTENDO_3DS, SystemID.GAMECUBE, SystemID.PS2)
+            listOf(
+                SystemID.PSX,
+                SystemID.N64,
+                SystemID.PSP,
+                SystemID.NDS,
+                SystemID.NINTENDO_3DS,
+                SystemID.GAMECUBE,
+                SystemID.PS2,
+            )
 
         fun preferenceKey(system: SystemID) = "performance_profile_${system.dbname}"
 

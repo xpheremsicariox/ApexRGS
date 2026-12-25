@@ -42,6 +42,7 @@ import com.swordfish.lemuroid.app.shared.settings.PerformanceProfile
 import com.swordfish.lemuroid.common.longAnimationDuration
 import com.swordfish.lemuroid.lib.controller.ControllerConfig
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
+import com.swordfish.lemuroid.lib.core.PcsxRearmedOptions
 import com.swordfish.lemuroid.lib.game.GameLoader
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
@@ -137,6 +138,7 @@ class BaseGameScreenViewModel(
             retroGameView,
             tilt,
             sideEffects,
+            gameKey = "${game.systemId}|${game.fileUri}",
         )
     private val touchControls =
         GameViewModelTouchControls(
@@ -179,6 +181,28 @@ class BaseGameScreenViewModel(
     val railSlotDates = MutableStateFlow<List<Long?>>(emptyList())
     val railPhysicalPads = MutableStateFlow<List<String>>(emptyList())
     val railGpuRenderer = MutableStateFlow<String?>(null)
+
+    /** PSX BIOS/HLE status line for the Fixes tab; null off PSX. */
+    val railPsxBiosStatus = MutableStateFlow<String?>(null)
+
+    /** Port-1 pad type options (DualShock/Standard on PSX). */
+    val railPadOptions: List<ControllerConfig> get() = inputs.availablePadOptions()
+    val railSelectedPad = MutableStateFlow<ControllerConfig?>(null)
+    val railAcceptedControllerId = MutableStateFlow<Int?>(null)
+    val railPhysicalAnalogEvents = MutableStateFlow(0L)
+
+    fun setRailPadType(controllerName: String) {
+        viewModelScope.launch {
+            inputs.setPadType(controllerName)
+            railSelectedPad.value = inputs.selectedPad()
+        }
+    }
+
+    /** PSX slot-1 memory card file name (identity unchanged). */
+    val menuMemoryCardName: String
+        get() = game.fileName.substringBeforeLast(".") + ".srm"
+    val menuIsMultiDiscFile: Boolean
+        get() = game.fileName.endsWith(".m3u", ignoreCase = true)
     val fastForwardSpeed =
         MutableStateFlow(sharedPreferences.getInt(PREF_FF_SPEED, 2).coerceIn(2, 8))
     val frameLimit =
@@ -224,6 +248,21 @@ class BaseGameScreenViewModel(
         viewModelScope.launch {
             inputDeviceManager.getGamePadsObservable().collect { pads ->
                 railPhysicalPads.value = pads.map { it.name }
+            }
+        }
+        viewModelScope.launch {
+            inputs.getControllerConfigState().collect { configs ->
+                railSelectedPad.value = configs[0]
+            }
+        }
+        viewModelScope.launch {
+            inputs.acceptedControllerIds.collect { ids ->
+                railAcceptedControllerId.value = ids[0]
+            }
+        }
+        viewModelScope.launch {
+            inputs.physicalAnalogEvents.collect { count ->
+                railPhysicalAnalogEvents.value = count
             }
         }
     }
@@ -404,6 +443,27 @@ class BaseGameScreenViewModel(
                         current to available.coerceAtLeast(1)
                     }
             }
+            if (system.id == SystemID.PSX && railPsxBiosStatus.value == null) {
+                railPsxBiosStatus.value =
+                    try {
+                        val biosManager =
+                            com.swordfish.lemuroid.lib.bios.BiosManager(
+                                com.swordfish.lemuroid.lib.storage
+                                    .DirectoriesManager(appContext),
+                            )
+                        val detected =
+                            biosManager
+                                .getBiosInfoAsync()
+                                .detected
+                                .filter { it.systemID == SystemID.PSX }
+                                .map { "${it.description} (${it.libretroFileName})" }
+                        PcsxRearmedOptions.biosStatusText(detected, game.displayName())
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        PcsxRearmedOptions.biosStatusText(emptyList(), game.displayName())
+                    }
+            }
             if (railGpuRenderer.value == null) {
                 railGpuRenderer.value =
                     withContext(Dispatchers.IO) { queryGpuRenderer() }
@@ -454,7 +514,9 @@ class BaseGameScreenViewModel(
                         } else {
                             ApexMenuCoreOption(
                                 key = setting.key,
-                                title = appContext.getString(setting.titleId),
+                                title =
+                                    PcsxRearmedOptions.curatedTitle(setting.key)
+                                        ?: appContext.getString(setting.titleId),
                                 values = values,
                                 current = coreOption.variable.value,
                                 advanced = advanced,
@@ -462,6 +524,8 @@ class BaseGameScreenViewModel(
                                     systemCoreConfig.defaultSettings
                                         .firstOrNull { it.key == setting.key }
                                         ?.value,
+                                helpText = PcsxRearmedOptions.helpText(setting.key),
+                                disabledReason = multitapDisabledReason(setting.key),
                             )
                         }
                     }
@@ -489,14 +553,15 @@ class BaseGameScreenViewModel(
                                 ApexMenuCoreOption(
                                     key = coreOption.variable.key,
                                     title =
-                                        coreOption.name
-                                            .trim()
-                                            .trimEnd(':')
-                                            .ifBlank {
-                                                coreOption.variable.key
-                                                    .replace('_', ' ')
-                                                    .replaceFirstChar { it.uppercase() }
-                                            },
+                                        PcsxRearmedOptions.curatedTitle(coreOption.variable.key)
+                                            ?: coreOption.name
+                                                .trim()
+                                                .trimEnd(':')
+                                                .ifBlank {
+                                                    coreOption.variable.key
+                                                        .replace('_', ' ')
+                                                        .replaceFirstChar { it.uppercase() }
+                                                },
                                     values = values,
                                     current = coreOption.variable.value,
                                     advanced = true,
@@ -504,6 +569,10 @@ class BaseGameScreenViewModel(
                                         systemCoreConfig.defaultSettings
                                             .firstOrNull { it.key == coreOption.variable.key }
                                             ?.value,
+                                    helpText =
+                                        PcsxRearmedOptions.helpText(coreOption.variable.key),
+                                    disabledReason =
+                                        multitapDisabledReason(coreOption.variable.key),
                                 )
                             }
                         }.sortedBy { it.title.lowercase() }
@@ -522,10 +591,20 @@ class BaseGameScreenViewModel(
      * through CoreVariablesManager on next game start; the menu row
      * labels them "Applies next start" before the tap.
      */
+    private fun multitapDisabledReason(key: String): String? =
+        if (PcsxRearmedOptions.isMultitapKey(key)) {
+            "Not routed by ApexRGS yet. Enabling it can break normal pad input, " +
+                "so it stays disabled until frontend port routing works."
+        } else {
+            null
+        }
+
     fun setRailCoreOption(
         key: String,
         value: String,
     ) {
+        // Multitap is honesty-disabled: never persist or push it.
+        if (PcsxRearmedOptions.isMultitapKey(key)) return
         val option = railCoreOptions.value.firstOrNull { it.key == key }
         railCoreOptions.value =
             railCoreOptions.value.map {

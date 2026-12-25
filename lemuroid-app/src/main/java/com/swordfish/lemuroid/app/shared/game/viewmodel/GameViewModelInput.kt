@@ -47,20 +47,45 @@ class GameViewModelInput(
     private val retroGameView: GameViewModelRetroGameView,
     private val tilt: GameViewModelTilt,
     private val sideEffects: GameViewModelSideEffects,
+    private val gameKey: String? = null,
 ) : DefaultLifecycleObserver {
     private val controllerConfigsState = MutableStateFlow<Map<Int, ControllerConfig>>(mapOf())
+
+    /** Core-accepted libretro controller type id per port (diagnostics). */
+    val acceptedControllerIds = MutableStateFlow<Map<Int, Int>>(emptyMap())
+
+    /** Physical-pad analog motion events sent this session (diagnostics). */
+    val physicalAnalogEvents = MutableStateFlow(0L)
+
+    /** Pad types offered on port 1 (DualShock/Standard for PSX). */
+    fun availablePadOptions(): List<ControllerConfig> = systemCoreConfig.controllerConfigs[0].orEmpty()
+
+    fun selectedPad(): ControllerConfig? = controllerConfigsState.value[0]
+
+    /**
+     * Switch port-1 pad type for this game only and apply it live.
+     * The state flow collect re-runs setControllerType on IO.
+     */
+    suspend fun setPadType(controllerName: String) {
+        val option = availablePadOptions().firstOrNull { it.name == controllerName } ?: return
+        controllerConfigsManager.setControllerConfig(
+            system.id,
+            systemCoreConfig.coreID,
+            0,
+            controllerName,
+            gameKey,
+        )
+        controllerConfigsState.value = controllerConfigsState.value + (0 to option)
+    }
+
     private var buttonsByDevice = emptyMap<Int, GamePadButtons>()
     private var motionByDevice = emptyMap<Int, GamePadMotion>()
 
-    fun getAllTiltConfigurations(): List<TiltConfiguration> {
-        return controllerConfigsState.value[0]
-            ?.tiltConfigurations
-            ?: emptyList()
-    }
+    // Joysticks only (Mike's rule): tilt/gyro control is removed, so
+    // no tilt configuration is ever offered in any menu.
+    fun getAllTiltConfigurations(): List<TiltConfiguration> = emptyList()
 
-    fun getControllerConfigState(): Flow<Map<Int, ControllerConfig>> {
-        return controllerConfigsState
-    }
+    fun getControllerConfigState(): Flow<Map<Int, ControllerConfig>> = controllerConfigsState
 
     fun sendKeyEvent(
         keyCode: Int,
@@ -123,44 +148,47 @@ class GameViewModelInput(
             view.sendMotionEvent(MOTION_SOURCE_DPAD, hatX, hatY, port)
         }
         if (motion.left.update(leftX, leftY)) {
+            physicalAnalogEvents.value += 1
             view.sendMotionEvent(MOTION_SOURCE_ANALOG_LEFT, leftX, leftY, port)
         }
 
         val rightX = event.getAxisValue(MotionEvent.AXIS_Z)
         val rightY = event.getAxisValue(MotionEvent.AXIS_RZ)
         if (motion.right.update(rightX, rightY)) {
+            physicalAnalogEvents.value += 1
             view.sendMotionEvent(MOTION_SOURCE_ANALOG_RIGHT, rightX, rightY, port)
         }
         return true
     }
 
-    fun getEnabledInputDevices(): Flow<List<InputDevice>> {
-        return inputDeviceManager.getEnabledInputsObservable()
-    }
+    fun getEnabledInputDevices(): Flow<List<InputDevice>> = inputDeviceManager.getEnabledInputsObservable()
 
     private fun updateControllers(controllers: Map<Int, ControllerConfig>) {
+        val accepted = mutableMapOf<Int, Int>()
         retroGameView.retroGameView
-            ?.getControllers()?.toIndexedMap()
+            ?.getControllers()
+            ?.toIndexedMap()
             ?.zipOnKeys(controllers, this::findControllerId)
             ?.filterNotNullValues()
             ?.forEach { (port, controllerId) ->
                 Timber.i("Controls setting $port to $controllerId")
                 retroGameView.retroGameView?.setControllerType(port, controllerId)
+                accepted[port] = controllerId
             }
+        acceptedControllerIds.value = accepted
     }
 
     private fun findControllerId(
         supported: Array<Controller>,
         controllerConfig: ControllerConfig,
-    ): Int? {
-        return supported
+    ): Int? =
+        supported
             .firstOrNull { controller ->
                 sequenceOf(
                     controller.id == controllerConfig.libretroId,
                     controller.description == controllerConfig.libretroDescriptor,
                 ).any { it }
             }?.id
-    }
 
     override fun onCreate(owner: LifecycleOwner) {
         super.onCreate(owner)
@@ -197,14 +225,14 @@ class GameViewModelInput(
     }
 
     private suspend fun initializeGamePadShortcutsFlow() {
-        inputDeviceManager.getGameShortcutsObservable()
+        inputDeviceManager
+            .getGameShortcutsObservable()
             .distinctUntilChanged()
             .safeCollect { allShortcuts ->
                 allShortcuts.values
                     .firstNotNullOfOrNull { shortcuts ->
                         shortcuts.firstOrNull { it.type == GameShortcutType.MENU }
-                    }
-                    ?.let {
+                    }?.let {
                         val message =
                             appContext.resources.getString(
                                 R.string.game_toast_settings_button_using_gamepad,
@@ -225,18 +253,21 @@ class GameViewModelInput(
         ).onCompletion { buttonsByDevice = emptyMap() }
             .safeCollect { (devices, shortcuts, bindings) ->
                 val next =
-                    devices.mapIndexed { port, device ->
-                        val mapping = bindings(device)
-                        val combos = shortcuts[device].orEmpty()
-                        val supportedKeys = device.getInputClass().getInputKeys()
-                        val previous = buttonsByDevice[device.id]
-                        val buttons =
-                            previous?.takeIf {
-                                it.port == port && it.bindings == mapping &&
-                                    it.shortcuts == combos && it.supportedKeys == supportedKeys
-                            } ?: GamePadButtons(port, mapping, combos, supportedKeys)
-                        device.id to buttons
-                    }.toMap()
+                    devices
+                        .mapIndexed { port, device ->
+                            val mapping = bindings(device)
+                            val combos = shortcuts[device].orEmpty()
+                            val supportedKeys = device.getInputClass().getInputKeys()
+                            val previous = buttonsByDevice[device.id]
+                            val buttons =
+                                previous?.takeIf {
+                                    it.port == port &&
+                                        it.bindings == mapping &&
+                                        it.shortcuts == combos &&
+                                        it.supportedKeys == supportedKeys
+                                } ?: GamePadButtons(port, mapping, combos, supportedKeys)
+                            device.id to buttons
+                        }.toMap()
                 buttonsByDevice.forEach { (id, buttons) ->
                     if (next[id] !== buttons) {
                         buttons.release {
@@ -257,13 +288,14 @@ class GameViewModelInput(
             .onCompletion { motionByDevice = emptyMap() }
             .safeCollect { devices ->
                 val next =
-                    devices.mapIndexed { port, device ->
-                        val previous = motionByDevice[device.id]
-                        val motion =
-                            previous?.takeIf { it.port == port }
-                                ?: GamePadMotion(port, device.getInputClass().getAxesMap())
-                        device.id to motion
-                    }.toMap()
+                    devices
+                        .mapIndexed { port, device ->
+                            val previous = motionByDevice[device.id]
+                            val motion =
+                                previous?.takeIf { it.port == port }
+                                    ?: GamePadMotion(port, device.getInputClass().getAxesMap())
+                            device.id to motion
+                        }.toMap()
 
                 // Release held controls on the old port when a pad disconnects or moves.
                 motionByDevice.forEach { (id, motion) ->
@@ -285,7 +317,8 @@ class GameViewModelInput(
     private suspend fun initializeControllersConfigFlow() {
         try {
             retroGameView.waitRetroGameViewInitialized()
-            val controllers = controllerConfigsManager.getControllerConfigs(system.id, systemCoreConfig)
+            val controllers =
+                controllerConfigsManager.getControllerConfigs(system.id, systemCoreConfig, gameKey)
             controllerConfigsState.value = controllers
         } catch (e: Exception) {
             Timber.e(e)

@@ -37,10 +37,18 @@ class CoreVariablesManager(
         // load, during GS boot, is unforced risk. Whitelist keys
         // and values, fall back to defaults for anything invalid.
         val options =
-            if (systemCoreConfig.coreID == CoreID.PLAY) {
-                sanitizePlayVariables(merged)
-            } else {
-                merged
+            when (systemCoreConfig.coreID) {
+                CoreID.PLAY -> sanitizePlayVariables(merged)
+                // Validate known PCSX keys/values; unknown extra keys
+                // pass through so menu changes survive relaunch. A
+                // saved explicit DRC=disabled is valid and respected:
+                // it is indistinguishable from a default persisted by
+                // the old options screen, so it is never silently
+                // flipped -- the DRC row is first in the menu with
+                // help text instead. No saved value = new enabled
+                // default from GameSystem.
+                CoreID.PCSX_REARMED -> PcsxRearmedOptions.sanitize(merged, defaultMap)
+                else -> merged
             }
         if (systemCoreConfig.coreID == CoreID.DOLPHIN) {
             val raw = options[DOLPHIN_SCALE].orEmpty().trim()

@@ -36,7 +36,9 @@ class GameViewModelTilt(
     }
 
     fun changeTiltConfiguration(configuration: TiltConfiguration) {
-        tiltConfiguration.value = configuration
+        // Tilt/gyro control removed (joysticks only). Ignore stale
+        // menu results from older builds; sensor never activates.
+        tiltConfiguration.value = TiltConfiguration.Disabled
     }
 
     fun getTiltConfiguration(): Flow<TiltConfiguration> = tiltConfiguration

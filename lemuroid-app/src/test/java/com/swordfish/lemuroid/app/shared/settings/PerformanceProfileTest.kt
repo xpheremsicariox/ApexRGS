@@ -34,7 +34,7 @@ class PerformanceProfileTest {
         assertEquals(balanced, PerformanceProfile.resolve("balanced", false))
         val keys = PerformanceProfile.systems.map(PerformanceProfile::preferenceKey)
         assertEquals(
-            setOf("n64", "psp", "nds", "3ds", "gc", "ps2").map { "performance_profile_$it" }.toSet(),
+            setOf("psx", "n64", "psp", "nds", "3ds", "gc", "ps2").map { "performance_profile_$it" }.toSet(),
             keys.toSet(),
         )
     }
@@ -175,4 +175,21 @@ class PerformanceProfileTest {
     ) = SystemCoreConfig(id, hashMapOf(), defaultSettings = defaults.toList())
 
     private fun SystemCoreConfig.option(key: String) = defaultSettings.singleOrNull { it.key == key }?.value
+
+    @Test
+    fun psxProfilesSetDrcAndNeverOverclock() {
+        val psx = config(CoreID.PCSX_REARMED)
+        val fast = speed.configure(psx)
+        assertEquals("enabled", fast.option("pcsx_rearmed_drc"))
+        assertEquals("disabled", fast.option("pcsx_rearmed_neon_enhancement_enable"))
+        assertEquals("disabled", fast.option("pcsx_rearmed_dithering"))
+        assertEquals("auto", fast.option("pcsx_rearmed_psxclock"))
+        val mid = balanced.configure(psx)
+        assertEquals("enabled", mid.option("pcsx_rearmed_drc"))
+        assertEquals("disabled", mid.option("pcsx_rearmed_neon_enhancement_enable"))
+        assertEquals("enabled", mid.option("pcsx_rearmed_dithering"))
+        val pretty = quality.configure(psx)
+        assertEquals("enabled", pretty.option("pcsx_rearmed_neon_enhancement_enable"))
+        assertEquals("auto", pretty.option("pcsx_rearmed_psxclock"))
+    }
 }

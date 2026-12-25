@@ -88,7 +88,7 @@ object ApexStickMath {
  */
 class ApexInputEngine(
     private val controls: List<ApexControl>,
-    var mirrorStickToDpad: Boolean = true,
+    var mirrorStickToDpad: Boolean = false,
     var allowDiagonals: Boolean = true,
     var floatingLeftStick: Boolean = false,
     var floatingRightStick: Boolean = false,

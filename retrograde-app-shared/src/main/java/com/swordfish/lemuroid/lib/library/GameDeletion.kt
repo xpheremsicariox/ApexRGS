@@ -254,12 +254,18 @@ data class LibraryCleanupResult(
     val keptReasons: Map<MissingKeepReason, Int> = emptyMap(),
     val providerReports: List<ProviderScanReport> = emptyList(),
     val identificationErrors: Int = 0,
+    /** "game.cue → missing GAME.BIN" lines for the scan report. */
+    val brokenManifests: List<String> = emptyList(),
+    /** Lone BIN/IMG/CCD/ECM in a PS1 folder, with the reason. */
+    val unsupportedDiscFiles: List<String> = emptyList(),
 ) {
     val hasNotice: Boolean
         get() =
             removedGameNames.isNotEmpty() ||
                 orphanLinkedFileNames.isNotEmpty() ||
                 incompleteProviderIds.isNotEmpty() ||
+                brokenManifests.isNotEmpty() ||
+                unsupportedDiscFiles.isNotEmpty() ||
                 keptMissingCount > 0
 }
 

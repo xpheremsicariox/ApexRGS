@@ -141,6 +141,35 @@ class ApexMenuCoreOptionsTest {
     }
 
     @Test
+    fun psxOptionsClassifyAndRestartCorrectly() {
+        val drc = option("pcsx_rearmed_drc", "Dynamic recompiler (fast CPU)", "enabled")
+        val bios = option("pcsx_rearmed_bios", "BIOS", "auto")
+        val frameskipNew = option("pcsx_rearmed_frameskip_type", "Frameskip", "auto")
+        val frameskipOld = option("pcsx_rearmed_frameskip", "Frameskip", "0")
+        val enhancement =
+            option("pcsx_rearmed_neon_enhancement_enable", "Enhanced resolution (slow)", "disabled")
+        val memcard = option("pcsx_rearmed_memcard2", "Second memory card", "disabled")
+        val multitap = option("pcsx_rearmed_multitap", "Multitap", "disabled")
+        // Reload-only PSX options are never live-pushed.
+        assertTrue(ApexMenuCoreOptions.isRestartRequired(drc))
+        assertTrue(ApexMenuCoreOptions.isRestartRequired(bios))
+        assertTrue(ApexMenuCoreOptions.isRestartRequired(enhancement))
+        assertTrue(ApexMenuCoreOptions.isRestartRequired(memcard))
+        assertTrue(ApexMenuCoreOptions.isRestartRequired(multitap))
+        // Both frameskip spellings stay live + Performance.
+        assertFalse(ApexMenuCoreOptions.isRestartRequired(frameskipNew))
+        assertFalse(ApexMenuCoreOptions.isRestartRequired(frameskipOld))
+        assertTrue(ApexMenuCoreOptions.isPerformance(drc))
+        assertTrue(ApexMenuCoreOptions.isPerformance(frameskipNew))
+        assertTrue(ApexMenuCoreOptions.isPerformance(frameskipOld))
+        assertTrue(ApexMenuCoreOptions.isDisplay(enhancement))
+        assertEquals(ApexFixGroup.RECOMPILER, ApexMenuCoreOptions.fixGroup(drc))
+        assertEquals(ApexFixGroup.HARDWARE, ApexMenuCoreOptions.fixGroup(bios))
+        assertEquals(ApexFixGroup.MEMORY, ApexMenuCoreOptions.fixGroup(memcard))
+        assertEquals(ApexFixGroup.HARDWARE, ApexMenuCoreOptions.fixGroup(multitap))
+    }
+
+    @Test
     fun analogOptionsCategorizeToControllerNotDisplay() {
         val analog = option("ppsspp_analog_axis_scale", "Analog Axis Scale", "1.0")
         val all = dolphin + analog

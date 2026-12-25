@@ -188,7 +188,11 @@ class ApexControllerEngineTest {
     fun leftStickMirrorsDpadDiagonallyAndReleasesClean() {
         val id = TouchControllerID.PSX_DUALSHOCK
         val controls = ApexSpecs.controls(id)
+        // Mirror defaults OFF on analog pads (double-move); this
+        // test covers the explicit toggle-on behavior.
         val engine = ApexInputEngine(controls)
+        assertFalse(engine.mirrorStickToDpad)
+        engine.mirrorStickToDpad = true
         val geometries =
             listOf(
                 geometry(id, "apex:dpad", 100f, 300f),
