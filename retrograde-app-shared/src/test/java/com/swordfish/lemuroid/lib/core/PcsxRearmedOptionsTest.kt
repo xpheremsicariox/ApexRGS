@@ -129,6 +129,74 @@ class PcsxRearmedOptionsTest {
     }
 
     @Test
+    fun padTypeMappingCoversFrontendPadsOnly() {
+        assertEquals("standard", PcsxRearmedOptions.padTypeFor("standard"))
+        assertEquals("dualshock", PcsxRearmedOptions.padTypeFor("dualshock"))
+        assertEquals("analog", PcsxRearmedOptions.padTypeFor("analog"))
+        assertNull(PcsxRearmedOptions.padTypeFor("default"))
+        assertNull(PcsxRearmedOptions.padTypeFor(null))
+        assertTrue(PcsxRearmedOptions.isPadTypeKey("pcsx_rearmed_pad1type"))
+        assertTrue(PcsxRearmedOptions.isPadTypeKey("pcsx_rearmed_pad2type"))
+        // Pad3-8 stay untouched (multitap honesty).
+        assertFalse(PcsxRearmedOptions.isPadTypeKey("pcsx_rearmed_pad3type"))
+        // Live-applied on switch, never restart-classified.
+        assertFalse(PcsxRearmedOptions.isRestartRequired("pcsx_rearmed_pad1type"))
+    }
+
+    @Test
+    fun padTypeOverrideBeatsSavedValueAndMirrorsPort2() {
+        // Saved system-scoped standard + DualShock selected for
+        // this game: dualshock is what reaches the core. This is
+        // the whole-pad-dead fix -- the core option wins over the
+        // frontend device selection upstream.
+        val overridden =
+            PcsxRearmedOptions.withPadType(
+                mapOf(
+                    "pcsx_rearmed_pad1type" to "standard",
+                    "pcsx_rearmed_pad2type" to "none",
+                    "pcsx_rearmed_pad3type" to "none",
+                    "pcsx_rearmed_drc" to "enabled",
+                ),
+                "dualshock",
+            )
+        assertEquals("dualshock", overridden["pcsx_rearmed_pad1type"])
+        assertEquals("dualshock", overridden["pcsx_rearmed_pad2type"])
+        // Pad3+ and unrelated options untouched.
+        assertEquals("none", overridden["pcsx_rearmed_pad3type"])
+        assertEquals("enabled", overridden["pcsx_rearmed_drc"])
+
+        // Early game on Standard sends standard on both ports.
+        val standard = PcsxRearmedOptions.withPadType(emptyMap(), "standard")
+        assertEquals("standard", standard["pcsx_rearmed_pad1type"])
+        assertEquals("standard", standard["pcsx_rearmed_pad2type"])
+
+        // Unmapped pad: variables pass through unchanged.
+        val untouched = mapOf("pcsx_rearmed_drc" to "enabled")
+        assertEquals(untouched, PcsxRearmedOptions.withPadType(untouched, "default"))
+        assertEquals(
+            listOf("pcsx_rearmed_pad1type", "pcsx_rearmed_pad2type"),
+            PcsxRearmedOptions.padVariables("dualshock").map { it.key },
+        )
+        assertTrue(PcsxRearmedOptions.padVariables("default").isEmpty())
+    }
+
+    @Test
+    fun padTypeValidationRejectsDefaultWholePadDeadValue() {
+        // "default" upstream makes the DualShock device subclass
+        // fall through to no pad at all.
+        val clean =
+            PcsxRearmedOptions.sanitize(
+                mapOf(
+                    "pcsx_rearmed_pad1type" to "default",
+                    "pcsx_rearmed_pad2type" to "dualshock",
+                ),
+            )
+        assertNull(clean["pcsx_rearmed_pad1type"])
+        assertEquals("dualshock", clean["pcsx_rearmed_pad2type"])
+        assertTrue(PcsxRearmedOptions.helpText("pcsx_rearmed_pad1type")!!.contains("Controller tab"))
+    }
+
+    @Test
     fun multitapKeysAreHonestyDisabled() {
         assertTrue(PcsxRearmedOptions.isMultitapKey("pcsx_rearmed_multitap"))
         assertTrue(PcsxRearmedOptions.isMultitapKey("pcsx_rearmed_multitap2"))

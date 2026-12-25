@@ -126,6 +126,7 @@ class BaseGameScreenViewModel(
             sideEffects,
             rumbleManager,
             viewModelScope,
+            gameKey = "${game.systemId}|${game.fileUri}",
         )
     private val tilt = GameViewModelTilt(appContext, settingsManager)
     private val inputs =
@@ -189,6 +190,7 @@ class BaseGameScreenViewModel(
     val railPadOptions: List<ControllerConfig> get() = inputs.availablePadOptions()
     val railSelectedPad = MutableStateFlow<ControllerConfig?>(null)
     val railAcceptedControllerId = MutableStateFlow<Int?>(null)
+    val railControllerMatchNote = MutableStateFlow<String?>(null)
     val railPhysicalAnalogEvents = MutableStateFlow(0L)
 
     fun setRailPadType(controllerName: String) {
@@ -258,6 +260,11 @@ class BaseGameScreenViewModel(
         viewModelScope.launch {
             inputs.acceptedControllerIds.collect { ids ->
                 railAcceptedControllerId.value = ids[0]
+            }
+        }
+        viewModelScope.launch {
+            inputs.controllerMatchNote.collect { note ->
+                railControllerMatchNote.value = note
             }
         }
         viewModelScope.launch {
@@ -605,6 +612,10 @@ class BaseGameScreenViewModel(
     ) {
         // Multitap is honesty-disabled: never persist or push it.
         if (PcsxRearmedOptions.isMultitapKey(key)) return
+        // Pad type is synced from the Controller tab per game;
+        // persisting it here would write a system-scoped cv_ pref
+        // that leaks one game's pad into every PS1 game.
+        if (PcsxRearmedOptions.isPadTypeKey(key)) return
         val option = railCoreOptions.value.firstOrNull { it.key == key }
         railCoreOptions.value =
             railCoreOptions.value.map {

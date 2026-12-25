@@ -73,6 +73,7 @@ class GameViewModelRetroGameView(
     private val sideEffects: GameViewModelSideEffects,
     private val rumbleManager: RumbleManager,
     private val scope: CoroutineScope,
+    private val gameKey: String? = null,
 ) : DefaultLifecycleObserver {
     sealed interface GameState {
         data object Uninitialized : GameState
@@ -662,7 +663,11 @@ class GameViewModelRetroGameView(
     private suspend fun initializeCoreVariablesFlow() {
         try {
             waitRetroGameViewInitialized()
-            val options = coreVariablesManager.getOptionsForCore(system.id, sessionCoreConfig)
+            // Same game key as load: the PCSX pad-type override
+            // must be reapplied here too, or a stale saved
+            // cv_psx_*pad1type would revert the pad on resume.
+            val options =
+                coreVariablesManager.getOptionsForCore(system.id, sessionCoreConfig, gameKey)
             updateCoreVariables(options)
         } catch (e: Exception) {
             Timber.e(e)
@@ -709,6 +714,31 @@ class GameViewModelRetroGameView(
         } catch (e: IllegalStateException) {
             if (e.message?.contains("session is closed") != true) throw e
             Timber.w("Ignoring core variable update after emulator session closed")
+        }
+    }
+
+    /**
+     * Push a small variable set into the running core now (live
+     * PCSX pad-type sync on pad switch) and fold it into
+     * [lastAppliedVariables] so the resume re-push compares
+     * against the truth instead of reverting it.
+     */
+    suspend fun pushCoreVariables(variables: List<CoreVariable>) {
+        if (variables.isEmpty()) return
+        lastAppliedVariables =
+            (
+                lastAppliedVariables.orEmpty().associateBy { it.key } +
+                    variables.associateBy { it.key }
+            ).values.toList()
+        try {
+            withContext(Dispatchers.IO) {
+                retroGameView?.updateVariables(
+                    *variables.map { Variable(it.key, it.value) }.toTypedArray(),
+                )
+            }
+        } catch (e: IllegalStateException) {
+            if (e.message?.contains("session is closed") != true) throw e
+            Timber.w("Ignoring core variable push after emulator session closed")
         }
     }
 

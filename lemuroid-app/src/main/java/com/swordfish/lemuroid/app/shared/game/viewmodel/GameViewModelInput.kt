@@ -17,10 +17,10 @@ import com.swordfish.lemuroid.app.shared.settings.ControllerConfigsManager
 import com.swordfish.lemuroid.app.shared.settings.GameShortcutType
 import com.swordfish.lemuroid.common.coroutines.launchOnState
 import com.swordfish.lemuroid.common.coroutines.safeCollect
-import com.swordfish.lemuroid.common.kotlin.filterNotNullValues
 import com.swordfish.lemuroid.common.kotlin.toIndexedMap
-import com.swordfish.lemuroid.common.kotlin.zipOnKeys
 import com.swordfish.lemuroid.lib.controller.ControllerConfig
+import com.swordfish.lemuroid.lib.core.PcsxRearmedOptions
+import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 import com.swordfish.libretrodroid.Controller
@@ -51,8 +51,18 @@ class GameViewModelInput(
 ) : DefaultLifecycleObserver {
     private val controllerConfigsState = MutableStateFlow<Map<Int, ControllerConfig>>(mapOf())
 
-    /** Core-accepted libretro controller type id per port (diagnostics). */
+    /**
+     * Libretro controller type id matched per port (diagnostics).
+     * Recorded from the descriptor match before the native call,
+     * so it proves a match existed, not that the core honored it
+     * -- PCSX ReARMed additionally needs its pad-type option
+     * synced (see setPadType). [controllerMatchNote] carries the
+     * advertised list / no-match reason.
+     */
     val acceptedControllerIds = MutableStateFlow<Map<Int, Int>>(emptyMap())
+
+    /** Advertised controllers / no-match reason for port 1. */
+    val controllerMatchNote = MutableStateFlow<String?>(null)
 
     /** Physical-pad analog motion events sent this session (diagnostics). */
     val physicalAnalogEvents = MutableStateFlow(0L)
@@ -64,7 +74,14 @@ class GameViewModelInput(
 
     /**
      * Switch port-1 pad type for this game only and apply it live.
-     * The state flow collect re-runs setControllerType on IO.
+     * PCSX ReARMed decides the emulated pad from its
+     * pad1type/pad2type core options, which win over the frontend
+     * setControllerType device -- syncing only the descriptor
+     * left DualShock whole-pad-dead (Mike, 2026-12-25). So a live
+     * switch pushes the pad variables on IO alongside the device
+     * type. Some games only poll the pad at boot; the menu hint
+     * says a restart may be needed. The variables are never
+     * persisted as system-scoped cv_ prefs.
      */
     suspend fun setPadType(controllerName: String) {
         val option = availablePadOptions().firstOrNull { it.name == controllerName } ?: return
@@ -75,7 +92,17 @@ class GameViewModelInput(
             controllerName,
             gameKey,
         )
-        controllerConfigsState.value = controllerConfigsState.value + (0 to option)
+        val updated = controllerConfigsState.value + (0 to option)
+        controllerConfigsState.value = updated
+        // Force even when the state map is unchanged (re-tapping
+        // the selected pad): StateFlow would not re-emit, and a
+        // dead pad needs the reapply, not a no-op.
+        withContext(Dispatchers.IO) { updateControllers(updated) }
+        if (systemCoreConfig.coreID == CoreID.PCSX_REARMED) {
+            retroGameView.pushCoreVariables(
+                PcsxRearmedOptions.padVariables(controllerName),
+            )
+        }
     }
 
     private var buttonsByDevice = emptyMap<Int, GamePadButtons>()
@@ -164,17 +191,35 @@ class GameViewModelInput(
     fun getEnabledInputDevices(): Flow<List<InputDevice>> = inputDeviceManager.getEnabledInputsObservable()
 
     private fun updateControllers(controllers: Map<Int, ControllerConfig>) {
+        val view = retroGameView.retroGameView ?: return
+        val supportedByPort = view.getControllers()?.toIndexedMap().orEmpty()
         val accepted = mutableMapOf<Int, Int>()
-        retroGameView.retroGameView
-            ?.getControllers()
-            ?.toIndexedMap()
-            ?.zipOnKeys(controllers, this::findControllerId)
-            ?.filterNotNullValues()
-            ?.forEach { (port, controllerId) ->
+        controllers.forEach { (port, config) ->
+            val supported = supportedByPort[port] ?: emptyArray()
+            val controllerId = findControllerId(supported, config)
+            if (controllerId != null) {
                 Timber.i("Controls setting $port to $controllerId")
-                retroGameView.retroGameView?.setControllerType(port, controllerId)
+                view.setControllerType(port, controllerId)
                 accepted[port] = controllerId
             }
+            if (port == 0) {
+                // Honest diagnostics: what the core advertised and,
+                // on no match, why the pad cannot work -- instead
+                // of silently filtering the port out.
+                val advertised =
+                    supported
+                        .joinToString(", ") { "${it.description} (${it.id})" }
+                        .ifBlank { "none reported" }
+                controllerMatchNote.value =
+                    if (controllerId != null) {
+                        "Core advertised: $advertised"
+                    } else {
+                        "No core controller matched descriptor " +
+                            "'${config.libretroDescriptor ?: config.name}'. " +
+                            "Core advertised: $advertised"
+                    }
+            }
+        }
         acceptedControllerIds.value = accepted
     }
 
@@ -212,6 +257,19 @@ class GameViewModelInput(
 
         owner.launchOnState(Lifecycle.State.RESUMED) {
             initializeControllersConfigFlow()
+        }
+
+        // Resume insurance: LibretroDroid recreates input state on
+        // resume, but reassigning an equal config map does not
+        // re-emit the StateFlow, so updateControllers might never
+        // re-run after rotate/background/menu return. Force it
+        // when configs are already known; first resume loads them
+        // through initializeControllersConfigFlow instead.
+        owner.launchOnState(Lifecycle.State.RESUMED) {
+            val controllers = controllerConfigsState.value
+            if (controllers.isNotEmpty()) {
+                withContext(Dispatchers.IO) { updateControllers(controllers) }
+            }
         }
     }
 

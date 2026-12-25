@@ -2,13 +2,13 @@ package com.swordfish.lemuroid.app.shared.settings
 
 import android.content.SharedPreferences
 import com.swordfish.lemuroid.lib.controller.ControllerConfig
+import com.swordfish.lemuroid.lib.controller.ControllerTypePrefs
 import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 import com.swordfish.lemuroid.lib.library.SystemID
 import dagger.Lazy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.security.MessageDigest
 
 class ControllerConfigsManager(
     private val sharedPreferences: Lazy<SharedPreferences>,
@@ -71,30 +71,33 @@ class ControllerConfigsManager(
             controllers: List<ControllerConfig>,
             perGameName: String?,
             legacyName: String?,
-        ): ControllerConfig =
-            controllers.firstOrNull { it.name == perGameName }
-                ?: controllers.firstOrNull { it.name == legacyName }
-                ?: controllers.first()
+        ): ControllerConfig {
+            val name =
+                ControllerTypePrefs.pickName(
+                    controllers.map { it.name },
+                    perGameName,
+                    legacyName,
+                )
+            return controllers.firstOrNull { it.name == name } ?: controllers.first()
+        }
 
+        // Key format lives in ControllerTypePrefs (shared library)
+        // so core-variable loading resolves the identical per-game
+        // pad selection for the PCSX pad-type injection.
         fun getSharedPreferencesId(
             systemId: String,
             coreID: CoreID,
             port: Int,
-        ) = "pref_key_controller_type_${systemId}_${coreID.coreName}_$port"
+        ) = ControllerTypePrefs.sharedPreferencesId(systemId, coreID.coreName, port)
 
         fun getGameSharedPreferencesId(
             systemId: String,
             coreID: CoreID,
             port: Int,
             gameKey: String,
-        ) = "${getSharedPreferencesId(systemId, coreID, port)}_game_${hashKey(gameKey)}"
+        ) = ControllerTypePrefs.gameSharedPreferencesId(systemId, coreID.coreName, port, gameKey)
 
         /** Stable short hash so long file URIs stay out of preference keys. */
-        fun hashKey(gameKey: String): String =
-            MessageDigest
-                .getInstance("SHA-256")
-                .digest(gameKey.toByteArray(Charsets.UTF_8))
-                .joinToString("") { "%02x".format(it) }
-                .take(32)
+        fun hashKey(gameKey: String): String = ControllerTypePrefs.hashKey(gameKey)
     }
 }

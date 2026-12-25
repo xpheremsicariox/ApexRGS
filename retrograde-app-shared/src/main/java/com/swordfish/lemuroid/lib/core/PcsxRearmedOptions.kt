@@ -28,6 +28,58 @@ object PcsxRearmedOptions {
     const val MEMCARD1 = "pcsx_rearmed_memcard1"
     const val MEMCARD2 = "pcsx_rearmed_memcard2"
     const val ASYNC_CD = "pcsx_rearmed_async_cd"
+    const val PAD1TYPE = "pcsx_rearmed_pad1type"
+    const val PAD2TYPE = "pcsx_rearmed_pad2type"
+
+    /**
+     * Pad-type keys synced from the Controller tab pad chips.
+     * PCSX ReARMed decides the emulated pad from these options and
+     * they win over the frontend setControllerType device: with
+     * the core holding "standard" the DualShock overlay shows
+     * sticks the console never sees, and with "default" the
+     * DualShock device subclass falls through to no pad at all
+     * (whole pad dead, Mike 2026-12-25). Apex never set them
+     * before, so the core default silently overrode the per-game
+     * pad choice. Only ports 1-2 are synced; pad3-8 keys stay
+     * untouched (multitap is honesty-disabled).
+     */
+    val padTypeKeys = setOf(PAD1TYPE, PAD2TYPE)
+
+    fun isPadTypeKey(key: String): Boolean = key in padTypeKeys
+
+    /** Frontend pad config name -> core pad-type value. */
+    fun padTypeFor(controllerName: String?): String? =
+        when (controllerName?.lowercase()) {
+            "standard" -> "standard"
+            "dualshock" -> "dualshock"
+            "analog" -> "analog"
+            else -> null
+        }
+
+    /**
+     * Pad variables for a selected frontend pad, port 2 mirroring
+     * port 1 so an early game on Standard is consistent on both
+     * ports. Empty for pads with no PCSX mapping.
+     */
+    fun padVariables(controllerName: String?): List<CoreVariable> {
+        val padType = padTypeFor(controllerName) ?: return emptyList()
+        return listOf(CoreVariable(PAD1TYPE, padType), CoreVariable(PAD2TYPE, padType))
+    }
+
+    /**
+     * Force pad1/pad2 type from the per-game selected pad,
+     * overriding any saved system-scoped `cv_psx_*pad1type`.
+     * The result is only handed to the core; it is never
+     * persisted back as a cv_ preference, which would leak one
+     * game's pad choice into every PS1 game.
+     */
+    fun withPadType(
+        variables: Map<String, String>,
+        controllerName: String?,
+    ): Map<String, String> {
+        val padType = padTypeFor(controllerName) ?: return variables
+        return variables + mapOf(PAD1TYPE to padType, PAD2TYPE to padType)
+    }
 
     val frameskipKeys = setOf(FRAMESKIP, FRAMESKIP_TYPE)
 
@@ -80,6 +132,8 @@ object PcsxRearmedOptions {
             MEMCARD1 to "Memory card 1 type",
             MEMCARD2 to "Second memory card",
             ASYNC_CD to "CD access method",
+            PAD1TYPE to "Pad 1 type (synced from Controller tab)",
+            PAD2TYPE to "Pad 2 type (synced from Controller tab)",
             "pcsx_rearmed_multitap" to "Multitap",
             "pcsx_rearmed_multitap1" to "Multitap (port 1)",
             "pcsx_rearmed_multitap2" to "Multitap (port 2)",
@@ -120,6 +174,10 @@ object PcsxRearmedOptions {
                 "Slot 2 card (pcsx-card2.mcd) is shared by all games. Applies next start."
             key == ASYNC_CD ->
                 "Async can reduce stutter on slow storage; precache is CHD only and uses RAM. Applies next start."
+            isPadTypeKey(key) ->
+                "Synced from the Controller tab pad type for this game; changing it here " +
+                    "would fight that choice, so this row is hidden there. Some games " +
+                    "only poll the pad at boot and need a restart after switching."
             isMultitapKey(key) ->
                 "Not routed by ApexRGS yet: enabling it can break normal pad input. Leave disabled."
             "analog" in key && "combo" in key ->
@@ -164,6 +222,10 @@ object PcsxRearmedOptions {
             // only reject values that are clearly not option tokens.
             INTERLACE, INTERLACE_V2, MEMCARD1, MEMCARD2 ->
                 value.isNotBlank() && value.length <= 32
+            // "default" is deliberately invalid: upstream it makes
+            // the frontend DualShock device fall through to no pad.
+            PAD1TYPE, PAD2TYPE ->
+                value in setOf("standard", "analog", "dualshock", "negcon", "none")
             BIOS -> value in setOf("auto", "HLE", "hle")
             REGION -> value in setOf("auto", "NTSC", "PAL", "ntsc", "pal")
             ASYNC_CD -> value in setOf("sync", "async", "precache")

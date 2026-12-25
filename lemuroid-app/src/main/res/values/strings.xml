@@ -365,8 +365,8 @@
     <string name="apex_menu_psx_memory_card_multidisc">All discs in this playlist share this one card.</string>
     <string name="apex_menu_psx_memory_card_note">Separate Disc 1 / Disc 2 entries get separate cards; use one .m3u playlist to share. Slot 2 (pcsx-card2.mcd) is shared by all games when enabled.</string>
     <string name="apex_menu_pad_type">Pad type (this game)</string>
-    <string name="apex_menu_pad_type_hint">DualShock = sticks + rumble (default). Standard for early games that ignore analog pads. Saved per game.</string>
-    <string name="apex_menu_pad_diagnostics">Pad: %1$s · descriptor: %2$s · core type id: %3$s · physical analog events: %4$s</string>
+    <string name="apex_menu_pad_type_hint">DualShock = sticks + rumble (default). Standard for early games that ignore analog pads. Saved per game. Some games only check the pad at boot — restart the game after switching if input does not change.</string>
+    <string name="apex_menu_pad_diagnostics">Pad: %1$s · descriptor: %2$s · matched core id: %3$s · core pad type: %4$s · physical analog events: %5$s</string>
     <string name="apex_menu_renderer_opengl">OpenGL</string>
     <string name="apex_menu_renderer_vulkan">Vulkan</string>
     <string name="apex_menu_renderer_software">Software</string>

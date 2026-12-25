@@ -1,6 +1,7 @@
 package com.swordfish.lemuroid.lib.core
 
 import android.content.SharedPreferences
+import com.swordfish.lemuroid.lib.controller.ControllerTypePrefs
 import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 import com.swordfish.lemuroid.lib.library.SystemID
@@ -14,6 +15,7 @@ class CoreVariablesManager(
     suspend fun getOptionsForCore(
         systemID: SystemID,
         systemCoreConfig: SystemCoreConfig,
+        gameKey: String? = null,
     ): List<CoreVariable> {
         val defaultMap = convertCoreVariablesToMap(systemCoreConfig.defaultSettings)
         val custom = convertCoreVariablesToMap(retrieveCustomCoreVariables(systemID, systemCoreConfig))
@@ -47,7 +49,11 @@ class CoreVariablesManager(
                 // flipped -- the DRC row is first in the menu with
                 // help text instead. No saved value = new enabled
                 // default from GameSystem.
-                CoreID.PCSX_REARMED -> PcsxRearmedOptions.sanitize(merged, defaultMap)
+                CoreID.PCSX_REARMED ->
+                    PcsxRearmedOptions.withPadType(
+                        PcsxRearmedOptions.sanitize(merged, defaultMap),
+                        resolveSelectedPadName(systemID, systemCoreConfig, gameKey),
+                    )
                 else -> merged
             }
         if (systemCoreConfig.coreID == CoreID.DOLPHIN) {
@@ -58,6 +64,54 @@ class CoreVariablesManager(
         }
         return convertMapToCoreVariables(options)
     }
+
+    /**
+     * Port-1 pad selected for this game (per-game choice, then
+     * legacy system choice, then the system default), resolved
+     * with the identical preference keys the Controller tab
+     * writes. PCSX ReARMed's pad1type/pad2type core options win
+     * over the frontend device selection, so the selected pad is
+     * injected into the load/resume variables by withPadType,
+     * overriding any saved system-scoped cv_psx_*pad1type. It is
+     * never persisted back: a cv_ value would leak one game's
+     * pad into every PS1 game.
+     */
+    private suspend fun resolveSelectedPadName(
+        systemID: SystemID,
+        systemCoreConfig: SystemCoreConfig,
+        gameKey: String?,
+    ): String? =
+        withContext(Dispatchers.IO) {
+            val offered =
+                systemCoreConfig.controllerConfigs[0].orEmpty().map { it.name }
+            if (offered.isEmpty()) {
+                null
+            } else {
+                val prefs = sharedPreferences.get()
+                val perGameName =
+                    gameKey?.let {
+                        prefs.getString(
+                            ControllerTypePrefs.gameSharedPreferencesId(
+                                systemID.dbname,
+                                systemCoreConfig.coreID.coreName,
+                                0,
+                                it,
+                            ),
+                            null,
+                        )
+                    }
+                val legacyName =
+                    prefs.getString(
+                        ControllerTypePrefs.sharedPreferencesId(
+                            systemID.dbname,
+                            systemCoreConfig.coreID.coreName,
+                            0,
+                        ),
+                        null,
+                    )
+                ControllerTypePrefs.pickName(offered, perGameName, legacyName)
+            }
+        }
 
     private fun convertMapToCoreVariables(variablesMap: Map<String, String>): List<CoreVariable> =
         variablesMap.entries.map {

@@ -148,8 +148,14 @@ class GameLoader(
 
                 val coreVariables =
                     coreVariablesManager
-                        .getOptionsForCore(system.id, systemCoreConfig)
-                        .toTypedArray()
+                        .getOptionsForCore(
+                            system.id,
+                            systemCoreConfig,
+                            // Same game key the Controller tab writes
+                            // the per-game pad choice under, so the
+                            // PCSX pad-type injection matches it.
+                            gameKey = "${game.systemId}|${game.fileUri}",
+                        ).toTypedArray()
 
                 // Diagnostics only: which exact disc revision booted
                 // (e.g. Tekken Tag SLUS-20001 vs PAL SLES-50001 have

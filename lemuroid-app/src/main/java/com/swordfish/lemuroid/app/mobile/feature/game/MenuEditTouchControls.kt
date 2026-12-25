@@ -104,6 +104,7 @@ import com.swordfish.lemuroid.app.utils.android.settings.booleanPreferenceState
 import com.swordfish.lemuroid.app.utils.android.settings.indexPreferenceState
 import com.swordfish.lemuroid.app.utils.android.settings.intPreferenceState
 import com.swordfish.lemuroid.lib.controller.ControllerConfig
+import com.swordfish.lemuroid.lib.core.PcsxRearmedOptions
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import com.swordfish.touchinput.apex.ApexControlKind
 import com.swordfish.touchinput.apex.ApexLayoutMath
@@ -315,6 +316,7 @@ internal fun MenuEditTouchControls(
     val psxBiosStatus by viewModel.railPsxBiosStatus.collectAsState()
     val selectedPad by viewModel.railSelectedPad.collectAsState()
     val acceptedControllerId by viewModel.railAcceptedControllerId.collectAsState()
+    val controllerMatchNote by viewModel.railControllerMatchNote.collectAsState()
     val physicalAnalogEvents by viewModel.railPhysicalAnalogEvents.collectAsState()
     val headerCover = remember(openCount) { viewModel.menuCoverUrl }
     val headerTitle = remember(openCount) { viewModel.touchControlsGameTitle() }
@@ -1525,11 +1527,22 @@ internal fun MenuEditTouchControls(
                                         selectedPad?.name ?: "?",
                                         selectedPad?.libretroDescriptor ?: "?",
                                         acceptedControllerId?.toString() ?: "?",
+                                        // Core pad type actually synced to
+                                        // PCSX; "?" off PSX / unmapped pads.
+                                        PcsxRearmedOptions.padTypeFor(selectedPad?.name)
+                                            ?: "?",
                                         physicalAnalogEvents.toString(),
                                     ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = ApexSecondaryText,
                                 )
+                                controllerMatchNote?.let { note ->
+                                    Text(
+                                        note,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = ApexSecondaryText,
+                                    )
+                                }
                             }
                             SwitchRow(
                                 stringResource(R.string.touch_diagonals),
