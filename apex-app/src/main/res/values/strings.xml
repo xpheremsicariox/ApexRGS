@@ -665,4 +665,6 @@
     <string name="cheat_offline">Could not download this set. Check your connection and tap Find online to retry.</string>
     <string name="cheat_ps2_warning">Experimental PS2 refills can affect saves. Back up your memory card first. Refills start when the counter is above zero. Switching off stops future refills and leaves previous changes in place.</string>
     <string name="cheat_ps2_missing">No verified disc match. Use an uncompressed ISO or BIN, or launch a CUE once. Presets require specific releases of Resident Evil 4 (Europe), Tekken 5 (USA), Final Fantasy X (Europe) or God of War II (USA).</string>
+    <string name="cheat_psp_missing">Could not read the PSP game ID. Use an ISO, CSO v1 or PBP with a disc ID. For cloud files, try the Play menu after launching the game.</string>
+    <string name="cheat_psp_file_error">PSP cheats paused. Check available storage and back up any existing custom file under PSP/Cheats before moving it.</string>
 </resources>

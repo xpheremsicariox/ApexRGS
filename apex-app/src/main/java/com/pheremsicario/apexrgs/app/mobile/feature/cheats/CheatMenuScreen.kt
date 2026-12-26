@@ -67,7 +67,7 @@ import java.util.Locale
 import java.util.zip.GZIPInputStream
 
 private val SUPPORTED_SYSTEM_IDS =
-    listOf("ps2", "psx", "nes", "snes", "gb", "gbc", "gba", "md", "scd", "sms", "gg", "n64", "nds")
+    listOf("psp", "ps2", "psx", "nes", "snes", "gb", "gbc", "gba", "md", "scd", "sms", "gg", "n64", "nds")
 
 @Composable
 fun CheatMenuScreen(
@@ -302,7 +302,12 @@ internal fun GameCheatWorkspace(
                             context.assets.open("cheats/${game.systemId}.idx").use { input ->
                                 GZIPInputStream(input).bufferedReader().use { it.readLines() }
                             }
-                        CheatMatcher.matches(names, game.title, game.fileName)
+                        val id = store.pspId
+                        if (id != null) {
+                            CheatMatcher.pspMatches(names, id)
+                        } else {
+                            CheatMatcher.matches(names, game.title, game.fileName)
+                        }
                     }.getOrDefault(emptyList())
                 }
             chosen = matches.singleOrNull()
@@ -346,7 +351,7 @@ internal fun GameCheatWorkspace(
         ) {
             item {
                 Text(game.displayName(), style = MaterialTheme.typography.titleLarge)
-                Text(game.fileName, style = MaterialTheme.typography.bodySmall)
+                Text(store.pspId ?: game.fileName, style = MaterialTheme.typography.bodySmall)
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 status?.let {
                     Text(

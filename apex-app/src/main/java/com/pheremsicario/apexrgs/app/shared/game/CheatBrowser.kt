@@ -89,12 +89,22 @@ object CheatMatcher {
             "gba" to "Nintendo - Game Boy Advance",
             "n64" to "Nintendo - Nintendo 64",
             "nds" to "Nintendo - Nintendo DS",
+            "psp" to "Sony - PlayStation Portable",
             "psx" to "Sony - PlayStation",
             "md" to "Sega - Mega Drive - Genesis",
             "scd" to "Sega - Mega-CD - Sega CD",
             "sms" to "Sega - Master System - Mark III",
             "gg" to "Sega - Game Gear",
         )
+
+    fun pspMatches(
+        index: List<String>,
+        serial: String,
+    ): List<String> {
+        if (!Regex("[A-Z]{4}[0-9]{5}").matches(serial)) return emptyList()
+        val token = "[${serial.take(4)}-${serial.drop(4)}]"
+        return index.filter { token in it }
+    }
 
     private val tags = Regex("""\(([^)]+)\)|\[([^]]+)]""")
     private val separators = Regex("""[^\p{L}\p{N}]""")

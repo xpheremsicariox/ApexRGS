@@ -17,7 +17,7 @@ class CheatFormatTest {
         assertEquals(2, CheatFormat.GB.parse("abc-123-def\n01234567")?.size)
         assertEquals(2, CheatFormat.SNES.parse("1234-5678\n01234567")?.size)
         assertEquals(2, CheatFormat.GBA.parse("01234567 89ab\n01234567 89abcdef")?.size)
-        assertNull(CheatFormat.forSystem("psp"))
+        assertEquals(CheatFormat.PSP, CheatFormat.forSystem("psp"))
         assertNull(CheatFormat.NES.parse("ABCDEF"))
         assertNull(CheatFormat.GBA.parse("1234-5678"))
     }

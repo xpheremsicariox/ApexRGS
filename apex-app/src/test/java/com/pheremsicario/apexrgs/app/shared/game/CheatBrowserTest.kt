@@ -86,12 +86,12 @@ class CheatBrowserTest {
         assertEquals(CheatFormat.GENESIS, CheatFormat.forSystem("scd"))
         assertEquals(CheatFormat.N64, CheatFormat.forSystem("n64"))
         assertEquals(CheatFormat.NDS, CheatFormat.forSystem("nds"))
-        assertNull(CheatFormat.forSystem("psp"))
+        assertEquals(CheatFormat.PSP, CheatFormat.forSystem("psp"))
         assertNull(CheatFormat.forSystem("ps2"))
         assertNull(CheatFormat.forSystem("gc"))
         assertEquals("Sony - PlayStation", CheatMatcher.folderForSystem("psx"))
         assertEquals("Sega - Mega-CD - Sega CD", CheatMatcher.folderForSystem("scd"))
-        assertNull(CheatMatcher.folderForSystem("psp"))
+        assertEquals("Sony - PlayStation Portable", CheatMatcher.folderForSystem("psp"))
     }
 
     @Test
@@ -105,7 +105,7 @@ class CheatBrowserTest {
         val urls = CheatMatcher.candidateUrls("snes", "EarthBound", "EarthBound (USA).sfc")
         assertTrue(urls.first().endsWith("EarthBound%20%28USA%29.cht"))
         assertTrue(urls.all { it.startsWith("https://raw.githubusercontent.com/libretro/libretro-database/") })
-        assertEquals(emptyList<String>(), CheatMatcher.candidateUrls("psp", "Game", "game.iso"))
+        assertEquals(emptyList<String>(), CheatMatcher.candidateUrls("gc", "Game", "game.iso"))
     }
 
     @Test

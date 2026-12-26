@@ -38,6 +38,7 @@ import com.pheremsicario.apexrgs.app.mobile.feature.cheats.GameCheatWorkspace
 import com.pheremsicario.apexrgs.app.shared.game.CheatCodes
 import com.pheremsicario.apexrgs.app.shared.game.PlayCheats
 import com.pheremsicario.apexrgs.lib.game.Ps2DiscInspector
+import com.pheremsicario.apexrgs.lib.game.PspDiscInspector
 import com.pheremsicario.apexrgs.lib.library.db.entity.Game
 import com.pheremsicario.apexrgs.lib.preferences.SharedPreferencesHelper
 import kotlinx.coroutines.Dispatchers
@@ -60,6 +61,8 @@ internal fun CheatDialog(
             ) {
                 if (game.systemId == "ps2") {
                     PlayWorkspace(game, running, release, onSaved, dismiss)
+                } else if (game.systemId == "psp") {
+                    PspWorkspace(game, running, release, onSaved, dismiss)
                 } else {
                     val context = LocalContext.current
                     val store = remember { CheatCodes(SharedPreferencesHelper.getSharedPreferences(context), game) }
@@ -171,6 +174,52 @@ private fun PlayWorkspace(
                     dismiss()
                 }) { Text(stringResource(R.string.game_menu_save)) }
             }
+        }
+    }
+}
+
+@Composable
+private fun PspWorkspace(
+    game: Game,
+    running: Boolean,
+    release: String?,
+    onSaved: () -> Unit,
+    dismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    var loading by remember { mutableStateOf(true) }
+    var serial by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(release) {
+        serial =
+            if (running) {
+                release
+            } else {
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        val uri = Uri.parse(game.fileUri)
+                        if (uri.scheme == null) {
+                            PspDiscInspector.identify(File(game.fileUri))
+                        } else {
+                            context.contentResolver.openFileDescriptor(uri, "r")?.let { descriptor ->
+                                ParcelFileDescriptor.AutoCloseInputStream(descriptor).use {
+                                    PspDiscInspector.identify(it.channel)
+                                }
+                            }
+                        }
+                    }.getOrNull()
+                }
+            }
+        loading = false
+    }
+    val id = serial
+    if (id != null) {
+        val store = remember(id) { CheatCodes(SharedPreferencesHelper.getSharedPreferences(context), game, id) }
+        GameCheatWorkspace(game = game, store = store, onSaved = onSaved, dismiss = dismiss)
+    } else {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(game.displayName(), style = MaterialTheme.typography.titleLarge)
+            if (loading) LinearProgressIndicator() else Text(stringResource(R.string.cheat_psp_missing))
+            TextButton(onClick = dismiss) { Text(stringResource(R.string.cancel)) }
         }
     }
 }

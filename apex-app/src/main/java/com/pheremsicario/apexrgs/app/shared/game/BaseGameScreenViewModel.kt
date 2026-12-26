@@ -586,7 +586,8 @@ class BaseGameScreenViewModel(
                 val exposedKeys = exposedOptions.map { it.key }.toSet()
                 val extraOptions =
                     variables.values
-                        .filter { it.variable.key !in exposedKeys }
+                        // Cheat Manager owns the PSP switch per game.
+                        .filter { it.variable.key !in exposedKeys && it.variable.key != PspCheats.OPTION }
                         .mapNotNull { coreOption ->
                             val values =
                                 coreOption.optionValues.distinct().map { value ->

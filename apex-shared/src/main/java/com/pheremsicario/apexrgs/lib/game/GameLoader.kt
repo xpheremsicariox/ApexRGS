@@ -184,6 +184,23 @@ class GameLoader(
                         null
                     }
 
+                val pspId =
+                    if (systemCoreConfig.coreID == CoreID.PPSSPP) {
+                        when (gameFiles) {
+                            is RomFiles.Standard -> gameFiles.files.firstOrNull()?.let { PspDiscInspector.identify(it) }
+                            is RomFiles.Virtual ->
+                                gameFiles.files.firstOrNull()?.let { entry ->
+                                    runCatching {
+                                        val copy = ParcelFileDescriptor.dup(entry.fd.fileDescriptor)
+                                        ParcelFileDescriptor.AutoCloseInputStream(
+                                            copy,
+                                        ).use { PspDiscInspector.identify(it.channel) }
+                                    }.getOrNull()
+                                }
+                        }
+                    } else {
+                        null
+                    }
                 val savesDirectory = directoriesManager.getSavesDirectory()
 
                 emit(
@@ -198,7 +215,7 @@ class GameLoader(
                             systemDirectory,
                             savesDirectory,
                             storedSave.recovered,
-                            discSerial = disc?.serial,
+                            discSerial = disc?.serial ?: pspId,
                             discRelease = disc?.releaseKey,
                         ),
                     ),
