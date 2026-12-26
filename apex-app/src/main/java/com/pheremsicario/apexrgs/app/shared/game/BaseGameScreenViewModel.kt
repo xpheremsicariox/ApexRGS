@@ -555,8 +555,10 @@ class BaseGameScreenViewModel(
                             ApexMenuCoreOption(
                                 key = setting.key,
                                 title =
-                                    (PcsxRearmedOptions.curatedTitle(setting.key)
-                                        ?: FlycastOptions.curatedTitle(setting.key))
+                                    (
+                                        PcsxRearmedOptions.curatedTitle(setting.key)
+                                            ?: FlycastOptions.curatedTitle(setting.key)
+                                     )
                                         ?: appContext.getString(setting.titleId),
                                 values = values,
                                 current = coreOption.variable.value,
@@ -596,8 +598,10 @@ class BaseGameScreenViewModel(
                                 ApexMenuCoreOption(
                                     key = coreOption.variable.key,
                                     title =
-                                        (PcsxRearmedOptions.curatedTitle(coreOption.variable.key)
-                                            ?: FlycastOptions.curatedTitle(coreOption.variable.key))
+                                        (
+                                            PcsxRearmedOptions.curatedTitle(coreOption.variable.key)
+                                                ?: FlycastOptions.curatedTitle(coreOption.variable.key)
+                                        )
                                             ?: coreOption.name
                                                 .trim()
                                                 .trimEnd(':')
