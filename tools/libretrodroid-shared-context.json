@@ -336,23 +336,23 @@
         ],
         [
           "#include \"libretrodroid.h\"",
-          "#include \"libretrodroid.h\"\n#include \"play-assists.h\"\n\nnamespace { apex::PlayAssists playAssists; }"
+          "#include \"libretrodroid.h\"\n#include \"play-assists.h\"\n#include \"flycast-cheats.h\"\n\nnamespace { apex::PlayAssists playAssists; apex::FlycastCheats flycastCheats; }"
         ],
         [
           "void LibretroDroid::resetGlobalVariables() {",
-          "void LibretroDroid::resetGlobalVariables() {\n    playAssists.clear();"
+          "void LibretroDroid::resetGlobalVariables() {\n    playAssists.clear();\n    flycastCheats.clear();"
         ],
         [
           "    core->retro_cheat_reset();",
-          "    if (isPlayCore) { playAssists.clear(); return; }\n    core->retro_cheat_reset();"
+          "    if (isPlayCore) { playAssists.clear(); return; }\n    if (isFlycastCore) { flycastCheats.clear(); return; }\n    core->retro_cheat_reset();"
         ],
         [
           "    core->retro_cheat_set(index, enabled, Utils::cloneToCString(code));",
-          "    if (isPlayCore) { if (enabled) playAssists.enable(code); return; }\n    core->retro_cheat_set(index, enabled, Utils::cloneToCString(code));"
+          "    if (isPlayCore) { if (enabled) playAssists.enable(code); return; }\n    if (isFlycastCore) { if (enabled) flycastCheats.enable(code); return; }\n    core->retro_cheat_set(index, enabled, Utils::cloneToCString(code));"
         ],
         [
           "            core->retro_run();",
-          "            core->retro_run();\n            if (isPlayCore && gameLoaded && playAssists.enabled()) {\n                playAssists.update(core->retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM),\n                                   core->retro_get_memory_size(RETRO_MEMORY_SYSTEM_RAM));\n            }"
+          "            core->retro_run();\n            if (isPlayCore && gameLoaded && playAssists.enabled()) {\n                playAssists.update(core->retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM),\n                                   core->retro_get_memory_size(RETRO_MEMORY_SYSTEM_RAM));\n            }\n            if (isFlycastCore && gameLoaded && flycastCheats.enabled()) {\n                flycastCheats.update(core->retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM),\n                                     core->retro_get_memory_size(RETRO_MEMORY_SYSTEM_RAM));\n            }"
         ]
       ]
     },
@@ -864,6 +864,10 @@
     {
       "path": "libretrodroid/src/main/cpp/play-assists.h",
       "source": "play-assists.h"
+    },
+    {
+      "path": "libretrodroid/src/main/cpp/flycast-cheats.h",
+      "source": "flycast-cheats.h"
     }
   ]
 }

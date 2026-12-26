@@ -67,7 +67,7 @@ import java.util.Locale
 import java.util.zip.GZIPInputStream
 
 private val SUPPORTED_SYSTEM_IDS =
-    listOf("psp", "ps2", "psx", "nes", "snes", "gb", "gbc", "gba", "md", "scd", "sms", "gg", "n64", "nds")
+    listOf("psp", "ps2", "psx", "dreamcast", "nes", "snes", "gb", "gbc", "gba", "md", "scd", "sms", "gg", "n64", "nds")
 
 @Composable
 fun CheatMenuScreen(
@@ -285,6 +285,7 @@ internal fun GameCheatWorkspace(
                 (query.isBlank() || entry.name.lowercase(Locale.ROOT).contains(query))
         }
 
+    val dreamcast = format == CheatFormat.DREAMCAST
     var advanced by remember { mutableStateOf(false) }
     var matches by remember { mutableStateOf(emptyList<String>()) }
     var chosen by remember { mutableStateOf<String?>(null) }
@@ -310,7 +311,7 @@ internal fun GameCheatWorkspace(
                         }
                     }.getOrDefault(emptyList())
                 }
-            chosen = matches.singleOrNull()
+            chosen = if (dreamcast) null else matches.singleOrNull()
             busy = false
         }
         val name = chosen
@@ -352,6 +353,9 @@ internal fun GameCheatWorkspace(
             item {
                 Text(game.displayName(), style = MaterialTheme.typography.titleLarge)
                 Text(store.pspId ?: game.fileName, style = MaterialTheme.typography.bodySmall)
+                if (dreamcast) {
+                    Text(stringResource(R.string.cheat_dc_warning), style = MaterialTheme.typography.bodySmall)
+                }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 status?.let {
                     Text(
@@ -361,7 +365,7 @@ internal fun GameCheatWorkspace(
                     )
                 }
             }
-            if (matches.size > 1) {
+            if (matches.size > 1 || (dreamcast && chosen == null)) {
                 items(matches) { name ->
                     OutlinedButton(
                         enabled = !busy,
@@ -402,21 +406,25 @@ internal fun GameCheatWorkspace(
                         TextButton(enabled = !busy, onClick = { importLauncher.launch(arrayOf("*/*")) }) {
                             Text(stringResource(R.string.cheat_import))
                         }
-                        TextButton(
-                            enabled = !busy && library.entries.size < CheatLibrary.MAX_ENTRIES,
-                            onClick = { editingIndex = library.entries.size },
-                        ) { Text(stringResource(R.string.cheat_add)) }
+                        if (!dreamcast) {
+                            TextButton(
+                                enabled = !busy && library.entries.size < CheatLibrary.MAX_ENTRIES,
+                                onClick = { editingIndex = library.entries.size },
+                            ) { Text(stringResource(R.string.cheat_add)) }
+                        }
                     }
                     Row {
-                        TextButton(
-                            enabled = visibleIndexes.isNotEmpty(),
-                            onClick = {
-                                requestEnable {
-                                    library = library.enableIndexes(visibleIndexes)
-                                    dirty = true
-                                }
-                            },
-                        ) { Text(stringResource(R.string.cheat_enable_shown)) }
+                        if (!dreamcast && format != CheatFormat.PSP) {
+                            TextButton(
+                                enabled = visibleIndexes.isNotEmpty(),
+                                onClick = {
+                                    requestEnable {
+                                        library = library.enableIndexes(visibleIndexes)
+                                        dirty = true
+                                    }
+                                },
+                            ) { Text(stringResource(R.string.cheat_enable_shown)) }
+                        }
                         TextButton(
                             enabled = library.entries.any { it.enabled },
                             onClick = {
@@ -524,8 +532,10 @@ internal fun GameCheatWorkspace(
                             }
                             if (advanced) {
                                 Row {
-                                    TextButton(onClick = { editingIndex = index }) {
-                                        Text(stringResource(R.string.cheat_edit))
+                                    if (!dreamcast) {
+                                        TextButton(onClick = { editingIndex = index }) {
+                                            Text(stringResource(R.string.cheat_edit))
+                                        }
                                     }
                                     TextButton(
                                         onClick = {

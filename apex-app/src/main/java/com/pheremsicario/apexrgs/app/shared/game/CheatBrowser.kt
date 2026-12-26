@@ -23,6 +23,7 @@ object CheatCatalogParser {
         source: String,
     ): List<CheatEntry> {
         if (text.length > MAX_FILE_CHARS) return emptyList()
+        if (format == CheatFormat.DREAMCAST) return dreamcast(text, source)
         val names = mutableMapOf<Int, String>()
         val codes = mutableMapOf<Int, String>()
         text.lineSequence().forEach { line ->
@@ -40,6 +41,78 @@ object CheatCatalogParser {
                 source = source,
             )
         }.take(CheatLibrary.MAX_ENTRIES)
+    }
+
+    // RetroArch handler 1 stores typed fields instead of a core code string. Keep only
+    // complete groups of direct writes. Never reinterpret conditional or repeated actions.
+    private val dcField = Regex("""cheat(\d+)_(\w+)\s*=\s*(.*)""")
+    private val continued = Regex("""\s*\(Continued\)$""", RegexOption.IGNORE_CASE)
+
+    private fun dreamcast(
+        text: String,
+        source: String,
+    ): List<CheatEntry> {
+        val fields = sortedMapOf<Int, MutableMap<String, String>>()
+        for (line in text.lineSequence()) {
+            val match = dcField.matchEntire(line.trim()) ?: continue
+            val index = match.groupValues[1].toIntOrNull() ?: continue
+            if (index !in 0 until CheatLibrary.MAX_ENTRIES) return emptyList()
+            val key = match.groupValues[2]
+            if (key.startsWith("rumble")) continue
+            val value = unquote(match.groupValues[3].trim())
+            fields.getOrPut(index) { mutableMapOf() }[key] = value
+        }
+        val entries = mutableListOf<CheatEntry>()
+        val lines = mutableListOf<String>()
+        var name = ""
+        var valid = false
+        var previous = -1
+
+        fun finish() {
+            val code = lines.joinToString("\n")
+            if (valid && lines.isNotEmpty() && code.length <= CheatFormat.MAX_CATALOG_CODE_LENGTH &&
+                lines.size <= CheatFormat.MAX_CATALOG_LINES
+            ) {
+                entries.add(CheatEntry(name, code, source = source))
+            }
+            lines.clear()
+        }
+        for ((index, row) in fields) {
+            val description = row["desc"].orEmpty()
+            val title = cleanName(description.replace(continued, ""), index)
+            if (continued.containsMatchIn(description)) {
+                if (name != title || previous + 1 != index) valid = false
+            } else {
+                finish()
+                name = title
+                valid = description.isNotBlank() && !title.contains("replace ", ignoreCase = true)
+            }
+            previous = index
+            val code = dreamcastCode(row)
+            if (code == null) valid = false else lines.add(code)
+        }
+        finish()
+        return entries
+    }
+
+    private fun dreamcastCode(row: Map<String, String>): String? {
+        if (row["handler"] != "1" || row["cheat_type"] != "1" || row["big_endian"] != "false" ||
+            row["repeat_count"] != "1" || row["address_bit_position"] != "0"
+        ) {
+            return null
+        }
+        val width =
+            when (row["memory_search_size"]) {
+                "3" -> 1
+                "4" -> 2
+                "5" -> 4
+                else -> return null
+            }
+        val offset = row["address"]?.toIntOrNull() ?: return null
+        val value = row["value"]?.toLongOrNull() ?: return null
+        if (offset !in 0..(0x1000000 - width) || offset % width != 0) return null
+        if (value < 0 || value >= (1L shl (8 * width))) return null
+        return "%d:%06X:%0${width * 2}X".format(Locale.ROOT, width, offset, value)
     }
 
     private fun unquote(value: String): String {
@@ -89,6 +162,7 @@ object CheatMatcher {
             "gba" to "Nintendo - Game Boy Advance",
             "n64" to "Nintendo - Nintendo 64",
             "nds" to "Nintendo - Nintendo DS",
+            "dreamcast" to "Sega - Dreamcast",
             "psp" to "Sony - PlayStation Portable",
             "psx" to "Sony - PlayStation",
             "md" to "Sega - Mega Drive - Genesis",
@@ -110,6 +184,7 @@ object CheatMatcher {
     private val separators = Regex("""[^\p{L}\p{N}]""")
     private val regionTags =
         mapOf(
+            "us" to "usa", "eu" to "europe", "jp" to "japan",
             "usa" to "usa", "u" to "usa", "europe" to "europe", "e" to "europe",
             "japan" to "japan", "j" to "japan", "world" to "world", "korea" to "korea",
             "france" to "france", "germany" to "germany", "spain" to "spain", "italy" to "italy",

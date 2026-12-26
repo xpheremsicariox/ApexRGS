@@ -667,4 +667,5 @@
     <string name="cheat_ps2_missing">No verified disc match. Use an uncompressed ISO or BIN, or launch a CUE once. Presets require specific releases of Resident Evil 4 (Europe), Tekken 5 (USA), Final Fantasy X (Europe) or God of War II (USA).</string>
     <string name="cheat_psp_missing">Could not read the PSP game ID. Use an ISO, CSO v1 or PBP with a disc ID. For cloud files, try the Play menu after launching the game.</string>
     <string name="cheat_psp_file_error">PSP cheats paused. Check available storage and back up any existing custom file under PSP/Cheats before moving it.</string>
+    <string name="cheat_dc_warning">Experimental Dreamcast cheats. Verify the release and region before choosing a set. Turn on one cheat at a time and back up your VMU first.</string>
 </resources>

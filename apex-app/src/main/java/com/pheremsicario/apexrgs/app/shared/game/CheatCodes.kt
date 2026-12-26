@@ -12,6 +12,10 @@ enum class CheatFormat(val hint: String, private val pattern: Regex) {
     SNES("Game Genie / Pro Action Replay", Regex("[0-9A-F]{4}-?[0-9A-F]{4}|[0-9A-F]{6}:[0-9A-F]{2}")),
     GB("Game Genie / GameShark", Regex("[0-9A-F]{3}-[0-9A-F]{3}(-[0-9A-F]{3})?|[0-9A-F]{8}")),
     GBA("GameShark / CodeBreaker", Regex("[0-9A-F]{8} [0-9A-F]{4}([0-9A-F]{4})?")),
+    DREAMCAST(
+        "Dreamcast • RetroArch .cht",
+        Regex("1:[0-9A-F]{6}:[0-9A-F]{2}|2:[0-9A-F]{5}[02468ACE]:[0-9A-F]{4}|4:[0-9A-F]{5}[048C]:[0-9A-F]{8}"),
+    ),
     PSP("CWCheat — 0x00000000 0x00000000", Regex("0X[0-9A-F]{8} 0X[0-9A-F]{8}")),
     PSX("GameShark / Action Replay — 80012345 0001", Regex("[0-9A-F]{8} [0-9A-F]{4}")),
     GENESIS(
@@ -110,6 +114,7 @@ enum class CheatFormat(val hint: String, private val pattern: Regex) {
                 "snes" -> SNES
                 "gb", "gbc" -> GB
                 "gba" -> GBA
+                "dreamcast" -> DREAMCAST
                 "psp" -> PSP
                 "psx" -> PSX
                 "md", "scd" -> GENESIS
