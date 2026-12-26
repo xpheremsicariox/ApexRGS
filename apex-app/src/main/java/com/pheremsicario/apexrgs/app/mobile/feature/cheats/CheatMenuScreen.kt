@@ -549,8 +549,7 @@ private fun GameCheatWorkspace(
                                         style = MaterialTheme.typography.titleSmall,
                                     )
                                     Text(
-                                        text = entry.code.replace("
-", " + "),
+                                        text = entry.code.replace("\n", " + "),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 2,
@@ -687,8 +686,7 @@ private fun CheatEntryEditorDialog(
     val candidate =
         CheatEntry(
             name = name.trim(),
-            code = parsed?.joinToString("
-").orEmpty(),
+            code = parsed?.joinToString("\n").orEmpty(),
             enabled = initial?.enabled ?: false,
             favorite = initial?.favorite ?: false,
             source = initial?.source ?: CheatEntry.SOURCE_MANUAL,

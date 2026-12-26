@@ -653,4 +653,9 @@
     <string name="apex_menu_fast_cdvd">Fast CDVD</string>
     <string name="apex_menu_vu1_aot">VU1 ahead-of-time compiler</string>
     <string name="apex_menu_macros_hint">One button sends a two-button combo</string>
+    <string name="cheat_menu_title">Cheat Manager</string>
+    <string name="cheat_menu_subtitle">Select console and game, toggle cheats on or off, and save</string>
+    <string name="cheat_menu_no_games_for_system">No scanned games for this console yet.</string>
+    <string name="cheat_menu_unsaved">Unsaved cheat changes — tap Save to apply</string>
+    <string name="cheat_menu_saved">Cheats saved for this game.</string>
 </resources>

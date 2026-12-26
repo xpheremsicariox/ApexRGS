@@ -104,6 +104,12 @@ enum class MainRoute(
         parent = SETTINGS,
         showBottomNavigation = false,
     ),
+    CHEATS(
+        route = "cheats",
+        titleId = R.string.cheat_menu_title,
+        parent = HOME,
+        showBottomNavigation = false,
+    ),
     ;
 
     val root = root()
