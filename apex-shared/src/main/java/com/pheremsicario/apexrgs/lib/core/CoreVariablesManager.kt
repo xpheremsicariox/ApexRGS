@@ -54,6 +54,7 @@ class CoreVariablesManager(
                         PcsxRearmedOptions.sanitize(merged, defaultMap),
                         resolveSelectedPadName(systemID, systemCoreConfig, gameKey),
                     )
+                CoreID.FLYCAST -> FlycastOptions.sanitize(merged, defaultMap)
                 else -> merged
             }
         if (systemCoreConfig.coreID == CoreID.DOLPHIN) {
