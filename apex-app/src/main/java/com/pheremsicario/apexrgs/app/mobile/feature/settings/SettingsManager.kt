@@ -37,6 +37,7 @@ class SettingsManager(
         val prefs = sharedPreferences
         val hdEnabled = prefs.getBoolean(getString(R.string.pref_key_hd_mode), false)
         GameVideoSettings(
+            batterySaver = prefs.getBoolean(getString(R.string.pref_key_battery_saver), false),
             profile =
                 BatteryHeatGuard.cap(
                     PerformanceProfile.resolveForGame(

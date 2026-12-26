@@ -7,12 +7,17 @@ data class GameVideoSettings(
     val screenFilter: String,
     val hdQuality: HDModeQuality?,
     val immersiveMode: Boolean,
+    val batterySaver: Boolean = false,
 ) {
+    // Reduce only the EGL buffer. Keep touch coordinates and the core's timing unchanged.
+    val maxSurfaceHeight: Int?
+        get() = if (batterySaver) PerformanceProfile.SPEED.maxHeight else profile.maxHeight
+
     fun resolve(
         lowRam: Boolean,
         glesVersion: Int,
     ): GameVideoSettings {
-        if (profile.maxHeight != null) {
+        if (maxSurfaceHeight != null) {
             return copy(screenFilter = "smooth", hdQuality = null, immersiveMode = false)
         }
 
@@ -28,7 +33,7 @@ data class GameVideoSettings(
         width: Int,
         height: Int,
     ): Pair<Int, Int>? {
-        val shortEdge = profile.maxHeight?.toFloat() ?: return null
+        val shortEdge = maxSurfaceHeight?.toFloat() ?: return null
         if (width <= 0 || height <= 0) return null
 
         val longEdge = shortEdge * 16 / 9

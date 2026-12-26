@@ -40,6 +40,8 @@
     <string name="performance_profile_speed">Speed (up to 540p)</string>
     <string name="performance_profile_balanced">Balanced (up to 720p)</string>
     <string name="performance_profile_quality">Quality (full display resolution)</string>
+    <string name="settings_title_battery_saver">Battery saver</string>
+    <string name="settings_description_battery_saver">Use up to 540p, skip display effects and request 60 Hz on supported screens. Applies to all games on next launch.</string>
     <string name="settings_title_performance_mode">Performance mode</string>
     <string name="settings_description_performance_mode">Limit game output to 720p and turn off HD, display effects and immersive backgrounds. Applies next time you start a game.</string>
     <string name="settings_title_hd_mode">HD mode</string>

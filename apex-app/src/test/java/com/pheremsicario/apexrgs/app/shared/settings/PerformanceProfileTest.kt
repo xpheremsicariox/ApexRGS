@@ -179,6 +179,34 @@ class PerformanceProfileTest {
     private fun SystemCoreConfig.option(key: String) = defaultSettings.singleOrNull { it.key == key }?.value
 
     @Test
+    fun dreamcastBatterySaverReducesGraphicsAndPreservesTimingAndAudio() {
+        val dc = config(CoreID.FLYCAST, CoreVariable("reicast_vblank_pacing", "enabled"))
+        for (profile in PerformanceProfile.entries) {
+            val original = profile.configure(dc)
+            val saver = profile.configure(dc, batterySaver = true)
+            assertEquals("640x480", saver.option("reicast_internal_resolution"))
+            assertEquals("off", saver.option("reicast_anisotropic_filtering"))
+            assertEquals("enabled", saver.option("reicast_vblank_pacing"))
+            assertEquals(original.option("reicast_auto_skip_frame"), saver.option("reicast_auto_skip_frame"))
+            assertEquals(original.option("reicast_enable_dsp"), saver.option("reicast_enable_dsp"))
+            assertEquals(original.option("reicast_threaded_rendering"), saver.option("reicast_threaded_rendering"))
+        }
+        assertEquals("1280x960", quality.configure(dc).option("reicast_internal_resolution"))
+    }
+
+    @Test
+    fun batterySaverDoesNotForceSpeedProfileClocksOrFrameSkipping() {
+        val gameCube = quality.configure(config(CoreID.DOLPHIN), batterySaver = true)
+        assertEquals("1", gameCube.option("dolphin_efb_scale"))
+        assertNull(gameCube.option("dolphin_cpu_clock_rate"))
+        val psp = quality.configure(config(CoreID.PPSSPP), batterySaver = true)
+        assertEquals("480x272", psp.option("ppsspp_internal_resolution"))
+        assertNull(psp.option("ppsspp_frame_duplication"))
+        val ds = config(CoreID.DESMUME)
+        assertSame(ds, PerformanceProfile.INHERIT.configure(ds, batterySaver = true))
+    }
+
+    @Test
     fun flycastProfilesUseNativeSpeedAndQualityResolution() {
         val dc = config(CoreID.FLYCAST, CoreVariable("reicast_vblank_pacing", "enabled"))
         for (profile in PerformanceProfile.values()) {

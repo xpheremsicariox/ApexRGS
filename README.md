@@ -61,6 +61,19 @@ Development/test builds only pending the corresponding-source and component-lice
   Each console remembers its own choices. Other available actions stay in the list.
 - Restart and Quit ask for confirmation.
 
+### Saving battery on a phone
+
+Turn on **Settings → General → Battery saver** or use **Performance → Battery saver**
+in the game menu. Close and reopen the game for the change to take effect.
+The switch is off by default and applies across consoles.
+
+Battery saver requests 60 Hz on compatible high-refresh displays and limits the
+game surface to 960 × 540 or the portrait equivalent. It keeps the controls full
+size and skips HD filters and immersive backgrounds. The picture may look softer.
+Dreamcast defaults to 640 × 480 with anisotropic filtering off. Explicit core
+settings still take priority. Your speed, audio and saved graphics choices stay
+intact. Turn Battery saver off and reopen the game to restore the usual graphics.
+
 ### Playing on older devices
 
 On phones and Android TV, open **Settings → General → Performance mode** and start a game.

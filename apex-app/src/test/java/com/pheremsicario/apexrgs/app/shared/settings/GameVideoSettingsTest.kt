@@ -39,6 +39,24 @@ class GameVideoSettingsTest {
     }
 
     @Test
+    fun batterySaverCapsAllProfilesWithoutChangingTheirSavedEffects() {
+        for (profile in PerformanceProfile.entries) {
+            val saved = GameVideoSettings(profile, "crt", HDModeQuality.HIGH, true)
+            val video = saved.copy(batterySaver = true).resolve(lowRam = false, glesVersion = 3)
+            assertEquals(profile, video.profile)
+            assertEquals("smooth", video.screenFilter)
+            assertNull(video.hdQuality)
+            assertEquals(false, video.immersiveMode)
+            assertEquals(960 to 540, video.fixedSurfaceSize(1920, 1080))
+            assertEquals(540 to 960, video.fixedSurfaceSize(1080, 1920))
+            assertEquals(960 to 430, video.fixedSurfaceSize(1604, 720))
+            assertNull(video.fixedSurfaceSize(640, 480))
+            assertEquals(profile.maxHeight, saved.maxSurfaceHeight)
+            assertEquals(HDModeQuality.HIGH, saved.hdQuality)
+        }
+    }
+
+    @Test
     fun surfaceFits720pInBothOrientationsWithoutStretching() {
         assertEquals(1280 to 720, performance.fixedSurfaceSize(1920, 1080))
         assertEquals(720 to 1280, performance.fixedSurfaceSize(2160, 3840))
