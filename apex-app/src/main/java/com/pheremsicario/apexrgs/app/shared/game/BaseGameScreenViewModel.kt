@@ -42,6 +42,7 @@ import com.pheremsicario.apexrgs.app.shared.settings.PerformanceProfile
 import com.pheremsicario.apexrgs.common.longAnimationDuration
 import com.pheremsicario.apexrgs.lib.controller.ControllerConfig
 import com.pheremsicario.apexrgs.lib.core.CoreVariablesManager
+import com.pheremsicario.apexrgs.lib.core.FlycastOptions
 import com.pheremsicario.apexrgs.lib.core.PcsxRearmedOptions
 import com.pheremsicario.apexrgs.lib.game.GameLoader
 import com.pheremsicario.apexrgs.lib.library.GameSystem
@@ -62,6 +63,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -170,8 +172,16 @@ class BaseGameScreenViewModel(
     val supportsFastForward = system.fastForwardSupport
     val hasQuickSave = saves.hasQuickSave
     private val playback =
-        GamePlayback(sharedPreferences.getBoolean(appContext.getString(R.string.pref_key_mute_fast_forward), false))
-    val fastForward = playback.fastForward
+        GamePlayback(
+            muteOnFastForward =
+                sharedPreferences.getBoolean(
+                    appContext.getString(R.string.pref_key_mute_fast_forward),
+                    false,
+                ),
+            savedMultiplier = sharedPreferences.getInt(PREF_FF_SPEED, 2),
+        )
+    val fastForward = playback.fastForward.asStateFlow()
+    val fastForwardSpeed = playback.fastForwardSpeed.asStateFlow()
     val soundEnabled get() = playback.soundEnabled
     val loadingState = MutableStateFlow(false)
 
@@ -212,10 +222,6 @@ class BaseGameScreenViewModel(
         get() = game.fileName.substringBeforeLast(".") + ".srm"
     val menuIsMultiDiscFile: Boolean
         get() = game.fileName.endsWith(".m3u", ignoreCase = true)
-    val fastForwardSpeed =
-        MutableStateFlow(sharedPreferences.getInt(PREF_FF_SPEED, 2).coerceIn(2, 8))
-    val frameLimit =
-        MutableStateFlow(sharedPreferences.getBoolean(PREF_FRAME_LIMIT, true))
 
     // Automatic Save Progress: same pref the exit/launch autosave
     // path reads (pref_key_autosave, default on).
@@ -554,7 +560,7 @@ class BaseGameScreenViewModel(
                             ApexMenuCoreOption(
                                 key = setting.key,
                                 title =
-                                    PcsxRearmedOptions.curatedTitle(setting.key)
+                                    curatedCoreOptionTitle(setting.key)
                                         ?: appContext.getString(setting.titleId),
                                 values = values,
                                 current = coreOption.variable.value,
@@ -563,7 +569,9 @@ class BaseGameScreenViewModel(
                                     systemCoreConfig.defaultSettings
                                         .firstOrNull { it.key == setting.key }
                                         ?.value,
-                                helpText = PcsxRearmedOptions.helpText(setting.key),
+                                helpText =
+                                    PcsxRearmedOptions.helpText(setting.key)
+                                        ?: FlycastOptions.helpText(setting.key),
                                 disabledReason = multitapDisabledReason(setting.key),
                             )
                         }
@@ -592,7 +600,7 @@ class BaseGameScreenViewModel(
                                 ApexMenuCoreOption(
                                     key = coreOption.variable.key,
                                     title =
-                                        PcsxRearmedOptions.curatedTitle(coreOption.variable.key)
+                                        curatedCoreOptionTitle(coreOption.variable.key)
                                             ?: coreOption.name
                                                 .trim()
                                                 .trimEnd(':')
@@ -609,7 +617,8 @@ class BaseGameScreenViewModel(
                                             .firstOrNull { it.key == coreOption.variable.key }
                                             ?.value,
                                     helpText =
-                                        PcsxRearmedOptions.helpText(coreOption.variable.key),
+                                        PcsxRearmedOptions.helpText(coreOption.variable.key)
+                                            ?: FlycastOptions.helpText(coreOption.variable.key),
                                     disabledReason =
                                         multitapDisabledReason(coreOption.variable.key),
                                 )
@@ -621,6 +630,9 @@ class BaseGameScreenViewModel(
             }
         }
     }
+
+    private fun curatedCoreOptionTitle(key: String): String? =
+        PcsxRearmedOptions.curatedTitle(key) ?: FlycastOptions.curatedTitle(key)
 
     /**
      * Persist a core option and apply it live, except restart-required
@@ -671,7 +683,14 @@ class BaseGameScreenViewModel(
         ) {
             viewModelScope.launch(Dispatchers.IO) {
                 runCatching {
-                    retroGameView.retroGameView?.updateVariables(Variable(key, value))
+                    // Use the same raw Flycast values on live updates and launch.
+                    val pushed =
+                        if (system.id == SystemID.DREAMCAST) {
+                            FlycastOptions.normalizeForCore(key, value)
+                        } else {
+                            value
+                        }
+                    retroGameView.retroGameView?.updateVariables(Variable(key, pushed))
                 }
             }
         }
@@ -686,26 +705,20 @@ class BaseGameScreenViewModel(
     }
 
     fun setFastForwardSpeed(speed: Int) {
-        val clamped = speed.coerceIn(2, 8)
-        fastForwardSpeed.value = clamped
-        sharedPreferences.edit().putInt(PREF_FF_SPEED, clamped).apply()
-        applyFrameSpeed()
-    }
-
-    fun setFrameLimit(enabled: Boolean) {
-        frameLimit.value = enabled
-        sharedPreferences.edit().putBoolean(PREF_FRAME_LIMIT, enabled).apply()
+        if (!supportsFastForward || speed !in GamePlayback.multipliers) return
+        playback.fastForwardSpeed.value = speed
+        sharedPreferences.edit().putInt(PREF_FF_SPEED, speed).apply()
         applyFrameSpeed()
     }
 
     private fun applyFrameSpeed() {
         if (!supportsFastForward) return
         val view = retroGameView.retroGameView ?: return
-        val target =
-            if (fastForward.value || !frameLimit.value) fastForwardSpeed.value else 1
+        val target = playback.frameSpeed
+        // Mute before acceleration and restore the player's sound after returning to 1x.
+        if (!playback.outputEnabled && view.audioEnabled) view.audioEnabled = false
         if (view.frameSpeed != target) view.frameSpeed = target
-        val audioTarget = playback.outputEnabled && frameLimit.value
-        if (view.audioEnabled != audioTarget) view.audioEnabled = audioTarget
+        if (playback.outputEnabled && !view.audioEnabled) view.audioEnabled = true
     }
 
     /** Capture the current frame into Pictures/ApexRGS. */
@@ -849,12 +862,8 @@ class BaseGameScreenViewModel(
     fun toggleFastForward() = setFastForward(!fastForward.value)
 
     fun setFastForward(enabled: Boolean) {
-        if (!supportsFastForward) return
-        val view = retroGameView.retroGameView ?: return
-        if (enabled == fastForward.value) return
-        fastForward.value = enabled
-        // Mute before speeding up and restore sound only after returning to normal speed.
-        if (enabled && !playback.outputEnabled && view.audioEnabled) view.audioEnabled = false
+        if (!supportsFastForward || retroGameView.retroGameView == null) return
+        playback.fastForward.value = enabled
         applyFrameSpeed()
     }
 
@@ -944,7 +953,6 @@ class BaseGameScreenViewModel(
 
     companion object {
         private const val PREF_FF_SPEED = "apex_ff_speed"
-        private const val PREF_FRAME_LIMIT = "apex_frame_limit"
         private const val PREF_AUTOSAVE = "autosave"
     }
 }

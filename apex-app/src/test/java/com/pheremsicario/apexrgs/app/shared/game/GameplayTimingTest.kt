@@ -26,6 +26,51 @@ class GameplayTimingTest {
     }
 
     @Test
+    fun fastForwardOffAlwaysRestoresNormalSpeedEvenAfterChangingTheMultiplier() {
+        for (mute in listOf(false, true)) {
+            val playback = GamePlayback(mute)
+            for (speed in listOf(2, 3, 4, 8)) {
+                playback.fastForwardSpeed.value = speed
+                assertEquals(1, playback.frameSpeed)
+                playback.fastForward.value = true
+                assertEquals(speed, playback.frameSpeed)
+                assertEquals(!mute, playback.outputEnabled)
+                playback.fastForward.value = false
+                assertEquals(1, playback.frameSpeed)
+                assertTrue(playback.outputEnabled)
+            }
+        }
+    }
+
+    @Test
+    fun togglingKeepsTheSelectedSpeedAndNewGamesStartAtNormalSpeed() {
+        val playback = GamePlayback(muteOnFastForward = false, savedMultiplier = 3)
+        assertEquals(1, playback.frameSpeed)
+        playback.fastForward.value = true
+        assertEquals(3, playback.frameSpeed)
+        playback.fastForwardSpeed.value = 4
+        assertEquals(4, playback.frameSpeed)
+        repeat(3) {
+            playback.fastForward.value = false
+            assertEquals(1, playback.frameSpeed)
+            assertEquals(4, playback.fastForwardSpeed.value)
+            playback.fastForward.value = true
+            assertEquals(4, playback.frameSpeed)
+        }
+        val next = GamePlayback(false, playback.fastForwardSpeed.value)
+        assertFalse(next.fastForward.value)
+        assertEquals(1, next.frameSpeed)
+        assertEquals(4, next.fastForwardSpeed.value)
+    }
+
+    @Test
+    fun invalidSavedSpeedFallsBackToTheFirstMenuChoice() {
+        val playback = GamePlayback(false, savedMultiplier = 7)
+        playback.fastForward.value = true
+        assertEquals(2, playback.frameSpeed)
+    }
+
+    @Test
     fun fastForwardKeepsSoundByDefault() {
         val playback = GamePlayback(false)
         playback.fastForward.value = true
