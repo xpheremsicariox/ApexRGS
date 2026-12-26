@@ -162,8 +162,7 @@ object ControllerSpec {
                     "R",
                     "Z",
                     "Start",
-            ),
-                TouchControllerID.DREAMCAST to setOf("Analog stick", "D-pad", "A", "B", "X", "Y", "L", "R", "Start"),
-            
-        )
+                ),
+            TouchControllerID.DREAMCAST to setOf("Analog stick", "D-pad", "A", "B", "X", "Y", "L", "R", "Start"),        )
+    )
 }
