@@ -196,7 +196,7 @@
         ],
         [
           "    fpsSync = std::make_unique<FPSSync>(system_av_info.timing.fps, screenRefreshRate);",
-          "    nominalFps.store(static_cast<float>(system_av_info.timing.fps));\n    fpsSync = std::make_unique<FPSSync>(system_av_info.timing.fps, screenRefreshRate, useDolphinGpuFences);"
+          "    nominalFps.store(static_cast<float>(system_av_info.timing.fps));\n    // Adaptive displays can change rate after startup. Gate Flycast ticks by elapsed time too.\n    fpsSync = std::make_unique<FPSSync>(system_av_info.timing.fps, screenRefreshRate, useDolphinGpuFences || isFlycastCore);"
         ],
         [
           "        for (size_t i = 0; i < frames * frameSpeed; i++)\n            core->retro_run();\n        // Shared GL objects need explicit producer/consumer synchronization.",

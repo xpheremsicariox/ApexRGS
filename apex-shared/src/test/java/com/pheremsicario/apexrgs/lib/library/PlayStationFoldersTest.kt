@@ -53,6 +53,7 @@ class PlayStationFoldersTest {
         assertFalse(system.scanOptions.scanByFilename)
         assertFalse(system.hasMultiDiskSupport)
         assertEquals(4, config.controllerConfigs.size)
+        assertEquals("enabled", config.defaultSettings.single { it.key == "reicast_vblank_pacing" }.value)
         assertEquals(
             "enabled",
             config.defaultSettings.single { it.key == "reicast_hle_bios" }.value,

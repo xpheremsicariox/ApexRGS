@@ -215,8 +215,6 @@ class BaseGameScreenViewModel(
         get() = game.fileName.endsWith(".m3u", ignoreCase = true)
     val fastForwardSpeed =
         MutableStateFlow(sharedPreferences.getInt(PREF_FF_SPEED, 2).coerceIn(2, 8))
-    val frameLimit =
-        MutableStateFlow(sharedPreferences.getBoolean(PREF_FRAME_LIMIT, true))
 
     // Automatic Save Progress: same pref the exit/launch autosave
     // path reads (pref_key_autosave, default on).
@@ -706,20 +704,14 @@ class BaseGameScreenViewModel(
         applyFrameSpeed()
     }
 
-    fun setFrameLimit(enabled: Boolean) {
-        frameLimit.value = enabled
-        sharedPreferences.edit().putBoolean(PREF_FRAME_LIMIT, enabled).apply()
-        applyFrameSpeed()
-    }
-
     private fun applyFrameSpeed() {
         if (!supportsFastForward) return
         val view = retroGameView.retroGameView ?: return
-        val target =
-            if (fastForward.value || !frameLimit.value) fastForwardSpeed.value else 1
+        val target = playback.frameSpeed(fastForwardSpeed.value)
+        // Mute before acceleration and restore the player's sound after returning to 1x.
+        if (!playback.outputEnabled && view.audioEnabled) view.audioEnabled = false
         if (view.frameSpeed != target) view.frameSpeed = target
-        val audioTarget = playback.outputEnabled && frameLimit.value
-        if (view.audioEnabled != audioTarget) view.audioEnabled = audioTarget
+        if (playback.outputEnabled && !view.audioEnabled) view.audioEnabled = true
     }
 
     /** Capture the current frame into Pictures/ApexRGS. */
@@ -863,12 +855,8 @@ class BaseGameScreenViewModel(
     fun toggleFastForward() = setFastForward(!fastForward.value)
 
     fun setFastForward(enabled: Boolean) {
-        if (!supportsFastForward) return
-        val view = retroGameView.retroGameView ?: return
-        if (enabled == fastForward.value) return
+        if (!supportsFastForward || retroGameView.retroGameView == null) return
         fastForward.value = enabled
-        // Mute before speeding up and restore sound only after returning to normal speed.
-        if (enabled && !playback.outputEnabled && view.audioEnabled) view.audioEnabled = false
         applyFrameSpeed()
     }
 
@@ -958,7 +946,6 @@ class BaseGameScreenViewModel(
 
     companion object {
         private const val PREF_FF_SPEED = "apex_ff_speed"
-        private const val PREF_FRAME_LIMIT = "apex_frame_limit"
         private const val PREF_AUTOSAVE = "autosave"
     }
 }

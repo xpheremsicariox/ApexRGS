@@ -17,6 +17,9 @@ internal class GamePlayback(private val muteOnFastForward: Boolean) {
     val fastForward = MutableStateFlow(false)
     var soundEnabled = true
 
+    // Only the selected multiplier persists. Every session starts at normal speed.
+    fun frameSpeed(multiplier: Int): Int = if (fastForward.value) multiplier.coerceIn(2, 8) else 1
+
     val outputEnabled: Boolean
         get() = soundEnabled && !(muteOnFastForward && fastForward.value)
 }

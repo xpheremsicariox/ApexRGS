@@ -149,6 +149,8 @@ data class GameSystem(
                         CoreVariable(FlycastOptions.PORT1_SLOT2, "Purupuru"),
                         CoreVariable(FlycastOptions.INTERNAL_RESOLUTION, "640x480"),
                         CoreVariable(FlycastOptions.THREADED_RENDERING, "enabled"),
+                        // We pace retro_run by time. A 30 FPS game must still consume two vblanks per draw.
+                        CoreVariable(FlycastOptions.VBLANK_PACING, "enabled"),
                     ),
                 exposedSettings =
                     listOf(
@@ -170,6 +172,7 @@ data class GameSystem(
                     ),
                 exposedAdvancedSettings =
                     listOf(
+                        ExposedSetting(FlycastOptions.VBLANK_PACING, R.string.setting_flycast_vblank_pacing),
                         ExposedSetting(FlycastOptions.REGION, R.string.setting_flycast_region),
                         ExposedSetting(FlycastOptions.LANGUAGE, R.string.setting_flycast_language),
                         ExposedSetting(FlycastOptions.CABLE_TYPE, R.string.setting_flycast_cable_type),

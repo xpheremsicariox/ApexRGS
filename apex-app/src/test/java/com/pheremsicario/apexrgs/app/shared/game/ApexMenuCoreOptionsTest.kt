@@ -171,6 +171,9 @@ class ApexMenuCoreOptionsTest {
 
     @Test
     fun flycastOptionsClassifyAndRestartCorrectly() {
+        val pacing = option("reicast_vblank_pacing", "Vblank pacing", "enabled")
+        assertTrue(ApexMenuCoreOptions.isPerformance(pacing))
+        assertTrue(ApexMenuCoreOptions.isRestartRequired(pacing))
         val hle = option("reicast_hle_bios", "HLE BIOS", "enabled")
         val res = option("reicast_internal_resolution", "Internal resolution", "640x480")
         val vmu = option("reicast_per_content_vmus", "VMU per game", "VMU A1")

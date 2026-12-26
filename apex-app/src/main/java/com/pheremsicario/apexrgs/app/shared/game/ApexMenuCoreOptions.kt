@@ -270,7 +270,8 @@ object ApexMenuCoreOptions {
             (matches(option, displayWords) && !isController(option))
 
     fun isPerformance(option: ApexMenuCoreOption): Boolean =
-        option.key == PcsxRearmedOptions.DRC ||
+        option.key == FlycastOptions.VBLANK_PACING ||
+            option.key == PcsxRearmedOptions.DRC ||
             option.key == PcsxRearmedOptions.PSXCLOCK ||
             PcsxRearmedOptions.isFrameskipKey(option.key) ||
             option.key == PcsxRearmedOptions.ASYNC_CD ||
@@ -308,7 +309,8 @@ object ApexMenuCoreOptions {
             option.key == FlycastOptions.ALPHA_SORTING ||
                 option.key == FlycastOptions.WIDESCREEN_HACK ||
                 option.key == FlycastOptions.WIDESCREEN_CHEATS -> ApexFixGroup.DISPLAY
-            option.key == FlycastOptions.THREADED_RENDERING ||
+            option.key == FlycastOptions.VBLANK_PACING ||
+                option.key == FlycastOptions.THREADED_RENDERING ||
                 option.key == FlycastOptions.ENABLE_DSP ||
                 option.key == FlycastOptions.SKIP_FRAME ||
                 option.key == FlycastOptions.FRAME_SKIPPING ||

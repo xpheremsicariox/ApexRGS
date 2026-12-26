@@ -12,6 +12,7 @@ class FlycastOptionsTest {
         assertTrue(FlycastOptions.isRestartRequired(FlycastOptions.INTERNAL_RESOLUTION))
         assertTrue(FlycastOptions.isRestartRequired(FlycastOptions.PER_CONTENT_VMUS))
         assertTrue(FlycastOptions.isRestartRequired(FlycastOptions.THREADED_RENDERING))
+        assertTrue(FlycastOptions.isRestartRequired("reicast_vblank_pacing"))
         assertFalse(FlycastOptions.isRestartRequired(FlycastOptions.ALPHA_SORTING))
         assertFalse(FlycastOptions.isRestartRequired(FlycastOptions.ENABLE_DSP))
         assertFalse(FlycastOptions.isRestartRequired(FlycastOptions.DIGITAL_TRIGGERS))
@@ -68,6 +69,14 @@ class FlycastOptionsTest {
             ),
             clean,
         )
+    }
+
+    @Test
+    fun pacingHonorsExplicitChoiceAndInvalidValuesFallBackToOneVblankPerTick() {
+        val key = "reicast_vblank_pacing"
+        val defaults = mapOf(key to "enabled")
+        assertEquals(defaults, FlycastOptions.sanitize(mapOf(key to "bad"), defaults))
+        assertEquals("disabled", FlycastOptions.sanitize(mapOf(key to "disabled"), defaults)[key])
     }
 
     @Test

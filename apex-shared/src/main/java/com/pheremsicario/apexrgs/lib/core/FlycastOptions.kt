@@ -13,6 +13,7 @@ package com.pheremsicario.apexrgs.lib.core
 object FlycastOptions {
     const val HLE_BIOS = "reicast_hle_bios"
     const val INTERNAL_RESOLUTION = "reicast_internal_resolution"
+    const val VBLANK_PACING = "reicast_vblank_pacing"
     const val THREADED_RENDERING = "reicast_threaded_rendering"
     const val WIDESCREEN_CHEATS = "reicast_widescreen_cheats"
     const val REGION = "reicast_region"
@@ -50,6 +51,7 @@ object FlycastOptions {
             HLE_BIOS,
             INTERNAL_RESOLUTION,
             THREADED_RENDERING,
+            VBLANK_PACING,
             WIDESCREEN_CHEATS,
             REGION,
             LANGUAGE,
@@ -66,6 +68,7 @@ object FlycastOptions {
             HLE_BIOS to "HLE BIOS (off = your imported BIOS)",
             INTERNAL_RESOLUTION to "Internal resolution",
             THREADED_RENDERING to "Threaded rendering",
+            VBLANK_PACING to "Vblank pacing",
             WIDESCREEN_CHEATS to "Widescreen cheats",
             REGION to "Region",
             LANGUAGE to "Language",
@@ -100,6 +103,9 @@ object FlycastOptions {
             key == INTERNAL_RESOLUTION ->
                 "640x480 is native and fastest on this phone. Higher is sharper " +
                     "and heavier. Applies next start."
+            key == VBLANK_PACING ->
+                "Keep this on for normal game speed. With threaded rendering, turning it off can " +
+                    "double the speed of 30 FPS games and cut off dialogue. Applies next start."
             key == THREADED_RENDERING ->
                 "On is faster; turn off only for a game that glitches with it. " +
                     "Applies next start."
@@ -210,7 +216,7 @@ object FlycastOptions {
         value: String,
     ): Boolean =
         when (key) {
-            HLE_BIOS, THREADED_RENDERING, WIDESCREEN_CHEATS, ENABLE_DSP,
+            HLE_BIOS, THREADED_RENDERING, VBLANK_PACING, WIDESCREEN_CHEATS, ENABLE_DSP,
             GDROM_FAST_LOADING, WIDESCREEN_HACK, DIGITAL_TRIGGERS,
             -> value in setOf("enabled", "disabled")
             INTERNAL_RESOLUTION ->

@@ -8,6 +8,7 @@
     <string name="setting_flycast_anisotropic">Anisotropic filtering</string>
     <string name="setting_flycast_enable_dsp">DSP audio</string>
     <string name="setting_flycast_threaded_rendering">Threaded rendering</string>
+    <string name="setting_flycast_vblank_pacing">Vblank pacing</string>
     <string name="setting_flycast_region">Region</string>
     <string name="setting_flycast_language">Language</string>
     <string name="setting_flycast_cable_type">Cable type</string>

@@ -180,7 +180,10 @@ class PerformanceProfileTest {
 
     @Test
     fun flycastProfilesUseNativeSpeedAndQualityResolution() {
-        val dc = config(CoreID.FLYCAST)
+        val dc = config(CoreID.FLYCAST, CoreVariable("reicast_vblank_pacing", "enabled"))
+        for (profile in PerformanceProfile.values()) {
+            assertEquals("enabled", profile.configure(dc).option("reicast_vblank_pacing"))
+        }
         val fast = speed.configure(dc)
         assertEquals("640x480", fast.option("reicast_internal_resolution"))
         assertEquals("per-strip (fast, least accurate)", fast.option("reicast_alpha_sorting"))

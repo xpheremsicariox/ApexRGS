@@ -445,7 +445,7 @@
     <string name="apex_menu_restart_hint">Reset the console</string>
     <string name="apex_menu_on_screen">On-screen</string>
     <string name="apex_menu_frame_limit">Frame limit</string>
-    <string name="apex_menu_frame_limit_hint">Off runs at fast-forward speed</string>
+    <string name="apex_menu_frame_limit_hint">On keeps normal speed (1×). Turning it off starts Fast-Forward.</string>
     <string name="apex_menu_ff_speed">Fast-forward speed</string>
     <string name="apex_menu_osd_color">OSD color</string>
     <string name="apex_menu_osd_green">Green</string>

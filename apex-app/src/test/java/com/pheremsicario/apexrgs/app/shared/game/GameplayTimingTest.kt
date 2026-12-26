@@ -26,6 +26,22 @@ class GameplayTimingTest {
     }
 
     @Test
+    fun fastForwardOffAlwaysRestoresNormalSpeedEvenAfterChangingTheMultiplier() {
+        for (mute in listOf(false, true)) {
+            val playback = GamePlayback(mute)
+            for (speed in listOf(2, 3, 4, 8)) {
+                assertEquals(1, playback.frameSpeed(speed))
+                playback.fastForward.value = true
+                assertEquals(speed, playback.frameSpeed(speed))
+                assertEquals(!mute, playback.outputEnabled)
+                playback.fastForward.value = false
+                assertEquals(1, playback.frameSpeed(speed))
+                assertTrue(playback.outputEnabled)
+            }
+        }
+    }
+
+    @Test
     fun fastForwardKeepsSoundByDefault() {
         val playback = GamePlayback(false)
         playback.fastForward.value = true

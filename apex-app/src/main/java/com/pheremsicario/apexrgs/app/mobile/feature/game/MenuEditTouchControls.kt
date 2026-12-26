@@ -309,7 +309,6 @@ internal fun MenuEditTouchControls(
     val gpuRenderer by viewModel.railGpuRenderer.collectAsState()
     val fastForward by viewModel.fastForward.collectAsState()
     val ffSpeed by viewModel.fastForwardSpeed.collectAsState()
-    val frameLimit by viewModel.frameLimit.collectAsState()
     val autoSaveEnabled by viewModel.railAutoSaveEnabled.collectAsState()
     val autoSaveDate by viewModel.railAutoSaveDate.collectAsState()
     val isPs2 = controllerConfig.touchControllerID == TouchControllerID.PS2_DUALSHOCK
@@ -548,8 +547,8 @@ internal fun MenuEditTouchControls(
             SwitchRow(
                 stringResource(R.string.apex_menu_frame_limit),
                 stringResource(R.string.apex_menu_frame_limit_hint),
-                frameLimit,
-            ) { viewModel.setFrameLimit(it) }
+                checked = !fastForward,
+            ) { viewModel.setFastForward(!it) }
             SwitchRow(
                 stringResource(R.string.game_menu_fast_forward),
                 checked = fastForward,
