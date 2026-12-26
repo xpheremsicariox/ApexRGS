@@ -1,0 +1,44 @@
+package com.pheremsicario.apexrgs.app.shared.settings
+
+import kotlin.math.roundToInt
+
+data class GameVideoSettings(
+    val profile: PerformanceProfile,
+    val screenFilter: String,
+    val hdQuality: HDModeQuality?,
+    val immersiveMode: Boolean,
+) {
+    fun resolve(
+        lowRam: Boolean,
+        glesVersion: Int,
+    ): GameVideoSettings {
+        if (profile.maxHeight != null) {
+            return copy(screenFilter = "smooth", hdQuality = null, immersiveMode = false)
+        }
+
+        return when {
+            hdQuality != null && glesVersion < 3 -> copy(hdQuality = HDModeQuality.LOW)
+            hdQuality == null && screenFilter == "auto" && (lowRam || glesVersion < 3) -> copy(screenFilter = "smooth")
+            else -> this
+        }
+    }
+
+    // Keep the view and touch coordinates at layout size. Only scale the EGL surface.
+    fun fixedSurfaceSize(
+        width: Int,
+        height: Int,
+    ): Pair<Int, Int>? {
+        val shortEdge = profile.maxHeight?.toFloat() ?: return null
+        if (width <= 0 || height <= 0) return null
+
+        val longEdge = shortEdge * 16 / 9
+        val scale = minOf(longEdge / maxOf(width, height), shortEdge / minOf(width, height))
+        if (scale >= 1f) return null
+
+        // Even edges only: odd EGL/GS surface sizes (431x960 in a
+        // Play! SIGSEGV report) are needless alignment risk for
+        // video pipelines that assume chroma-friendly dimensions.
+        fun even(value: Int): Int = (value - value % 2).coerceAtLeast(2)
+        return even((width * scale).roundToInt()) to even((height * scale).roundToInt())
+    }
+}

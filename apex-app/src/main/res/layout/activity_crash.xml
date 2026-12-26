@@ -21,7 +21,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="@string/lemuroid_crash_disclamer" />
+            android:text="@string/apex_crash_disclamer" />
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/text2"

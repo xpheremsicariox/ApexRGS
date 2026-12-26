@@ -71,7 +71,7 @@ android {
         jniLibs {
             // Stripping created some issues with some libretro cores such as ppsspp
             keepDebugSymbols += setOf("*/*/*_libretro_android.so")
-            // Upstream LemuroidCores ships empty placeholders for these unsupported ABIs.
+            // Upstream ApexCores ships empty placeholders for these unsupported ABIs.
             // Do not package them as native libraries; retain all real emulator binaries.
             excludes +=
                 setOf(
@@ -105,12 +105,12 @@ android {
             isMinifyEnabled = true
             signingConfig = signingConfigs["release"]
             proguardFiles(getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro")
-            resValue("string", "lemuroid_name", "ApexRGS")
+            resValue("string", "apex_name", "ApexRGS")
         }
         getByName("debug") {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-DEBUG"
-            resValue("string", "lemuroid_name", "ApexRGS Debug")
+            resValue("string", "apex_name", "ApexRGS Debug")
         }
     }
 
@@ -130,7 +130,7 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
-    namespace = "com.swordfish.lemuroid"
+    namespace = "com.pheremsicario.apexrgs"
 }
 
 dependencies {

@@ -1,5 +1,5 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <style name="LemuroidMaterialTheme" parent="Theme.Material3.Dark.NoActionBar">
+    <style name="ApexMaterialTheme" parent="Theme.Material3.Dark.NoActionBar">
         <item name="colorPrimary">@color/md_theme_dark_primary</item>
         <item name="colorOnPrimary">@color/md_theme_dark_onPrimary</item>
         <item name="colorPrimaryContainer">@color/md_theme_dark_primaryContainer</item>
@@ -27,15 +27,15 @@
         <item name="colorSurfaceInverse">@color/md_theme_dark_inverseSurface</item>
         <item name="colorPrimaryInverse">@color/md_theme_dark_inversePrimary</item>
 
-        <item name="appBarLayoutStyle">@style/LemuroidMaterialStyle.AppBarLayoutStyle</item>
+        <item name="appBarLayoutStyle">@style/ApexMaterialStyle.AppBarLayoutStyle</item>
         <item name="materialCardViewStyle">?attr/materialCardViewElevatedStyle</item>
-        <item name="alertDialogTheme">@style/LemuroidMaterialStyle.AlertDialogTheme</item>
+        <item name="alertDialogTheme">@style/ApexMaterialStyle.AlertDialogTheme</item>
         <item name="android:statusBarColor">?attr/colorSurface</item>
         <item name="android:navigationBarColor">?attr/colorSurface</item>
         <item name="elevationOverlayColor">?attr/colorOnSurface</item>
     </style>
 
-    <style name="LemuroidMaterialTheme.Invisible" parent="LemuroidMaterialTheme">
+    <style name="ApexMaterialTheme.Invisible" parent="ApexMaterialTheme">
         <item name="android:background">#00000000</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
@@ -46,7 +46,7 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
     </style>
 
-    <style name="LemuroidMaterialTheme.Menu" parent="LemuroidMaterialTheme">
+    <style name="ApexMaterialTheme.Menu" parent="ApexMaterialTheme">
         <item name="android:statusBarColor">@android:color/black</item>
         <item name="android:navigationBarColor">@android:color/black</item>
         <item name="android:windowBackground">@android:color/transparent</item>
@@ -56,18 +56,18 @@
         <item name="android:windowIsTranslucent">true</item>
     </style>
 
-    <style name="LemuroidMaterialTheme.Game" parent="LemuroidMaterialTheme">
+    <style name="ApexMaterialTheme.Game" parent="ApexMaterialTheme">
         <item name="android:windowBackground">@android:color/black</item>
         <item name="android:navigationBarColor">@android:color/black</item>
         <item name="android:statusBarColor">@android:color/black</item>
         <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="o_mr1">shortEdges</item>
     </style>
 
-    <style name="LemuroidMaterialStyle.AppBarLayoutStyle" parent="@style/Widget.Material3.Toolbar.Surface">
+    <style name="ApexMaterialStyle.AppBarLayoutStyle" parent="@style/Widget.Material3.Toolbar.Surface">
         <item name="elevation">3dp</item>
     </style>
 
-    <style name="LemuroidMaterialStyle.AlertDialogTheme" parent="@style/ThemeOverlay.AppCompat.Dialog.Alert">
+    <style name="ApexMaterialStyle.AlertDialogTheme" parent="@style/ThemeOverlay.AppCompat.Dialog.Alert">
         <item name="android:colorBackground">?attr/colorSurface</item>
     </style>
 </resources>
