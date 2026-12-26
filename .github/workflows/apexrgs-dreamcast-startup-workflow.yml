@@ -1,0 +1,88 @@
+name: Apex Dreamcast startup fix (one-time)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  dreamcast-startup-fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/dreamcast-flycast
+      - name: Apply startup fix patch and push PR branch
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "c65db31914e49f9b14f080159038845f2bc4e2bd"
+          git config user.name "Pherem Sicario"
+          git config user.email "pheremsicario@gmail.com"
+          base64 -d <<'PATCH_GZ_B64' | gzip -d | git apply --index
+          H4sIAC+8L2sC/9Uaa3PiRvI7v2KOD4k48PA0i514d7GNHeqMcRk2j8qlXIM0AsVCUjQj2yTZ/37d
+          MwIkJAy7y17d8QGB1N3T78eMLMe2ydHR1JGEVVnAX45YEFRFaFbnzPGqv7MnVjX9eTWY8ZDPhWOy
+          0PEVYDgVVYSd+xPH5VWbMxmFvDrz57z6A3z96PDngW9xlz5KMvl6tAuOZ/EXwlv2pHXMG5TazVqr
+          ZR63Sb1Wa7dahaOjo68pW6FcLn9V+d6/J0eNeqVNyvD9hsBfZx74oSSPvnQd74WafuhH0vG4oL2X
+          gIfOnHuSuRer293AKbyCdOX6z3chf4JFXwOzAUzB7gQaRJJNXD6STHKFUN6BYDJpznaSBV1O4N9O
+          OItP/Mgz9wB0BPwz5QdPOu7FjHlTbml1n6C6m7Vd6lZU8GtoF/YC83aCzVnwGozLQLLZSqHSmU94
+          SF1/SsfqZ4EUyPthIPuekTDr6anpMiFKBaKuJOVjhhK53mqizPXWcaXeQKlzIUnyEznKwkL7xOZn
+          ZQbjsnc+/HB70XsY9we9Ug6kVo1x6YgAHYGHgvaHpUI5A6j8hPxFeBj6ITl6mwXBT7VKuuTyvIpk
+          ic0cF2KL+J6ShcwjIYnnS8JfIOfJGScQiN9tJSRmQAOh+DyQCyJQYMI8izxyHqgHQeibHDTFXOeJ
+          03xC2jaUG4rxCikqVjSxFZfcKpby0fnckcaHvtK2odJd37sL/WmI654Bsit4RbF661+zORcXLLTg
+          gQwjXsqh+THHBqbvutyUoNylWekTcyMOZEBPCYz458eC9cWlQ8xYyK2q60xCFi6qkLD4h8CCtX/y
+          w8cvKBu76MYl48S2Gm/YyRtKT+Da6UzYAUrGzrW/oFzspI2B3GxVGnVIXq1Kvb2O4zSsYfqe5C/y
+          FO6rHxXyDLd5eMdCNhen5Kf1Py4hHkvkVJvdBQqOByZ/YiGBvMTFiKPfOL53qhZZ/8dUhB//Cbze
+          scDfIxFwCB078ojlKz5Kp+Sei8gFvyscLT2s61mh71iah773uyZHHfXLkDMHEtnRGjwOLscogt+G
+          kCanijESKXGrjgdx5rpKwGIKEfwbM4Fjg6pxBTFgHpvyEFz+Nue2ASZw43ux2jLkbFh4Csnas/qe
+          7ZOz9VP8mCEUej5aeOZVCs5Ig+EnjwF6MbzvPfRvR+Puzc3D7XDcv+pfdMf94e1D/7KSpZEnG43V
+          AVpS1kquY5Q2iKTEE1yuue4KEMJIS4vQK1QZLsCkqcyzj1nLOVlzT8OmUA9h2gzBjHEziXW7gXPz
+          +mcYOZfO5xg6Q2hD4D3MTTYVpPIB6CXDICaxSwZNIROcTiGnXDLfKFGhUsVoISTkOyOnM1CViakG
+          Ax4fvODc6Gsfq8FhS04O5bjoWBO71rHbHUrN1knTaltvDl908lY/XNnJo64KT71SP4HCA5fjdeHZ
+          hDZy6gguFsOdku76z1euIOT/thDc9M/vu/e/QJq47P3cv73+3GLgJowDieJ/uRj89xLwbuXun4R3
+          KPirJGGXMy8KwHefHTmL/XNztoI2PxF0VKWm+I9R2pwPcJ5yn9lCrIceO4LCG3I1gwJHZMQl1mdB
+          3pIbBgOWMJkXP69kiAmfMCAVSDKd+QDMPXQQHF8ETGXMlO6CPM8cmPSmEQ4yCtTRSabThpm83GlU
+          TnammJxp5yPRE6TBoVllMJu6rrJF78WENeAHKCaNLGchjGd87flJEim0ch7EGNFxL6S0GQCghx4O
+          g9XhcACp1XsEf1kOq4JYUYjtjlKjmljxidI8djuVDCkcaB8d110OtKupdDn2GiMg5SFNLL9CTb8l
+          WtgypcKEGitVs7AaT1Pwgj1xJHuv7Gzklf3NPEmnXI4kyma8Us5h+JSfUJhE7HzVOx6CM87RsDAe
+          28DzGCjlVPWDLxAXd7PGG422NaHUwiJ/YnZeKe6HZyKnxh9+EVXq1faY3h0LmKl8F+jTFH0a04dr
+          QDV9uqS/2uJiug5QNZB6ko4U3F3IbaAEi68ht9OHJItbZJxio/sjPMKA+1y8ZepebbHtgX/lLkzI
+          ekOVC/blOC4NavH+5Sci9V4CX3ArTrufiKwbblwXotJ2pnr/r9Os1OukXO+08LpKrvmOkEyTWHQs
+          E+qNqagZWiB6dfPLRXc0LqUBbawOZwTaOK6MDgiQ8AzLTMDBsjyUvT8i5gqj2G7VXlqdWrGicKmv
+          lGwUba3zBwf8JvSY+wBp03cjfFgsldb5Ok0MpDnC/BNsI8fcYMYehK/GzWJy8yxFKG1x2r25+6H7
+          cNe7fxiN7/t3+9LeIrHlCPREaxuP3MPHD5YIUkRQvXMH9/0mzEV7fbKCAfsA+h1DIHlTl28h+KUa
+          BgV3b69ventS3yK01qG1hcdXNByEEHMLUDIScuRiPx3XG53ay0kblawJ7KvnbJFcZuo9BzgI+tXk
+          lhitEkXxYATjImi3mqx5fNKm1O7UeLtt85wieLhFE0XvcET1PHuMk2wZr83mOiMmQHN6Hixkjhfx
+          TA+anqagZ/sXNtN3owaBeDchg0PVgX4tksS3VRt3N6rDAADB5KomzIN5FA8e2BPUS+itmYXdnMtC
+          7BshLQua6QqXK1QvAXyObrZtLb1O9eL+IkNkv7XJeokZE9CPZujMuWQWk4xcnhNoikUF5wAY6kFd
+          9gJPLaBXhcYfWGg2BPT/PtTwTRoXl/3qxQ+XVRlC06FXVh16NJ2RUfdK8WiDFyIDMEN60++wAWYZ
+          Oq3rcxLMfI8DNtOd8xHgHkHsYbvr+n6gOmR9/hV34xkq6ZaakivftXhYjTznj4gfQbfLPQFhvBQy
+          7oSzvTuUQkH+5KGvJFLqBe0sJyHXeURfaNDsPGwtdT5GS8i8gVjqJ+9Oia76UJgv73vdAZZmKtkj
+          79t4nrbm1cOhc2gbxanlQLYqmnDJTIS4OAqdt9fn2ASGVNTEO4rV6Gy9Mjr733/nj89bUFbMbkXc
+          yTsg5m4sbuPyujvoXXw475FvvgGS0KmY8iKa8O2Ecjkw58hB+PQnXuTUfIURE6jfojb/cUY8GKyz
+          UKXk5tamsmMTn2nk0joD5WKg2a5Cf66d1UCPgxIWLAxP2XPNDLiMeoj3S5XYkSp4aBlKbnXlQGw5
+          rUTnUEXsiVt5LrmHo+y2+r7W346dmcg3PxvRtR34I+Gu4LvIyV1U8h+hltbazNi4fEgbL9fZsPJ2
+          gck2+1tcQtggx6kUb+DOVYA9kP8E98PKqiqkl1we8Quo7R8LZIfnx2GD8bpc9x0V2pcsfKrhqDVR
+          cgLfB+2qRtIPoZ5eYTUa8BC3/Q7SXOXSXR5dt5vW5MTk0GPV+aQ9qZ8ctsfKX/swrVY+bTWDqjdQ
+          Knh6UNhjXyEx02J7tXMGhidz36O6YcEqe4Ov1Ow5PAvNNT1ngick+ETsa/R/mNsTKvhECjHqXRxB
+          Wm/1Bu6K1uv1eHT3J7iNTrKazotZNTdy3PrLPbvDz3o7htoukwMWQIROFre4MeA6f3ILs8mv3vLv
+          /RLccGTpN+qHPXx5JruxHPfLIprDrMosq+u6RsxJKVu9VO4Qv86Z59hcyN8gt8TACaZcR2ANgHVJ
+          eYnhyDQP5d2U8/NqvNz2HP6ljKzfnYrfTDNeKWCqfTMG3Z8fru+HH+4eBr3Bee9+VCq89q7PSt02
+          MMLUy1SaOQiIuf+kLJZ+20c5WLOlHKz5Ru+77+VfjhdE8pT08TKSWEzfxWcBpVNyAwJ+r3eC3yaR
+          8KzBI5GH4YkzOFkahTiqqYcWP34VC7p3Sm75EyyK54PPoSM5efT8Z4+o8UDtfTPVTS/31Wn6jM7F
+          8McKhRy+W2cEsA0URr3z3x+uNvmN4gX0+8CCH3BPt79L5pJ9Bkhwjsczaq5CmqfAxSyCTOaHZO4I
+          rEEWmTge7q5TM+JVCg1Llc6bkdrqT1HC5YbDgZ7RsEBGgd6RN9RgomeU+LAgPY6UEvNCUljkaBCz
+          raVV4m/scnjqkGAjGygS+ILirS9vseD+pW7he3i5SQU3/GFFhIm9C/d1nRej+O/oqnd1VSxRcIA5
+          +Lh+AbFTaYGPHTcrjZNPSmIJdw25jEJPs58MomWHpXUShM6TevUu8rbpI+23WYctJ/sQhbFuzj7X
+          c1Bnk4VUZjqHazcM2UIF+KB727/qjcYP57+MeyNIKPUUWkikLwH5jNQSjCFTNMI+DVwHxci8MPk8
+          w3nT0Mjf67WpgASe2xvrvp5hT6fpqYgxFFZFc1BJ0CBH+l5OBtM9LVD6ntRKZAI/H3MmV8VVWXts
+          +nEic35MW0IjvSVZpWVEyrHSddIywICvtziSNvqYH1XxmVasi9pKHRfQJsFUIuiH8dVDp0RdnV/S
+          TOu4Ujrb4Pymf/s5nOMODHIPNxaaxS0ixOGiQPTdTIxgwZBK1hxHPIOus9Ei/1SXvfCURAoPPq9h
+          pGoaIBzXG4Xcl04Tneg+h12vd6Ib54Vfg3bcwTfab1iNtUxK6+2T2htWb73ewR9u/fwu/nD0l8lc
+          vU3eSb2Fmo+UzOepbfO4h8IDEbNO47FeFfdanUIFLcLMGncvcYdVxOSKpbT42yrpE+1m73Ep/RPz
+          PlbkZd7vi3v+u5ob++CCkG6G9tCHupQMPPRLVcWTuTnh/SopQ6r9ln0Lg4bFqfQRLt3naenUSwHC
+          SARw/H4+Rf1nwj1nXlLSqhsrHSnBoZtAFanfsX7+Uq9v5yZ0FIc66zK32Wxm0yxmB7JWJlkqU/vR
+          GC3TDQIOOW+I54U8vATLGaXN00JtLGgv/gOizpPjfjQAAA==
+          PATCH_GZ_B64
+          git commit -m "Dreamcast startup: bypass CRC scan, bound manifests, harden scan worker"
+          git push origin HEAD:feature/dreamcast-flycast
