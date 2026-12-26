@@ -279,6 +279,8 @@ internal fun MenuEditTouchControls(
     val vibrationStrength = intPreferenceState("apex_vibration_strength", 100)
     val performanceModeState =
         booleanPreferenceState(R.string.pref_key_performance_mode, false)
+    val batterySaverState = booleanPreferenceState(R.string.pref_key_battery_saver, false)
+    val effectsEnabled = !performanceModeState.value && !batterySaverState.value
     val profileState =
         indexPreferenceState(
             viewModel.menuPerformanceProfileKey,
@@ -967,15 +969,15 @@ internal fun MenuEditTouchControls(
                 stringResource(R.string.apex_menu_screen_filter_hint),
                 shaderLabels,
                 shaderState.value.coerceAtLeast(0),
-                enabled = !performanceModeState.value && !hdModeState.value,
+                enabled = effectsEnabled && !hdModeState.value,
             ) { shaderState.value = it }
             SwitchRow(
                 stringResource(R.string.apex_menu_hd_mode),
                 stringResource(R.string.apex_menu_screen_filter_hint),
                 hdModeState.value,
-                enabled = !performanceModeState.value,
+                enabled = effectsEnabled,
             ) { hdModeState.value = it }
-            if (hdModeState.value) {
+            if (hdModeState.value && effectsEnabled) {
                 ChipRow(
                     stringResource(R.string.apex_menu_hd_quality),
                     listOf(
@@ -990,7 +992,7 @@ internal fun MenuEditTouchControls(
                 stringResource(R.string.apex_menu_immersive),
                 stringResource(R.string.apex_menu_screen_filter_hint),
                 immersiveState.value,
-                enabled = !performanceModeState.value,
+                enabled = effectsEnabled,
             ) { immersiveState.value = it }
         }
     }
@@ -1146,6 +1148,12 @@ internal fun MenuEditTouchControls(
     @Composable
     fun PerformanceTuningCard() {
         MenuCard {
+            SwitchRow(
+                stringResource(R.string.settings_title_battery_saver),
+                stringResource(R.string.settings_description_battery_saver),
+                checked = batterySaverState.value,
+                toggleWholeRow = true,
+            ) { batterySaverState.value = it }
             SwitchRow(
                 stringResource(R.string.apex_menu_auto_tuning),
                 stringResource(R.string.apex_menu_auto_tuning_hint),

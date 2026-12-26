@@ -112,7 +112,9 @@ abstract class BaseGameActivity : ImmersiveActivity() {
 
         val preferences = sharedPreferences.get()
         immediateTouch = preferences.getBoolean(getString(R.string.pref_key_immediate_touch), false)
-        if (preferences.getBoolean(getString(R.string.pref_key_prefer_60hz), false)) {
+        if (preferences.getBoolean(getString(R.string.pref_key_prefer_60hz), false) ||
+            preferences.getBoolean(getString(R.string.pref_key_battery_saver), false)
+        ) {
             requestGameRefreshRate()
         }
 

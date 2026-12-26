@@ -20,14 +20,18 @@ enum class PerformanceProfile(
     ;
 
     // CoreVariablesManager applies the player's explicit options after these session defaults.
-    fun configure(config: SystemCoreConfig): SystemCoreConfig {
-        val defaults =
+    fun configure(
+        config: SystemCoreConfig,
+        batterySaver: Boolean = false,
+    ): SystemCoreConfig {
+        val preset =
             when (this) {
                 SPEED -> speedDefaults(config.coreID)
                 BALANCED -> balancedDefaults(config.coreID)
                 QUALITY -> qualityDefaults(config.coreID)
                 else -> emptyList()
             }
+        val defaults = if (batterySaver) lightGraphics(config.coreID) + preset else preset
         if (defaults.isEmpty()) return config
         return config.copy(defaultSettings = (defaults + config.defaultSettings).distinctBy { it.key })
     }
@@ -44,12 +48,15 @@ enum class PerformanceProfile(
             else -> emptyList()
         }
 
-    private fun speedDefaults(core: CoreID): List<CoreVariable> =
+    // Only graphics defaults are shared with Battery saver. Clock, sound and frame
+    // skipping stay under the selected profile and the player's explicit options.
+    private fun lightGraphics(core: CoreID): List<CoreVariable> =
         when (core) {
-            CoreID.PCSX_REARMED ->
-                PcsxRearmedOptions.profileDefaults(PcsxRearmedOptions.Profile.SPEED)
             CoreID.FLYCAST ->
-                FlycastOptions.profileDefaults(FlycastOptions.Profile.SPEED)
+                listOf(
+                    CoreVariable(FlycastOptions.INTERNAL_RESOLUTION, "640x480"),
+                    CoreVariable(FlycastOptions.ANISOTROPIC, "off"),
+                )
             CoreID.MUPEN64_PLUS_NEXT ->
                 listOf(
                     CoreVariable("mupen64plus-43screensize", "320x240"),
@@ -59,25 +66,37 @@ enum class PerformanceProfile(
                 listOf(
                     CoreVariable("ppsspp_internal_resolution", "480x272"),
                     CoreVariable("ppsspp_texture_anisotropic_filtering", "disabled"),
-                    CoreVariable("ppsspp_frame_duplication", "disabled"),
                 )
             CoreID.PLAY ->
                 listOf(
                     CoreVariable("play_res_multi", "1x"),
                     CoreVariable("play_bilinear_filtering", "false"),
                 )
-            CoreID.DESMUME -> listOf(CoreVariable("desmume_frameskip", "2"))
             CoreID.CITRA -> listOf(CoreVariable("citra_resolution_factor", "1x (Native)"))
             CoreID.DOLPHIN ->
                 listOf(
                     CoreVariable("dolphin_efb_scale", "1"),
-                    CoreVariable("dolphin_cpu_clock_rate", "0.80"),
-                    CoreVariable("dolphin_shader_compilation_mode", "3"),
                     CoreVariable("dolphin_anti_aliasing", "0"),
                     CoreVariable("dolphin_max_anisotropy", "0"),
                 )
-            // melonDS already uses its threaded renderer. DeSmuME frameskip does not apply.
             else -> emptyList()
+        }
+
+    private fun speedDefaults(core: CoreID): List<CoreVariable> =
+        when (core) {
+            CoreID.PCSX_REARMED ->
+                PcsxRearmedOptions.profileDefaults(PcsxRearmedOptions.Profile.SPEED)
+            CoreID.FLYCAST ->
+                FlycastOptions.profileDefaults(FlycastOptions.Profile.SPEED)
+            CoreID.PPSSPP -> lightGraphics(core) + CoreVariable("ppsspp_frame_duplication", "disabled")
+            CoreID.DESMUME -> listOf(CoreVariable("desmume_frameskip", "2"))
+            CoreID.DOLPHIN ->
+                lightGraphics(core) +
+                    listOf(
+                        CoreVariable("dolphin_cpu_clock_rate", "0.80"),
+                        CoreVariable("dolphin_shader_compilation_mode", "3"),
+                    )
+            else -> lightGraphics(core)
         }
 
     private fun qualityDefaults(core: CoreID): List<CoreVariable> =

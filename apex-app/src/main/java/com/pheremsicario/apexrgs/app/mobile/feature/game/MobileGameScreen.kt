@@ -25,7 +25,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -46,6 +45,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.constraintlayout.compose.ConstraintLayout
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.pheremsicario.apexrgs.app.shared.game.BaseGameScreenViewModel
 import com.pheremsicario.apexrgs.app.shared.game.viewmodel.ApexRailTab
 import com.pheremsicario.apexrgs.app.shared.gamecrash.GameExitDiagnostics
@@ -60,7 +61,10 @@ import com.pheremsicario.apexrgs.touchinput.apex.apexOffset
 import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControlOffset
 import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControllerSettingsManager
 import com.swordfish.libretrodroid.LibretroDroid
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 @Composable
@@ -84,27 +88,30 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             "auto",
             listOf("auto", "always", "off", "auto_hide"),
         )
-    var lastTouchAt by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
-    var nowTick by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
-    LaunchedEffect(touchModeState.value) {
-        lastTouchAt = SystemClock.elapsedRealtime()
-        while (touchModeState.value == 3) {
-            delay(500)
-            nowTick = SystemClock.elapsedRealtime()
-        }
-    }
+    val autoHide = touchModeState.value == 3
+    var autoHidden by remember(autoHide) { mutableStateOf(false) }
     BoxWithConstraints(
         modifier =
             Modifier
                 .fillMaxSize()
-                .pointerInput(touchModeState.value) {
-                    if (touchModeState.value != 3) return@pointerInput
-                    awaitPointerEventScope {
-                        while (true) {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            if (event.changes.any { it.pressed && !it.previousPressed }) {
-                                lastTouchAt = SystemClock.elapsedRealtime()
-                                nowTick = lastTouchAt
+                .pointerInput(autoHide) {
+                    if (!autoHide) return@pointerInput
+                    coroutineScope {
+                        // One timeout after the last finger lifts. A held pad must stay visible.
+                        fun hideAfterIdle() =
+                            launch {
+                                delay(5_000)
+                                autoHidden = true
+                            }
+
+                        var timeout: Job? = hideAfterIdle()
+                        awaitPointerEventScope {
+                            while (true) {
+                                val changes = awaitPointerEvent(PointerEventPass.Initial).changes
+                                if (changes.none { it.pressed != it.previousPressed }) continue
+                                timeout?.cancel()
+                                autoHidden = false
+                                timeout = if (changes.any { it.pressed }) null else hideAfterIdle()
                             }
                         }
                     }
@@ -388,9 +395,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                         when (touchModeState.value) {
                             1 -> true
                             2 -> false
-                            3 ->
-                                touchControlsVisibleState.value &&
-                                    nowTick - lastTouchAt < 5000
+                            3 -> touchControlsVisibleState.value && !autoHidden
                             else -> touchControlsVisibleState.value
                         }
                 )
@@ -539,40 +544,40 @@ private fun FpsSpeedOsd(
 ) {
     val context = LocalContext.current
     val osd = remember { mutableStateOf<Triple<Int, Int, Int?>?>(null) }
-    LaunchedEffect(Unit) {
-        var lastFrames = LibretroDroid.getEmulatedFrames()
-        var lastTime = SystemClock.elapsedRealtime()
-        while (true) {
-            delay(1000)
-            val now = SystemClock.elapsedRealtime()
-            val frames = LibretroDroid.getEmulatedFrames()
-            val target = LibretroDroid.getNominalFps()
-            val elapsed = now - lastTime
-            if (frames >= lastFrames && elapsed > 0 && target > 0) {
-                val fps = ((frames - lastFrames) * 1000f / elapsed).roundToInt()
-                // Nothing until a real sample lands; paused/loading
-                // must not sit at "0 FPS 0%" under the status bar.
-                val battery =
-                    context
-                        .registerReceiver(
-                            null,
-                            IntentFilter(Intent.ACTION_BATTERY_CHANGED),
-                        )?.let { intent ->
-                            val level =
-                                intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-                            val scale =
-                                intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, context) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            osd.value = null
+            var lastFrames = LibretroDroid.getEmulatedFrames()
+            var lastTime = SystemClock.elapsedRealtime()
+            var battery: Int? = null
+            var nextBatteryRead = 0L
+            while (true) {
+                delay(1_000)
+                val now = SystemClock.elapsedRealtime()
+                val frames = LibretroDroid.getEmulatedFrames()
+                val target = LibretroDroid.getNominalFps()
+                val elapsed = now - lastTime
+                val fps =
+                    if (frames > lastFrames && elapsed > 0 && target > 0) {
+                        ((frames - lastFrames) * 1000f / elapsed).roundToInt()
+                    } else {
+                        0
+                    }
+                // Keep the FPS counter responsive without querying Android for charge every second.
+                if (fps > 0 && now >= nextBatteryRead) {
+                    battery =
+                        context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.let { intent ->
+                            val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+                            val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
                             if (level >= 0 && scale > 0) level * 100 / scale else null
                         }
-                osd.value =
-                    if (fps > 0) {
-                        Triple(fps, (fps * 100f / target).roundToInt(), battery)
-                    } else {
-                        null
-                    }
+                    nextBatteryRead = now + 60_000
+                }
+                osd.value = if (fps > 0) Triple(fps, (fps * 100f / target).roundToInt(), battery) else null
+                lastTime = now
+                lastFrames = frames
             }
-            lastTime = now
-            lastFrames = frames
         }
     }
     osd.value?.let { (fps, speed, battery) ->

@@ -183,6 +183,8 @@ private fun PerformanceSettings() {
 @Composable
 private fun GeneralSettings() {
     val performanceMode = booleanPreferenceState(R.string.pref_key_performance_mode, false)
+    val batterySaver = booleanPreferenceState(R.string.pref_key_battery_saver, false)
+    val effectsEnabled = !performanceMode.value && !batterySaver.value
     val hdMode = booleanPreferenceState(R.string.pref_key_hd_mode, false)
     val immersiveMode = booleanPreferenceState(R.string.pref_key_enable_immersive_mode, false)
 
@@ -195,24 +197,29 @@ private fun GeneralSettings() {
             subtitle = { Text(text = stringResource(id = R.string.settings_description_enable_autosave)) },
         )
         ApexSettingsSwitch(
+            state = batterySaver,
+            title = { Text(stringResource(R.string.settings_title_battery_saver)) },
+            subtitle = { Text(stringResource(R.string.settings_description_battery_saver)) },
+        )
+        ApexSettingsSwitch(
             state = performanceMode,
             title = { Text(text = stringResource(id = R.string.settings_title_performance_mode)) },
             subtitle = { Text(text = stringResource(id = R.string.settings_description_performance_mode)) },
         )
         ApexSettingsSwitch(
-            enabled = !performanceMode.value,
+            enabled = effectsEnabled,
             state = immersiveMode,
             title = { Text(text = stringResource(id = R.string.settings_title_immersive_mode)) },
             subtitle = { Text(text = stringResource(id = R.string.settings_description_immersive_mode)) },
         )
         ApexSettingsSwitch(
-            enabled = !performanceMode.value,
+            enabled = effectsEnabled,
             state = hdMode,
             title = { Text(text = stringResource(id = R.string.settings_title_hd_mode)) },
             subtitle = { Text(text = stringResource(id = R.string.settings_description_hd_mode)) },
         )
         ApexSettingsSlider(
-            enabled = !performanceMode.value && hdMode.value,
+            enabled = effectsEnabled && hdMode.value,
             state =
                 intPreferenceState(
                     key = stringResource(id = R.string.pref_key_hd_mode_quality),
@@ -224,7 +231,7 @@ private fun GeneralSettings() {
             subtitle = { Text(text = stringResource(id = R.string.settings_description_hd_quality)) },
         )
         ApexSettingsList(
-            enabled = !performanceMode.value && !hdMode.value,
+            enabled = effectsEnabled && !hdMode.value,
             state =
                 indexPreferenceState(
                     R.string.pref_key_shader_filter,

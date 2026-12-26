@@ -252,7 +252,7 @@ class GameViewModelRetroGameView(
                     }
                 }
         // Keep the same defaults when returning from the in-game options menu.
-        sessionCoreConfig = video.profile.configure(systemCoreConfig)
+        sessionCoreConfig = video.profile.configure(systemCoreConfig, batterySaver = video.batterySaver)
         alignment = settingsManager.viewportAlignment()
         gameSize = settingsManager.gameSize()
         // Crackle-prone sessions keep the stable audio buffer; see GameplaySmoothness.
@@ -364,7 +364,7 @@ class GameViewModelRetroGameView(
                 "load=${if (currentState.gameData.gameFiles is RomFiles.Virtual) "direct" else "file"} " +
                 "core=${sessionCoreConfig.coreID.coreName} " +
                 "profile=${currentState.video.profile.key} " +
-                "surfaceCap=${currentState.video.profile.maxHeight ?: "native"} " +
+                "surfaceCap=${currentState.video.maxSurfaceHeight ?: "native"} " +
                 "vars=" +
                 currentState.gameData.coreVariables.joinToString(",") {
                     "${it.key}=${it.value}"
@@ -380,7 +380,7 @@ class GameViewModelRetroGameView(
                     isFocusableInTouchMode = false
                 }
 
-        if (currentState.video.profile.maxHeight != null) {
+        if (currentState.video.maxSurfaceHeight != null) {
             val video = currentState.video
             // Dedupe: layout passes fire constantly (menu, OSD,
             // overlay); re-issuing setFixedSize for the same size
