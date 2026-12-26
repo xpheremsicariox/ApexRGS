@@ -444,8 +444,8 @@
     <string name="apex_menu_close_hint">Save progress and exit</string>
     <string name="apex_menu_restart_hint">Reset the console</string>
     <string name="apex_menu_on_screen">On-screen</string>
-    <string name="apex_menu_frame_limit">Frame limit</string>
-    <string name="apex_menu_frame_limit_hint">On keeps normal speed (1×). Turning it off starts Fast-Forward.</string>
+    <string name="apex_menu_ff_off">Off · Normal speed (1×)</string>
+    <string name="apex_menu_ff_on">On · %1$d× speed</string>
     <string name="apex_menu_ff_speed">Fast-forward speed</string>
     <string name="apex_menu_osd_color">OSD color</string>
     <string name="apex_menu_osd_green">Green</string>
@@ -628,8 +628,6 @@
     <string name="apex_menu_delete_progress">Delete Your Progress</string>
     <string name="apex_menu_delete_progress_hint">Removes this game\'s automatic progress</string>
     <string name="apex_menu_delete_progress_none">No automatic progress saved yet</string>
-    <string name="apex_menu_ff_resume">Fast-Forward</string>
-    <string name="apex_menu_ff_resume_hint">Resume at max speed</string>
     <string name="apex_menu_tap_pause">Tap to reveal pause</string>
     <string name="apex_menu_tap_pause_hint">Pause opens with the ≡ button</string>
     <string name="apex_menu_second_screen">Second screen panel</string>

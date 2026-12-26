@@ -13,12 +13,21 @@ internal fun preferredGameRefreshRate(
 }
 
 /** Temporary fast-forward muting must never overwrite the player's sound toggle. */
-internal class GamePlayback(private val muteOnFastForward: Boolean) {
+internal class GamePlayback(
+    private val muteOnFastForward: Boolean,
+    savedMultiplier: Int = 2,
+) {
+    companion object {
+        val multipliers = listOf(2, 3, 4, 8)
+    }
+
+    val fastForwardSpeed = MutableStateFlow(savedMultiplier.takeIf { it in multipliers } ?: multipliers.first())
     val fastForward = MutableStateFlow(false)
     var soundEnabled = true
 
     // Only the selected multiplier persists. Every session starts at normal speed.
-    fun frameSpeed(multiplier: Int): Int = if (fastForward.value) multiplier.coerceIn(2, 8) else 1
+    val frameSpeed: Int
+        get() = if (fastForward.value) fastForwardSpeed.value else 1
 
     val outputEnabled: Boolean
         get() = soundEnabled && !(muteOnFastForward && fastForward.value)

@@ -63,6 +63,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -171,8 +172,16 @@ class BaseGameScreenViewModel(
     val supportsFastForward = system.fastForwardSupport
     val hasQuickSave = saves.hasQuickSave
     private val playback =
-        GamePlayback(sharedPreferences.getBoolean(appContext.getString(R.string.pref_key_mute_fast_forward), false))
-    val fastForward = playback.fastForward
+        GamePlayback(
+            muteOnFastForward =
+                sharedPreferences.getBoolean(
+                    appContext.getString(R.string.pref_key_mute_fast_forward),
+                    false,
+                ),
+            savedMultiplier = sharedPreferences.getInt(PREF_FF_SPEED, 2),
+        )
+    val fastForward = playback.fastForward.asStateFlow()
+    val fastForwardSpeed = playback.fastForwardSpeed.asStateFlow()
     val soundEnabled get() = playback.soundEnabled
     val loadingState = MutableStateFlow(false)
 
@@ -213,8 +222,6 @@ class BaseGameScreenViewModel(
         get() = game.fileName.substringBeforeLast(".") + ".srm"
     val menuIsMultiDiscFile: Boolean
         get() = game.fileName.endsWith(".m3u", ignoreCase = true)
-    val fastForwardSpeed =
-        MutableStateFlow(sharedPreferences.getInt(PREF_FF_SPEED, 2).coerceIn(2, 8))
 
     // Automatic Save Progress: same pref the exit/launch autosave
     // path reads (pref_key_autosave, default on).
@@ -698,16 +705,16 @@ class BaseGameScreenViewModel(
     }
 
     fun setFastForwardSpeed(speed: Int) {
-        val clamped = speed.coerceIn(2, 8)
-        fastForwardSpeed.value = clamped
-        sharedPreferences.edit().putInt(PREF_FF_SPEED, clamped).apply()
+        if (!supportsFastForward || speed !in GamePlayback.multipliers) return
+        playback.fastForwardSpeed.value = speed
+        sharedPreferences.edit().putInt(PREF_FF_SPEED, speed).apply()
         applyFrameSpeed()
     }
 
     private fun applyFrameSpeed() {
         if (!supportsFastForward) return
         val view = retroGameView.retroGameView ?: return
-        val target = playback.frameSpeed(fastForwardSpeed.value)
+        val target = playback.frameSpeed
         // Mute before acceleration and restore the player's sound after returning to 1x.
         if (!playback.outputEnabled && view.audioEnabled) view.audioEnabled = false
         if (view.frameSpeed != target) view.frameSpeed = target
@@ -856,7 +863,7 @@ class BaseGameScreenViewModel(
 
     fun setFastForward(enabled: Boolean) {
         if (!supportsFastForward || retroGameView.retroGameView == null) return
-        fastForward.value = enabled
+        playback.fastForward.value = enabled
         applyFrameSpeed()
     }
 

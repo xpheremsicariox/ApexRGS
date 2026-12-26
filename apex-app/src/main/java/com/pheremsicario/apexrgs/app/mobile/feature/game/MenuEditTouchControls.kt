@@ -37,6 +37,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -85,6 +86,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -99,6 +101,7 @@ import com.pheremsicario.apexrgs.app.shared.game.ApexFixGroup
 import com.pheremsicario.apexrgs.app.shared.game.ApexMenuCoreOption
 import com.pheremsicario.apexrgs.app.shared.game.ApexMenuCoreOptions
 import com.pheremsicario.apexrgs.app.shared.game.BaseGameScreenViewModel
+import com.pheremsicario.apexrgs.app.shared.game.GamePlayback
 import com.pheremsicario.apexrgs.app.shared.game.viewmodel.ApexRailTab
 import com.pheremsicario.apexrgs.app.utils.android.settings.booleanPreferenceState
 import com.pheremsicario.apexrgs.app.utils.android.settings.indexPreferenceState
@@ -545,19 +548,23 @@ internal fun MenuEditTouchControls(
     fun SpeedRows() {
         if (viewModel.supportsFastForward) {
             SwitchRow(
-                stringResource(R.string.apex_menu_frame_limit),
-                stringResource(R.string.apex_menu_frame_limit_hint),
-                checked = !fastForward,
-            ) { viewModel.setFastForward(!it) }
-            SwitchRow(
-                stringResource(R.string.game_menu_fast_forward),
+                title = stringResource(R.string.game_menu_fast_forward),
+                subtitle =
+                    if (fastForward) {
+                        stringResource(R.string.apex_menu_ff_on, ffSpeed)
+                    } else {
+                        stringResource(R.string.apex_menu_ff_off)
+                    },
                 checked = fastForward,
-            ) { viewModel.setFastForward(it) }
+                toggleWholeRow = true,
+                onCheckedChange = viewModel::setFastForward,
+            )
+            val speeds = GamePlayback.multipliers
             ChipRow(
                 stringResource(R.string.apex_menu_ff_speed),
-                listOf("2x", "3x", "4x", "8x"),
-                listOf(2, 3, 4, 8).indexOf(ffSpeed).coerceAtLeast(0),
-            ) { viewModel.setFastForwardSpeed(listOf(2, 3, 4, 8)[it]) }
+                speeds.map { "$it×" },
+                speeds.indexOf(ffSpeed),
+            ) { viewModel.setFastForwardSpeed(speeds[it]) }
         } else {
             DisabledRow(
                 stringResource(R.string.game_menu_fast_forward),
@@ -645,6 +652,7 @@ internal fun MenuEditTouchControls(
                 stringResource(R.string.apex_menu_resume),
                 stringResource(R.string.apex_menu_resume_hint),
             ) { viewModel.showEditControls(false) }
+            SpeedRows()
             if (viewModel.supportsQuickSave) {
                 SwitchRow(
                     stringResource(R.string.apex_menu_autosave_progress),
@@ -669,22 +677,6 @@ internal fun MenuEditTouchControls(
                     stringResource(R.string.apex_menu_delete_progress),
                     stringResource(R.string.apex_menu_autosave_unsupported),
                 )
-            }
-            if (!viewModel.supportsFastForward) {
-                DisabledRow(
-                    stringResource(R.string.apex_menu_ff_resume),
-                    stringResource(R.string.apex_menu_ff_unsupported),
-                )
-            }
-            if (viewModel.supportsFastForward) {
-                ActionRow(
-                    stringResource(R.string.apex_menu_ff_resume),
-                    stringResource(R.string.apex_menu_ff_resume_hint),
-                ) {
-                    viewModel.setFastForwardSpeed(8)
-                    viewModel.setFastForward(true)
-                    viewModel.showEditControls(false)
-                }
             }
             ActionRow(
                 stringResource(R.string.game_menu_restart),
@@ -761,7 +753,6 @@ internal fun MenuEditTouchControls(
                 stringResource(R.string.apex_menu_second_screen),
                 stringResource(R.string.apex_menu_second_screen_hint),
             )
-            SpeedRows()
             OsdRows()
             ChipRow(
                 stringResource(R.string.apex_menu_quick_side),
@@ -2688,10 +2679,24 @@ private fun SwitchRow(
     subtitle: String? = null,
     checked: Boolean,
     enabled: Boolean = true,
+    toggleWholeRow: Boolean = false,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     Row(
-        modifier = Modifier.heightIn(min = 40.dp),
+        modifier =
+            if (toggleWholeRow) {
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .toggleable(
+                        value = checked,
+                        enabled = enabled,
+                        role = Role.Switch,
+                        onValueChange = onCheckedChange,
+                    )
+            } else {
+                Modifier.heightIn(min = 40.dp)
+            },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -2712,9 +2717,9 @@ private fun SwitchRow(
             }
         }
         Switch(
-            modifier = Modifier.semantics { contentDescription = title },
+            modifier = if (toggleWholeRow) Modifier else Modifier.semantics { contentDescription = title },
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = if (toggleWholeRow) null else onCheckedChange,
             enabled = enabled,
             colors =
                 SwitchDefaults.colors(
