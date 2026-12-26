@@ -389,6 +389,13 @@ class GameLoader(
                     throw GameLoaderException(GameLoaderError.LoadCore)
                 }
             }
+            CoreID.FLYCAST -> {
+                // Stage user BIOS into system/dc; absent = HLE
+                // reios boot, never a load gate.
+                runCatching { biosManager.prepareDreamcastBios() }
+                    .onFailure { Timber.w(it, "Dreamcast BIOS staging failed; HLE boot") }
+                Unit
+            }
             CoreID.DOLPHIN -> {
                 try {
                     DolphinSystemFiles.prepare(context, directoriesManager.getSystemDirectory())

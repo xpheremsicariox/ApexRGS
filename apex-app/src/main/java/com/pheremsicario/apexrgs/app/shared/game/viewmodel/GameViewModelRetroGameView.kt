@@ -241,7 +241,9 @@ class GameViewModelRetroGameView(
                     lowRam = lowRamDevice,
                     glesVersion = appContext.getGLSLVersion(),
                 ).let {
-                    if (system.id == SystemID.PS2 || system.id == SystemID.GAMECUBE) {
+                    if (system.id == SystemID.PS2 || system.id == SystemID.GAMECUBE ||
+                        system.id == SystemID.DREAMCAST
+                    ) {
                         it.copy(screenFilter = "smooth", hdQuality = null, immersiveMode = false)
                     } else {
                         it
@@ -257,7 +259,8 @@ class GameViewModelRetroGameView(
                 userEnabled =
                     settingsManager.lowLatencyAudio() &&
                         system.id != SystemID.GAMECUBE &&
-                        system.id != SystemID.PS2,
+                        system.id != SystemID.PS2 &&
+                        system.id != SystemID.DREAMCAST,
                 lowRamDevice = lowRamDevice,
                 speedProfile = video.profile == PerformanceProfile.SPEED,
             )

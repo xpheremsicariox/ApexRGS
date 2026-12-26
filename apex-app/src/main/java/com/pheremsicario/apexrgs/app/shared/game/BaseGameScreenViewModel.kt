@@ -42,6 +42,7 @@ import com.pheremsicario.apexrgs.app.shared.settings.PerformanceProfile
 import com.pheremsicario.apexrgs.common.longAnimationDuration
 import com.pheremsicario.apexrgs.lib.controller.ControllerConfig
 import com.pheremsicario.apexrgs.lib.core.CoreVariablesManager
+import com.pheremsicario.apexrgs.lib.core.FlycastOptions
 import com.pheremsicario.apexrgs.lib.core.PcsxRearmedOptions
 import com.pheremsicario.apexrgs.lib.game.GameLoader
 import com.pheremsicario.apexrgs.lib.library.GameSystem
@@ -554,7 +555,8 @@ class BaseGameScreenViewModel(
                             ApexMenuCoreOption(
                                 key = setting.key,
                                 title =
-                                    PcsxRearmedOptions.curatedTitle(setting.key)
+                                    (PcsxRearmedOptions.curatedTitle(setting.key)
+                                        ?: FlycastOptions.curatedTitle(setting.key))
                                         ?: appContext.getString(setting.titleId),
                                 values = values,
                                 current = coreOption.variable.value,
@@ -563,7 +565,9 @@ class BaseGameScreenViewModel(
                                     systemCoreConfig.defaultSettings
                                         .firstOrNull { it.key == setting.key }
                                         ?.value,
-                                helpText = PcsxRearmedOptions.helpText(setting.key),
+                                helpText =
+                                    PcsxRearmedOptions.helpText(setting.key)
+                                        ?: FlycastOptions.helpText(setting.key),
                                 disabledReason = multitapDisabledReason(setting.key),
                             )
                         }
@@ -592,7 +596,8 @@ class BaseGameScreenViewModel(
                                 ApexMenuCoreOption(
                                     key = coreOption.variable.key,
                                     title =
-                                        PcsxRearmedOptions.curatedTitle(coreOption.variable.key)
+                                        (PcsxRearmedOptions.curatedTitle(coreOption.variable.key)
+                                            ?: FlycastOptions.curatedTitle(coreOption.variable.key))
                                             ?: coreOption.name
                                                 .trim()
                                                 .trimEnd(':')
@@ -609,7 +614,8 @@ class BaseGameScreenViewModel(
                                             .firstOrNull { it.key == coreOption.variable.key }
                                             ?.value,
                                     helpText =
-                                        PcsxRearmedOptions.helpText(coreOption.variable.key),
+                                        PcsxRearmedOptions.helpText(coreOption.variable.key)
+                                            ?: FlycastOptions.helpText(coreOption.variable.key),
                                     disabledReason =
                                         multitapDisabledReason(coreOption.variable.key),
                                 )

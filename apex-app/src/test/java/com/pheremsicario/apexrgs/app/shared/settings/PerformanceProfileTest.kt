@@ -177,6 +177,27 @@ class PerformanceProfileTest {
     private fun SystemCoreConfig.option(key: String) = defaultSettings.singleOrNull { it.key == key }?.value
 
     @Test
+    fun flycastProfilesUseNativeSpeedAndQualityResolution() {
+        val dc = config(CoreID.FLYCAST)
+        val fast = speed.configure(dc)
+        assertEquals("640x480", fast.option("flycast_internal_resolution"))
+        assertEquals("Per-Strip", fast.option("flycast_alpha_sorting"))
+        assertEquals("disabled", fast.option("flycast_enable_dsp"))
+        val mid = balanced.configure(dc)
+        assertEquals("640x480", mid.option("flycast_internal_resolution"))
+        assertEquals("Per-Triangle", mid.option("flycast_alpha_sorting"))
+        assertEquals("enabled", mid.option("flycast_enable_dsp"))
+        val pretty = quality.configure(dc)
+        assertEquals("1280x960", pretty.option("flycast_internal_resolution"))
+        assertEquals("8", pretty.option("flycast_anistropic_filtering"))
+        assertEquals(
+            "performance_profile_dreamcast",
+            PerformanceProfile.preferenceKey(SystemID.DREAMCAST),
+        )
+        assertTrue(SystemID.DREAMCAST in PerformanceProfile.systems)
+    }
+
+    @Test
     fun psxProfilesSetDrcAndNeverOverclock() {
         val psx = config(CoreID.PCSX_REARMED)
         val fast = speed.configure(psx)

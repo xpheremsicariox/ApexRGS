@@ -7,7 +7,7 @@ import com.pheremsicario.apexrgs.lib.storage.StorageProvider
 import java.io.IOException
 import java.io.InputStream
 
-/** A cue/m3u whose referenced file(s) were not found beside it. */
+/** A cue/m3u/gdi whose referenced file(s) were not found beside it. */
 data class BrokenManifest(
     val manifestName: String,
     val missingReferences: List<String>,
@@ -18,6 +18,14 @@ data class BrokenManifest(
 object StorageFilesMerger {
     private val cueFile =
         Regex("""^\s*FILE\s+(?:"([^"]+)"|(\S+))\s+\S+\s*$""", RegexOption.IGNORE_CASE)
+
+    // GDI track line: <track> <lba> <type> <sector size> <file> <offset>
+    // File may be quoted (spaces) or bare. Header line is a bare
+    // track count and never matches.
+    private val gdiFile =
+        Regex(
+            """^\s*\d+\s+\d+\s+\d+\s+\d+\s+(?:"([^"]+)"|(\S+))\s+\d+\s*$""",
+        )
 
     /** Disc-image extensions that cannot stand alone as a PS1 game. */
     private val loneDiscExtensions = setOf("bin", "img", "ccd", "ecm")
@@ -80,7 +88,7 @@ object StorageFilesMerger {
     ): GroupResult<T> {
         val groups = files.associateWithTo(linkedMapOf()) { emptyList<T>() }
         val broken = mutableListOf<BrokenManifest>()
-        for (extension in listOf("cue", "m3u")) {
+        for (extension in listOf("cue", "gdi", "m3u")) {
             val manifests = groups.keys.filter { nameOf(it).endsWith(".$extension", ignoreCase = true) }
             if (manifests.isEmpty()) continue
             // Referenced-file matching is case-insensitive and
@@ -132,6 +140,8 @@ object StorageFilesMerger {
                 val text = line.removePrefix("\uFEFF").trim()
                 if (extension == "cue") {
                     cueFile.find(text)?.let { it.groupValues[1].ifEmpty { it.groupValues[2] } }
+                } else if (extension == "gdi") {
+                    gdiFile.find(text)?.let { it.groupValues[1].ifEmpty { it.groupValues[2] } }
                 } else {
                     text.takeUnless { it.isBlank() || it.startsWith("#") }
                 }
