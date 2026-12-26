@@ -21,6 +21,7 @@ object FlycastOptions {
     const val BROADCAST = "flycast_broadcast"
     const val PER_CONTENT_VMUS = "flycast_per_content_vmus"
     const val ALPHA_SORTING = "flycast_alpha_sorting"
+
     // Upstream key is misspelled "anistropic"; keep it exact.
     const val ANISOTROPIC = "flycast_anistropic_filtering"
     const val ENABLE_DSP = "flycast_enable_dsp"
