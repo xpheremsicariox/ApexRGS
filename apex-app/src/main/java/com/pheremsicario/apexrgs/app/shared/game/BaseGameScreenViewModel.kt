@@ -678,7 +678,16 @@ class BaseGameScreenViewModel(
         ) {
             viewModelScope.launch(Dispatchers.IO) {
                 runCatching {
-                    retroGameView.retroGameView?.updateVariables(Variable(key, value))
+                    // Flycast advertises Off/On for digital triggers
+                    // and Purupuru but checks the literal "enabled";
+                    // push the core string, keep the menu value saved.
+                    val pushed =
+                        if (system.id == SystemID.DREAMCAST) {
+                            FlycastOptions.normalizeForCore(key, value)
+                        } else {
+                            value
+                        }
+                    retroGameView.retroGameView?.updateVariables(Variable(key, pushed))
                 }
             }
         }

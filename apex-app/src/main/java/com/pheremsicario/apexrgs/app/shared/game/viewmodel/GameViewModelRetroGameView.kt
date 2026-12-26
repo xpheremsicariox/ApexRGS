@@ -241,7 +241,8 @@ class GameViewModelRetroGameView(
                     lowRam = lowRamDevice,
                     glesVersion = appContext.getGLSLVersion(),
                 ).let {
-                    if (system.id == SystemID.PS2 || system.id == SystemID.GAMECUBE ||
+                    if (system.id == SystemID.PS2 ||
+                        system.id == SystemID.GAMECUBE ||
                         system.id == SystemID.DREAMCAST
                     ) {
                         it.copy(screenFilter = "smooth", hdQuality = null, immersiveMode = false)
@@ -420,8 +421,30 @@ class GameViewModelRetroGameView(
         retroGameViewFlow.value = result
         gameState.value = GameState.Ready
         scope.launch {
-            if (system.id == SystemID.PS2) {
-                recordNativeStage("Play! initialized; waiting for native video")
+            if (system.id == SystemID.PS2 || system.id == SystemID.DREAMCAST) {
+                // Hardware cores can submit frames that present black;
+                // FrameRendered alone proved nothing for Dreamcast CDI.
+                // Track submitted/dupe/audio/probe so a black screen
+                // report carries the exact native state.
+                val isDreamcast = system.id == SystemID.DREAMCAST
+                val label = if (isDreamcast) "Flycast" else "Play!"
+
+                fun audioFrames() =
+                    if (isDreamcast) {
+                        LibretroDroid.getFlycastAudioFrames()
+                    } else {
+                        LibretroDroid.getPlayAudioFrames()
+                    }
+
+                fun videoProbe() =
+                    if (isDreamcast) {
+                        LibretroDroid.getFlycastVideoProbe()
+                    } else {
+                        LibretroDroid.getPlayVideoProbe()
+                    }
+
+                fun dupeFrames() = if (isDreamcast) LibretroDroid.getFlycastDupeFrames() else 0
+                recordNativeStage("$label initialized; waiting for native video")
                 var lastStage = ""
                 var firstFrameRecorded = false
                 repeat(20) {
@@ -431,23 +454,23 @@ class GameViewModelRetroGameView(
                         firstFrameRecorded = true
                         GameExitDiagnostics.recordAction(
                             appContext,
-                            "play first video frame submitted",
+                            "$label first video frame submitted",
                         )
                     }
-                    if (LibretroDroid.getPlayVideoProbe() == 2) {
-                        recordNativeStage("Play! nonblack output detected")
+                    if (videoProbe() == 2) {
+                        recordNativeStage("$label nonblack output detected")
                         // Heartbeat: a later native crash then reports how far
                         // gameplay got instead of staying at first output.
                         repeat(20) { beat ->
                             delay(30_000)
-                            recordNativeStage("Play! running heartbeat ${beat + 1}")
+                            recordNativeStage("$label running heartbeat ${beat + 1}")
                         }
                         return@launch
                     }
                     if (it % 2 == 1) {
-                        val audio = LibretroDroid.getPlayAudioFrames()
-                        val probe = LibretroDroid.getPlayVideoProbe()
-                        val stage = "Play! video=$videoFrames audio=$audio probe=$probe"
+                        val stage =
+                            "$label video=$videoFrames dupe=${dupeFrames()} " +
+                                "audio=${audioFrames()} probe=${videoProbe()}"
                         if (stage != lastStage) {
                             lastStage = stage
                             recordNativeStage(stage)
@@ -456,10 +479,22 @@ class GameViewModelRetroGameView(
                 }
                 if (lifecycle.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
                     val video = LibretroDroid.getSubmittedVideoFrames()
-                    val audio = LibretroDroid.getPlayAudioFrames()
-                    val probe = LibretroDroid.getPlayVideoProbe()
-                    recordNativeStage("Play! video=$video audio=$audio probe=$probe")
-                    val message = appContext.getString(R.string.ps2_boot_diagnostic, video, audio, probe)
+                    val audio = audioFrames()
+                    val probe = videoProbe()
+                    recordNativeStage(
+                        "$label video=$video dupe=${dupeFrames()} audio=$audio probe=$probe",
+                    )
+                    val message =
+                        appContext.getString(
+                            if (isDreamcast) {
+                                R.string.dreamcast_boot_diagnostic
+                            } else {
+                                R.string.ps2_boot_diagnostic
+                            },
+                            video,
+                            audio,
+                            probe,
+                        )
                     sideEffects.showToast(message)
                 }
             } else {

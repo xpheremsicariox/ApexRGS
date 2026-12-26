@@ -109,7 +109,7 @@ object FlycastOptions {
                 "VMU A1 gives each game its own VMU save. Changing it applies " +
                     "next start and can hide existing VMU saves."
             key == ALPHA_SORTING ->
-                "Per-Strip is fastest, Per-Triangle is more correct, Per-Pixel " +
+                "per-strip is fastest, per-triangle is more correct, per-pixel " +
                     "is slowest and most correct."
             key == ANISOTROPIC -> "Higher sharpens textures at an angle, small cost."
             key == ENABLE_DSP -> "On matches real audio; off is faster with simpler sound."
@@ -137,16 +137,52 @@ object FlycastOptions {
         defaults: Map<String, String> = emptyMap(),
     ): Map<String, String> {
         val clean = linkedMapOf<String, String>()
-        for ((key, value) in variables) {
+        for ((key, rawValue) in variables) {
+            val value = normalizeForCore(key, rawValue)
             val valid = isValidValue(key, value)
             when {
                 valid -> clean[key] = value
-                defaults[key]?.takeIf { isValidValue(key, it) } != null ->
-                    clean[key] = defaults.getValue(key)
+                defaults[key]
+                    ?.let { normalizeForCore(key, it) }
+                    ?.takeIf { isValidValue(key, it) } != null ->
+                    clean[key] = normalizeForCore(key, defaults.getValue(key))
             }
         }
         return clean
     }
+
+    /**
+     * Map saved/menu values to the exact strings the core checks.
+     * Alpha sorting advertised values carry parentheticals; the
+     * earlier Per-Strip/Per-Triangle/Per-Pixel labels never matched.
+     * Digital triggers and Purupuru advertise Off/On but the core
+     * compares against the literal "enabled", so On must become
+     * enabled and Off disabled before load or live push.
+     */
+    fun normalizeForCore(
+        key: String,
+        value: String,
+    ): String =
+        when (key) {
+            ALPHA_SORTING ->
+                when (value) {
+                    "Per-Strip" -> ALPHA_PER_STRIP
+                    "Per-Triangle" -> ALPHA_PER_TRIANGLE
+                    "Per-Pixel" -> ALPHA_PER_PIXEL
+                    else -> value
+                }
+            DIGITAL_TRIGGERS, ENABLE_PURUPURU ->
+                when (value) {
+                    "On" -> "enabled"
+                    "Off" -> "disabled"
+                    else -> value
+                }
+            else -> value
+        }
+
+    const val ALPHA_PER_STRIP = "per-strip (fast, least accurate)"
+    const val ALPHA_PER_TRIANGLE = "per-triangle (normal)"
+    const val ALPHA_PER_PIXEL = "per-pixel (accurate)"
 
     fun isValidValue(
         key: String,
@@ -160,7 +196,7 @@ object FlycastOptions {
             INTERNAL_RESOLUTION ->
                 Regex("\\d{3,4}x\\d{3,4}").matches(value)
             PER_CONTENT_VMUS -> value in setOf("disabled", "VMU A1", "All VMUs")
-            ALPHA_SORTING -> value in setOf("Per-Strip", "Per-Triangle", "Per-Pixel")
+            ALPHA_SORTING -> value in setOf(ALPHA_PER_STRIP, ALPHA_PER_TRIANGLE, ALPHA_PER_PIXEL)
             ANISOTROPIC -> value in setOf("2", "4", "8", "16")
             else -> true
         }
@@ -181,7 +217,7 @@ object FlycastOptions {
                 Profile.SPEED ->
                     listOf(
                         INTERNAL_RESOLUTION to "640x480",
-                        ALPHA_SORTING to "Per-Strip",
+                        ALPHA_SORTING to ALPHA_PER_STRIP,
                         ANISOTROPIC to "2",
                         ENABLE_DSP to "disabled",
                         THREADED_RENDERING to "enabled",
@@ -190,7 +226,7 @@ object FlycastOptions {
                 Profile.BALANCED ->
                     listOf(
                         INTERNAL_RESOLUTION to "640x480",
-                        ALPHA_SORTING to "Per-Triangle",
+                        ALPHA_SORTING to ALPHA_PER_TRIANGLE,
                         ANISOTROPIC to "4",
                         ENABLE_DSP to "enabled",
                         THREADED_RENDERING to "enabled",
@@ -198,7 +234,7 @@ object FlycastOptions {
                 Profile.QUALITY ->
                     listOf(
                         INTERNAL_RESOLUTION to "1280x960",
-                        ALPHA_SORTING to "Per-Triangle",
+                        ALPHA_SORTING to ALPHA_PER_TRIANGLE,
                         ANISOTROPIC to "8",
                         ENABLE_DSP to "enabled",
                         THREADED_RENDERING to "enabled",
