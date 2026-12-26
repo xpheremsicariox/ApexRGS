@@ -19,7 +19,12 @@ def git(path, *args):
 def main():
     raw = MANIFEST.read_bytes()
     manifest = json.loads(raw)
-    stamp = hashlib.sha256(raw).hexdigest()
+    digest = hashlib.sha256(raw)
+    for item in manifest["additions"]:
+        if "source" in item:
+            item["content"] = (MANIFEST.parent / item["source"]).read_text(encoding="utf-8")
+            digest.update(item["content"].encode("utf-8"))
+    stamp = digest.hexdigest()
     marker = DEST / ".apexrgs-patch"
     if DEST.exists():
         if marker.is_file() and marker.read_text().strip() == stamp:

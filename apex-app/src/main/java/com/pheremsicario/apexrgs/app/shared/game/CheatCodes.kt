@@ -90,6 +90,8 @@ enum class CheatFormat(val hint: String, private val pattern: Regex) {
         const val MAX_CATALOG_CODE_LENGTH = 8192
         const val MAX_CATALOG_LINES = 512
 
+        fun hasBrowser(system: String) = system == "ps2" || forSystem(system) != null
+
         fun forSystem(system: String) =
             when (system) {
                 "nes" -> NES
@@ -241,7 +243,7 @@ class CheatCodes(private val preferences: SharedPreferences, game: Game) {
 
     fun active(): List<String> = format?.let { load().active(it) }.orEmpty()
 
-    fun save(library: CheatLibrary) {
+    fun save(library: CheatLibrary): Boolean {
         val currentFormat = requireNotNull(format)
         require(library.isValid(currentFormat))
         val entries = JSONArray()
@@ -263,12 +265,14 @@ class CheatCodes(private val preferences: SharedPreferences, game: Game) {
                     .put("source", entry.source),
             )
         }
-        val json = JSONObject().put("enabled", library.enabled).put("entries", entries)
+        val json = JSONObject().put("enabled", library.enabled).put("entries", entries).toString()
+        if (json.length > MAX_STORED_CHARS) return false
         preferences.edit {
-            putString(libraryKey, json.toString())
+            putString(libraryKey, json)
             remove(key)
             remove(enabledKey)
         }
+        return true
     }
 
     private companion object {

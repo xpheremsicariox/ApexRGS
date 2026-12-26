@@ -16,6 +16,7 @@ import com.pheremsicario.apexrgs.app.mobile.feature.settings.SettingsManager
 import com.pheremsicario.apexrgs.app.shared.game.CheatCodes
 import com.pheremsicario.apexrgs.app.shared.game.CheatFormat
 import com.pheremsicario.apexrgs.app.shared.game.GameplaySmoothness
+import com.pheremsicario.apexrgs.app.shared.game.PlayCheats
 import com.pheremsicario.apexrgs.app.shared.game.ShaderChooser
 import com.pheremsicario.apexrgs.app.shared.gamecrash.GameExitDiagnostics
 import com.pheremsicario.apexrgs.app.shared.rumble.RumbleManager
@@ -370,6 +371,13 @@ class GameViewModelRetroGameView(
                     "${it.key}=${it.value}"
                 },
         )
+        if (system.id == SystemID.PS2) {
+            // Library browsing can reuse the last identification for a CUE. Applying the switches
+            // always checks the currently loaded image, even after the user replaces the file.
+            SharedPreferencesHelper.getSharedPreferences(appContext).edit()
+                .putString(PlayCheats.lastDiscKey(game), currentState.gameData.discRelease)
+                .apply()
+        }
         if (CheatFormat.forSystem(game.systemId) != null) {
             cheats = CheatCodes(SharedPreferencesHelper.getSharedPreferences(appContext), game)
         }
@@ -677,11 +685,27 @@ class GameViewModelRetroGameView(
         }
     }
 
-    private suspend fun applyCheats() {
-        val store = cheats ?: return
-        val codes = store.active()
+    val discRelease: String? get() = createdGameData?.discRelease
+
+    fun refreshCheats() {
+        scope.launch { applyCheats(waitForFrame = false) }
+    }
+
+    private suspend fun applyCheats(waitForFrame: Boolean = true) {
         val view = retroGameViewFlow()
-        waitGLEvent<GLRetroView.GLRetroEvents.FrameRendered>()
+        val data = createdGameData ?: return
+        val release = data.discRelease
+        if (cheats == null && release == null) return
+        if (waitForFrame) waitGLEvent<GLRetroView.GLRetroEvents.FrameRendered>()
+        val codes =
+            withContext(Dispatchers.IO) {
+                if (system.id == SystemID.PS2 && release != null) {
+                    val prefs = SharedPreferencesHelper.getSharedPreferences(appContext)
+                    PlayCheats.commands(release, PlayCheats.selected(prefs, data.game, release))
+                } else {
+                    cheats?.active().orEmpty()
+                }
+            }
         // Reset and replace together between frames. Keep the applied list on the GL thread.
         view.queueEvent {
             if (appliedCodes == codes) return@queueEvent

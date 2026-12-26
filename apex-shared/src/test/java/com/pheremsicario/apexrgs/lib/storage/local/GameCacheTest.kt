@@ -97,7 +97,7 @@ class GameCacheTest {
             }
         val names = listOf("game.m3u") + groups.groups.getValue("game.m3u")
         val sources = names.map { RomSource(it, it, original.getValue(it).toByteArray().size.toLong(), 1) }
-        val files = cache.prepareDreamcast(sources) { original.getValue(it).byteInputStream() }
+        val files = cache.prepareDiscSet(sources) { original.getValue(it).byteInputStream() }
         val dir = files.first().parentFile!!
         assertEquals("#EXTM3U\r\nDisc.gdi\r\nSecond.cue\r\n", files.first().readText())
         assertEquals(
@@ -110,7 +110,7 @@ class GameCacheTest {
         )
         assertEquals("audio", dir.resolve("track02.raw").readText())
         val warm =
-            cache.prepareDreamcast(sources) {
+            cache.prepareDiscSet(sources) {
                 assertTrue(it.endsWith(".m3u") || it.endsWith(".gdi") || it.endsWith(".cue"))
                 original.getValue(it).byteInputStream()
             }
@@ -128,12 +128,12 @@ class GameCacheTest {
         val sources = local.map { RomSource(it.path, it.name, it.length(), 1) }
         val open = { path: String -> local.single { it.path == path }.inputStream() }
         val stale = cache.prepare(sources, open).first()
-        val staged = cache.prepareDreamcast(sources, local, open).first()
+        val staged = cache.prepareDiscSet(sources, local, open).first()
         assertEquals(stale, staged)
         assertEquals(good, staged.readText())
         assertEquals(bad, disc.readText())
         disc.writeText(good)
-        assertEquals(local, cache.prepareDreamcast(sources, local, open))
+        assertEquals(local, cache.prepareDiscSet(sources, local, open))
     }
 
     @Test

@@ -60,16 +60,42 @@ class Ps2DiscInspectorTest {
         assertEquals("SLUS-12345", Ps2DiscInspector.serial(disc("BOOT2", 2352, 24)))
     }
 
+    @Test
+    fun checksBootExecutableAcrossSectorsAndDetectsDifferentRevisions() {
+        for ((stride, offset) in listOf(2048 to 0, 2352 to 16, 2352 to 24)) {
+            val file = disc("BOOT2", stride, offset, "SLES_537.02")
+            assertEquals("SLES-53702_6BA2F6B9", Ps2DiscInspector.identity(file)?.releaseKey)
+            RandomAccessFile(file, "rw").use { input ->
+                input.seek(23L * stride + offset)
+                input.writeInt(0)
+                assertEquals("SLES-53702_464C457F", Ps2DiscInspector.identity(input.channel)?.releaseKey)
+                input.setLength(22L * stride)
+                assertEquals(null, Ps2DiscInspector.identity(input.channel)?.releaseKey)
+            }
+        }
+    }
+
+    @Test
+    fun cueUsesOnlyItsFirstReferencedFile() {
+        val file = disc("BOOT2", 2048, 0, "SLES_537.02")
+        val cue = folder.newFile("disc.cue")
+        cue.writeText("FILE missing.bin BINARY\nFILE ${file.name} BINARY")
+        assertEquals(null, Ps2DiscInspector.loadedIdentity(listOf(cue, file)))
+        cue.writeText("FILE ${file.name} BINARY")
+        assertEquals("SLES-53702_6BA2F6B9", Ps2DiscInspector.loadedIdentity(listOf(cue, file))?.releaseKey)
+    }
+
     private fun disc(
         bootKey: String,
         stride: Int,
         offset: Int,
+        boot: String = "SLUS_123.45",
     ): File {
-        val image = ByteArray(stride * 22)
+        val image = ByteArray(stride * 24)
         val pvd = 16 * stride + offset
         val root = 20 * stride + offset
         val config = 21 * stride + offset
-        val data = "$bootKey = cdrom0:\\\\SLUS_123.45;1\n".toByteArray()
+        val data = "$bootKey = cdrom0:\\\\$boot;1\n".toByteArray()
         val fields = ByteBuffer.wrap(image).order(ByteOrder.LITTLE_ENDIAN)
         image[pvd] = 1
         "CD001".toByteArray().copyInto(image, pvd + 1)
@@ -82,6 +108,15 @@ class Ps2DiscInspectorTest {
         image[root + 32] = name.size.toByte()
         name.copyInto(image, root + 33)
         data.copyInto(image, config)
+        val executable = "$boot;1".toByteArray()
+        val record = root + 33 + name.size
+        image[record] = (33 + executable.size).toByte()
+        fields.putInt(record + 2, 22)
+        fields.putInt(record + 10, 2052)
+        image[record + 32] = executable.size.toByte()
+        executable.copyInto(image, record + 33)
+        fields.putInt(22 * stride + offset, 0x464C457F)
+        fields.putInt(23 * stride + offset, 0x6BA2F6B9 xor 0x464C457F)
         return folder.newFile().apply { writeBytes(image) }
     }
 }

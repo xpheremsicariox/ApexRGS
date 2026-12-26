@@ -1,5 +1,6 @@
 package com.pheremsicario.apexrgs.app.mobile.feature.cheats
 
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -39,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +48,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.pheremsicario.apexrgs.R
+import com.pheremsicario.apexrgs.app.mobile.feature.gamemenu.CheatDialog
 import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexEmptyView
 import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexSmallGameImage
 import com.pheremsicario.apexrgs.app.shared.game.CheatCatalogParser
@@ -58,15 +60,14 @@ import com.pheremsicario.apexrgs.app.shared.game.CheatLibrary
 import com.pheremsicario.apexrgs.app.shared.game.CheatMatcher
 import com.pheremsicario.apexrgs.lib.library.GameSystem
 import com.pheremsicario.apexrgs.lib.library.db.entity.Game
-import com.pheremsicario.apexrgs.lib.preferences.SharedPreferencesHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.net.URLDecoder
 import java.util.Locale
+import java.util.zip.GZIPInputStream
 
 private val SUPPORTED_SYSTEM_IDS =
-    listOf("nes", "snes", "gb", "gbc", "gba", "md", "scd", "sms", "gg", "psx", "n64", "nds")
+    listOf("ps2", "psx", "nes", "snes", "gb", "gbc", "gba", "md", "scd", "sms", "gg", "n64", "nds")
 
 @Composable
 fun CheatMenuScreen(
@@ -74,103 +75,48 @@ fun CheatMenuScreen(
     viewModel: CheatMenuViewModel,
 ) {
     val uiState by viewModel.state.collectAsState()
-    val context = LocalContext.current
-    val prefs = remember(context) { SharedPreferencesHelper.getSharedPreferences(context) }
-
-    val orderedSystems =
-        remember(uiState.games) {
-            val counts = uiState.games.groupingBy { it.systemId }.eachCount()
-            val withGames = SUPPORTED_SYSTEM_IDS.filter { (counts[it] ?: 0) > 0 }
-            val withoutGames = SUPPORTED_SYSTEM_IDS.filter { (counts[it] ?: 0) == 0 }
-            withGames + withoutGames
-        }
-
-    var selectedSystemId by remember(orderedSystems) {
-        mutableStateOf(orderedSystems.firstOrNull() ?: "psx")
-    }
-
-    val systemGames =
-        remember(uiState.games, selectedSystemId) {
-            uiState.games.filter { it.systemId == selectedSystemId }
-        }
-
-    var selectedGameId by remember(selectedSystemId, systemGames) {
-        mutableStateOf(systemGames.firstOrNull()?.id)
-    }
-
-    val selectedGame =
-        remember(systemGames, selectedGameId) {
-            systemGames.firstOrNull { it.id == selectedGameId } ?: systemGames.firstOrNull()
-        }
-
     if (uiState.loading) {
-        Column(modifier = modifier.fillMaxSize()) {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-        }
+        LinearProgressIndicator(modifier = modifier.fillMaxWidth())
         return
     }
-
-    Column(
-        modifier = modifier.fillMaxSize(),
-    ) {
-        Text(
-            text = stringResource(R.string.title_systems),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
-        )
+    val groups = remember(uiState.games) { uiState.games.groupBy { it.systemId } }
+    val systems = remember(groups) { SUPPORTED_SYSTEM_IDS.sortedByDescending { it in groups } }
+    var selectedSystemId by rememberSaveable { mutableStateOf(systems.first()) }
+    val games = groups[selectedSystemId].orEmpty()
+    var selectedId by rememberSaveable(selectedSystemId) { mutableStateOf<Int?>(null) }
+    val selected = games.firstOrNull { it.id == selectedId }
+    if (selected != null) {
+        CheatDialog(selected) { selectedId = null }
+    }
+    Column(modifier.fillMaxSize()) {
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(orderedSystems, key = { it }) { sysId ->
-                val system = GameSystem.findById(sysId)
-                val count = uiState.games.count { it.systemId == sysId }
+            items(systems, key = { it }) { id ->
+                val count = groups[id]?.size ?: 0
+                val system = GameSystem.findById(id)
                 FilterChip(
-                    selected = selectedSystemId == sysId,
-                    onClick = { selectedSystemId = sysId },
-                    label = {
-                        Text("${stringResource(system.shortTitleResId)} ($count)")
-                    },
+                    selected = selectedSystemId == id,
+                    onClick = { selectedSystemId = id },
+                    label = { Text("${stringResource(system.shortTitleResId)} ($count)") },
                 )
             }
         }
-
-        Text(
-            text = stringResource(R.string.title_games),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-        )
-
-        if (systemGames.isEmpty()) {
+        if (games.isEmpty()) {
             ApexEmptyView(
                 modifier = Modifier.weight(1f),
                 text = stringResource(R.string.cheat_menu_no_games_for_system),
             )
         } else {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(systemGames, key = { it.id }) { game ->
-                    val isSelected = selectedGame?.id == game.id
-                    GamePickerCard(
-                        game = game,
-                        selected = isSelected,
-                        onClick = { selectedGameId = game.id },
-                    )
+                items(games, key = { it.id }) { game ->
+                    GamePickerCard(game, selectedId == game.id) { selectedId = game.id }
                 }
-            }
-
-            HorizontalDivider(modifier = Modifier.padding(top = 6.dp))
-
-            if (selectedGame != null) {
-                GameCheatWorkspace(
-                    modifier = Modifier.weight(1f),
-                    game = selectedGame,
-                    store = remember(selectedGame) { CheatCodes(prefs, selectedGame) },
-                )
             }
         }
     }
@@ -204,7 +150,7 @@ private fun GamePickerCard(
         Row(
             modifier =
                 Modifier
-                    .width(210.dp)
+                    .fillMaxWidth()
                     .padding(10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -220,16 +166,24 @@ private fun GamePickerCard(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+                Text(
+                    game.fileName,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun GameCheatWorkspace(
+internal fun GameCheatWorkspace(
     modifier: Modifier = Modifier,
     game: Game,
     store: CheatCodes,
+    onSaved: () -> Unit,
+    dismiss: () -> Unit,
 ) {
     val context = LocalContext.current
     val format = CheatFormat.forSystem(game.systemId) ?: return
@@ -245,14 +199,8 @@ private fun GameCheatWorkspace(
     var warned by remember(game.id) { mutableStateOf(false) }
     var pendingEnable by remember(game.id) { mutableStateOf<(() -> Unit)?>(null) }
 
-    LaunchedEffect(game.id) {
-        library = store.load()
-        dirty = false
-        status = null
-    }
-
     fun requestEnable(action: () -> Unit) {
-        if (!warned && library.entries.none { it.enabled }) {
+        if (!warned && (!library.enabled || library.entries.none { it.enabled })) {
             pendingEnable = action
         } else {
             action()
@@ -284,8 +232,7 @@ private fun GameCheatWorkspace(
                         runCatching {
                             val text =
                                 context.contentResolver.openInputStream(uri)?.use { stream ->
-                                    stream.readBytes().take(2097152).toByteArray()
-                                        .toString(Charsets.UTF_8)
+                                    CheatCatalogParser.read(stream)
                                 }.orEmpty()
                             CheatCatalogParser.parse(text, format, CheatEntry.SOURCE_IMPORT)
                         }.getOrDefault(emptyList())
@@ -338,174 +285,169 @@ private fun GameCheatWorkspace(
                 (query.isBlank() || entry.name.lowercase(Locale.ROOT).contains(query))
         }
 
-    Column(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = game.displayName(),
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text =
-                        stringResource(
-                            R.string.cheat_manager_count,
-                            library.entries.count { it.enabled },
-                            library.entries.size,
-                        ),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Text(
-                text = stringResource(R.string.cheats_enabled),
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.padding(end = 8.dp),
-            )
-            Switch(
-                checked = library.enabled,
-                onCheckedChange = { checked ->
-                    if (checked) {
-                        requestEnable {
-                            library = library.copy(enabled = true)
-                            dirty = true
-                        }
-                    } else {
-                        library = library.copy(enabled = false)
-                        dirty = true
-                    }
-                },
-            )
-        }
+    var advanced by remember { mutableStateOf(false) }
+    var matches by remember { mutableStateOf(emptyList<String>()) }
+    var chosen by remember { mutableStateOf<String?>(null) }
+    var retry by remember { mutableStateOf(0) }
 
-        OutlinedTextField(
-            value = search,
-            onValueChange = { search = it },
-            singleLine = true,
-            label = { Text(stringResource(R.string.cheat_search)) },
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            OutlinedButton(
-                enabled = !busy,
-                onClick = {
-                    busy = true
-                    status = searchingText
-                    scope.launch {
-                        val urls =
-                            CheatMatcher.candidateUrls(
-                                game.systemId,
-                                game.title,
-                                game.fileName,
-                                game.displayName(),
-                            )
-                        val result =
-                            withContext(Dispatchers.IO) {
-                                runCatching { CheatFetcher().fetchFirst(urls) }.getOrNull()
+    LaunchedEffect(retry) {
+        if (chosen == null) {
+            if (retry == 0 && library.entries.any { it.source == CheatEntry.SOURCE_LIBRETRO }) return@LaunchedEffect
+            busy = true
+            status = searchingText
+            matches =
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        val names =
+                            context.assets.open("cheats/${game.systemId}.idx").use { input ->
+                                GZIPInputStream(input).bufferedReader().use { it.readLines() }
                             }
-                        busy = false
-                        val parsed =
-                            result?.let {
-                                CheatCatalogParser.parse(
-                                    it.text,
-                                    format,
-                                    CheatEntry.SOURCE_LIBRETRO,
-                                )
-                            }.orEmpty()
-                        if (result == null || parsed.isEmpty()) {
-                            status = notFoundText
-                        } else {
-                            val before = library.entries.size
-                            library = library.merge(parsed)
-                            dirty = true
-                            status =
-                                context.getString(
-                                    R.string.cheat_found,
-                                    library.entries.size - before,
-                                    URLDecoder.decode(result.fileName, "UTF-8"),
-                                )
-                        }
-                    }
-                },
-            ) {
-                Text(stringResource(R.string.cheat_find_online))
-            }
-            TextButton(
-                enabled = !busy,
-                onClick = { importLauncher.launch(arrayOf("*/*")) },
-            ) {
-                Text(stringResource(R.string.cheat_import))
-            }
-            TextButton(
-                enabled = library.entries.size < CheatLibrary.MAX_ENTRIES,
-                onClick = { editingIndex = library.entries.size },
-            ) {
-                Text(stringResource(R.string.cheat_add))
-            }
+                        CheatMatcher.matches(names, game.title, game.fileName)
+                    }.getOrDefault(emptyList())
+                }
+            chosen = matches.singleOrNull()
+            busy = false
         }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TextButton(
-                enabled = visibleIndexes.isNotEmpty(),
-                onClick = {
-                    requestEnable {
-                        library = library.enableIndexes(visibleIndexes)
-                        dirty = true
-                    }
-                },
-            ) {
-                Text(stringResource(R.string.cheat_enable_shown))
-            }
-            TextButton(
-                enabled = library.entries.any { it.enabled },
-                onClick = {
-                    library = library.disableAll()
-                    dirty = true
-                },
-            ) {
-                Text(stringResource(R.string.cheat_disable_all))
-            }
-            Text(
-                text = stringResource(R.string.cheat_favorites_only),
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.labelMedium,
-            )
-            Switch(
-                checked = favoritesOnly,
-                onCheckedChange = { favoritesOnly = it },
-            )
+        val name = chosen
+        if (name == null) {
+            status = if (matches.isEmpty()) notFoundText else context.getString(R.string.cheat_choose_set)
+            return@LaunchedEffect
         }
-
-        status?.let {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primary,
-            )
+        val url = CheatMatcher.catalogUrl(game.systemId, name) ?: return@LaunchedEffect
+        busy = true
+        status = searchingText
+        val result =
+            withContext(Dispatchers.IO) {
+                CheatFetcher().fetchFirst(listOf(url))?.let {
+                    CheatCatalogParser.parse(it.text, format, CheatEntry.SOURCE_LIBRETRO)
+                }
+            }
+        busy = false
+        if (result == null) {
+            status = context.getString(R.string.cheat_offline)
+        } else if (result.isEmpty()) {
+            status = importFailedText
+        } else {
+            val before = library.entries.size
+            library = library.merge(result)
+            val added = library.entries.size - before
+            if (added > 0) dirty = true
+            status = context.getString(R.string.cheat_found, added, name)
         }
+    }
 
+    val active = library.entries.filter { it.enabled }
+    val freeChars = CheatLibrary.MAX_ACTIVE_CHARS - active.sumOf { it.code.length }
+    val valid = remember(library) { library.isValid(format) }
+    Column(modifier = modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp)) {
         LazyColumn(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            item {
+                Text(game.displayName(), style = MaterialTheme.typography.titleLarge)
+                Text(game.fileName, style = MaterialTheme.typography.bodySmall)
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                status?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+            if (matches.size > 1) {
+                items(matches) { name ->
+                    OutlinedButton(
+                        enabled = !busy,
+                        onClick = {
+                            chosen = name
+                            retry++
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(name) }
+                }
+            }
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { advanced = !advanced }) { Text(stringResource(R.string.cheat_options)) }
+                    Spacer(Modifier.weight(1f))
+                    TextButton(
+                        enabled = !busy,
+                        onClick = {
+                            chosen = null
+                            retry++
+                        },
+                    ) { Text(stringResource(R.string.cheat_find_online)) }
+                }
+            }
+            if (advanced) {
+                item {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.cheats_enabled), Modifier.weight(1f))
+                        Switch(checked = library.enabled, onCheckedChange = { checked ->
+                            val change = {
+                                library = library.copy(enabled = checked)
+                                dirty = true
+                            }
+                            if (checked) requestEnable(change) else change()
+                        })
+                    }
+                    Row {
+                        TextButton(enabled = !busy, onClick = { importLauncher.launch(arrayOf("*/*")) }) {
+                            Text(stringResource(R.string.cheat_import))
+                        }
+                        TextButton(
+                            enabled = !busy && library.entries.size < CheatLibrary.MAX_ENTRIES,
+                            onClick = { editingIndex = library.entries.size },
+                        ) { Text(stringResource(R.string.cheat_add)) }
+                    }
+                    Row {
+                        TextButton(
+                            enabled = visibleIndexes.isNotEmpty(),
+                            onClick = {
+                                requestEnable {
+                                    library = library.enableIndexes(visibleIndexes)
+                                    dirty = true
+                                }
+                            },
+                        ) { Text(stringResource(R.string.cheat_enable_shown)) }
+                        TextButton(
+                            enabled = library.entries.any { it.enabled },
+                            onClick = {
+                                library = library.disableAll()
+                                dirty = true
+                            },
+                        ) { Text(stringResource(R.string.cheat_disable_all)) }
+                    }
+                }
+            }
+            if (library.entries.isNotEmpty()) {
+                item {
+                    OutlinedTextField(
+                        value = search,
+                        onValueChange = { search = it },
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.cheat_search)) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    FilterChip(
+                        selected = favoritesOnly,
+                        onClick = { favoritesOnly = !favoritesOnly },
+                        label = { Text(stringResource(R.string.cheat_favorites_only)) },
+                    )
+                    if (!library.enabled && library.entries.any { it.enabled }) {
+                        TextButton(onClick = {
+                            requestEnable {
+                                library = library.copy(enabled = true)
+                                dirty = true
+                            }
+                        }) {
+                            Text(stringResource(R.string.cheat_resume))
+                        }
+                    }
+                }
+            }
             if (library.entries.isEmpty()) {
                 item {
                     Text(
@@ -548,16 +490,21 @@ private fun GameCheatWorkspace(
                                         text = entry.name,
                                         style = MaterialTheme.typography.titleSmall,
                                     )
-                                    Text(
-                                        text = entry.code.replace("\n", " + "),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
+                                    if (advanced) {
+                                        Text(
+                                            text = entry.code.replace("\n", " + "),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
                                 }
                                 Switch(
                                     checked = entry.enabled,
+                                    enabled =
+                                        entry.enabled ||
+                                            (active.size < CheatLibrary.MAX_ENABLED && entry.code.length <= freeChars),
                                     onCheckedChange = { checked ->
                                         if (checked) {
                                             requestEnable {
@@ -570,69 +517,63 @@ private fun GameCheatWorkspace(
                                     },
                                 )
                             }
-                            Row {
-                                TextButton(onClick = { editingIndex = index }) {
-                                    Text(stringResource(R.string.cheat_edit))
-                                }
-                                TextButton(
-                                    onClick = {
-                                        library =
-                                            library.copy(
-                                                entries =
-                                                    library.entries.filterIndexed { i, _ ->
-                                                        i != index
-                                                    },
-                                            )
-                                        dirty = true
-                                    },
-                                ) {
-                                    Text(stringResource(R.string.cheat_remove))
+                            if (advanced) {
+                                Row {
+                                    TextButton(onClick = { editingIndex = index }) {
+                                        Text(stringResource(R.string.cheat_edit))
+                                    }
+                                    TextButton(
+                                        onClick = {
+                                            library =
+                                                library.copy(
+                                                    entries =
+                                                        library.entries.filterIndexed { i, _ ->
+                                                            i != index
+                                                        },
+                                                )
+                                            dirty = true
+                                        },
+                                    ) {
+                                        Text(stringResource(R.string.cheat_remove))
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
-        }
-
-        Text(
-            text = stringResource(R.string.cheat_attribution),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text =
-                    if (dirty) {
-                        stringResource(R.string.cheat_menu_unsaved)
-                    } else {
-                        format.hint
-                    },
-                style = MaterialTheme.typography.labelSmall,
-                color =
-                    if (dirty) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                modifier = Modifier.weight(1f),
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Button(
-                enabled = library.isValid(format),
-                onClick = {
-                    store.save(library)
-                    dirty = false
-                    status = savedText
-                },
-            ) {
-                Text(stringResource(R.string.game_menu_save))
+            item {
+                Text(
+                    text = stringResource(R.string.cheat_attribution),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
+        }
+        HorizontalDivider()
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(
+                    R.string.cheat_manager_count,
+                    active.size,
+                    library.entries.size,
+                ),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.labelMedium,
+            )
+            TextButton(onClick = dismiss) { Text(stringResource(R.string.cancel)) }
+            Button(
+                enabled = dirty && valid,
+                onClick = {
+                    if (store.save(library)) {
+                        Toast.makeText(context, savedText, Toast.LENGTH_SHORT).show()
+                        onSaved()
+                        dismiss()
+                    } else {
+                        Toast.makeText(context, R.string.cheat_too_large, Toast.LENGTH_LONG).show()
+                    }
+                },
+            ) { Text(stringResource(R.string.game_menu_save)) }
         }
     }
 

@@ -259,8 +259,8 @@ class StorageAccessFrameworkProvider(
         val cache = GameCache(File(context.cacheDir, SAF_CACHE_SUBFOLDER))
         val open = { uri: String -> getInputStream(Uri.parse(uri)) }
         val files =
-            if (game.systemId == SystemID.DREAMCAST.dbname && dataFiles.isNotEmpty()) {
-                cache.prepareDreamcast(sources, open = open)
+            if (game.systemId in setOf(SystemID.DREAMCAST.dbname, SystemID.PS2.dbname) && dataFiles.isNotEmpty()) {
+                cache.prepareDiscSet(sources, open = open)
             } else {
                 cache.prepare(sources, open)
             }

@@ -2,6 +2,7 @@ package com.pheremsicario.apexrgs.app.shared.game
 
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.InputStream
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
@@ -11,7 +12,7 @@ import java.util.concurrent.TimeUnit
  *
  * Online catalog data comes from https://github.com/libretro/libretro-database
  * (`cht/` tree), licensed CC BY-SA 4.0. Files are fetched on demand for the
- * matched game only; nothing from the database is bundled in the APK.
+ * matched game only; only the filename indexes are packaged with the app.
  */
 object CheatCatalogParser {
     private val entryLine = Regex("""cheat(\d+)_(desc|code)\s*=\s*(.*)""")
@@ -63,6 +64,18 @@ object CheatCatalogParser {
         return cleaned.ifBlank { "Cheat ${index + 1}" }.take(CheatLibrary.MAX_NAME)
     }
 
+    fun read(stream: InputStream): String? {
+        val bytes = ByteArray(MAX_FILE_CHARS + 1)
+        var size = 0
+        while (size < bytes.size) {
+            val count = stream.read(bytes, size, bytes.size - size)
+            if (count < 0) return String(bytes, 0, size, Charsets.UTF_8)
+            if (count == 0) return null
+            size += count
+        }
+        return null
+    }
+
     private const val MAX_FILE_CHARS = 2097152
 }
 
@@ -82,6 +95,51 @@ object CheatMatcher {
             "sms" to "Sega - Master System - Mark III",
             "gg" to "Sega - Game Gear",
         )
+
+    private val tags = Regex("""\(([^)]+)\)|\[([^]]+)]""")
+    private val separators = Regex("""[^\p{L}\p{N}]""")
+    private val regionTags =
+        mapOf(
+            "usa" to "usa", "u" to "usa", "europe" to "europe", "e" to "europe",
+            "japan" to "japan", "j" to "japan", "world" to "world", "korea" to "korea",
+            "france" to "france", "germany" to "germany", "spain" to "spain", "italy" to "italy",
+            "australia" to "australia", "brazil" to "brazil",
+        )
+
+    private fun base(name: String) =
+        name.substringBefore('(').substringBefore('[').lowercase(Locale.ROOT).replace(separators, "")
+
+    private fun regionsOf(name: String) =
+        tags.findAll(name.lowercase(Locale.ROOT))
+            .flatMap { it.value.drop(1).dropLast(1).split(',') }
+            .mapNotNull { regionTags[it.trim()] }.toSet()
+
+    /** Only exact normalized titles. Never substitute a different known region or disc. */
+    fun matches(
+        index: List<String>,
+        title: String,
+        fileName: String,
+    ): List<String> {
+        val stem = fileName.substringBeforeLast('.', fileName).replace('_', ' ')
+        val titles = setOf(base(stem), base(title)) - ""
+        val regions = regionsOf(stem).ifEmpty { regionsOf(title) }
+        val version = Regex("""(?i)\((?:rev|disc|disk|v)\s*[^)]+\)""")
+        val versions = version.findAll(stem.lowercase(Locale.ROOT)).map { it.value }.toSet()
+        return index.filter { name ->
+            if (base(name) !in titles) return@filter false
+            val other = regionsOf(name)
+            val compatible = regions.isEmpty() || "world" in other || regions.intersect(other).isNotEmpty()
+            compatible && version.findAll(name.lowercase(Locale.ROOT)).all { it.value in versions }
+        }.sortedByDescending { it.startsWith(stem, ignoreCase = true) }
+    }
+
+    fun catalogUrl(
+        systemId: String,
+        name: String,
+    ): String? {
+        val folder = folderForSystem(systemId) ?: return null
+        return "$BASE_URL${encodeSegment(folder)}/${encodeSegment("$name.cht")}"
+    }
 
     private val suffixes =
         listOf(
@@ -160,7 +218,7 @@ object CheatMatcher {
         buildString {
             for (byte in segment.toByteArray(Charsets.UTF_8)) {
                 val char = byte.toInt().toChar()
-                if (char.isLetterOrDigit() || char in "-._~") {
+                if ((byte >= 0 && char.isLetterOrDigit()) || char in "-._~") {
                     append(char)
                 } else {
                     append('%')
@@ -169,7 +227,8 @@ object CheatMatcher {
             }
         }
 
-    private const val BASE_URL = "https://raw.githubusercontent.com/libretro/libretro-database/master/cht/"
+    private const val REVISION = "75b018f679a938334ef4e3c4981e53ecfa6341fc"
+    private const val BASE_URL = "https://raw.githubusercontent.com/libretro/libretro-database/$REVISION/cht/"
     private const val MAX_CANDIDATES = 80
 }
 
@@ -191,16 +250,12 @@ class CheatFetcher(
                 runCatching { client.newCall(request).execute() }.getOrNull() ?: continue
             response.use {
                 if (!it.isSuccessful) return@use
-                val text = it.body?.string()?.take(MAX_FILE_CHARS) ?: return@use
+                val text = it.body?.byteStream()?.let(CheatCatalogParser::read) ?: return@use
                 if (text.contains("cheat0_") || text.contains("cheats =")) {
                     return Result(url.substringAfterLast('/'), text)
                 }
             }
         }
         return null
-    }
-
-    private companion object {
-        const val MAX_FILE_CHARS = 2097152
     }
 }

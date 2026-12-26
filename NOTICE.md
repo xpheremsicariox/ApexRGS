@@ -51,8 +51,13 @@ Pinned native Oboe license: https://github.com/google/oboe/blob/b15f5e39c01a7ada
 Pinned Play! source license: https://github.com/jpd002/Play-/blob/fcca0c4ad8dc6cbc4f182194a067247a9c564f7c/License.txt
 Play-source-license.txt is the pinned source text; Play.txt is the previous notice.
 
-Online cheat catalog data (fetched on demand, not bundled): libretro-database
-`cht/` tree, https://github.com/libretro/libretro-database, licensed
-CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Fetched cheat
-lists are stored per game on device and shown with attribution in the cheat
-browser. ShareAlike applies to that catalog data, not to ApexRGS code.
+The compressed filename indexes in assets/cheats are derived from the
+libretro-database cht tree by libretro contributors at revision
+75b018f679a938334ef4e3c4981e53ecfa6341fc. ApexRGS filters by system, strips
+the file extensions, sorts the names and compresses the lists. The indexes
+and on-demand catalog data are licensed under CC BY-SA 4.0.
+https://github.com/libretro/libretro-database
+https://creativecommons.org/licenses/by-sa/4.0/
+
+PS2 counter locations and disc identifiers were researched using
+https://github.com/xs1l3n7x/pcsx2_cheats_collection

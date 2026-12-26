@@ -243,6 +243,7 @@ class BaseGameScreenViewModel(
     val menuSystemLabel: String get() = appContext.getString(system.titleResId)
     val menuCoreName: String get() = systemCoreConfig.coreID.coreName
     val menuSystemId: String get() = system.id.dbname
+    val menuGame: Game get() = game
     val menuCoverUrl: String? get() = game.displayCoverUrl()
     val menuFormat: String
         get() =

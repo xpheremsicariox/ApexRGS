@@ -43,7 +43,7 @@ class CheatMenuViewModel(
                 withContext(Dispatchers.IO) {
                     apexDb.gameDao()
                         .selectAll()
-                        .filter { CheatFormat.forSystem(it.systemId) != null }
+                        .filter { CheatFormat.hasBrowser(it.systemId) }
                 }
             mutableState.value =
                 UiState(
