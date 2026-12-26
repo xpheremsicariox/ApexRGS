@@ -629,7 +629,7 @@ class BaseGameScreenViewModel(
     private fun curatedCoreOptionTitle(key: String): String? =
         PcsxRearmedOptions.curatedTitle(key) ?: FlycastOptions.curatedTitle(key)
 
-        /**
+    /**
      * Persist a core option and apply it live, except restart-required
      * options (resolution / render scale / texture scaling / backend):
      * pushing those into a running core crashed PPSSPP to the library
@@ -949,7 +949,7 @@ class BaseGameScreenViewModel(
 
     fun sendMotionEvent(event: MotionEvent): Boolean = inputs.sendMotionEvent(event)
 
-        companion object {
+    companion object {
         private const val PREF_FF_SPEED = "apex_ff_speed"
         private const val PREF_FRAME_LIMIT = "apex_frame_limit"
         private const val PREF_AUTOSAVE = "autosave"
