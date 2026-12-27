@@ -1,7 +1,9 @@
 package com.pheremsicario.apexrgs.app.shared.input
 
 import android.view.KeyEvent
+import androidx.compose.ui.geometry.Offset
 import com.pheremsicario.apexrgs.touchinput.apex.ApexButtonStyle
+import com.pheremsicario.apexrgs.touchinput.apex.ApexControlDrag
 import com.pheremsicario.apexrgs.touchinput.apex.ApexControlKind
 import com.pheremsicario.apexrgs.touchinput.apex.ApexEvent
 import com.pheremsicario.apexrgs.touchinput.apex.ApexGeometry
@@ -14,6 +16,8 @@ import com.pheremsicario.apexrgs.touchinput.apex.ApexStyle
 import com.pheremsicario.apexrgs.touchinput.apex.apexHidden
 import com.pheremsicario.apexrgs.touchinput.apex.apexOffset
 import com.pheremsicario.apexrgs.touchinput.apex.apexVisibleControls
+import com.pheremsicario.apexrgs.touchinput.apex.withApexOffset
+import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControlOffset
 import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControllerID
 import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControllerSettingsManager.Settings
 import org.junit.Assert.assertEquals
@@ -327,6 +331,34 @@ class ApexControllerEngineTest {
     }
 
     @Test
+    fun slowDragCrossesGridLinesAndReturnsToStart() {
+        val control = ApexSpecs.controls(TouchControllerID.PSX_DUALSHOCK).first { !it.isMenu }
+        val down = Offset(200f, 300f)
+        val drag = ApexControlDrag(Settings(), control, down, 1000f, 500f)
+        var layout = Settings()
+        // Each individual move is smaller than half a grid step.
+        for (step in 1..50) {
+            val position = Offset(200f + step, 300f - step)
+            layout = layout.withApexOffset(control, drag.offsetAt(position, snap = true))
+        }
+        assertEquals(0.05f, layout.offsetFor(control.id).x, 0.0001f)
+        assertEquals(-0.1f, layout.offsetFor(control.id).y, 0.0001f)
+        assertTrue(drag.offsetAt(down, snap = true).isZero())
+        assertEquals(0.007f, drag.offsetAt(Offset(207f, 300f), snap = false).x, 0.0001f)
+    }
+
+    @Test
+    fun dragAcrossScreenKeepsTheMenuReachable() {
+        val menu = ApexSpecs.controls(TouchControllerID.PSX_DUALSHOCK).single { it.isMenu }
+        val drag = ApexControlDrag(Settings(), menu, Offset(600f, 35f), 800f, 400f)
+        val offset = drag.offsetAt(Offset(600f, 390f), snap = false)
+        assertTrue(offset.y > 0.85f)
+        val bounds = ApexLayoutMath.bounds(menu, 800f, 400f, offsetY = offset.y)
+        assertTrue(bounds.bottomDp <= 400f)
+        assertTrue(bounds.centerYDp > 350f)
+    }
+
+    @Test
     fun layoutHideResizeAndLegacyMigrationStayPerControl() {
         val controls = ApexSpecs.controls(TouchControllerID.PSX_DUALSHOCK)
         val circle = controls.single { it.id == "apex:btn:face-right" }
@@ -347,6 +379,12 @@ class ApexControllerEngineTest {
         assertFalse(legacy.apexHidden(cross))
         assertEquals(0.1f to -0.05f, legacy.apexOffset(circle))
         assertEquals(0f to 0f, legacy.apexOffset(cross))
+        val drag = ApexControlDrag(legacy, circle, Offset(20f, 20f), 1000f, 500f)
+        val moved = legacy.withApexOffset(circle, drag.offsetAt(Offset(30f, 45f), snap = false))
+        assertEquals(0.11f, moved.offsetFor(circle.id).x, 0.0001f)
+        assertEquals(0f, moved.offsetFor(circle.id).y, 0.0001f)
+        assertEquals(setOf(circle.id), moved.controlOffsets.keys)
+        assertEquals(0f to 0f, legacy.withApexOffset(circle, TouchControlOffset()).apexOffset(circle))
 
         val resized = Settings().withControlScale(circle.id, 1.5f)
         assertEquals(1.5f, resized.scaleFor(circle.id), 0.001f)

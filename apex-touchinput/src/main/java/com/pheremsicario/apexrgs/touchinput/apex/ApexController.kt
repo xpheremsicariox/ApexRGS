@@ -1,6 +1,8 @@
 package com.pheremsicario.apexrgs.touchinput.apex
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -29,10 +31,10 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.sp
+import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControlOffset
 import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControllerID
 import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControllerSettingsManager
 import kotlin.math.cos
-import kotlin.math.hypot
 import kotlin.math.sin
 
 /** Saved offset for a control, migrating pre-Apex (legacy id) layouts. */
@@ -41,6 +43,42 @@ fun TouchControllerSettingsManager.Settings.apexOffset(control: ApexControl): Pa
     if (!own.isZero()) return own.x to own.y
     val legacy = control.legacyId?.let { offsetFor(it) }
     return if (legacy != null && !legacy.isZero()) legacy.x to legacy.y else 0f to 0f
+}
+
+/** Moving or resetting a migrated control must also clear its old position. */
+fun TouchControllerSettingsManager.Settings.withApexOffset(
+    control: ApexControl,
+    offset: TouchControlOffset,
+): TouchControllerSettingsManager.Settings {
+    val base = control.legacyId?.let { copy(controlOffsets = controlOffsets - it) } ?: this
+    return base.withControlOffset(control.id, offset)
+}
+
+/** Measure from touch-down so slow moves accumulate even with grid snapping. */
+class ApexControlDrag(
+    settings: TouchControllerSettingsManager.Settings,
+    control: ApexControl,
+    private val down: Offset,
+    private val width: Float,
+    private val height: Float,
+) {
+    private val origin = settings.apexOffset(control)
+
+    fun offsetAt(
+        position: Offset,
+        snap: Boolean,
+    ): TouchControlOffset {
+        val x = origin.first + (position.x - down.x) / width.coerceAtLeast(1f)
+        val y = origin.second + (position.y - down.y) / height.coerceAtLeast(1f)
+        return if (snap) {
+            TouchControlOffset(
+                TouchControllerSettingsManager.snapOffset(x),
+                TouchControllerSettingsManager.snapOffset(y),
+            )
+        } else {
+            TouchControlOffset(x, y)
+        }.normalized()
+    }
 }
 
 /** Hidden state for a control, migrating pre-Apex (legacy id) layouts. */
@@ -327,7 +365,7 @@ fun ApexController(
     inputBlocked: Boolean = false,
     selectedControlId: String?,
     onSelectControl: (String?) -> Unit,
-    onMoveControl: (ApexControl, Float, Float) -> Unit,
+    onMoveControl: (ApexControl, TouchControlOffset) -> Unit,
     onDragActiveChange: (Boolean) -> Unit,
     onEvents: (List<ApexEvent>) -> Unit,
     pressHaptics: Boolean,
@@ -350,6 +388,7 @@ fun ApexController(
 
     val currentSettings by rememberUpdatedState(settings)
     val currentOnEvents by rememberUpdatedState(onEvents)
+    val currentSnap by rememberUpdatedState(showSnapGrid)
     val currentOnMove by rememberUpdatedState(onMoveControl)
     val currentOnSelect by rememberUpdatedState(onSelectControl)
     val currentOnDrag by rememberUpdatedState(onDragActiveChange)
@@ -445,7 +484,7 @@ fun ApexController(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .pointerInput(controllerId, editMode, inputBlocked) {
+                    .pointerInput(controllerId, editMode, inputBlocked, if (editMode) constraints else null) {
                         if (inputBlocked) {
                             // Panel open: swallow nothing, send nothing.
                             // Menu touches belong to the menu alone.
@@ -455,142 +494,105 @@ fun ApexController(
                                 }
                             }
                         }
+                        if (editMode) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                val hit =
+                                    currentGeometries
+                                        .filter { it.control.id !in currentHidden }
+                                        .map { geometry ->
+                                            val nx =
+                                                (down.position.x - geometry.centerX) / (geometry.halfWidthPx * 1.25f)
+                                            val ny =
+                                                (down.position.y - geometry.centerY) / (geometry.halfHeightPx * 1.45f)
+                                            geometry.control to (nx * nx + ny * ny)
+                                        }.filter { it.second <= 1f }
+                                        .minByOrNull { it.second }
+                                        ?.first ?: return@awaitEachGesture
+                                down.consume()
+                                currentOnSelect(hit.id)
+                                val drag =
+                                    ApexControlDrag(
+                                        currentSettings,
+                                        hit,
+                                        down.position,
+                                        size.width.toFloat(),
+                                        size.height.toFloat(),
+                                    )
+                                var dragging = false
+                                var lastOffset: TouchControlOffset? = null
+                                try {
+                                    while (true) {
+                                        val changes = awaitPointerEvent().changes
+                                        val change = changes.firstOrNull { it.id == down.id } ?: break
+                                        change.consume()
+                                        if (!change.pressed) break
+                                        if (!dragging) {
+                                            val distance = (change.position - down.position).getDistance()
+                                            if (distance <= viewConfiguration.touchSlop) continue
+                                            dragging = true
+                                            currentOnDrag(true)
+                                        }
+                                        val offset = drag.offsetAt(change.position, currentSnap)
+                                        if (offset != lastOffset) {
+                                            currentOnMove(hit, offset)
+                                            lastOffset = offset
+                                        }
+                                    }
+                                } finally {
+                                    if (dragging) currentOnDrag(false)
+                                }
+                            }
+                            return@pointerInput
+                        }
                         awaitPointerEventScope {
-                            var editPointerId: Long? = null
-                            var editControlId: String? = null
-                            var editDownX = 0f
-                            var editDownY = 0f
-                            var editDragging = false
-                            var lastX = 0f
-                            var lastY = 0f
                             while (true) {
                                 val event = awaitPointerEvent(PointerEventPass.Main)
                                 for (change in event.changes) {
                                     val pointerId = change.id.value
                                     val x = change.position.x
                                     val y = change.position.y
-                                    if (editMode) {
+                                    val events =
                                         when {
-                                            change.pressed && !change.previousPressed -> {
-                                                // Hit the drawn shape: pill
-                                                // extents for pills, disc
-                                                // for the rest, nearest
-                                                // normalized distance wins
-                                                // where controls are close.
-                                                val hit =
-                                                    currentGeometries
-                                                        .filter { it.control.id !in currentHidden }
-                                                        .map { geometry ->
-                                                            val nx =
-                                                                (x - geometry.centerX) /
-                                                                    (geometry.halfWidthPx * 1.25f)
-                                                            val ny =
-                                                                (y - geometry.centerY) /
-                                                                    (geometry.halfHeightPx * 1.45f)
-                                                            geometry to (nx * nx + ny * ny)
-                                                        }.filter { it.second <= 1f }
-                                                        .minByOrNull { it.second }
-                                                        ?.first
-                                                if (hit != null) {
-                                                    editPointerId = pointerId
-                                                    editControlId = hit.control.id
-                                                    editDownX = x
-                                                    editDownY = y
-                                                    editDragging = false
-                                                    lastX = x
-                                                    lastY = y
-                                                    // Select on tap; the
-                                                    // menu/toolbar only
-                                                    // hides once a real
-                                                    // drag starts, so a
-                                                    // tap to select does
-                                                    // not blank the edit UI.
-                                                    currentOnSelect(hit.control.id)
-                                                    change.consume()
-                                                }
-                                            }
-                                            change.pressed && change.positionChanged() -> {
-                                                if (pointerId == editPointerId && editControlId != null) {
-                                                    if (!editDragging &&
-                                                        hypot(x - editDownX, y - editDownY) >
-                                                        10f * densityValue
-                                                    ) {
-                                                        editDragging = true
-                                                        currentOnDrag(true)
-                                                    }
-                                                    if (editDragging) {
-                                                        val dx = (x - lastX) / widthPx
-                                                        val dy = (y - lastY) / heightPx
-                                                        if (dx != 0f || dy != 0f) {
-                                                            currentOnMove(
-                                                                controls.first {
-                                                                    it.id == editControlId
-                                                                },
-                                                                dx,
-                                                                dy,
-                                                            )
-                                                        }
-                                                    }
-                                                    lastX = x
-                                                    lastY = y
-                                                    change.consume()
-                                                }
-                                            }
-                                            change.changedToUp() -> {
-                                                if (pointerId == editPointerId) {
-                                                    editPointerId = null
-                                                    editControlId = null
-                                                    if (editDragging) {
-                                                        editDragging = false
-                                                        currentOnDrag(false)
-                                                    }
-                                                    change.consume()
-                                                }
-                                            }
-                                        }
-                                    } else {
-                                        val events =
-                                            when {
-                                                change.pressed && !change.previousPressed ->
-                                                    engine.onDown(
-                                                        pointerId,
-                                                        x,
-                                                        y,
-                                                        currentGeometries,
-                                                        currentHidden,
-                                                        change.uptimeMillis,
-                                                    )
-                                                change.pressed && change.positionChanged() ->
-                                                    engine.onMove(
-                                                        pointerId,
-                                                        x,
-                                                        y,
-                                                        currentGeometries,
-                                                        currentHidden,
-                                                    )
-                                                change.changedToUp() ->
-                                                    engine.onUp(pointerId, x, y, change.uptimeMillis)
-                                                else -> emptyList()
-                                            }
-                                        if (events.isNotEmpty()) {
-                                            if (currentHaptics &&
-                                                events.any { it is ApexEvent.Button && it.pressed }
-                                            ) {
-                                                haptics.performHapticFeedback(
-                                                    HapticFeedbackType.LongPress,
+                                            change.pressed && !change.previousPressed ->
+                                                engine.onDown(
+                                                    pointerId,
+                                                    x,
+                                                    y,
+                                                    currentGeometries,
+                                                    currentHidden,
+                                                    change.uptimeMillis,
                                                 )
-                                            }
-                                            currentOnEvents(events)
-                                            change.consume()
-                                        } else if (engine.ownsPointer(pointerId) && change.pressed) {
-                                            // Holding a control: keep its moves.
-                                            // A second finger that missed every
-                                            // control stays unconsumed so DS/3DS
-                                            // touchscreen taps still land.
-                                            change.consume()
+                                            change.pressed && change.positionChanged() ->
+                                                engine.onMove(
+                                                    pointerId,
+                                                    x,
+                                                    y,
+                                                    currentGeometries,
+                                                    currentHidden,
+                                                )
+                                            change.changedToUp() ->
+                                                engine.onUp(pointerId, x, y, change.uptimeMillis)
+                                            else -> emptyList()
                                         }
-                                        tick++
+                                    if (events.isNotEmpty()) {
+                                        if (currentHaptics &&
+                                            events.any { it is ApexEvent.Button && it.pressed }
+                                        ) {
+                                            haptics.performHapticFeedback(
+                                                HapticFeedbackType.LongPress,
+                                            )
+                                        }
+                                        currentOnEvents(events)
+                                        change.consume()
+                                    } else if (engine.ownsPointer(pointerId) && change.pressed) {
+                                        // Holding a control: keep its moves.
+                                        // A second finger that missed every
+                                        // control stays unconsumed so DS/3DS
+                                        // touchscreen taps still land.
+                                        change.consume()
                                     }
+                                    tick++
                                 }
                             }
                         }

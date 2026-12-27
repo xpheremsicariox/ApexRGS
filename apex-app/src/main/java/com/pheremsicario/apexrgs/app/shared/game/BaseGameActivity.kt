@@ -502,8 +502,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                 )
             }
             if (data?.getBooleanExtra(GameMenuContract.RESULT_EDIT_TOUCH_CONTROLS, false) == true) {
-                // Edit Controls from the core-options dialog lands
-                // straight on the rail's Controller tab.
+                // Open the same editor as Controller > Edit Controls.
                 baseGameScreenViewModel.showEditControls(true, ApexRailTab.CONTROLLER)
             }
             if (data?.hasExtra(GameMenuContract.RESULT_CHANGE_TILT_CONFIG) == true) {

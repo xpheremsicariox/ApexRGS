@@ -240,34 +240,26 @@ class GameViewModelTouchControls(
 
     fun getTouchHapticFeedbackMode(): Flow<HapticFeedbackMode> = hapticFeedbackMode
 
-    private var persistJob: Job? = null
+    // A quick rotation must neither cancel the other layout nor write into it.
+    private val pendingWrites = mutableMapOf<Pair<TouchControllerID, TouchControllerSettingsManager.Orientation>, Job>()
 
     fun updateTouchControllerSettings(touchControllerSettings: TouchControllerSettingsManager.Settings) {
-        // Slider/drag ticks call this per move event. The UI already
-        // previews from pending settings, so persistence debounces:
-        // only the settled value is JSON-encoded and written, instead
-        // of a write per tick contending with input/rendering.
-        persistJob?.cancel()
-        persistJob =
+        val key = touchControlId.value to screenOrientation.value
+        pendingWrites.remove(key)?.cancel()
+        pendingWrites[key] =
             scope.launch {
                 delay(250)
-                touchControllerSettingsManager.storeSettings(
-                    touchControlId.value,
-                    screenOrientation.value,
-                    touchControllerSettings,
-                    gameKey,
-                )
+                pendingWrites.remove(key)
+                touchControllerSettingsManager.storeSettings(key.first, key.second, touchControllerSettings, gameKey)
             }
     }
 
     /** Reset this game's layout; it falls back to the system default. */
     fun resetTouchControls() {
+        val key = touchControlId.value to screenOrientation.value
+        pendingWrites.remove(key)?.cancel()
         scope.launch {
-            touchControllerSettingsManager.resetSettings(
-                touchControlId.value,
-                screenOrientation.value,
-                gameKey,
-            )
+            touchControllerSettingsManager.resetSettings(key.first, key.second, gameKey)
         }
     }
 

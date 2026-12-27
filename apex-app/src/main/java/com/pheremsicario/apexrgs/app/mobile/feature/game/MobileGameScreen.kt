@@ -57,7 +57,7 @@ import com.pheremsicario.apexrgs.app.utils.android.settings.indexPreferenceState
 import com.pheremsicario.apexrgs.lib.preferences.SharedPreferencesHelper
 import com.pheremsicario.apexrgs.touchinput.apex.ApexControl
 import com.pheremsicario.apexrgs.touchinput.apex.ApexController
-import com.pheremsicario.apexrgs.touchinput.apex.apexOffset
+import com.pheremsicario.apexrgs.touchinput.apex.withApexOffset
 import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControlOffset
 import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControllerSettingsManager
 import com.swordfish.libretrodroid.LibretroDroid
@@ -170,14 +170,13 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 viewModel.getTouchControlsSettings(density, cutout)
             }.collectAsState(null)
 
-        // Optimistic copy so rapid drag deltas never apply to a stale base.
-        // Holders (not bare delegates) so every callback handed to the
-        // overlay/menu can be remembered once: fresh lambdas each
-        // recomposition made ApexController/MenuEdit unskippable, so a
-        // rail tab tap recomposed + redrew the whole overlay canvas
-        // and game container -- the tab-switch delay Mike feels.
+        // Keep the preview until storage acknowledges this exact layout. Releasing
+        // a finger can precede the debounced write by several frames.
+        val currentControllerConfig = controllerConfigState.value
         val pendingSettingsState =
-            remember { mutableStateOf<TouchControllerSettingsManager.Settings?>(null) }
+            remember(viewModel, isLandscape, currentControllerConfig?.touchControllerID) {
+                mutableStateOf<TouchControllerSettingsManager.Settings?>(null)
+            }
         var pendingSettings by pendingSettingsState
         val selectedControlIdState = remember { mutableStateOf<String?>(null) }
         var selectedControlId by selectedControlIdState
@@ -185,29 +184,15 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
         var draggingControl by draggingControlState
         val rawTouchControllerSettings = touchControllerSettingsState.value
         val touchControllerSettings = pendingSettings ?: rawTouchControllerSettings
-        LaunchedEffect(rawTouchControllerSettings, draggingControl) {
-            if (!draggingControl &&
-                pendingSettings != null &&
-                rawTouchControllerSettings != pendingSettings
-            ) {
-                pendingSettings = null
-            }
+        LaunchedEffect(rawTouchControllerSettings, pendingSettingsState) {
+            if (rawTouchControllerSettings == pendingSettings) pendingSettings = null
         }
-        val currentControllerConfig = controllerConfigState.value
         // Rail menu open (touch ≡ / quick actions / Edit Controls).
         val editControlsMode by viewModel.isEditControlShown().collectAsState(false)
         val railInitialTab by viewModel
             .railMenuInitialTab()
             .collectAsState(ApexRailTab.PLAY)
         val railOpenCount by viewModel.railMenuOpenCount().collectAsState(0)
-        // Active rail tab; null = panel collapsed to rail only.
-        // lastRailTab remembers where collapse came from: collapsed
-        // from Controller still drags full-screen, collapsed from any
-        // other tab never touches controls behind the panel.
-        val railTabState = remember { mutableStateOf<ApexRailTab?>(null) }
-        var railTab by railTabState
-        val lastRailTabState = remember { mutableStateOf<ApexRailTab?>(null) }
-        var lastRailTab by lastRailTabState
         // True only in collapsed edit mode (panel+rail hidden, slim
         // toolbar, controls draggable). While any menu panel is open
         // the overlay is input-blocked: no game input, no edit select,
@@ -227,8 +212,6 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 )
             }
             if (!editControlsMode) {
-                railTab = null
-                lastRailTab = null
                 menuEditing = false
                 selectedControlId = null
                 draggingControl = false
@@ -238,7 +221,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
         var snapDrag by snapDragState
 
         val updateTouchSettings: (TouchControllerSettingsManager.Settings) -> Unit =
-            remember(viewModel) {
+            remember(viewModel, pendingSettingsState) {
                 { next ->
                     // Normalize at the boundary so legacy values (old
                     // pad-scale mapping, old skin default) migrate
@@ -250,32 +233,18 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 }
             }
         val latestSettings = rememberUpdatedState(touchControllerSettings)
-        val moveControl: (ApexControl, Float, Float) -> Unit =
+        val moveControl: (ApexControl, TouchControlOffset) -> Unit =
             remember(updateTouchSettings) {
-                { control, deltaX, deltaY ->
+                { control, offset ->
                     val base = pendingSettingsState.value ?: latestSettings.value
-                    base?.let { settings ->
-                        val current = settings.apexOffset(control)
-                        var newX = current.first + deltaX
-                        var newY = current.second + deltaY
-                        if (snapDragState.value) {
-                            newX = TouchControllerSettingsManager.snapOffset(newX)
-                            newY = TouchControllerSettingsManager.snapOffset(newY)
-                        }
-                        // Drop the migrated legacy entry so the Apex
-                        // offset is the single source of truth from
-                        // the first drag on.
-                        val withoutLegacy =
-                            control.legacyId?.let {
-                                settings.copy(controlOffsets = settings.controlOffsets - it)
-                            } ?: settings
-                        updateTouchSettings(
-                            withoutLegacy.withControlOffset(
-                                control.id,
-                                TouchControlOffset(newX, newY),
-                            ),
-                        )
-                    }
+                    if (base != null) updateTouchSettings(base.withApexOffset(control, offset))
+                }
+            }
+        val resetTouchControls =
+            remember(viewModel, pendingSettingsState) {
+                {
+                    pendingSettingsState.value = null
+                    viewModel.resetTouchControls()
                 }
             }
 
@@ -296,15 +265,9 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                         screenContext,
                         "menu tab " + (tab?.name ?: "collapsed"),
                     )
-                    railTabState.value = tab
-                    if (tab != null) {
-                        lastRailTabState.value = tab
-                        if (tab != ApexRailTab.CONTROLLER) {
-                            // Leaving Controller: no stale selection
-                            // or drag leaks into another tab.
-                            selectedControlIdState.value = null
-                            draggingControlState.value = false
-                        }
+                    if (tab != null && tab != ApexRailTab.CONTROLLER) {
+                        selectedControlIdState.value = null
+                        draggingControlState.value = false
                     }
                 }
             }
@@ -504,6 +467,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 snap = snapDrag,
                 onSnapChange = onSnapChange,
                 onUpdate = updateTouchSettings,
+                onReset = resetTouchControls,
                 showFpsOsd = showFpsOsd.value,
                 onShowFpsOsdChange = onShowFpsOsdChange,
                 osdColorIndex = osdColorState.value,
