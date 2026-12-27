@@ -13,8 +13,6 @@ import com.pheremsicario.apexrgs.common.coroutines.safeCollect
 import com.pheremsicario.apexrgs.lib.controller.ControllerConfig
 import com.pheremsicario.apexrgs.touchinput.apex.ApexEvent
 import com.pheremsicario.apexrgs.touchinput.apex.ApexMotionSource
-import com.pheremsicario.apexrgs.touchinput.apex.ApexSpecs
-import com.pheremsicario.apexrgs.touchinput.apex.apexHidden
 import com.pheremsicario.apexrgs.touchinput.radial.sensors.ApexTiltState
 import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControllerID
 import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControllerSettingsManager
@@ -96,9 +94,6 @@ class GameViewModelTouchControls(
     private val railOpenCount = MutableStateFlow(0)
     private val hapticFeedbackMode = MutableStateFlow(HapticFeedbackMode.NONE)
 
-    @Volatile
-    private var currentSettings: TouchControllerSettingsManager.Settings? = null
-
     /**
      * Touch-stick diagnostics: non-zero analog sends to the core
      * and the last axis sent. The physical-pad counter never moves
@@ -121,7 +116,6 @@ class GameViewModelTouchControls(
     }
 
     private val heldTouchButtons = mutableSetOf<Int>()
-    private val heldComboButtons = mutableSetOf<Int>()
     private val heldTiltButtons = mutableSetOf<Int>()
     private var lastTiltState = ApexTiltState()
 
@@ -161,7 +155,6 @@ class GameViewModelTouchControls(
     private fun releaseAllTouchInput() {
         updateHeldButtons {
             heldTouchButtons.clear()
-            heldComboButtons.clear()
             heldTiltButtons.clear()
         }
         lastTiltState = ApexTiltState()
@@ -193,9 +186,6 @@ class GameViewModelTouchControls(
                     insets,
                     gameKey,
                 )
-            }.map { settings ->
-                currentSettings = settings
-                settings
             }
 
     fun getTouchControlPresets(): Flow<Map<String, TouchControllerSettingsManager.Settings>> =
@@ -379,28 +369,10 @@ class GameViewModelTouchControls(
         showEditControls.value = show
     }
 
-    fun setTouchCombo(
-        keys: Set<Int>,
-        pressed: Boolean,
-    ) {
-        val settings = currentSettings
-        if (pressed &&
-            settings != null &&
-            ApexSpecs.controls(touchControlId.value).any {
-                it.keyCode?.let(keys::contains) == true && settings.apexHidden(it)
-            }
-        ) {
-            return
-        }
-        updateHeldButtons {
-            if (pressed) heldComboButtons.addAll(keys) else heldComboButtons.removeAll(keys)
-        }
-    }
-
     private fun updateHeldButtons(change: () -> Unit) {
-        val before = heldTouchButtons + heldComboButtons + heldTiltButtons
+        val before = heldTouchButtons + heldTiltButtons
         change()
-        val after = heldTouchButtons + heldComboButtons + heldTiltButtons
+        val after = heldTouchButtons + heldTiltButtons
         (before - after).forEach { retroGameView.retroGameView?.sendKeyEvent(KeyEvent.ACTION_UP, it) }
         (after - before).forEach { retroGameView.retroGameView?.sendKeyEvent(KeyEvent.ACTION_DOWN, it) }
     }

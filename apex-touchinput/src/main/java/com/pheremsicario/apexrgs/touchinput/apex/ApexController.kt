@@ -355,6 +355,7 @@ private fun isFloatingStick(
 @Composable
 fun ApexController(
     controllerId: TouchControllerID,
+    controls: List<ApexControl>,
     settings: TouchControllerSettingsManager.Settings,
     editMode: Boolean,
     // True while the rail menu panel is open: the overlay must not
@@ -372,8 +373,7 @@ fun ApexController(
     showSnapGrid: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val controls = remember(controllerId) { ApexSpecs.controls(controllerId) }
-    val engine = remember(controllerId) { ApexInputEngine(controls) }
+    val engine = remember(controllerId, controls) { ApexInputEngine(controls) }
     engine.mirrorStickToDpad = settings.mirrorStickToDpad
     engine.allowDiagonals = settings.allowDiagonals
     engine.floatingLeftStick = settings.floatingLeftStick
@@ -396,12 +396,12 @@ fun ApexController(
 
     // Entering edit mode, opening the menu panel, or leaving the
     // screen must never leave input stuck.
-    LaunchedEffect(editMode, inputBlocked, controllerId) {
+    LaunchedEffect(editMode, inputBlocked, engine) {
         val events = engine.releaseAll()
         if (events.isNotEmpty()) currentOnEvents(events)
         tick++
     }
-    DisposableEffect(controllerId) {
+    DisposableEffect(engine) {
         onDispose {
             val events = engine.releaseAll()
             if (events.isNotEmpty()) currentOnEvents(events)
@@ -484,7 +484,7 @@ fun ApexController(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .pointerInput(controllerId, editMode, inputBlocked, if (editMode) constraints else null) {
+                    .pointerInput(engine, editMode, inputBlocked, if (editMode) constraints else null) {
                         if (inputBlocked) {
                             // Panel open: swallow nothing, send nothing.
                             // Menu touches belong to the menu alone.

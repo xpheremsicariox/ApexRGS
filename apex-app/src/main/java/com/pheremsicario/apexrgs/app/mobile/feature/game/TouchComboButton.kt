@@ -1,21 +1,10 @@
 package com.pheremsicario.apexrgs.app.mobile.feature.game
 
 import android.view.KeyEvent
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.unit.dp
-import com.pheremsicario.apexrgs.app.shared.game.BaseGameScreenViewModel
+import com.pheremsicario.apexrgs.touchinput.apex.ApexControl
+import com.pheremsicario.apexrgs.touchinput.apex.ApexControlKind
+import com.pheremsicario.apexrgs.touchinput.apex.ApexSpecs
+import com.pheremsicario.apexrgs.touchinput.apex.apexHidden
 import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControllerID
 import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControllerSettingsManager.Settings
 
@@ -98,47 +87,35 @@ internal fun touchComboButtons(id: TouchControllerID): Map<Int, String> {
     }
 }
 
-@Composable
-internal fun TouchComboButton(
-    viewModel: BaseGameScreenViewModel,
-    controllerId: TouchControllerID,
+internal const val COMBO_CONTROL_ID = "apex:combo"
+
+/** Play and Edit Controls must use the same buttons, ids and touch geometry. */
+internal fun touchLayoutControls(
+    id: TouchControllerID,
     settings: Settings,
-    modifier: Modifier = Modifier,
-) {
-    val buttons = touchComboButtons(controllerId)
-    val first = settings.comboFirst ?: return
-    val second = settings.comboSecond ?: return
-    val firstLabel = buttons[first] ?: return
-    val secondLabel = buttons[second] ?: return
-    if (first == second) return
-    val keys = remember(first, second) { setOf(first, second) }
-    var held by remember(keys) { mutableStateOf(false) }
-    Surface(
-        modifier =
-            modifier
-                .focusProperties { canFocus = false }
-                .pointerInput(keys, viewModel) {
-                    detectTapGestures(
-                        onPress = {
-                            held = true
-                            viewModel.setTouchCombo(keys, true)
-                            try {
-                                tryAwaitRelease()
-                            } finally {
-                                held = false
-                                viewModel.setTouchCombo(keys, false)
-                            }
-                        },
-                    )
-                },
-        shape = MaterialTheme.shapes.large,
-        color = if (held) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = if (held) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-    ) {
-        Text(
-            "$firstLabel + $secondLabel",
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-            style = MaterialTheme.typography.labelLarge,
-        )
+): List<ApexControl> {
+    val controls = ApexSpecs.controls(id)
+    val first = settings.comboFirst ?: return controls
+    val second = settings.comboSecond ?: return controls
+    if (first == second) return controls
+    val labels = touchComboButtons(id)
+    val firstLabel = labels[first] ?: return controls
+    val secondLabel = labels[second] ?: return controls
+    // A shortcut cannot activate a hidden button. Restoring it also restores the shortcut.
+    if (controls.any { (it.keyCode == first || it.keyCode == second) && settings.apexHidden(it) }) {
+        return controls
     }
+    // The GameCube Z button and N64 C pad occupy the usual shortcut area.
+    val center = id == TouchControllerID.GAMECUBE || id == TouchControllerID.N64
+    return controls +
+        ApexControl(
+            id = COMBO_CONTROL_ID,
+            label = "$firstLabel + $secondLabel",
+            kind = ApexControlKind.BUTTON,
+            keyCode = first,
+            comboKeyCode = second,
+            anchorX = if (center) 0.48f else 0.74f,
+            anchorY = 0.31f,
+            sizeDp = 72f,
+        )
 }

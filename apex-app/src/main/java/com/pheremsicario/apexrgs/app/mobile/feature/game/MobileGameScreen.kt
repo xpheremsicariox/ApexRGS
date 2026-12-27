@@ -350,6 +350,21 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
         // Apex Controller Engine: one overlay for every system. Controls
         // sit at the screen edges; touches that miss every control are not
         // consumed, so the game view (DS/3DS touch) stays reachable.
+        val layoutControls =
+            if (currentControllerConfig != null && touchControllerSettings != null) {
+                val id = currentControllerConfig.touchControllerID
+                remember(
+                    id,
+                    touchControllerSettings.comboFirst,
+                    touchControllerSettings.comboSecond,
+                    touchControllerSettings.hiddenControls,
+                    touchControllerSettings.hideAll,
+                    touchControllerSettings.hiddenLeft,
+                    touchControllerSettings.right?.hidden,
+                ) { touchLayoutControls(id, touchControllerSettings) }
+            } else {
+                emptyList()
+            }
         val overlayVisible =
             touchControllerSettings != null &&
                 currentControllerConfig != null &&
@@ -365,6 +380,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
         if (overlayVisible && currentControllerConfig != null && touchControllerSettings != null) {
             ApexController(
                 controllerId = currentControllerConfig.touchControllerID,
+                controls = layoutControls,
                 settings = touchControllerSettings,
                 editMode = controllerEditActive,
                 inputBlocked = editControlsMode && !controllerEditActive,
@@ -435,20 +451,6 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                     }
                 FpsSpeedOsd(osdModifier, osdColor)
             }
-            if (
-                touchControlsVisibleState.value &&
-                currentControllerConfig != null &&
-                touchControllerSettings != null &&
-                !touchControllerSettings.hideAll &&
-                !editControlsMode
-            ) {
-                TouchComboButton(
-                    viewModel,
-                    currentControllerConfig.touchControllerID,
-                    touchControllerSettings,
-                    Modifier.align(Alignment.TopEnd).displayCutoutPadding().padding(8.dp),
-                )
-            }
         }
 
         if (
@@ -461,6 +463,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             MenuEditTouchControls(
                 viewModel = viewModel,
                 controllerConfig = currentControllerConfig,
+                allControls = layoutControls,
                 settings = touchControllerSettings,
                 selectedControlId = selectedControlId,
                 dragging = draggingControl,

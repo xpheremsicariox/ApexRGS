@@ -26,6 +26,16 @@ data class ApexMenuLayout(
 )
 
 object ApexMenuLayoutMath {
+    /** Relative position keeps the bar reachable after rotating or minimizing. */
+    fun dragToolbar(
+        fraction: Float,
+        deltaPx: Float,
+        travelPx: Int,
+    ): Float {
+        if (travelPx <= 0) return 0f
+        return (fraction + deltaPx / travelPx).coerceIn(0f, 1f)
+    }
+
     fun compute(
         availableWidthDp: Float,
         availableHeightDp: Float,

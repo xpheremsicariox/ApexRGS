@@ -181,13 +181,17 @@ class ApexInputEngine(
         val pointer = pointers[pointerId] ?: return emptyList()
         pointer.x = x
         pointer.y = y
-        if (pointer.control.kind == ApexControlKind.BUTTON && !pointer.control.isMenu) {
+        // Hold shortcuts until lift. Sliding between ordinary buttons must never trigger a combo.
+        if (pointer.control.kind == ApexControlKind.BUTTON &&
+            !pointer.control.isMenu &&
+            pointer.control.comboKeyCode == null
+        ) {
             // Face-button slide: transfer the press to the button now under
             // the finger; sliding off every button releases it.
             val hit =
                 geometries
                     .filter { it.control.kind == ApexControlKind.BUTTON && !it.control.isMenu }
-                    .filter { it.control.id !in hiddenIds }
+                    .filter { it.control.comboKeyCode == null && it.control.id !in hiddenIds }
                     .minByOrNull { hypot(x - it.centerX, y - it.centerY) - it.radiusPx }
             if (hit != null && hypot(x - hit.centerX, y - hit.centerY) <= hit.radiusPx * 1.25f) {
                 pointer.control = hit.control
@@ -255,7 +259,13 @@ class ApexInputEngine(
         val button =
             visible
                 .filter { it.control.kind == ApexControlKind.BUTTON }
-                .filter { hypot(x - it.centerX, y - it.centerY) <= it.radiusPx * 1.2f }
+                .filter {
+                    if (it.control.comboKeyCode != null) {
+                        abs(x - it.centerX) <= it.halfWidthPx && abs(y - it.centerY) <= it.halfHeightPx
+                    } else {
+                        hypot(x - it.centerX, y - it.centerY) <= it.radiusPx * 1.2f
+                    }
+                }
                 .minByOrNull { hypot(x - it.centerX, y - it.centerY) }
         if (button != null) return button
         val dpad =
@@ -275,10 +285,14 @@ class ApexInputEngine(
             ((pointer.y - pointer.baseY) / pointer.radiusPx)
 
     private fun currentKeys(): Set<Int> =
-        pointers.values
-            .filter { it.control.kind == ApexControlKind.BUTTON }
-            .mapNotNull { it.control.keyCode }
-            .toSet()
+        buildSet {
+            for (pointer in pointers.values) {
+                val control = pointer.control
+                if (control.kind != ApexControlKind.BUTTON) continue
+                control.keyCode?.let { add(it) }
+                control.comboKeyCode?.let { add(it) }
+            }
+        }
 
     private fun currentDirections(): Map<Int, Pair<Float, Float>> {
         val result = mutableMapOf<Int, Pair<Float, Float>>()

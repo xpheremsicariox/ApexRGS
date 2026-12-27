@@ -5,8 +5,11 @@ import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -89,7 +92,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -117,6 +122,7 @@ import com.pheremsicario.apexrgs.app.utils.android.settings.intPreferenceState
 import com.pheremsicario.apexrgs.lib.controller.ControllerConfig
 import com.pheremsicario.apexrgs.lib.core.PcsxRearmedOptions
 import com.pheremsicario.apexrgs.lib.preferences.SharedPreferencesHelper
+import com.pheremsicario.apexrgs.touchinput.apex.ApexControl
 import com.pheremsicario.apexrgs.touchinput.apex.ApexControlKind
 import com.pheremsicario.apexrgs.touchinput.apex.ApexLayoutMath
 import com.pheremsicario.apexrgs.touchinput.apex.ApexMotionSource
@@ -203,6 +209,7 @@ private val LocalSliderDragActive =
 internal fun MenuEditTouchControls(
     viewModel: BaseGameScreenViewModel,
     controllerConfig: ControllerConfig,
+    allControls: List<ApexControl>,
     settings: Settings,
     selectedControlId: String?,
     dragging: Boolean,
@@ -267,7 +274,9 @@ internal fun MenuEditTouchControls(
             )
         }
     }
-    var toolbarAtBottom by remember(openCount) { mutableStateOf(false) }
+    var toolbarFraction by remember(openCount) { mutableStateOf(0f) }
+    var toolbarHeightPx by remember { mutableIntStateOf(0) }
+    var toolbarMinimized by remember(openCount) { mutableStateOf(false) }
     var showEditOptions by remember(openCount) { mutableStateOf(false) }
     LaunchedEffect(editing) { onEditModeChange(editing) }
     var side by remember { mutableStateOf(Side.BOTH) }
@@ -377,14 +386,7 @@ internal fun MenuEditTouchControls(
     }
 
     val pad = settings.pad(side)
-    val allControls =
-        remember(controllerConfig.touchControllerID) {
-            ApexSpecs.controls(controllerConfig.touchControllerID)
-        }
-    val hideable =
-        remember(controllerConfig.touchControllerID) {
-            hideableControls(controllerConfig.touchControllerID)
-        }
+    val hideable = remember(allControls) { hideableControls(allControls) }
     val selectedControl = allControls.firstOrNull { it.id == selectedControlId }
     val selectedLabel =
         selectedControl?.let {
@@ -1315,37 +1317,7 @@ internal fun MenuEditTouchControls(
     @Composable
     fun EditExtrasCard() {
         MenuCard {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                ApexChip(
-                    selected = snap,
-                    onClick = { onSnapChange(!snap) },
-                ) { Text(stringResource(R.string.touch_snap)) }
-                ApexChip(
-                    selected = false,
-                    onClick = {
-                        onUpdate(
-                            settings
-                                .copy(hiddenControls = emptySet(), hideAll = false)
-                                .edit(Side.BOTH) { it.copy(hidden = false) },
-                        )
-                    },
-                ) { Text(stringResource(R.string.touch_show_all)) }
-                if (selectedControl != null) {
-                    ApexChip(
-                        selected = false,
-                        enabled = settings.apexOffset(selectedControl) != (0f to 0f),
-                        onClick = { onUpdate(settings.withApexOffset(selectedControl, TouchControlOffset())) },
-                    ) { Text(stringResource(R.string.touch_reset_position)) }
-                }
-                ApexChip(
-                    selected = false,
-                    onClick = {
-                        editing = false
-                        tab = ApexRailTab.CONTROLLER
-                        onTabChange(ApexRailTab.CONTROLLER)
-                    },
-                ) { Text(stringResource(R.string.apex_edit_panel)) }
-            }
+            TouchComboSettings(controllerConfig, settings, onUpdate)
             Text(
                 stringResource(R.string.touch_hide_buttons),
                 color = Color.White,
@@ -1438,6 +1410,7 @@ internal fun MenuEditTouchControls(
                                 chevron = true,
                             ) {
                                 editing = true
+                                toolbarMinimized = false
                                 showEditOptions = false
                                 tab = null
                                 onTabChange(null)
@@ -2198,12 +2171,28 @@ internal fun MenuEditTouchControls(
         }
     }
 
-    // Only the selected control's tools scroll. Moving the bar and finishing
-    // are always reachable, even on a narrow phone or with larger fonts.
+    // The toolbar scrolls horizontally for tools and drags vertically as a whole.
     @Composable
-    fun EditToolbar() {
+    fun EditToolbar(barModifier: Modifier) {
+        if (toolbarMinimized) {
+            Surface(
+                modifier = barModifier.clickable { toolbarMinimized = false },
+                shape = RoundedCornerShape(14.dp),
+                color = ApexPanelColor.copy(alpha = 0.88f),
+                contentColor = Color.White,
+                shadowElevation = 6.dp,
+            ) {
+                Text(
+                    stringResource(R.string.apex_edit_show_bar),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                )
+            }
+            return
+        }
         Surface(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = barModifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
             color = ApexPanelColor.copy(alpha = 0.92f),
             contentColor = Color.White,
@@ -2214,9 +2203,13 @@ internal fun MenuEditTouchControls(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = { toolbarAtBottom = !toolbarAtBottom }) {
+                IconButton(onClick = { toolbarFraction = if (toolbarFraction < 0.5f) 1f else 0f }) {
                     Icon(
-                        if (toolbarAtBottom) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                        if (toolbarFraction >= 0.5f) {
+                            Icons.Default.KeyboardArrowUp
+                        } else {
+                            Icons.Default.KeyboardArrowDown
+                        },
                         contentDescription = stringResource(R.string.apex_edit_move_bar),
                     )
                 }
@@ -2279,12 +2272,46 @@ internal fun MenuEditTouchControls(
                                 )
                             }
                         }
+                        ApexChip(
+                            selected = false,
+                            enabled = settings.apexOffset(selectedControl) != (0f to 0f),
+                            onClick = { onUpdate(settings.withApexOffset(selectedControl, TouchControlOffset())) },
+                        ) { Text(stringResource(R.string.touch_reset_position), fontSize = 12.sp) }
                     }
+                    ApexChip(
+                        selected = snap,
+                        onClick = { onSnapChange(!snap) },
+                    ) { Text(stringResource(R.string.touch_snap), fontSize = 12.sp) }
+                    ApexChip(
+                        selected = false,
+                        onClick = {
+                            onUpdate(
+                                settings
+                                    .copy(hiddenControls = emptySet(), hideAll = false)
+                                    .edit(Side.BOTH) { it.copy(hidden = false) },
+                            )
+                        },
+                    ) { Text(stringResource(R.string.touch_show_all), fontSize = 12.sp) }
+                    ApexChip(
+                        selected = false,
+                        onClick = {
+                            editing = false
+                            tab = ApexRailTab.CONTROLLER
+                            onTabChange(ApexRailTab.CONTROLLER)
+                        },
+                    ) { Text(stringResource(R.string.apex_edit_panel), fontSize = 12.sp) }
+                    ApexChip(
+                        selected = showEditOptions,
+                        onClick = { showEditOptions = !showEditOptions },
+                    ) { Text(stringResource(R.string.apex_menu_more), fontSize = 12.sp) }
                 }
                 ApexChip(
-                    selected = showEditOptions,
-                    onClick = { showEditOptions = !showEditOptions },
-                ) { Text(stringResource(R.string.apex_menu_more), fontSize = 12.sp) }
+                    selected = false,
+                    onClick = {
+                        showEditOptions = false
+                        toolbarMinimized = true
+                    },
+                ) { Text(stringResource(R.string.apex_edit_minimize), fontSize = 12.sp) }
                 ApexChip(
                     selected = true,
                     onClick = {
@@ -2306,18 +2333,35 @@ internal fun MenuEditTouchControls(
     ) {
         val layout = ApexMenuLayoutMath.compute(maxWidth.value, maxHeight.value)
         if (editing && tab == null) {
-            val optionsHeight = maxHeight * 0.55f
-            Column(
-                modifier = Modifier.align(if (toolbarAtBottom) Alignment.BottomCenter else Alignment.TopCenter),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                if (!toolbarAtBottom) EditToolbar()
-                if (showEditOptions) {
-                    Column(Modifier.heightIn(max = optionsHeight).verticalScroll(rememberScrollState())) {
-                        EditExtrasCard()
-                    }
+            val travelPx = (constraints.maxHeight - toolbarHeightPx).coerceAtLeast(0)
+            val travel = with(LocalDensity.current) { travelPx.toDp() }
+            val top = travel * toolbarFraction
+            val dragState =
+                rememberDraggableState { delta ->
+                    toolbarFraction = ApexMenuLayoutMath.dragToolbar(toolbarFraction, delta, travelPx)
                 }
-                if (toolbarAtBottom) EditToolbar()
+            EditToolbar(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .offset(y = top)
+                    .onSizeChanged { toolbarHeightPx = it.height }
+                    .draggable(state = dragState, orientation = Orientation.Vertical),
+            )
+            if (showEditOptions && toolbarHeightPx > 0) {
+                // Keep the tools on the roomier side without shifting the bar under the finger.
+                val above = toolbarFraction >= 0.5f
+                val room = if (above) top else travel - top
+                val optionsHeight = minOf(maxHeight * 0.55f, (room - 4.dp).coerceAtLeast(0.dp))
+                val edgeOffset = if (above) top - maxHeight - 4.dp else maxHeight - room + 4.dp
+                Column(
+                    Modifier
+                        .align(if (above) Alignment.BottomCenter else Alignment.TopCenter)
+                        .offset(y = edgeOffset)
+                        .heightIn(max = optionsHeight)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    EditExtrasCard()
+                }
             }
         } else {
             Row(
@@ -2932,8 +2976,8 @@ private fun SliderRow(
     }
 }
 
-private fun hideableControls(id: TouchControllerID): List<Pair<String, String>> {
-    val controls = ApexSpecs.controls(id).filter { !it.isMenu }
+private fun hideableControls(allControls: List<ApexControl>): List<Pair<String, String>> {
+    val controls = allControls.filter { !it.isMenu }
     val duplicateLabels =
         controls.groupBy { it.label }.filterValues { it.size > 1 }.keys
     return controls.map { control ->
@@ -3078,7 +3122,7 @@ private fun TouchComboSettings(
                 settings.copy(
                     comboFirst = buttons.keys.first(),
                     comboSecond = buttons.keys.elementAt(1),
-                )
+                ).withControlHidden(COMBO_CONTROL_ID, false)
             } else {
                 settings.copy(comboFirst = null, comboSecond = null)
             },

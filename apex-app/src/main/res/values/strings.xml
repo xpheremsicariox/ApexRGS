@@ -417,7 +417,7 @@
     <string name="apex_menu_macros">Macros</string>
     <string name="apex_menu_ff_unsupported">Not supported by this core</string>
     <string name="apex_menu_drag_controls">Collapse &amp; drag controls</string>
-    <string name="apex_menu_drag_controls_hint">Drag a button to move it. Tap it to resize or hide it.</string>
+    <string name="apex_menu_drag_controls_hint">Drag a button to move it. Tap it to resize or hide it. Drag the toolbar up or down.</string>
     <string name="apex_menu_more">More</string>
     <string name="apex_menu_top">Top</string>
     <string name="apex_menu_applies_next_start">Applies next start</string>
@@ -425,7 +425,9 @@
     <string name="apex_menu_size_hint">100% is the default pad size</string>
     <string name="apex_edit_tap_select">Drag to move · Tap to edit</string>
     <string name="apex_edit_move_bar">Move toolbar to the other edge</string>
-    <string name="apex_edit_panel">Controller settings</string>
+    <string name="apex_edit_panel">Panel</string>
+    <string name="apex_edit_minimize">Hide bar</string>
+    <string name="apex_edit_show_bar">Edit bar</string>
     <string name="apex_edit_size_down">Size \u2212</string>
     <string name="apex_edit_size_up">Size +</string>
     <string name="apex_menu_game_rumble">Game rumble</string>

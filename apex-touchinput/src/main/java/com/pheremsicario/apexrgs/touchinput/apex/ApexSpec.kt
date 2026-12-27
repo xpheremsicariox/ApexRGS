@@ -40,6 +40,8 @@ data class ApexControl(
     /** Key sent when a stick is tapped in its center (L3/R3), if any. */
     val stickPressKey: Int? = null,
     val isMenu: Boolean = false,
+    /** Optional second key held for the lifetime of a two-button shortcut press. */
+    val comboKeyCode: Int? = null,
 ) {
     val isMapped: Boolean
         get() =
