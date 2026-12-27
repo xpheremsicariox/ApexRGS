@@ -9,7 +9,7 @@ import java.nio.channels.FileChannel
 import java.util.zip.DataFormatException
 import java.util.zip.Inflater
 
-/** Read DISC_ID from PARAM.SFO without staging the disc or moving the Direct Load descriptor. */
+/** Read DISC_ID from PARAM.SFO without changing the channel position. */
 object PspDiscInspector {
     private const val SECTOR = 2048
     private const val MAX_SFO = 65536

@@ -21,7 +21,6 @@ package com.pheremsicario.apexrgs.lib.game
 
 import android.content.Context
 import android.os.Build
-import android.os.ParcelFileDescriptor
 import android.os.Process
 import android.system.Os
 import com.pheremsicario.apexrgs.lib.bios.BiosManager
@@ -39,27 +38,13 @@ import com.pheremsicario.apexrgs.lib.saves.SavesCoherencyEngine
 import com.pheremsicario.apexrgs.lib.saves.SavesManager
 import com.pheremsicario.apexrgs.lib.saves.StatesManager
 import com.pheremsicario.apexrgs.lib.storage.DirectoriesManager
-import com.pheremsicario.apexrgs.lib.storage.RomFiles
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import timber.log.Timber
 import java.io.File
-import java.nio.ByteBuffer
 
 private const val MAX_CUE_BYTES = 64 * 1024
-
-/**
- * Flycast discs whose manifest references sibling files must load
- * from the cache as real files; single-file containers may direct
- * load through the VFS. Other cores are unaffected.
- */
-internal fun flycastRequiresCacheRoute(
-    coreID: CoreID,
-    fileName: String,
-): Boolean =
-    coreID == CoreID.FLYCAST &&
-        fileName.substringAfterLast('.', "").lowercase() in setOf("cue", "gdi", "m3u")
 
 class GameLoader(
     private val apexLibrary: ApexLibrary,
@@ -87,7 +72,6 @@ class GameLoader(
         game: Game,
         loadSave: Boolean,
         systemCoreConfig: SystemCoreConfig,
-        directLoad: Boolean,
     ): Flow<LoadingState> =
         flow {
             try {
@@ -146,21 +130,12 @@ class GameLoader(
                         }
                     }
 
-                // Wait until the save is readable before copying ROMs or opening virtual file descriptors.
-                // Flycast manifest formats (CUE/GDI/M3U) reference sibling
-                // track files by name. Over SAF/VFS those names can miss
-                // (case, subdir, ./ prefix) and retro_load_game fails
-                // with error 1, so always cache-route them: real files
-                // side by side. Single-file CDI/CHD keep Direct Load.
-                val useVFS =
-                    systemCoreConfig.supportsLibretroVFS &&
-                        directLoad &&
-                        !flycastRequiresCacheRoute(systemCoreConfig.coreID, game.fileName)
+                // Prepare game files only after the save is readable.
                 val dataFiles = apexDatabase.dataFileDao().selectDataFilesForGame(game.id)
-                val originalFiles = apexLibrary.getGameFiles(game, dataFiles, useVFS)
+                val originalFiles = apexLibrary.getGameFiles(game, dataFiles)
                 rejectPs2DiscOnPs1Core(game, systemCoreConfig.coreID, originalFiles)
                 val gameFiles =
-                    if (systemCoreConfig.coreID == CoreID.PLAY && originalFiles is RomFiles.Standard) {
+                    if (systemCoreConfig.coreID == CoreID.PLAY) {
                         preparePlayDisc(appContext, originalFiles)
                     } else {
                         originalFiles
@@ -178,26 +153,15 @@ class GameLoader(
                         ).toTypedArray()
 
                 val disc =
-                    if (systemCoreConfig.coreID == CoreID.PLAY && gameFiles is RomFiles.Standard) {
-                        Ps2DiscInspector.loadedIdentity(gameFiles.files)
+                    if (systemCoreConfig.coreID == CoreID.PLAY) {
+                        Ps2DiscInspector.loadedIdentity(gameFiles)
                     } else {
                         null
                     }
 
                 val pspId =
                     if (systemCoreConfig.coreID == CoreID.PPSSPP) {
-                        when (gameFiles) {
-                            is RomFiles.Standard -> gameFiles.files.firstOrNull()?.let { PspDiscInspector.identify(it) }
-                            is RomFiles.Virtual ->
-                                gameFiles.files.firstOrNull()?.let { entry ->
-                                    runCatching {
-                                        val copy = ParcelFileDescriptor.dup(entry.fd.fileDescriptor)
-                                        ParcelFileDescriptor.AutoCloseInputStream(
-                                            copy,
-                                        ).use { PspDiscInspector.identify(it.channel) }
-                                    }.getOrNull()
-                                }
-                        }
+                        gameFiles.firstOrNull()?.let { PspDiscInspector.identify(it) }
                     } else {
                         null
                     }
@@ -231,122 +195,45 @@ class GameLoader(
             }
         }
 
-    // PS1 and PS2 discs share ISO9660 identifiers and serial prefixes, so a
-    // PS2 image indexed before BOOT2 detection existed can still carry the
-    // PS1 system id. Never hand it to PCSX ReARMed: correct the library row
-    // to PS2 and ask for a relaunch, which then selects the Play! core.
-    // Virtual Direct Load files are checked through their open descriptor
-    // with positional reads, so this guard no longer depends on the
-    // Direct game load setting or copies the disc into cache first.
-    private data class DiscCandidate(
-        val name: String,
-        val inspect: () -> Ps2DiscInspector.Result,
-        val readText: () -> String,
-        // Closes only an inspection-owned dup stream, never the
-        // descriptor handed to the core. No-op for plain files.
-        val closeInspectionStream: () -> Unit = {},
-    )
+    private fun readCueText(file: File): String =
+        runCatching {
+            file.inputStream().use { input ->
+                val bytes = ByteArray(MAX_CUE_BYTES)
+                var total = 0
+                while (total < bytes.size) {
+                    val read = input.read(bytes, total, bytes.size - total)
+                    if (read <= 0) break
+                    total += read
+                }
+                String(bytes, 0, total, Charsets.US_ASCII)
+            }
+        }.getOrDefault("")
 
+    // Correct PS2 discs indexed as PS1 before handing them to PCSX ReARMed.
     private fun rejectPs2DiscOnPs1Core(
         game: Game,
         coreID: CoreID,
-        files: RomFiles,
+        files: List<File>,
     ) {
         if (coreID != CoreID.PCSX_REARMED) return
-        val candidates =
-            when (files) {
-                is RomFiles.Standard ->
-                    files.files.map { file ->
-                        DiscCandidate(
-                            name = file.name,
-                            inspect = { Ps2DiscInspector.inspect(file) },
-                            readText = {
-                                runCatching {
-                                    file.inputStream().use { input ->
-                                        val bytes = ByteArray(MAX_CUE_BYTES)
-                                        var total = 0
-                                        while (total < bytes.size) {
-                                            val read = input.read(bytes, total, bytes.size - total)
-                                            if (read < 0) break
-                                            total += read
-                                        }
-                                        String(bytes, 0, total, Charsets.US_ASCII)
-                                    }
-                                }.getOrDefault("")
-                            },
-                        )
-                    }
-                is RomFiles.Virtual -> {
-                    val virtualCandidates = mutableListOf<DiscCandidate>()
-                    try {
-                        files.files.forEach { entry ->
-                            // Inspect through a dup we own. Wrapping the
-                            // borrowed entry.fd in an owning stream let
-                            // GC/cleaner close the descriptor the core
-                            // still needs (same ownership class as the
-                            // VFS fdsan double-close). The dup stream is
-                            // retained by the candidate and closed in
-                            // the finally below; entry.fd is untouched.
-                            val inspectionStream =
-                                ParcelFileDescriptor.AutoCloseInputStream(entry.fd.dup())
-                            val channel = inspectionStream.channel
-                            DiscCandidate(
-                                name = entry.filePath.substringAfterLast('/'),
-                                inspect = { Ps2DiscInspector.inspect(channel) },
-                                readText = {
-                                    runCatching {
-                                        val buffer = ByteBuffer.allocate(MAX_CUE_BYTES)
-                                        var position = 0L
-                                        while (buffer.hasRemaining()) {
-                                            val read = channel.read(buffer, position)
-                                            if (read < 0) break
-                                            position += read
-                                        }
-                                        String(buffer.array(), 0, position.toInt(), Charsets.US_ASCII)
-                                    }.getOrDefault("")
-                                },
-                                closeInspectionStream = {
-                                    runCatching { inspectionStream.close() }
-                                },
-                            ).also { virtualCandidates += it }
-                        }
-                    } catch (e: Exception) {
-                        // A failed dup must not leak earlier dup streams.
-                        virtualCandidates.forEach { it.closeInspectionStream() }
-                        throw e
-                    }
-                    virtualCandidates
-                }
-            }
-        try {
-            rejectPs2Candidate(game, candidates)
-        } finally {
-            candidates.forEach { it.closeInspectionStream() }
-        }
-    }
-
-    private fun rejectPs2Candidate(
-        game: Game,
-        candidates: List<DiscCandidate>,
-    ) {
-        val primary = candidates.firstOrNull() ?: return
-        val extension = primary.name.substringAfterLast('.', "").lowercase()
+        val primary = files.firstOrNull() ?: return
+        val extension = primary.extension.lowercase()
         val isPs2Disc =
             when (extension) {
-                "iso", "bin" -> primary.inspect() == Ps2DiscInspector.Result.PS2
+                "iso", "bin" -> Ps2DiscInspector.inspect(primary) == Ps2DiscInspector.Result.PS2
                 "cue" -> {
-                    val referenced = Ps2DiscInspector.referencedFileNames(primary.readText())
+                    val referenced = Ps2DiscInspector.referencedFileNames(readCueText(primary))
                     val dataFiles =
-                        candidates
+                        files
                             .drop(1)
                             .filter { candidate ->
                                 referenced.any { it.equals(candidate.name, ignoreCase = true) }
                             }.ifEmpty {
-                                candidates.drop(1).filter {
-                                    it.name.substringAfterLast('.', "").lowercase() in setOf("bin", "iso")
+                                files.drop(1).filter {
+                                    it.extension.lowercase() in setOf("bin", "iso")
                                 }
                             }
-                    dataFiles.any { it.inspect() == Ps2DiscInspector.Result.PS2 }
+                    dataFiles.any { Ps2DiscInspector.inspect(it) == Ps2DiscInspector.Result.PS2 }
                 }
                 // PS1 cannot use these containers; in this library they are PS2 images.
                 // CHD is deliberately excluded: PS1 CHDs are legitimate and a
@@ -363,9 +250,9 @@ class GameLoader(
 
     private fun preparePlayDisc(
         context: Context,
-        files: RomFiles.Standard,
-    ): RomFiles.Standard {
-        val primary = files.files.firstOrNull() ?: throw GameLoaderException(GameLoaderError.LoadGame)
+        files: List<File>,
+    ): List<File> {
+        val primary = files.firstOrNull() ?: throw GameLoaderException(GameLoaderError.LoadGame)
         val extension = primary.extension.lowercase()
         if (extension !in Ps2DiscInspector.supportedExtensions) {
             throw GameLoaderException(GameLoaderError.InvalidPs2Disc)
@@ -387,7 +274,7 @@ class GameLoader(
         val alias = File(directory, "disc.iso")
         alias.delete()
         Os.symlink(primary.absolutePath, alias.absolutePath)
-        return RomFiles.Standard(listOf(alias) + files.files.drop(1))
+        return listOf(alias) + files.drop(1)
     }
 
     // This runs in the dedicated :game process before LibretroDroid loads the library.
@@ -480,7 +367,7 @@ class GameLoader(
     data class GameData(
         val game: Game,
         val coreLibrary: String,
-        val gameFiles: RomFiles,
+        val gameFiles: List<File>,
         val quickSaveData: SaveState?,
         val saveRAMData: ByteArray?,
         val coreVariables: Array<CoreVariable>,
