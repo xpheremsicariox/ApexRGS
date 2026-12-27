@@ -42,7 +42,7 @@ fun GameMenuHomeScreen(
                 speedSupported = gameMenuRequest.fastForwardSupported,
                 fast = gameMenuRequest.fastForwardEnabled,
                 options = gameMenuRequest.advancedCoreOptions.isNotEmpty() || gameMenuRequest.coreOptions.isNotEmpty(),
-                cheats = CheatFormat.forSystem(gameMenuRequest.game.systemId) != null,
+                cheats = CheatFormat.hasBrowser(gameMenuRequest.game.systemId),
             )
         PauseActions(gameMenuRequest.game.systemId, actions) { action ->
             when (action) {

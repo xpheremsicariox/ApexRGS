@@ -221,7 +221,7 @@ private fun ContextActionContent(
             )
         }
 
-        if (CheatFormat.forSystem(selectedGame.systemId) != null) {
+        if (CheatFormat.hasBrowser(selectedGame.systemId)) {
             var showCheats by rememberSaveable(selectedGame) { mutableStateOf(false) }
             ContextActionEntry(
                 label = stringResource(R.string.game_cheats),

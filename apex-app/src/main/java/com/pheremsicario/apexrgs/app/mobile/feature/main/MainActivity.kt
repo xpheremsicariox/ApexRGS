@@ -27,6 +27,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.fredporciuncula.flow.preferences.FlowSharedPreferences
 import com.pheremsicario.apexrgs.R
+import com.pheremsicario.apexrgs.app.mobile.feature.cheats.CheatMenuScreen
+import com.pheremsicario.apexrgs.app.mobile.feature.cheats.CheatMenuViewModel
 import com.pheremsicario.apexrgs.app.mobile.feature.favorites.FavoritesScreen
 import com.pheremsicario.apexrgs.app.mobile.feature.favorites.FavoritesViewModel
 import com.pheremsicario.apexrgs.app.mobile.feature.games.GamesScreen
@@ -257,6 +259,15 @@ class MainActivity :
                             onGameLongClick = onGameLongClick,
                             onGameFavoriteToggle = onGameFavoriteToggle,
                             onResetSearchQuery = { mainViewModel.changeQueryString("") },
+                        )
+                    }
+                    composable(MainRoute.CHEATS) {
+                        CheatMenuScreen(
+                            modifier = Modifier.padding(padding),
+                            viewModel =
+                                viewModel(
+                                    factory = CheatMenuViewModel.Factory(apexDb),
+                                ),
                         )
                     }
                     composable(MainRoute.SYSTEMS) {

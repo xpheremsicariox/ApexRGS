@@ -96,11 +96,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.pheremsicario.apexrgs.R
+import com.pheremsicario.apexrgs.app.mobile.feature.gamemenu.CheatDialog
 import com.pheremsicario.apexrgs.app.shared.game.ApexControllerSection
 import com.pheremsicario.apexrgs.app.shared.game.ApexFixGroup
 import com.pheremsicario.apexrgs.app.shared.game.ApexMenuCoreOption
 import com.pheremsicario.apexrgs.app.shared.game.ApexMenuCoreOptions
 import com.pheremsicario.apexrgs.app.shared.game.BaseGameScreenViewModel
+import com.pheremsicario.apexrgs.app.shared.game.CheatFormat
 import com.pheremsicario.apexrgs.app.shared.game.GamePlayback
 import com.pheremsicario.apexrgs.app.shared.game.viewmodel.ApexRailTab
 import com.pheremsicario.apexrgs.app.utils.android.settings.booleanPreferenceState
@@ -312,6 +314,15 @@ internal fun MenuEditTouchControls(
     val slotDates by viewModel.railSlotDates.collectAsState()
     val physicalPads by viewModel.railPhysicalPads.collectAsState()
     val gpuRenderer by viewModel.railGpuRenderer.collectAsState()
+    var showCheats by remember(viewModel.menuGame) { mutableStateOf(false) }
+    if (showCheats) {
+        CheatDialog(
+            game = viewModel.menuGame,
+            running = true,
+            release = viewModel.retroGameView.discRelease,
+            onSaved = viewModel.retroGameView::refreshCheats,
+        ) { showCheats = false }
+    }
     val fastForward by viewModel.fastForward.collectAsState()
     val ffSpeed by viewModel.fastForwardSpeed.collectAsState()
     val autoSaveEnabled by viewModel.railAutoSaveEnabled.collectAsState()
@@ -654,6 +665,11 @@ internal fun MenuEditTouchControls(
                 stringResource(R.string.apex_menu_resume),
                 stringResource(R.string.apex_menu_resume_hint),
             ) { viewModel.showEditControls(false) }
+            if (CheatFormat.hasBrowser(viewModel.menuSystemId)) {
+                ActionRow(stringResource(R.string.game_cheats), viewModel.menuGame.displayName()) {
+                    showCheats = true
+                }
+            }
             SpeedRows()
             if (viewModel.supportsQuickSave) {
                 SwitchRow(

@@ -177,21 +177,30 @@ class GameLoader(
                             gameKey = "${game.systemId}|${game.fileUri}",
                         ).toTypedArray()
 
-                // Diagnostics only: which exact disc revision booted
-                // (e.g. Tekken Tag SLUS-20001 vs PAL SLES-50001 have
-                // different Play! compatibility). Never a load gate.
-                val discSerial =
-                    if (systemCoreConfig.coreID == CoreID.PLAY &&
-                        gameFiles is RomFiles.Standard
-                    ) {
-                        gameFiles.files
-                            .firstOrNull()
-                            ?.takeIf { it.extension.lowercase() in setOf("iso", "bin") }
-                            ?.let { Ps2DiscInspector.serial(it) }
+                val disc =
+                    if (systemCoreConfig.coreID == CoreID.PLAY && gameFiles is RomFiles.Standard) {
+                        Ps2DiscInspector.loadedIdentity(gameFiles.files)
                     } else {
                         null
                     }
 
+                val pspId =
+                    if (systemCoreConfig.coreID == CoreID.PPSSPP) {
+                        when (gameFiles) {
+                            is RomFiles.Standard -> gameFiles.files.firstOrNull()?.let { PspDiscInspector.identify(it) }
+                            is RomFiles.Virtual ->
+                                gameFiles.files.firstOrNull()?.let { entry ->
+                                    runCatching {
+                                        val copy = ParcelFileDescriptor.dup(entry.fd.fileDescriptor)
+                                        ParcelFileDescriptor.AutoCloseInputStream(
+                                            copy,
+                                        ).use { PspDiscInspector.identify(it.channel) }
+                                    }.getOrNull()
+                                }
+                        }
+                    } else {
+                        null
+                    }
                 val savesDirectory = directoriesManager.getSavesDirectory()
 
                 emit(
@@ -206,6 +215,8 @@ class GameLoader(
                             systemDirectory,
                             savesDirectory,
                             storedSave.recovered,
+                            discSerial = disc?.serial ?: pspId,
+                            discRelease = disc?.releaseKey,
                         ),
                     ),
                 )
@@ -477,5 +488,6 @@ class GameLoader(
         val savesDirectory: File,
         val recoveredSave: Boolean,
         val discSerial: String? = null,
+        val discRelease: String? = null,
     )
 }

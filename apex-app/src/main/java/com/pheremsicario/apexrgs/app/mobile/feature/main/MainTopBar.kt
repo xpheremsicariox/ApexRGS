@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.Info
@@ -153,6 +154,9 @@ fun ApexTopBarActions(
             }
         }
         if (route.showBottomNavigation && route != MainRoute.SETTINGS) {
+            IconButton(onClick = { navController.navigate(MainRoute.CHEATS.route) }) {
+                Icon(Icons.Default.Code, stringResource(R.string.cheat_menu_title))
+            }
             IconButton(onClick = { navController.navigate(MainRoute.SEARCH.route) }) {
                 Icon(Icons.Default.Search, stringResource(R.string.title_search))
             }

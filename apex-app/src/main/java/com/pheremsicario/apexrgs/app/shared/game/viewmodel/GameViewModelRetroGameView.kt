@@ -16,6 +16,8 @@ import com.pheremsicario.apexrgs.app.mobile.feature.settings.SettingsManager
 import com.pheremsicario.apexrgs.app.shared.game.CheatCodes
 import com.pheremsicario.apexrgs.app.shared.game.CheatFormat
 import com.pheremsicario.apexrgs.app.shared.game.GameplaySmoothness
+import com.pheremsicario.apexrgs.app.shared.game.PlayCheats
+import com.pheremsicario.apexrgs.app.shared.game.PspCheats
 import com.pheremsicario.apexrgs.app.shared.game.ShaderChooser
 import com.pheremsicario.apexrgs.app.shared.gamecrash.GameExitDiagnostics
 import com.pheremsicario.apexrgs.app.shared.rumble.RumbleManager
@@ -370,7 +372,19 @@ class GameViewModelRetroGameView(
                     "${it.key}=${it.value}"
                 },
         )
-        if (CheatFormat.forSystem(game.systemId) != null) {
+        if (system.id == SystemID.PS2) {
+            // Library browsing can reuse the last identification for a CUE. Applying the switches
+            // always checks the currently loaded image, even after the user replaces the file.
+            SharedPreferencesHelper.getSharedPreferences(appContext).edit()
+                .putString(PlayCheats.lastDiscKey(game), currentState.gameData.discRelease)
+                .apply()
+        }
+        if (system.id == SystemID.PSP) {
+            cheats =
+                currentState.gameData.discSerial?.let { id ->
+                    CheatCodes(SharedPreferencesHelper.getSharedPreferences(appContext), game, id)
+                }
+        } else if (CheatFormat.forSystem(game.systemId) != null) {
             cheats = CheatCodes(SharedPreferencesHelper.getSharedPreferences(appContext), game)
         }
         val result =
@@ -624,7 +638,15 @@ class GameViewModelRetroGameView(
 
             systemDirectory = gameData.systemDirectory.absolutePath
             savesDirectory = gameData.savesDirectory.absolutePath
-            variables = gameData.coreVariables.map { Variable(it.key, it.value) }.toTypedArray()
+            val options = gameData.coreVariables.map { Variable(it.key, it.value) }
+            variables =
+                if (system.id == SystemID.PSP) {
+                    // Never activate stale files from another session during boot.
+                    val filtered = options.filterNot { it.key == PspCheats.OPTION }
+                    (filtered + Variable(PspCheats.OPTION, "disabled")).toTypedArray()
+                } else {
+                    options.toTypedArray()
+                }
             saveRAMState = gameData.saveRAMData
             shader = ShaderChooser.getShaderForSystem(video, system)
             viewportAlignment =
@@ -677,14 +699,45 @@ class GameViewModelRetroGameView(
         }
     }
 
-    private suspend fun applyCheats() {
-        val store = cheats ?: return
-        val codes = store.active()
+    val discRelease: String?
+        get() = if (system.id == SystemID.PSP) createdGameData?.discSerial else createdGameData?.discRelease
+
+    fun refreshCheats() {
+        scope.launch { applyCheats(waitForFrame = false) }
+    }
+
+    private suspend fun applyCheats(waitForFrame: Boolean = true) {
         val view = retroGameViewFlow()
-        waitGLEvent<GLRetroView.GLRetroEvents.FrameRendered>()
+        val data = createdGameData ?: return
+        val release = data.discRelease
+        if (cheats == null && release == null) return
+        if (waitForFrame) waitGLEvent<GLRetroView.GLRetroEvents.FrameRendered>()
+        val codes =
+            withContext(Dispatchers.IO) {
+                if (system.id == SystemID.PS2 && release != null) {
+                    val prefs = SharedPreferencesHelper.getSharedPreferences(appContext)
+                    PlayCheats.commands(release, PlayCheats.selected(prefs, data.game, release))
+                } else {
+                    cheats?.active().orEmpty()
+                }
+            }
         // Reset and replace together between frames. Keep the applied list on the GL thread.
         view.queueEvent {
             if (appliedCodes == codes) return@queueEvent
+            if (system.id == SystemID.PSP) {
+                val id = data.discSerial ?: return@queueEvent
+                val saved =
+                    runCatching {
+                        PspCheats.update(data.savesDirectory, id, codes) {
+                            if (appliedCodes.isNotEmpty()) LibretroDroid.resetCheat()
+                        }
+                    }.getOrDefault(false)
+                val enabled = saved && codes.isNotEmpty()
+                view.updateVariables(Variable(PspCheats.OPTION, if (enabled) "enabled" else "disabled"))
+                appliedCodes = if (saved) codes else emptyList()
+                if (!saved) sideEffects.showToast(appContext.getString(R.string.cheat_psp_file_error))
+                return@queueEvent
+            }
             try {
                 LibretroDroid.resetCheat()
                 codes.forEachIndexed { index, code ->
@@ -715,7 +768,9 @@ class GameViewModelRetroGameView(
                     }
                 pushCoreVariables(changed)
             } else {
-                updateCoreVariables(options)
+                updateCoreVariables(
+                    if (system.id == SystemID.PSP) options.filterNot { it.key == PspCheats.OPTION } else options,
+                )
             }
         } catch (e: Exception) {
             Timber.e(e)

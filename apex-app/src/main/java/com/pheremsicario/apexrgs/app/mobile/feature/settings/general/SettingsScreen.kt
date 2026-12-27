@@ -101,6 +101,13 @@ private fun MiscSettings(
             )
         }
         ApexSettingsMenuLink(
+            title = { Text(text = stringResource(id = R.string.cheat_menu_title)) },
+            subtitle = {
+                Text(text = stringResource(id = R.string.cheat_menu_subtitle))
+            },
+            onClick = { navController.navigateToRoute(MainRoute.CHEATS) },
+        )
+        ApexSettingsMenuLink(
             title = { Text(text = stringResource(id = R.string.settings_title_open_cores_selection)) },
             subtitle = {
                 Text(text = stringResource(id = R.string.settings_description_open_cores_selection))

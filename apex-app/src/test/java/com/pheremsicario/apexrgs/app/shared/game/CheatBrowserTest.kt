@@ -7,6 +7,30 @@ import org.junit.Test
 
 class CheatBrowserTest {
     @Test
+    fun indexedMatchesRespectRegionsAndRevisions() {
+        val us = "Spider-Man (USA) (GameShark)"
+        val eu = "Spider-Man (Europe) (GameShark)"
+        val index = listOf(us, eu, "Spider-Man 2 (USA)", "Spider-Man (USA) (Rev 1)")
+        assertEquals(listOf(us), CheatMatcher.matches(index, "Spider Man", "Spider_Man (U).bin"))
+        assertEquals(listOf(eu), CheatMatcher.matches(index, "Spider Man", "Spider-Man (Europe).cue"))
+        assertTrue(CheatMatcher.matches(index, "Spider Man", "Spider-Man (Japan).cue").isEmpty())
+        assertEquals(listOf(us, eu), CheatMatcher.matches(index, "Spider Man", "Spider-Man.chd"))
+        assertTrue(CheatMatcher.catalogUrl("gb", "Pokémon")!!.endsWith("Pok%C3%A9mon.cht"))
+        assertNull(CheatMatcher.catalogUrl("ps2", "Game"))
+    }
+
+    @Test
+    fun rejectsOversizedImportsAndUnrecognizedPresets() {
+        assertNull(CheatCatalogParser.read(ByteArray(2097153).inputStream()))
+        val release = "SLES-53702_6BA2F6B9"
+        val selected = setOf("health", "orbs", "anything")
+        assertEquals(listOf("$release/health"), PlayCheats.commands(release, selected))
+        assertTrue(PlayCheats.commands("SLES-53702_464C457F", selected).isEmpty())
+        assertTrue(PlayCheats.commands(null, selected).isEmpty())
+        assertTrue(PlayCheats.commands(release, emptySet()).isEmpty())
+    }
+
+    @Test
     fun parsesCatalogFilesAndSkipsPlaceholders() {
         val text =
             """
@@ -62,12 +86,12 @@ class CheatBrowserTest {
         assertEquals(CheatFormat.GENESIS, CheatFormat.forSystem("scd"))
         assertEquals(CheatFormat.N64, CheatFormat.forSystem("n64"))
         assertEquals(CheatFormat.NDS, CheatFormat.forSystem("nds"))
-        assertNull(CheatFormat.forSystem("psp"))
+        assertEquals(CheatFormat.PSP, CheatFormat.forSystem("psp"))
         assertNull(CheatFormat.forSystem("ps2"))
         assertNull(CheatFormat.forSystem("gc"))
         assertEquals("Sony - PlayStation", CheatMatcher.folderForSystem("psx"))
         assertEquals("Sega - Mega-CD - Sega CD", CheatMatcher.folderForSystem("scd"))
-        assertNull(CheatMatcher.folderForSystem("psp"))
+        assertEquals("Sony - PlayStation Portable", CheatMatcher.folderForSystem("psp"))
     }
 
     @Test
@@ -81,7 +105,7 @@ class CheatBrowserTest {
         val urls = CheatMatcher.candidateUrls("snes", "EarthBound", "EarthBound (USA).sfc")
         assertTrue(urls.first().endsWith("EarthBound%20%28USA%29.cht"))
         assertTrue(urls.all { it.startsWith("https://raw.githubusercontent.com/libretro/libretro-database/") })
-        assertEquals(emptyList<String>(), CheatMatcher.candidateUrls("psp", "Game", "game.iso"))
+        assertEquals(emptyList<String>(), CheatMatcher.candidateUrls("gc", "Game", "game.iso"))
     }
 
     @Test

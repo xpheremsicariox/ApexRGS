@@ -161,10 +161,14 @@ class LocalStorageProvider(
         allowVirtualFiles: Boolean,
     ): RomFiles {
         val files = listOf(getGameRom(game)) + dataFiles.map { getDataFile(it) }
-        if (game.systemId != SystemID.DREAMCAST.dbname || dataFiles.isEmpty()) return RomFiles.Standard(files)
+        if (game.systemId !in setOf(SystemID.DREAMCAST.dbname, SystemID.PS2.dbname) || dataFiles.isEmpty()) {
+            return RomFiles.Standard(
+                files,
+            )
+        }
         val sources = files.map { RomSource(it.path, it.name, it.length(), it.lastModified()) }
         val cache = GameCache(File(context.cacheDir, LOCAL_STORAGE_CACHE_SUBFOLDER))
-        return RomFiles.Standard(cache.prepareDreamcast(sources, files) { File(it).inputStream() })
+        return RomFiles.Standard(cache.prepareDiscSet(sources, files) { File(it).inputStream() })
     }
 
     override fun getInputStream(uri: Uri): InputStream {

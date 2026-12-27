@@ -243,6 +243,7 @@ class BaseGameScreenViewModel(
     val menuSystemLabel: String get() = appContext.getString(system.titleResId)
     val menuCoreName: String get() = systemCoreConfig.coreID.coreName
     val menuSystemId: String get() = system.id.dbname
+    val menuGame: Game get() = game
     val menuCoverUrl: String? get() = game.displayCoverUrl()
     val menuFormat: String
         get() =
@@ -585,7 +586,8 @@ class BaseGameScreenViewModel(
                 val exposedKeys = exposedOptions.map { it.key }.toSet()
                 val extraOptions =
                     variables.values
-                        .filter { it.variable.key !in exposedKeys }
+                        // Cheat Manager owns the PSP switch per game.
+                        .filter { it.variable.key !in exposedKeys && it.variable.key != PspCheats.OPTION }
                         .mapNotNull { coreOption ->
                             val values =
                                 coreOption.optionValues.distinct().map { value ->

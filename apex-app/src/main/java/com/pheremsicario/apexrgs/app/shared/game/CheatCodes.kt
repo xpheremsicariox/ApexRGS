@@ -12,6 +12,11 @@ enum class CheatFormat(val hint: String, private val pattern: Regex) {
     SNES("Game Genie / Pro Action Replay", Regex("[0-9A-F]{4}-?[0-9A-F]{4}|[0-9A-F]{6}:[0-9A-F]{2}")),
     GB("Game Genie / GameShark", Regex("[0-9A-F]{3}-[0-9A-F]{3}(-[0-9A-F]{3})?|[0-9A-F]{8}")),
     GBA("GameShark / CodeBreaker", Regex("[0-9A-F]{8} [0-9A-F]{4}([0-9A-F]{4})?")),
+    DREAMCAST(
+        "Dreamcast • RetroArch .cht",
+        Regex("1:[0-9A-F]{6}:[0-9A-F]{2}|2:[0-9A-F]{5}[02468ACE]:[0-9A-F]{4}|4:[0-9A-F]{5}[048C]:[0-9A-F]{8}"),
+    ),
+    PSP("CWCheat — 0x00000000 0x00000000", Regex("0X[0-9A-F]{8} 0X[0-9A-F]{8}")),
     PSX("GameShark / Action Replay — 80012345 0001", Regex("[0-9A-F]{8} [0-9A-F]{4}")),
     GENESIS(
         "Game Genie / Action Replay — AAAA-AAAA / FFFFFF:0001",
@@ -44,6 +49,15 @@ enum class CheatFormat(val hint: String, private val pattern: Regex) {
      * systems store address and value as separate `+`-joined tokens.
      */
     fun normalizeCatalogCode(raw: String): List<String>? {
+        if (this == PSP) {
+            if (raw.length > MAX_CATALOG_CODE_LENGTH * 2) return null
+            val lines = raw.trim().split(Regex("""[+\s]+""")).filterNot { it.equals("_L", true) }
+            if (lines.isEmpty() || lines.size % 2 != 0) return null
+            val pairs = lines.chunked(2).joinToString("\n") { it.joinToString(" ") }
+            val parsed = parse(pairs, MAX_CATALOG_CODE_LENGTH, MAX_CATALOG_LINES) ?: return null
+            // The catalog uses all-zero entries as visual headings and instructions.
+            return parsed.takeUnless { it.all { line -> line == "0X00000000 0X00000000" } }
+        }
         val tokens =
             raw.split('+', ';')
                 .map { it.trim().uppercase(Locale.ROOT).replace(Regex("[ \\t]+"), " ") }
@@ -77,7 +91,9 @@ enum class CheatFormat(val hint: String, private val pattern: Regex) {
 
     /** Converts stored lines into the single string handed to the core. */
     fun toCoreCode(lines: List<String>): String =
-        if (this == GBA) {
+        if (this == PSP) {
+            lines.joinToString("+").replace("0X", "0x")
+        } else if (this == GBA) {
             // mGBA catalog codes are plus-joined address/value tokens.
             lines.flatMap { it.split(' ') }.joinToString("+")
         } else {
@@ -90,12 +106,16 @@ enum class CheatFormat(val hint: String, private val pattern: Regex) {
         const val MAX_CATALOG_CODE_LENGTH = 8192
         const val MAX_CATALOG_LINES = 512
 
+        fun hasBrowser(system: String) = system == "ps2" || forSystem(system) != null
+
         fun forSystem(system: String) =
             when (system) {
                 "nes" -> NES
                 "snes" -> SNES
                 "gb", "gbc" -> GB
                 "gba" -> GBA
+                "dreamcast" -> DREAMCAST
+                "psp" -> PSP
                 "psx" -> PSX
                 "md", "scd" -> GENESIS
                 "sms", "gg" -> SMS
@@ -201,8 +221,10 @@ data class CheatLibrary(
     }
 }
 
-class CheatCodes(private val preferences: SharedPreferences, game: Game) {
-    private val key = "cheats_${game.systemId}_${game.fileUri}"
+class CheatCodes(private val preferences: SharedPreferences, game: Game, val pspId: String? = null) {
+    private val key =
+        "cheats_${game.systemId}_${game.fileUri}" +
+            if (game.systemId == "psp") "_${requireNotNull(pspId)}" else ""
     private val enabledKey = "enabled_$key"
     private val libraryKey = "library_v2_$key"
     private val format = CheatFormat.forSystem(game.systemId)
@@ -241,7 +263,7 @@ class CheatCodes(private val preferences: SharedPreferences, game: Game) {
 
     fun active(): List<String> = format?.let { load().active(it) }.orEmpty()
 
-    fun save(library: CheatLibrary) {
+    fun save(library: CheatLibrary): Boolean {
         val currentFormat = requireNotNull(format)
         require(library.isValid(currentFormat))
         val entries = JSONArray()
@@ -263,12 +285,14 @@ class CheatCodes(private val preferences: SharedPreferences, game: Game) {
                     .put("source", entry.source),
             )
         }
-        val json = JSONObject().put("enabled", library.enabled).put("entries", entries)
+        val json = JSONObject().put("enabled", library.enabled).put("entries", entries).toString()
+        if (json.length > MAX_STORED_CHARS) return false
         preferences.edit {
-            putString(libraryKey, json.toString())
+            putString(libraryKey, json)
             remove(key)
             remove(enabledKey)
         }
+        return true
     }
 
     private companion object {
