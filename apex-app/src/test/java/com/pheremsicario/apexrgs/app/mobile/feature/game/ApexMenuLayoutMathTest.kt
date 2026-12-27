@@ -23,6 +23,16 @@ class ApexMenuLayoutMathTest {
         )
 
     @Test
+    fun toolbarDragsBothWaysAndStopsAtTheSafeEdges() {
+        val down = ApexMenuLayoutMath.dragToolbar(0f, 150f, 300)
+        assertEquals(0.5f, down, 0.001f)
+        assertEquals(0.25f, ApexMenuLayoutMath.dragToolbar(down, -75f, 300), 0.001f)
+        assertEquals(1f, ApexMenuLayoutMath.dragToolbar(down, 900f, 300), 0.001f)
+        assertEquals(0f, ApexMenuLayoutMath.dragToolbar(down, -900f, 300), 0.001f)
+        assertEquals(0f, ApexMenuLayoutMath.dragToolbar(down, 10f, 0), 0.001f)
+    }
+
+    @Test
     fun panelAndRailFitAvailableWidth() {
         for ((width, height) in screens) {
             val availableWidth = width - 12f

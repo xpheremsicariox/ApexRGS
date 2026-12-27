@@ -33,7 +33,6 @@ import com.pheremsicario.apexrgs.lib.library.isPathUnderRoot
 import com.pheremsicario.apexrgs.lib.preferences.SharedPreferencesHelper
 import com.pheremsicario.apexrgs.lib.storage.BaseStorageFile
 import com.pheremsicario.apexrgs.lib.storage.DirectoriesManager
-import com.pheremsicario.apexrgs.lib.storage.RomFiles
 import com.pheremsicario.apexrgs.lib.storage.StorageFile
 import com.pheremsicario.apexrgs.lib.storage.StorageProvider
 import kotlinx.coroutines.flow.Flow
@@ -158,17 +157,14 @@ class LocalStorageProvider(
     override fun getGameRomFiles(
         game: Game,
         dataFiles: List<DataFile>,
-        allowVirtualFiles: Boolean,
-    ): RomFiles {
+    ): List<File> {
         val files = listOf(getGameRom(game)) + dataFiles.map { getDataFile(it) }
         if (game.systemId !in setOf(SystemID.DREAMCAST.dbname, SystemID.PS2.dbname) || dataFiles.isEmpty()) {
-            return RomFiles.Standard(
-                files,
-            )
+            return files
         }
         val sources = files.map { RomSource(it.path, it.name, it.length(), it.lastModified()) }
         val cache = GameCache(File(context.cacheDir, LOCAL_STORAGE_CACHE_SUBFOLDER))
-        return RomFiles.Standard(cache.prepareDiscSet(sources, files) { File(it).inputStream() })
+        return cache.prepareDiscSet(sources, files) { File(it).inputStream() }
     }
 
     override fun getInputStream(uri: Uri): InputStream {

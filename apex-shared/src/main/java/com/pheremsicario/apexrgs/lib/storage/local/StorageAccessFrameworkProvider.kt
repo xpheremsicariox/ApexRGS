@@ -14,7 +14,6 @@ import com.pheremsicario.apexrgs.lib.library.db.entity.Game
 import com.pheremsicario.apexrgs.lib.library.isDocumentUnderTree
 import com.pheremsicario.apexrgs.lib.preferences.SharedPreferencesHelper
 import com.pheremsicario.apexrgs.lib.storage.BaseStorageFile
-import com.pheremsicario.apexrgs.lib.storage.RomFiles
 import com.pheremsicario.apexrgs.lib.storage.StorageFile
 import com.pheremsicario.apexrgs.lib.storage.StorageProvider
 import kotlinx.coroutines.flow.Flow
@@ -249,22 +248,17 @@ class StorageAccessFrameworkProvider(
     override fun getGameRomFiles(
         game: Game,
         dataFiles: List<DataFile>,
-        allowVirtualFiles: Boolean,
-    ): RomFiles {
-        if (allowVirtualFiles && dataFiles.isNotEmpty()) return getGameRomFilesVirtual(game, dataFiles)
+    ): List<File> {
         val main = describeSource(game.fileUri, game.fileName, allowZip = dataFiles.isEmpty())
-        if (allowVirtualFiles && !main.zipped && !main.sevenZip) return getGameRomFilesVirtual(game, dataFiles)
 
         val sources = listOf(main) + dataFiles.map { describeSource(it.fileUri, it.fileName, allowZip = false) }
         val cache = GameCache(File(context.cacheDir, SAF_CACHE_SUBFOLDER))
         val open = { uri: String -> getInputStream(Uri.parse(uri)) }
-        val files =
-            if (game.systemId in setOf(SystemID.DREAMCAST.dbname, SystemID.PS2.dbname) && dataFiles.isNotEmpty()) {
-                cache.prepareDiscSet(sources, open = open)
-            } else {
-                cache.prepare(sources, open)
-            }
-        return RomFiles.Standard(files)
+        return if (game.systemId in setOf(SystemID.DREAMCAST.dbname, SystemID.PS2.dbname) && dataFiles.isNotEmpty()) {
+            cache.prepareDiscSet(sources, open = open)
+        } else {
+            cache.prepare(sources, open)
+        }
     }
 
     private fun describeSource(
@@ -304,42 +298,9 @@ class StorageAccessFrameworkProvider(
         return if (index < 0 || isNull(index)) 0L else getLong(index)
     }
 
-    private fun getGameRomFilesVirtual(
-        game: Game,
-        dataFiles: List<DataFile>,
-    ): RomFiles {
-        val entries = mutableListOf<RomFiles.Virtual.Entry>()
-        try {
-            entries.add(openVirtual(game.fileName, game.fileUri))
-            for (file in dataFiles) entries.add(openVirtual(file.fileName, file.fileUri))
-            return RomFiles.Virtual(entries)
-        } catch (failure: Throwable) {
-            // A missing disc must not leak descriptors already opened for this playlist.
-            for (entry in entries) {
-                try {
-                    entry.fd.close()
-                } catch (e: IOException) {
-                    failure.addSuppressed(e)
-                }
-            }
-            throw failure
-        }
-    }
-
-    private fun openVirtual(
-        name: String,
-        uri: String,
-    ): RomFiles.Virtual.Entry {
-        val descriptor =
-            context.contentResolver.openFileDescriptor(Uri.parse(uri), "r")
-                ?: throw IOException("Cannot open game file")
-        return RomFiles.Virtual.Entry("$VIRTUAL_FILE_PATH/$name", descriptor)
-    }
-
     override fun getInputStream(uri: Uri): InputStream? = context.contentResolver.openInputStream(uri)
 
     companion object {
         const val SAF_CACHE_SUBFOLDER = "storage-framework-games"
-        const val VIRTUAL_FILE_PATH = "/virtual/file/path"
     }
 }

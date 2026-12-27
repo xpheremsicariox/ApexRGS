@@ -81,6 +81,18 @@ class GameCacheTest {
     }
 
     @Test
+    fun singleFileGamesUseReusableFilesWithTheirOriginalExtensions() {
+        for (extension in listOf("cdi", "chd", "iso", "cso", "pbp", "3ds")) {
+            val name = "game.$extension"
+            val disc = source.copy(uri = "content://games/$name", name = name)
+            val file = cache.prepare(listOf(disc)) { bytes.inputStream() }.single()
+            assertEquals(name, file.name)
+            assertArrayEquals(bytes, file.readBytes())
+            assertEquals(file, cache.prepare(listOf(disc)) { error("Reopened $name") }.single())
+        }
+    }
+
+    @Test
     fun dreamcastPlaylistAndDiscPathsResolveToCachedSiblings() {
         val original =
             linkedMapOf(

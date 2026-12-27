@@ -30,7 +30,6 @@ import com.pheremsicario.apexrgs.lib.library.metadata.GameMetadata
 import com.pheremsicario.apexrgs.lib.library.metadata.GameMetadataProvider
 import com.pheremsicario.apexrgs.lib.storage.BaseStorageFile
 import com.pheremsicario.apexrgs.lib.storage.GroupedStorageFiles
-import com.pheremsicario.apexrgs.lib.storage.RomFiles
 import com.pheremsicario.apexrgs.lib.storage.StorageFile
 import com.pheremsicario.apexrgs.lib.storage.StorageProvider
 import com.pheremsicario.apexrgs.lib.storage.StorageProviderRegistry
@@ -43,6 +42,7 @@ import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.flatMapConcat
 import kotlinx.coroutines.flow.map
 import timber.log.Timber
+import java.io.File
 import java.io.IOException
 
 class ApexLibrary(
@@ -514,10 +514,9 @@ class ApexLibrary(
     fun getGameFiles(
         game: Game,
         dataFiles: List<DataFile>,
-        allowVirtualFiles: Boolean,
-    ): RomFiles {
+    ): List<File> {
         val provider = storageProviderRegistry.get()
-        return provider.getProvider(game).getGameRomFiles(game, dataFiles, allowVirtualFiles)
+        return provider.getProvider(game).getGameRomFiles(game, dataFiles)
     }
 
     companion object {

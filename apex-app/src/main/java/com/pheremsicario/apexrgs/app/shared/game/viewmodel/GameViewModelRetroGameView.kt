@@ -40,14 +40,12 @@ import com.pheremsicario.apexrgs.lib.library.SystemCoreConfig
 import com.pheremsicario.apexrgs.lib.library.SystemID
 import com.pheremsicario.apexrgs.lib.library.db.entity.Game
 import com.pheremsicario.apexrgs.lib.preferences.SharedPreferencesHelper
-import com.pheremsicario.apexrgs.lib.storage.RomFiles
 import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.GLRetroViewData
 import com.swordfish.libretrodroid.ImmersiveMode
 import com.swordfish.libretrodroid.LibretroDroid
 import com.swordfish.libretrodroid.Variable
 import com.swordfish.libretrodroid.ViewportAlignment
-import com.swordfish.libretrodroid.VirtualFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -269,14 +267,13 @@ class GameViewModelRetroGameView(
                 speedProfile = video.profile == PerformanceProfile.SPEED,
             )
         sessionRumbleEnabled = sessionCoreConfig.rumbleSupported && settingsManager.enableRumble()
-        val directLoad = settingsManager.allowDirectGameLoad()
         // Decisive crash context without title/path: which system/core the
-        // library row selected, container, source scheme and load route.
+        // library row selected, container and source scheme.
         loadDiagnostic =
             "system=${game.systemId} core=${sessionCoreConfig.coreID.coreName} " +
             "ext=${game.fileName.substringAfterLast('.', "none").lowercase()} " +
             "source=${game.fileUri.substringBefore(':', "unknown")} " +
-            "directLoad=$directLoad ps2SafeMode=$ps2SafeMode"
+            "ps2SafeMode=$ps2SafeMode"
         recordNativeStage("Loading $loadDiagnostic")
 
         val hasMicrophonePermission =
@@ -293,7 +290,6 @@ class GameViewModelRetroGameView(
                 game,
                 requestLoadSave && autoSaveEnabled,
                 sessionCoreConfig,
-                directLoad,
             )
 
         loadingStatesFlow
@@ -363,7 +359,6 @@ class GameViewModelRetroGameView(
             appContext,
             "core view created serial=${currentState.gameData.discSerial ?: "unknown"} " +
                 "format=${game.fileName.substringAfterLast('.', "?").lowercase()} " +
-                "load=${if (currentState.gameData.gameFiles is RomFiles.Virtual) "direct" else "file"} " +
                 "core=${sessionCoreConfig.coreID.coreName} " +
                 "profile=${currentState.video.profile.key} " +
                 "surfaceCap=${currentState.video.maxSurfaceHeight ?: "native"} " +
@@ -626,15 +621,7 @@ class GameViewModelRetroGameView(
         GLRetroViewData(appContext).apply {
             coreFilePath = gameData.coreLibrary
 
-            when (val gameFiles = gameData.gameFiles) {
-                is RomFiles.Standard -> {
-                    gameFilePath = gameFiles.files.first().absolutePath
-                }
-
-                is RomFiles.Virtual -> {
-                    gameVirtualFiles = gameFiles.files.map { VirtualFile(it.filePath, it.fd) }
-                }
-            }
+            gameFilePath = gameData.gameFiles.first().absolutePath
 
             systemDirectory = gameData.systemDirectory.absolutePath
             savesDirectory = gameData.savesDirectory.absolutePath

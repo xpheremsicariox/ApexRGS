@@ -25,6 +25,7 @@ import com.pheremsicario.apexrgs.lib.library.EntryPresence
 import com.pheremsicario.apexrgs.lib.library.db.entity.DataFile
 import com.pheremsicario.apexrgs.lib.library.db.entity.Game
 import kotlinx.coroutines.flow.Flow
+import java.io.File
 import java.io.InputStream
 
 interface StorageProvider {
@@ -75,9 +76,9 @@ interface StorageProvider {
 
     fun getStorageFile(baseStorageFile: BaseStorageFile): StorageFile?
 
+    /** The launch file comes first, followed by any companion tracks or discs. */
     fun getGameRomFiles(
         game: Game,
         dataFiles: List<DataFile>,
-        allowVirtualFiles: Boolean,
-    ): RomFiles
+    ): List<File>
 }

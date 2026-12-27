@@ -1,7 +1,12 @@
 package com.pheremsicario.apexrgs.app.shared.input
 
 import android.view.KeyEvent
+import androidx.compose.ui.geometry.Offset
+import com.pheremsicario.apexrgs.app.mobile.feature.game.COMBO_CONTROL_ID
+import com.pheremsicario.apexrgs.app.mobile.feature.game.touchComboButtons
+import com.pheremsicario.apexrgs.app.mobile.feature.game.touchLayoutControls
 import com.pheremsicario.apexrgs.touchinput.apex.ApexButtonStyle
+import com.pheremsicario.apexrgs.touchinput.apex.ApexControlDrag
 import com.pheremsicario.apexrgs.touchinput.apex.ApexControlKind
 import com.pheremsicario.apexrgs.touchinput.apex.ApexEvent
 import com.pheremsicario.apexrgs.touchinput.apex.ApexGeometry
@@ -14,6 +19,8 @@ import com.pheremsicario.apexrgs.touchinput.apex.ApexStyle
 import com.pheremsicario.apexrgs.touchinput.apex.apexHidden
 import com.pheremsicario.apexrgs.touchinput.apex.apexOffset
 import com.pheremsicario.apexrgs.touchinput.apex.apexVisibleControls
+import com.pheremsicario.apexrgs.touchinput.apex.withApexOffset
+import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControlOffset
 import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControllerID
 import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControllerSettingsManager.Settings
 import org.junit.Assert.assertEquals
@@ -327,6 +334,110 @@ class ApexControllerEngineTest {
     }
 
     @Test
+    fun pspComboMovesResizesAndHidesIndependently() {
+        val id = TouchControllerID.PSP
+        val settings = Settings(comboFirst = KeyEvent.KEYCODE_BUTTON_A, comboSecond = KeyEvent.KEYCODE_BUTTON_B)
+        val controls = touchLayoutControls(id, settings)
+        val combo = controls.single { it.id == COMBO_CONTROL_ID }
+        assertEquals("○ + ×", combo.label)
+        val drag = ApexControlDrag(settings, combo, Offset(600f, 112f), 800f, 360f)
+        val moved =
+            settings
+                .withApexOffset(combo, drag.offsetAt(Offset(400f, 202f), snap = false))
+                .withControlScale(combo.id, 1.3f)
+                .normalized()
+        assertEquals(-0.25f to 0.25f, moved.apexOffset(combo))
+        assertEquals(1.3f, moved.scaleFor(combo.id), 0.001f)
+        assertTrue(ApexSpecs.controls(id).all { moved.apexOffset(it) == (0f to 0f) })
+        val hidden = moved.withControlHidden(combo.id, true)
+        assertTrue(hidden.apexHidden(combo))
+        assertTrue(ApexSpecs.controls(id).none { hidden.apexHidden(it) })
+        assertFalse(hidden.withControlHidden(combo.id, false).apexHidden(combo))
+        assertEquals(controls, touchLayoutControls(id, moved))
+        assertEquals(ApexSpecs.controls(id), touchLayoutControls(id, settings.copy(comboSecond = null)))
+        assertEquals(ApexSpecs.controls(id), touchLayoutControls(id, settings.copy(comboSecond = settings.comboFirst)))
+        val circleHidden = settings.withControlHidden("apex:btn:face-right", true)
+        assertEquals(ApexSpecs.controls(id), touchLayoutControls(id, circleHidden))
+    }
+
+    @Test
+    fun comboSharesHeldKeysAndReleasesOnCancel() {
+        val a = KeyEvent.KEYCODE_BUTTON_A
+        val b = KeyEvent.KEYCODE_BUTTON_B
+        val controls = touchLayoutControls(TouchControllerID.PSP, Settings(comboFirst = a, comboSecond = b))
+        val combo = controls.single { it.id == COMBO_CONTROL_ID }
+        val circle = controls.single { it.id == "apex:btn:face-right" }
+        val engine = ApexInputEngine(controls)
+        val buttons =
+            listOf(
+                ApexGeometry(combo, 100f, 100f, 36f, 45f, 20f),
+                ApexGeometry(circle, 300f, 100f, 27f),
+            )
+        val both = engine.onDown(1, 142f, 100f, buttons, emptySet())
+        assertEquals(setOf(ApexEvent.Button(a, true), ApexEvent.Button(b, true)), both.toSet())
+        assertTrue(engine.onDown(2, 300f, 100f, buttons, emptySet()).isEmpty())
+        assertTrue(engine.onMove(1, 300f, 100f, buttons, emptySet()).isEmpty())
+        assertEquals(listOf(ApexEvent.Button(b, false)), engine.onUp(1, 300f, 100f))
+        assertEquals(listOf(ApexEvent.Button(a, false)), engine.onUp(2, 300f, 100f))
+        engine.onDown(3, 100f, 100f, buttons, emptySet())
+        assertEquals(setOf(ApexEvent.Button(a, false), ApexEvent.Button(b, false)), engine.onCancel(3).toSet())
+        assertTrue(engine.releaseAll().isEmpty())
+    }
+
+    @Test
+    fun shortcutStartsClearOfOtherControls() {
+        val sizes = listOf(800f to 360f, 640f to 360f, 360f to 800f, 320f to 640f)
+        for (id in TouchControllerID.entries) {
+            val keys = touchComboButtons(id).keys.toList()
+            if (keys.size < 2) continue
+            val settings = Settings(comboFirst = keys[0], comboSecond = keys[1])
+            val controls = touchLayoutControls(id, settings)
+            val combo = controls.single { it.id == COMBO_CONTROL_ID }
+            for ((width, height) in sizes) {
+                for (style in ApexButtonStyle.entries) {
+                    val a = ApexLayoutMath.bounds(combo, width, height, style = style)
+                    for (other in ApexSpecs.controls(id)) {
+                        val b = ApexLayoutMath.bounds(other, width, height, style = style)
+                        assertFalse(
+                            "$id shortcut overlaps ${other.label} at ${width}x$height in $style",
+                            a.leftDp < b.rightDp && a.rightDp > b.leftDp &&
+                                a.topDp < b.bottomDp && a.bottomDp > b.topDp,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun slowDragCrossesGridLinesAndReturnsToStart() {
+        val control = ApexSpecs.controls(TouchControllerID.PSX_DUALSHOCK).first { !it.isMenu }
+        val down = Offset(200f, 300f)
+        val drag = ApexControlDrag(Settings(), control, down, 1000f, 500f)
+        var layout = Settings()
+        // Each individual move is smaller than half a grid step.
+        for (step in 1..50) {
+            val position = Offset(200f + step, 300f - step)
+            layout = layout.withApexOffset(control, drag.offsetAt(position, snap = true))
+        }
+        assertEquals(0.05f, layout.offsetFor(control.id).x, 0.0001f)
+        assertEquals(-0.1f, layout.offsetFor(control.id).y, 0.0001f)
+        assertTrue(drag.offsetAt(down, snap = true).isZero())
+        assertEquals(0.007f, drag.offsetAt(Offset(207f, 300f), snap = false).x, 0.0001f)
+    }
+
+    @Test
+    fun dragAcrossScreenKeepsTheMenuReachable() {
+        val menu = ApexSpecs.controls(TouchControllerID.PSX_DUALSHOCK).single { it.isMenu }
+        val drag = ApexControlDrag(Settings(), menu, Offset(600f, 35f), 800f, 400f)
+        val offset = drag.offsetAt(Offset(600f, 390f), snap = false)
+        assertTrue(offset.y > 0.85f)
+        val bounds = ApexLayoutMath.bounds(menu, 800f, 400f, offsetY = offset.y)
+        assertTrue(bounds.bottomDp <= 400f)
+        assertTrue(bounds.centerYDp > 350f)
+    }
+
+    @Test
     fun layoutHideResizeAndLegacyMigrationStayPerControl() {
         val controls = ApexSpecs.controls(TouchControllerID.PSX_DUALSHOCK)
         val circle = controls.single { it.id == "apex:btn:face-right" }
@@ -347,6 +458,12 @@ class ApexControllerEngineTest {
         assertFalse(legacy.apexHidden(cross))
         assertEquals(0.1f to -0.05f, legacy.apexOffset(circle))
         assertEquals(0f to 0f, legacy.apexOffset(cross))
+        val drag = ApexControlDrag(legacy, circle, Offset(20f, 20f), 1000f, 500f)
+        val moved = legacy.withApexOffset(circle, drag.offsetAt(Offset(30f, 45f), snap = false))
+        assertEquals(0.11f, moved.offsetFor(circle.id).x, 0.0001f)
+        assertEquals(0f, moved.offsetFor(circle.id).y, 0.0001f)
+        assertEquals(setOf(circle.id), moved.controlOffsets.keys)
+        assertEquals(0f to 0f, legacy.withApexOffset(circle, TouchControlOffset()).apexOffset(circle))
 
         val resized = Settings().withControlScale(circle.id, 1.5f)
         assertEquals(1.5f, resized.scaleFor(circle.id), 0.001f)

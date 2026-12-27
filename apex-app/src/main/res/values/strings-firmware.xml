@@ -33,5 +33,5 @@
     <string name="firmware_catalog_hint">Imports are identified by checksum, not filename. Optional firmware may require a core setting.</string>
     <string name="touch_opacity">Control opacity</string>
     <string name="touch_combo_enable">Two-button shortcut</string>
-    <string name="touch_combo_hint">Choose two buttons. Hold the shortcut during play to hold both, then release.</string>
+    <string name="touch_combo_hint">Choose two buttons. Drag the shortcut in Edit Controls to move it. Hold it during play to press both buttons.</string>
 </resources>

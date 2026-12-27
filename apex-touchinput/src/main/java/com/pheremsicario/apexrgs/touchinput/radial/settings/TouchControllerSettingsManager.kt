@@ -678,7 +678,8 @@ data class TouchControlOffset(
         )
 
     companion object {
-        const val MAX_CONTROL_OFFSET = 0.75f
+        // Allow crossing the whole screen. ApexLayoutMath keeps button edges inside the safe area.
+        const val MAX_CONTROL_OFFSET = 1f
     }
 }
 

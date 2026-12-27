@@ -93,7 +93,6 @@ class PlayStationFoldersTest {
             assertTrue(core.managesOwnSaves)
             assertEquals(setOf("arm64-v8a"), config.supportedOnlyArchitectures)
             assertFalse(config.statesSupported)
-            assertFalse(config.supportsLibretroVFS)
             assertTrue(config.controllerConfigs.getValue(0).isNotEmpty())
         }
         assertTrue(GameSystem.findSystemForCore(CoreID.PCSX_REARMED).any { it.id == SystemID.PSX })

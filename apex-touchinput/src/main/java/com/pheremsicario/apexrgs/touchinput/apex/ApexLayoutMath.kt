@@ -119,7 +119,7 @@ object ApexLayoutMath {
             "⌨",
         )
 
-    fun isPill(control: ApexControl): Boolean = control.label in pillLabels
+    fun isPill(control: ApexControl): Boolean = control.comboKeyCode != null || control.label in pillLabels
 
     /**
      * Arm geometry for a D-pad whose rendered footprint radius is

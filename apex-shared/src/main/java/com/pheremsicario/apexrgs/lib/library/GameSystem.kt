@@ -217,7 +217,6 @@ data class GameSystem(
                     ),
                 statesSupported = true,
                 rumbleSupported = true,
-                supportsLibretroVFS = true,
                 skipDuplicateFrames = false,
                 supportedOnlyArchitectures = setOf("arm64-v8a"),
             )
@@ -1030,7 +1029,6 @@ data class GameSystem(
                                     CoreVariable("pcsx_rearmed_show_bios_bootlogo", "disabled"),
                                 ),
                             rumbleSupported = true,
-                            supportsLibretroVFS = true,
                             skipDuplicateFrames = false,
                         ),
                     ),
@@ -1108,7 +1106,6 @@ data class GameSystem(
                                 hashMapOf(
                                     0 to arrayListOf(ControllerConfigs.PSP),
                                 ),
-                            supportsLibretroVFS = true,
                         ),
                     ),
                     uniqueExtensions = listOf(),
@@ -1592,7 +1589,6 @@ data class GameSystem(
                                     ),
                                 ),
                             statesSupported = false,
-                            supportsLibretroVFS = true,
                             supportedOnlyArchitectures = setOf("arm64-v8a"),
                         ),
                     ),

@@ -109,11 +109,6 @@ private fun GeneralSettings(
                     cacheState.values,
                 ),
         )
-        ApexSettingsSwitch(
-            state = booleanPreferenceState(R.string.pref_key_allow_direct_game_load, true),
-            title = { Text(text = stringResource(id = R.string.settings_title_direct_game_load)) },
-            subtitle = { Text(text = stringResource(id = R.string.settings_description_direct_game_load)) },
-        )
         ApexSettingsMenuLink(
             title = { Text(text = stringResource(id = R.string.settings_title_reset_settings)) },
             subtitle = { Text(text = stringResource(id = R.string.settings_description_reset_settings)) },

@@ -27,9 +27,7 @@ object Ps2DiscInspector {
             Result.UNREADABLE
         }
 
-    // Positional reads only: a virtual SAF descriptor stays open and its
-    // offset is untouched, so Direct Load games can be checked without
-    // copying a multi-gigabyte disc into cache first.
+    // Positional reads leave the caller’s channel offset unchanged.
     fun inspect(channel: FileChannel): Result =
         try {
             val layouts = listOf(2048 to 0, 2352 to 16, 2352 to 24)
