@@ -9,7 +9,16 @@ internal object PlayStationFolders {
 
     fun isRetiredFolder(path: String?): Boolean =
         path?.substringBeforeLast('/', "")?.split('/')?.any {
-            it.substringAfterLast(':').lowercase() in setOf("ps3", "playstation 3", "ps4", "playstation 4")
+            it.substringAfterLast(':').lowercase() in setOf(
+                "ps3",
+                "playstation 3",
+                "ps4",
+                "playstation 4",
+                "xbox 360",
+                "xbox one",
+                "xbox series x",
+                "xbox series s",
+            )
         } == true
 
     fun systemForFile(path: String?): GameSystem? {
@@ -31,6 +40,9 @@ internal object PlayStationFolders {
                     // sdc (Dreamcast) must never collapse into
                     // scd (Sega CD).
                     "dreamcast", "sega dreamcast", "sdc", "dc" -> SystemID.DREAMCAST
+                    // Exact folder names only: iso/chd are shared
+                    // containers, the Xbox folder is the proof.
+                    "xbox", "og xbox", "microsoft xbox", "microsoft - xbox" -> SystemID.XBOX
                     "sg-1000", "sg1000", "master system", "sms" -> SystemID.SMS
                     else -> continue
                 }

@@ -29,6 +29,19 @@ internal fun touchComboButtons(id: TouchControllerID): Map<Int, String> {
     val cube = mapOf(a to "A", b to "B", x to "X", y to "Y", start to "Start") + cubeTriggers + cubeAnalog
     // DC diamond: bottom A (key B), right B (key A), top Y (key X), left X (key Y).
     val dreamcast = mapOf(b to "A", a to "B", x to "Y", y to "X", l2 to "L", r2 to "R", start to "Start")
+    val xbox =
+        mapOf(
+            b to "A",
+            a to "B",
+            x to "Y",
+            y to "X",
+            l to "White",
+            r to "Black",
+            l2 to "LT",
+            r2 to "RT",
+            start to "Start",
+            select to "Back",
+        ) + stickButtons
     val sega = mapOf(y to "A", b to "B", a to "C", start to "Start")
     return when (id) {
         TouchControllerID.GB, TouchControllerID.NES -> two
@@ -82,6 +95,7 @@ internal fun touchComboButtons(id: TouchControllerID): Map<Int, String> {
         TouchControllerID.PSX_DUALSHOCK, TouchControllerID.PS2_DUALSHOCK -> dualShock + stickButtons
         TouchControllerID.GAMECUBE -> cube
         TouchControllerID.DREAMCAST -> dreamcast
+        TouchControllerID.XBOX -> xbox
         TouchControllerID.PSP -> playStation + mapOf(l to "L", r to "R")
         else -> emptyMap()
     }
@@ -106,7 +120,8 @@ internal fun touchLayoutControls(
         return controls
     }
     // The GameCube Z button and N64 C pad occupy the usual shortcut area.
-    val center = id == TouchControllerID.GAMECUBE || id == TouchControllerID.N64
+    val center =
+        id == TouchControllerID.GAMECUBE || id == TouchControllerID.N64 || id == TouchControllerID.XBOX
     return controls +
         ApexControl(
             id = COMBO_CONTROL_ID,

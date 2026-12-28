@@ -29,4 +29,5 @@ enum class SystemID(val dbname: String) {
     NINTENDO_3DS("3ds"),
     GAMECUBE("gc"),
     DREAMCAST("dreamcast"),
+    XBOX("xbox"),
 }

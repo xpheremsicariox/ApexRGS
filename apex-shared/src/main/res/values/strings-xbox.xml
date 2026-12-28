@@ -1,0 +1,23 @@
+<resources>
+    <string name="game_system_title_xbox">Microsoft Xbox</string>
+    <string name="game_system_abbr_xbox">XBOX</string>
+    <string name="controller_xbox">Xbox controller</string>
+    <string name="setting_hakux_render_scale">Render scale (1x = Xbox native)</string>
+    <string name="setting_hakux_accuracy_level">Accuracy level (Potato = fastest)</string>
+    <string name="setting_hakux_audio_processing">Audio processing</string>
+    <string name="setting_hakux_screen_format">Screen format</string>
+    <string name="setting_hakux_crop_overscan">Crop overscan</string>
+    <string name="setting_hakux_video_region">Video region</string>
+    <string name="setting_hakux_language">Language</string>
+    <string name="setting_hakux_video_480p">480p</string>
+    <string name="setting_hakux_video_720p">720p</string>
+    <string name="setting_hakux_render_scale_720p">Render scale (720p)</string>
+    <string name="setting_hakux_frame_pace">Frame pacing</string>
+    <string name="setting_hakux_audio_resampler">Audio resampler</string>
+    <string name="setting_hakux_combiner_precision">Combiner precision (Custom accuracy)</string>
+    <string name="setting_hakux_rumble">Rumble</string>
+    <string name="setting_hakux_network">Network (Insignia / system link)</string>
+    <string name="setting_hakux_console_ram">Console memory</string>
+    <string name="setting_hakux_ram_patch">Patch games for console memory</string>
+    <string name="setting_hakux_cheats">Cheats / XBE patches</string>
+</resources>

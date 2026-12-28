@@ -1,0 +1,22 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp"
+    android:height="200dp"
+    android:viewportWidth="360"
+    android:viewportHeight="360">
+  <!-- Original Apex art: Xbox-style pad, two sticks, D-pad,
+       A/B/X/Y diamond, Black/White pair. No Microsoft logo. -->
+  <path
+      android:fillColor="#FFFFFFFF"
+      android:fillType="evenOdd"
+      android:pathData="M64,110Q180,84 296,110Q334,124 326,204Q318,284 274,292Q248,294 228,244L132,244Q112,294 86,292Q42,284 34,204Q26,124 64,110Z
+M104,150a26,26 0,1 0,0.1 0Z
+M196,216a24,24 0,1 0,0.1 0Z
+M84,224h14v-14h16v14h14v16h-14v14h-16v-14H84Z
+M272,132a16,16 0,1 0,0.1 0Z
+M310,168a16,16 0,1 0,0.1 0Z
+M272,204a16,16 0,1 0,0.1 0Z
+M234,168a16,16 0,1 0,0.1 0Z
+M238,116h34v12h-34Z
+M158,128h16v10h-16Z
+M186,128h16v10h-16Z"/>
+</vector>

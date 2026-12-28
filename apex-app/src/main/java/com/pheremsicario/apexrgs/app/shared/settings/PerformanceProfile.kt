@@ -3,6 +3,7 @@ package com.pheremsicario.apexrgs.app.shared.settings
 import com.pheremsicario.apexrgs.R
 import com.pheremsicario.apexrgs.lib.core.CoreVariable
 import com.pheremsicario.apexrgs.lib.core.FlycastOptions
+import com.pheremsicario.apexrgs.lib.core.HakuxOptions
 import com.pheremsicario.apexrgs.lib.core.PcsxRearmedOptions
 import com.pheremsicario.apexrgs.lib.library.CoreID
 import com.pheremsicario.apexrgs.lib.library.SystemCoreConfig
@@ -45,6 +46,8 @@ enum class PerformanceProfile(
                 PcsxRearmedOptions.profileDefaults(PcsxRearmedOptions.Profile.BALANCED)
             CoreID.FLYCAST ->
                 FlycastOptions.profileDefaults(FlycastOptions.Profile.BALANCED)
+            CoreID.HAKUX ->
+                HakuxOptions.profileDefaults(HakuxOptions.Profile.BALANCED)
             else -> emptyList()
         }
 
@@ -52,6 +55,11 @@ enum class PerformanceProfile(
     // skipping stay under the selected profile and the player's explicit options.
     private fun lightGraphics(core: CoreID): List<CoreVariable> =
         when (core) {
+            CoreID.HAKUX ->
+                listOf(
+                    CoreVariable(HakuxOptions.RENDER_SCALE, "1"),
+                    CoreVariable(HakuxOptions.ACCURACY_LEVEL, "potato"),
+                )
             CoreID.FLYCAST ->
                 listOf(
                     CoreVariable(FlycastOptions.INTERNAL_RESOLUTION, "640x480"),
@@ -88,6 +96,8 @@ enum class PerformanceProfile(
                 PcsxRearmedOptions.profileDefaults(PcsxRearmedOptions.Profile.SPEED)
             CoreID.FLYCAST ->
                 FlycastOptions.profileDefaults(FlycastOptions.Profile.SPEED)
+            CoreID.HAKUX ->
+                HakuxOptions.profileDefaults(HakuxOptions.Profile.PERFORMANCE)
             CoreID.PPSSPP -> lightGraphics(core) + CoreVariable("ppsspp_frame_duplication", "disabled")
             CoreID.DESMUME -> listOf(CoreVariable("desmume_frameskip", "2"))
             CoreID.DOLPHIN ->
@@ -105,6 +115,8 @@ enum class PerformanceProfile(
                 PcsxRearmedOptions.profileDefaults(PcsxRearmedOptions.Profile.QUALITY)
             CoreID.FLYCAST ->
                 FlycastOptions.profileDefaults(FlycastOptions.Profile.QUALITY)
+            CoreID.HAKUX ->
+                HakuxOptions.profileDefaults(HakuxOptions.Profile.QUALITY)
             CoreID.MUPEN64_PLUS_NEXT -> listOf(CoreVariable("mupen64plus-43screensize", "640x480"))
             CoreID.PPSSPP -> listOf(CoreVariable("ppsspp_internal_resolution", "960x544"))
             CoreID.DESMUME -> listOf(CoreVariable("desmume_frameskip", "0"))
@@ -124,6 +136,7 @@ enum class PerformanceProfile(
                 SystemID.GAMECUBE,
                 SystemID.PS2,
                 SystemID.DREAMCAST,
+                SystemID.XBOX,
             )
 
         fun preferenceKey(system: SystemID) = "performance_profile_${system.dbname}"

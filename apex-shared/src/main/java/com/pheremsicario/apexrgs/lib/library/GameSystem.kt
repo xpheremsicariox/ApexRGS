@@ -24,6 +24,7 @@ import com.pheremsicario.apexrgs.lib.R
 import com.pheremsicario.apexrgs.lib.controller.ControllerConfig
 import com.pheremsicario.apexrgs.lib.core.CoreVariable
 import com.pheremsicario.apexrgs.lib.core.FlycastOptions
+import com.pheremsicario.apexrgs.lib.core.HakuxOptions
 import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControllerID
 import java.util.Locale
 
@@ -216,6 +217,68 @@ data class GameSystem(
                         ),
                     ),
                 statesSupported = true,
+                rumbleSupported = true,
+                skipDuplicateFrames = false,
+                supportedOnlyArchitectures = setOf("arm64-v8a"),
+            )
+        }
+
+        private fun xboxCore(): SystemCoreConfig {
+            val pad =
+                ControllerConfig(
+                    name = "xbox",
+                    displayName = R.string.controller_xbox,
+                    touchControllerID = TouchControllerID.XBOX,
+                    allowTouchRotation = true,
+                    libretroDescriptor = null,
+                    libretroId = 1,
+                )
+            return SystemCoreConfig(
+                coreID = CoreID.HAKUX,
+                controllerConfigs =
+                    hashMapOf(
+                        0 to arrayListOf(pad),
+                        1 to arrayListOf(pad),
+                        2 to arrayListOf(pad),
+                        3 to arrayListOf(pad),
+                    ),
+                // No BIOS/MCPX/HDD: the core boots its own kernel
+                // and creates Xbox storage in the save directory.
+                // Smoothness first on a 4 GB phone: 1x render,
+                // Potato accuracy, fast audio, network off.
+                defaultSettings = HakuxOptions.profileDefaults(HakuxOptions.Profile.PERFORMANCE) +
+                    listOf(
+                        CoreVariable(HakuxOptions.RUMBLE, "enabled"),
+                        CoreVariable(HakuxOptions.CROP_OVERSCAN, "enabled"),
+                    ),
+                exposedSettings =
+                    listOf(
+                        ExposedSetting(HakuxOptions.RENDER_SCALE, R.string.setting_hakux_render_scale),
+                        ExposedSetting(HakuxOptions.ACCURACY_LEVEL, R.string.setting_hakux_accuracy_level),
+                        ExposedSetting(HakuxOptions.AUDIO_PROCESSING, R.string.setting_hakux_audio_processing),
+                        ExposedSetting(HakuxOptions.SCREEN_FORMAT, R.string.setting_hakux_screen_format),
+                        ExposedSetting(HakuxOptions.CROP_OVERSCAN, R.string.setting_hakux_crop_overscan),
+                    ),
+                exposedAdvancedSettings =
+                    listOf(
+                        ExposedSetting(HakuxOptions.VIDEO_REGION, R.string.setting_hakux_video_region),
+                        ExposedSetting(HakuxOptions.LANGUAGE, R.string.setting_hakux_language),
+                        ExposedSetting(HakuxOptions.VIDEO_480P, R.string.setting_hakux_video_480p),
+                        ExposedSetting(HakuxOptions.VIDEO_720P, R.string.setting_hakux_video_720p),
+                        ExposedSetting(HakuxOptions.RENDER_SCALE_720P, R.string.setting_hakux_render_scale_720p),
+                        ExposedSetting(HakuxOptions.FRAME_PACE, R.string.setting_hakux_frame_pace),
+                        ExposedSetting(HakuxOptions.AUDIO_RESAMPLER, R.string.setting_hakux_audio_resampler),
+                        ExposedSetting(HakuxOptions.COMBINER_PRECISION, R.string.setting_hakux_combiner_precision),
+                        ExposedSetting(HakuxOptions.RUMBLE, R.string.setting_hakux_rumble),
+                        ExposedSetting(HakuxOptions.NETWORK, R.string.setting_hakux_network),
+                        ExposedSetting(HakuxOptions.CONSOLE_RAM, R.string.setting_hakux_console_ram),
+                        ExposedSetting(HakuxOptions.RAM_PATCH, R.string.setting_hakux_ram_patch),
+                        ExposedSetting(HakuxOptions.CHEATS, R.string.setting_hakux_cheats),
+                    ),
+                // Core save states are restricted (network off,
+                // 64 MB, same disc) and huge; Phase 1 keeps them
+                // honestly off. In-game HDD saves persist.
+                statesSupported = false,
                 rumbleSupported = true,
                 skipDuplicateFrames = false,
                 supportedOnlyArchitectures = setOf("arm64-v8a"),
@@ -1538,6 +1601,27 @@ data class GameSystem(
                     // disc 1 only, honestly, until phone proof.
                     hasMultiDiskSupport = false,
                     fastForwardSupport = true,
+                ),
+                GameSystem(
+                    SystemID.XBOX,
+                    "Microsoft - Xbox",
+                    R.string.game_system_title_xbox,
+                    R.string.game_system_abbr_xbox,
+                    listOf(xboxCore()),
+                    // ISO/CHD are shared disc containers: folder-gated
+                    // (xbox/og xbox/microsoft xbox) so a PS2/GameCube
+                    // disc never misfiles, and never whole-disc hashed.
+                    uniqueExtensions = listOf(),
+                    supportedExtensions = listOf("iso", "chd"),
+                    scanOptions =
+                        ScanOptions(
+                            scanByFilename = false,
+                            scanByUniqueExtension = false,
+                            scanByPathAndFilename = false,
+                            scanByPathAndSupportedExtensions = false,
+                        ),
+                    hasMultiDiskSupport = false,
+                    fastForwardSupport = false,
                 ),
                 GameSystem(
                     SystemID.NINTENDO_3DS,

@@ -34,4 +34,5 @@ enum class TouchControllerID {
     PS2_DUALSHOCK,
     GAMECUBE,
     DREAMCAST,
+    XBOX,
 }

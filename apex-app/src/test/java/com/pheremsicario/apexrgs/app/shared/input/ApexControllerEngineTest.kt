@@ -134,6 +134,44 @@ class ApexControllerEngineTest {
         )
         assertTrue(dc.any { it.label == "START" })
 
+        val xbox = ApexSpecs.controls(TouchControllerID.XBOX)
+        assertTrue(xbox.any { it.motionSource == ApexMotionSource.LEFT_STICK })
+        assertTrue(xbox.any { it.motionSource == ApexMotionSource.RIGHT_STICK })
+        assertTrue(xbox.any { it.motionSource == ApexMotionSource.DPAD })
+        // Diamond: bottom A, right B, top Y, left X.
+        assertEquals("A", xbox.single { it.id == "apex:btn:face-bottom" }.label)
+        assertEquals(
+            KeyEvent.KEYCODE_BUTTON_B,
+            xbox.single { it.id == "apex:btn:face-bottom" }.keyCode,
+        )
+        assertEquals("B", xbox.single { it.id == "apex:btn:face-right" }.label)
+        assertEquals("Y", xbox.single { it.id == "apex:btn:face-top" }.label)
+        assertEquals("X", xbox.single { it.id == "apex:btn:face-left" }.label)
+        // White/Black are the extra digital shoulders (L1/R1);
+        // LT/RT are the analog triggers (L2/R2 full pulls).
+        assertEquals(
+            KeyEvent.KEYCODE_BUTTON_L1,
+            xbox.single { it.label == "White" }.keyCode,
+        )
+        assertEquals(
+            KeyEvent.KEYCODE_BUTTON_R1,
+            xbox.single { it.label == "Black" }.keyCode,
+        )
+        assertEquals(
+            KeyEvent.KEYCODE_BUTTON_L2,
+            xbox.single { it.label == "LT" }.keyCode,
+        )
+        assertEquals(
+            KeyEvent.KEYCODE_BUTTON_R2,
+            xbox.single { it.label == "RT" }.keyCode,
+        )
+        assertEquals(
+            KeyEvent.KEYCODE_BUTTON_SELECT,
+            xbox.single { it.label == "BACK" }.keyCode,
+        )
+        assertTrue(xbox.any { it.label == "START" })
+        assertFalse(xbox.any { it.label == "SELECT" })
+
         val dos = ApexSpecs.controls(TouchControllerID.DOS)
         assertTrue(dos.any { it.label == "⌨" })
     }

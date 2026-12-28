@@ -8,7 +8,7 @@ Emulator cores and other libraries: their respective authors and contributors.
 All upstream copyright and license notices remain in effect.
 
 ApexRGS is an independent modified fork, not an official Lemuroid release.
-It is not affiliated with Nintendo, Sony, Sega or other console manufacturers.
+It is not affiliated with Nintendo, Sony, Sega, Microsoft or other console manufacturers.
 No ownership of upstream code, console brands or game artwork is claimed.
 
 Modified frontend: GNU General Public License version 3 (COPYING).
@@ -22,10 +22,11 @@ Core licensing reference: https://docs.libretro.com/development/licenses/
 Bundled core inventory: Stella, ProSystem, Handy, FCEUmm, Snes9x, Gambatte,
 mGBA, Genesis Plus GX, Mupen64Plus-Next, PCSX ReARMed, PPSSPP, FinalBurn Neo,
 MAME 2003-Plus, DeSmuME, melonDS, Beetle PCE Fast, Beetle NeoPop, Beetle Cygne,
-DOSBox Pure, Citra, Play!, Dolphin and Flycast.
+DOSBox Pure, Citra, Play!, Dolphin, Flycast and hakuX-lr.
 Play!: Jean-Philip Desjardins and contributors; see Play.txt and PlayStation.md.
 Dolphin: Dolphin developers and contributors; https://github.com/libretro/dolphin
 Flycast: flyinghead and Flycast contributors, GPLv2; https://github.com/flyinghead/flycast (see Flycast-GPLv2.txt)
+hakuX-lr: portare-ch, rfandango and hakuX contributors, GPL-3.0-or-later combined core; https://github.com/portare-ch/hakuX-lr (see Hakux-GPLv3.txt and Hakux-LICENSE.txt)
 Core projects and source links: see the supported systems in README.md and
 https://docs.libretro.com/development/licenses/.
 

@@ -131,13 +131,18 @@ enum class CoreID(
         "Flycast",
         "libflycast_libretro_android.so",
     ),
+    HAKUX(
+        "hakux",
+        "hakuX-lr",
+        "libhakux_libretro_android.so",
+    ),
     ;
 
     val bundledInApp: Boolean
-        get() = this == PLAY || this == DOLPHIN || this == ARMSX2 || this == FLYCAST
+        get() = this == PLAY || this == DOLPHIN || this == ARMSX2 || this == FLYCAST || this == HAKUX
 
     val managesOwnSaves: Boolean
-        get() = this == PLAY || this == DOLPHIN || this == FLYCAST
+        get() = this == PLAY || this == DOLPHIN || this == FLYCAST || this == HAKUX
 
     companion object {
         fun getAssetManager(coreID: CoreID): AssetsManager {

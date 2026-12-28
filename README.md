@@ -34,6 +34,22 @@ Development/test builds only pending the corresponding-source and component-lice
 - WonderSwan (WS) ([beetle_cygne](https://docs.libretro.com/library/beetle_cygne/))
 - WonderSwan Color (WSC) ([beetle_cygne](https://docs.libretro.com/library/beetle_cygne/))
 - Nintendo 3DS (3DS) ([citra](https://docs.libretro.com/library/citra/))
+- Original Xbox (experimental, ARM64) ([hakuX-lr](https://github.com/portare-ch/hakuX-lr))
+
+### Original Xbox (experimental)
+
+Put your own dumped `.iso` (XISO or Redump) or `.chd` games in a folder named
+`xbox`, `og xbox` or `microsoft xbox` inside your scanned ROM folder. Only
+games in that folder are treated as Xbox, so other systems' `.iso`/`.chd`
+files are never claimed. No BIOS, MCPX or hard-drive image is required or
+bundled. Saves live in the core's emulated hard drive. Save states, rewind,
+run-ahead and fast-forward are not supported. The core renders with Vulkan
+1.1 (timeline semaphores); defaults are 1x render scale and Potato accuracy
+for smoothness on budget phones, and both can be raised in the game menu.
+Games in a local folder load in place. Games picked through the system
+folder picker are copied into the app cache on first launch, so keep a
+disc's worth of free space for those. Compatibility is early: some games will not boot or will run slowly. Use only
+games you dumped yourself.
 
 ### Features:
 - Android TV support

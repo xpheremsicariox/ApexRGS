@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetch official Android Dolphin + Flycast binaries; normalize Dolphin Sys assets."""
+"""Fetch official Android Dolphin + Flycast + hakuX-lr binaries; normalize Dolphin Sys assets."""
 import hashlib
 import io
 import pathlib
@@ -20,6 +20,14 @@ FLYCAST = "https://buildbot.libretro.com/nightly/android/latest/arm64-v8a/flycas
 # ELF AArch64, retro_* exports, 16K LOAD alignment.
 FLYCAST_SHA256 = "365c16471e0a8742358b442eaa9957615b468862c0cb5cd5abcc7bd1d38065a7"
 FLYCAST_SIZE = 17208920
+# hakuX-lr 0.39.1 (portare-ch/hakuX-lr, tag linux-v0.39.1,
+# source 5ad0326df0e81c3b5a0a82c149399374f4e5013b). GPL-3.0-or-later
+# combined core; no BIOS/MCPX/HDD. Hash-locked, fail-closed.
+HAKUX = ("https://github.com/portare-ch/hakuX-lr/releases/download/"
+         "linux-v0.39.1/hakux-lr-0.39.1-android-arm64.zip")
+HAKUX_ZIP_SHA256 = "f60b2ca5542eb9391e715c4def9a0f9958bfd1dadc3e7f92d674f4ca4a281851"
+HAKUX_SHA256 = "e30b8b1c156bcee3e9294311d6d926a512f0005745ce299645d08ae6c1db3acf"
+HAKUX_SIZE = 9389408
 
 
 def download(url):
@@ -65,7 +73,41 @@ def prepare_flycast():
     print("Flycast ARM64 SHA256:", digest)
 
 
+def prepare_hakux():
+    core_path = APP / "jniLibs/arm64-v8a/libhakux_libretro_android.so"
+    core_path.parent.mkdir(parents=True, exist_ok=True)
+    data = download(HAKUX)
+    if hashlib.sha256(data).hexdigest() != HAKUX_ZIP_SHA256:
+        raise ValueError("hakuX-lr release zip changed from hash lock")
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        names = [name for name in archive.namelist()
+                 if pathlib.PurePosixPath(name).name == "hakux-lr_libretro_android.so"]
+        if len(names) != 1:
+            raise ValueError("Expected one hakuX-lr library")
+        info = archive.getinfo(names[0])
+        if info.file_size != HAKUX_SIZE:
+            raise ValueError("Unexpected hakuX-lr core size: %d" % info.file_size)
+        binary = archive.read(info)
+    if binary[:5] != b"\x7fELF\x02" or binary[5] != 1 or binary[18:20] != b"\xb7\x00":
+        raise ValueError("hakuX-lr binary is not little-endian AArch64 ELF")
+    digest = hashlib.sha256(binary).hexdigest()
+    if digest != HAKUX_SHA256:
+        raise ValueError("hakuX-lr core changed from hash lock: " + digest)
+    options = ROOT / "apex-shared/src/main/java/com/pheremsicario/apexrgs/lib/core/HakuxOptions.kt"
+    keys = re.findall(r'const val \w+ = "(hakux_\w+)"', options.read_text(encoding="utf-8"))
+    missing = [key for key in keys if key.encode() + b"\0" not in binary]
+    if not keys or missing:
+        raise ValueError("Check hakuX-lr option keys against the pinned core: " + repr(missing))
+    core_path.write_bytes(binary)
+    symbols = subprocess.check_output(["readelf", "--dyn-syms", "--wide", str(core_path)], text=True)
+    for symbol in ("retro_init", "retro_load_game", "retro_run", "retro_set_environment"):
+        if not any(line.split()[-1:] == [symbol] and " UND " not in line for line in symbols.splitlines()):
+            raise ValueError("Missing exported symbol: " + symbol)
+    print("hakuX-lr ARM64 SHA256:", digest)
+
+
 def main():
+    prepare_hakux()
     prepare_flycast()
     core_path = APP / "jniLibs/arm64-v8a/libdolphin_libretro_android.so"
     core_path.parent.mkdir(parents=True, exist_ok=True)

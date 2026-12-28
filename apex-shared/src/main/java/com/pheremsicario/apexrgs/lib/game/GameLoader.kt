@@ -141,6 +141,20 @@ class GameLoader(
                         originalFiles
                     }
 
+                if (systemCoreConfig.coreID == CoreID.HAKUX) {
+                    val primary = gameFiles.firstOrNull()
+                    Timber.i(
+                        "ApexXbox content ext=%s exists=%s size=%d path=%s",
+                        primary?.extension?.lowercase() ?: "none",
+                        primary?.isFile ?: false,
+                        primary?.length() ?: -1L,
+                        primary?.absolutePath ?: "none",
+                    )
+                    if (primary == null || !primary.isFile) {
+                        throw GameLoaderException(GameLoaderError.LoadGame)
+                    }
+                }
+
                 val coreVariables =
                     coreVariablesManager
                         .getOptionsForCore(
@@ -320,6 +334,23 @@ class GameLoader(
                 } catch (e: Exception) {
                     throw GameLoaderException(GameLoaderError.LoadCore, e)
                 }
+            }
+            CoreID.HAKUX -> {
+                // No BIOS/MCPX/HDD image gate: hakuX-lr boots HLE and
+                // owns its emulated HDD/EEPROM under the saves dir.
+                // It renders on its own Vulkan 1.1 device and reads
+                // frames back to this EGL frontend (no frontend
+                // device negotiation), so log the exact handoff for
+                // phone-test evidence if the picture stays black.
+                val saves = directoriesManager.getSavesDirectory()
+                val system = directoriesManager.getSystemDirectory()
+                Timber.i(
+                    "ApexXbox core=hakuX-lr saves=%s system=%s abi=%s",
+                    saves.absolutePath,
+                    system.absolutePath,
+                    Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown",
+                )
+                Unit
             }
             else -> Unit
         }

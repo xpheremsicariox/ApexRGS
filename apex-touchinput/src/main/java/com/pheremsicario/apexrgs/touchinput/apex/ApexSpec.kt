@@ -97,6 +97,7 @@ object ApexSpecs {
             TouchControllerID.N64 -> n64()
             TouchControllerID.GAMECUBE -> gameCube()
             TouchControllerID.DREAMCAST -> dreamcast()
+            TouchControllerID.XBOX -> xbox()
             TouchControllerID.NINTENDO_3DS -> nintendo3ds()
             TouchControllerID.GENESIS_3 -> genesis(six = false)
             TouchControllerID.GENESIS_6 -> genesis(six = true)
@@ -458,6 +459,61 @@ object ApexSpecs {
             add(btn("l", "L", KeyEvent.KEYCODE_BUTTON_L2, 0.07f, 0.13f, size = 56f))
             add(btn("r", "R", KeyEvent.KEYCODE_BUTTON_R2, 0.93f, 0.13f, size = 56f))
             add(btn("start", "START", KeyEvent.KEYCODE_BUTTON_START, 0.50f, 0.93f, size = 50f))
+            add(menu())
+        }
+
+
+    /**
+     * Original Xbox pad: left stick upper-left, D-pad below it,
+     * right stick lower-right, A/B/X/Y diamond (bottom A, right B,
+     * top Y, left X; hakuX-lr RetroPad mapping A=B, B=A, X=Y, Y=X),
+     * White/Black above the diamond, analog LT/RT trigger pills
+     * top corners, Back/Start bottom-center. Stick center-tap
+     * sends the thumb click.
+     */
+    private fun xbox(): List<ApexControl> =
+        buildList {
+            add(
+                stick(
+                    "left",
+                    "Left stick",
+                    ApexMotionSource.LEFT_STICK,
+                    0.11f,
+                    0.42f,
+                    size = 112f,
+                    pressKey = KeyEvent.KEYCODE_BUTTON_THUMBL,
+                ),
+            )
+            add(dpad(y = 0.76f, size = 112f))
+            addAll(
+                faceDiamond(
+                    "B",
+                    "A",
+                    "Y",
+                    "X",
+                    centerX = 0.875f,
+                    centerY = 0.48f,
+                    spacingDp = 58f,
+                    size = 56f,
+                ),
+            )
+            add(btn("white", "White", KeyEvent.KEYCODE_BUTTON_L1, 0.795f, 0.24f, size = 52f))
+            add(btn("black", "Black", KeyEvent.KEYCODE_BUTTON_R1, 0.935f, 0.24f, size = 52f))
+            add(
+                stick(
+                    "right",
+                    "Right stick",
+                    ApexMotionSource.RIGHT_STICK,
+                    0.80f,
+                    0.82f,
+                    size = 104f,
+                    pressKey = KeyEvent.KEYCODE_BUTTON_THUMBR,
+                ),
+            )
+            add(btn("lt", "LT", KeyEvent.KEYCODE_BUTTON_L2, 0.07f, 0.13f, size = 56f))
+            add(btn("rt", "RT", KeyEvent.KEYCODE_BUTTON_R2, 0.93f, 0.13f, size = 56f))
+            add(btn("back", "BACK", KeyEvent.KEYCODE_BUTTON_SELECT, 0.42f, 0.93f, size = 50f))
+            add(btn("start", "START", KeyEvent.KEYCODE_BUTTON_START, 0.58f, 0.93f, size = 50f))
             add(menu())
         }
 

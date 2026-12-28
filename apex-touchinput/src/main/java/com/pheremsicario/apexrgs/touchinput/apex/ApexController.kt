@@ -212,6 +212,16 @@ private fun consoleSkin(
                 "Y" -> PadSkin(Color(0xE63FAE6A), ApexWhite)
                 else -> SkinDark
             }
+        TouchControllerID.XBOX ->
+            when (label) {
+                "A" -> PadSkin(Color(0xE63FAE6A), ApexWhite)
+                "B" -> PadSkin(Color(0xE6D63A31), ApexWhite)
+                "X" -> PadSkin(Color(0xE62E6FDB), ApexWhite)
+                "Y" -> PadSkin(Color(0xE6E9B93C), Color(0xFF1B1B20))
+                "White" -> PadSkin(Color(0xE6E8E8EC), Color(0xFF1B1B20))
+                "Black" -> PadSkin(Color(0xE6101014), ApexWhite)
+                else -> SkinDark
+            }
         TouchControllerID.GENESIS_3,
         TouchControllerID.GENESIS_6,
         ->

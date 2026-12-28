@@ -35,7 +35,7 @@ class PerformanceProfileTest {
         assertEquals(balanced, PerformanceProfile.resolve("balanced", false))
         val keys = PerformanceProfile.systems.map(PerformanceProfile::preferenceKey)
         assertEquals(
-            setOf("psx", "n64", "psp", "nds", "3ds", "gc", "ps2", "dreamcast")
+            setOf("psx", "n64", "psp", "nds", "3ds", "gc", "ps2", "dreamcast", "xbox")
                 .map { "performance_profile_$it" }.toSet(),
             keys.toSet(),
         )
@@ -229,6 +229,28 @@ class PerformanceProfileTest {
             PerformanceProfile.preferenceKey(SystemID.DREAMCAST),
         )
         assertTrue(SystemID.DREAMCAST in PerformanceProfile.systems)
+    }
+
+    @Test
+    fun hakuxProfilesPinSmoothDefaults() {
+        val xbox = config(CoreID.HAKUX)
+        val fast = speed.configure(xbox)
+        assertEquals("1", fast.option("hakux_render_scale"))
+        assertEquals("potato", fast.option("hakux_accuracy_level"))
+        assertEquals("fast", fast.option("hakux_audio_processing"))
+        assertEquals("disabled", fast.option("hakux_network"))
+        assertEquals("64", fast.option("hakux_console_ram"))
+        val mid = balanced.configure(xbox)
+        assertEquals("1", mid.option("hakux_render_scale"))
+        assertEquals("medium", mid.option("hakux_accuracy_level"))
+        val pretty = quality.configure(xbox)
+        assertEquals("2", pretty.option("hakux_render_scale"))
+        assertEquals("high", pretty.option("hakux_accuracy_level"))
+        assertEquals(
+            "performance_profile_xbox",
+            PerformanceProfile.preferenceKey(SystemID.XBOX),
+        )
+        assertTrue(SystemID.XBOX in PerformanceProfile.systems)
     }
 
     @Test

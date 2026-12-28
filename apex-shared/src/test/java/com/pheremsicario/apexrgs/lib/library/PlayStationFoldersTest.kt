@@ -38,6 +38,49 @@ class PlayStationFoldersTest {
         assertNull(detect("/ROMs/dreamcast/Game.iso"))
         assertNull(detect("/ROMs/dreamcast/Game.bin"))
         assertNull(detect("/ROMs/dc backups/Game.chd"))
+        // Xbox exact aliases, iso/chd only.
+        assertEquals(SystemID.XBOX, detect("/ROMs/xbox/Game.iso"))
+        assertEquals(SystemID.XBOX, detect("/ROMs/OG Xbox/Game.chd"))
+        assertEquals(SystemID.XBOX, detect("/ROMs/Microsoft Xbox/USA/Game.ISO"))
+        assertEquals(SystemID.XBOX, detect("/ROMs/Microsoft - Xbox/Game.chd"))
+        assertNull(detect("/ROMs/xbox/Game.cue"))
+        assertNull(detect("/ROMs/xbox/Game.bin"))
+        assertNull(detect("/ROMs/xbox/Game.zip"))
+        assertNull(detect("/ROMs/xbox backups/Game.iso"))
+        assertNull(detect("/ROMs/xbox/xbox 360/Game.iso"))
+        assertNull(detect("/ROMs/Game.iso"))
+    }
+
+    @Test
+    fun xboxSystemConfigIsHakuxArm64FolderGated() {
+        val system = GameSystem.findById("xbox")
+        val config = system.systemCoreConfigs.single()
+        assertEquals(CoreID.HAKUX, config.coreID)
+        assertTrue(CoreID.HAKUX.bundledInApp)
+        assertTrue(CoreID.HAKUX.managesOwnSaves)
+        assertEquals(setOf("arm64-v8a"), config.supportedOnlyArchitectures)
+        assertEquals(emptyList<String>(), system.uniqueExtensions)
+        assertEquals(listOf("iso", "chd"), system.supportedExtensions)
+        assertFalse(system.scanOptions.scanByFilename)
+        assertFalse(system.scanOptions.scanByUniqueExtension)
+        assertFalse(system.scanOptions.scanByPathAndFilename)
+        assertFalse(system.scanOptions.scanByPathAndSupportedExtensions)
+        assertFalse(system.hasMultiDiskSupport)
+        assertFalse(system.fastForwardSupport)
+        assertFalse(config.statesSupported)
+        assertEquals(4, config.controllerConfigs.size)
+        assertEquals(
+            "1",
+            config.defaultSettings.single { it.key == "hakux_render_scale" }.value,
+        )
+        assertEquals(
+            "potato",
+            config.defaultSettings.single { it.key == "hakux_accuracy_level" }.value,
+        )
+        assertEquals(
+            "disabled",
+            config.defaultSettings.single { it.key == "hakux_network" }.value,
+        )
     }
 
     @Test
@@ -71,6 +114,8 @@ class PlayStationFoldersTest {
         assertTrue(PlayStationFolders.isRetiredFolder("/ROMs/PlayStation 3/Game.iso"))
         assertTrue(PlayStationFolders.isRetiredFolder("/ROMs/PS4/USA/Game.iso"))
         assertFalse(PlayStationFolders.isRetiredFolder("/ROMs/PS2/Game.iso"))
+        assertTrue(PlayStationFolders.isRetiredFolder("/ROMs/xbox 360/Game.iso"))
+        assertFalse(PlayStationFolders.isRetiredFolder("/ROMs/xbox/Game.iso"))
     }
 
     @Test

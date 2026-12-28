@@ -32,6 +32,7 @@ import com.pheremsicario.apexrgs.common.view.disableTouchEvents
 import com.pheremsicario.apexrgs.lib.core.CoreVariable
 import com.pheremsicario.apexrgs.lib.core.CoreVariablesManager
 import com.pheremsicario.apexrgs.lib.core.FlycastOptions
+import com.pheremsicario.apexrgs.lib.core.HakuxOptions
 import com.pheremsicario.apexrgs.lib.game.GameLoader
 import com.pheremsicario.apexrgs.lib.game.GameLoaderError
 import com.pheremsicario.apexrgs.lib.game.GameLoaderException
@@ -244,7 +245,8 @@ class GameViewModelRetroGameView(
                 ).let {
                     if (system.id == SystemID.PS2 ||
                         system.id == SystemID.GAMECUBE ||
-                        system.id == SystemID.DREAMCAST
+                        system.id == SystemID.DREAMCAST ||
+                        system.id == SystemID.XBOX
                     ) {
                         it.copy(screenFilter = "smooth", hdQuality = null, immersiveMode = false)
                     } else {
@@ -262,7 +264,8 @@ class GameViewModelRetroGameView(
                     settingsManager.lowLatencyAudio() &&
                         system.id != SystemID.GAMECUBE &&
                         system.id != SystemID.PS2 &&
-                        system.id != SystemID.DREAMCAST,
+                        system.id != SystemID.DREAMCAST &&
+                        system.id != SystemID.XBOX,
                 lowRamDevice = lowRamDevice,
                 speedProfile = video.profile == PerformanceProfile.SPEED,
             )
@@ -748,10 +751,12 @@ class GameViewModelRetroGameView(
             val options =
                 coreVariablesManager.getOptionsForCore(system.id, sessionCoreConfig, gameKey)
             // A resume after closing the menu must respect "Applies next start".
-            if (system.id == SystemID.DREAMCAST) {
+            if (system.id == SystemID.DREAMCAST || system.id == SystemID.XBOX) {
                 val changed =
                     options.filterNot {
-                        FlycastOptions.isRestartRequired(it.key) || it in lastAppliedVariables.orEmpty()
+                        FlycastOptions.isRestartRequired(it.key) ||
+                            HakuxOptions.isRestartRequired(it.key) ||
+                            it in lastAppliedVariables.orEmpty()
                     }
                 pushCoreVariables(changed)
             } else {

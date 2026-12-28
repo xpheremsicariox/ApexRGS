@@ -43,6 +43,7 @@ import com.pheremsicario.apexrgs.common.longAnimationDuration
 import com.pheremsicario.apexrgs.lib.controller.ControllerConfig
 import com.pheremsicario.apexrgs.lib.core.CoreVariablesManager
 import com.pheremsicario.apexrgs.lib.core.FlycastOptions
+import com.pheremsicario.apexrgs.lib.core.HakuxOptions
 import com.pheremsicario.apexrgs.lib.core.PcsxRearmedOptions
 import com.pheremsicario.apexrgs.lib.game.GameLoader
 import com.pheremsicario.apexrgs.lib.library.GameSystem
@@ -572,7 +573,8 @@ class BaseGameScreenViewModel(
                                         ?.value,
                                 helpText =
                                     PcsxRearmedOptions.helpText(setting.key)
-                                        ?: FlycastOptions.helpText(setting.key),
+                                        ?: FlycastOptions.helpText(setting.key)
+                                        ?: HakuxOptions.helpText(setting.key),
                                 disabledReason = multitapDisabledReason(setting.key),
                             )
                         }
@@ -620,7 +622,8 @@ class BaseGameScreenViewModel(
                                             ?.value,
                                     helpText =
                                         PcsxRearmedOptions.helpText(coreOption.variable.key)
-                                            ?: FlycastOptions.helpText(coreOption.variable.key),
+                                            ?: FlycastOptions.helpText(coreOption.variable.key)
+                                            ?: HakuxOptions.helpText(coreOption.variable.key),
                                     disabledReason =
                                         multitapDisabledReason(coreOption.variable.key),
                                 )
@@ -635,6 +638,7 @@ class BaseGameScreenViewModel(
 
     private fun curatedCoreOptionTitle(key: String): String? =
         PcsxRearmedOptions.curatedTitle(key) ?: FlycastOptions.curatedTitle(key)
+            ?: HakuxOptions.curatedTitle(key)
 
     /**
      * Persist a core option and apply it live, except restart-required

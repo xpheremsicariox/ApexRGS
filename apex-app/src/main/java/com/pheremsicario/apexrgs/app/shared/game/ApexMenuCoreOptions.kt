@@ -1,6 +1,7 @@
 package com.pheremsicario.apexrgs.app.shared.game
 
 import com.pheremsicario.apexrgs.lib.core.FlycastOptions
+import com.pheremsicario.apexrgs.lib.core.HakuxOptions
 import com.pheremsicario.apexrgs.lib.core.PcsxRearmedOptions
 
 /** One real libretro core option surfaced inline in the rail menu. */
@@ -239,12 +240,14 @@ object ApexMenuCoreOptions {
     fun isRestartRequired(option: ApexMenuCoreOption): Boolean =
         PcsxRearmedOptions.isRestartRequired(option.key) ||
             FlycastOptions.isRestartRequired(option.key) ||
+            HakuxOptions.isRestartRequired(option.key) ||
             option.key in restartRequiredKeys ||
             matches(option, restartRequiredWords)
 
     fun isController(option: ApexMenuCoreOption): Boolean =
         PcsxRearmedOptions.isPadTypeKey(option.key) ||
             FlycastOptions.isControllerKey(option.key) ||
+            HakuxOptions.isControllerKey(option.key) ||
             matches(option, controllerWords)
 
     private fun haystack(option: ApexMenuCoreOption): String = (option.key + " " + option.title).lowercase()
@@ -266,11 +269,19 @@ object ApexMenuCoreOptions {
                 PcsxRearmedOptions.INTERLACE_V2,
                 PcsxRearmedOptions.DITHERING,
                 PcsxRearmedOptions.BOOTLOGO,
+                HakuxOptions.SCREEN_FORMAT,
+                HakuxOptions.CROP_OVERSCAN,
+                HakuxOptions.VIDEO_480P,
+                HakuxOptions.VIDEO_720P,
             ) ||
             (matches(option, displayWords) && !isController(option))
 
     fun isPerformance(option: ApexMenuCoreOption): Boolean =
         option.key == FlycastOptions.VBLANK_PACING ||
+            option.key == HakuxOptions.RENDER_SCALE ||
+            option.key == HakuxOptions.ACCURACY_LEVEL ||
+            option.key == HakuxOptions.AUDIO_PROCESSING ||
+            option.key == HakuxOptions.FRAME_PACE ||
             option.key == PcsxRearmedOptions.DRC ||
             option.key == PcsxRearmedOptions.PSXCLOCK ||
             PcsxRearmedOptions.isFrameskipKey(option.key) ||
@@ -315,6 +326,24 @@ object ApexMenuCoreOptions {
                 option.key == FlycastOptions.SKIP_FRAME ||
                 option.key == FlycastOptions.FRAME_SKIPPING ||
                 option.key == FlycastOptions.GDROM_FAST_LOADING -> ApexFixGroup.SOFTWARE
+            option.key == HakuxOptions.VIDEO_REGION ||
+                option.key == HakuxOptions.LANGUAGE ||
+                option.key == HakuxOptions.NETWORK ||
+                option.key == HakuxOptions.CHEATS -> ApexFixGroup.HARDWARE
+            option.key == HakuxOptions.CONSOLE_RAM ||
+                option.key == HakuxOptions.RAM_PATCH -> ApexFixGroup.MEMORY
+            option.key == HakuxOptions.RENDER_SCALE ||
+                option.key == HakuxOptions.RENDER_SCALE_720P -> ApexFixGroup.UPSCALING
+            option.key == HakuxOptions.SCREEN_FORMAT ||
+                option.key == HakuxOptions.CROP_OVERSCAN ||
+                option.key == HakuxOptions.VIDEO_480P ||
+                option.key == HakuxOptions.VIDEO_720P -> ApexFixGroup.DISPLAY
+            option.key == HakuxOptions.ACCURACY_LEVEL ||
+                option.key == HakuxOptions.COMBINER_PRECISION ||
+                option.key == HakuxOptions.FRAME_PACE ||
+                option.key == HakuxOptions.REPEAT_FRAMES ||
+                option.key == HakuxOptions.AUDIO_PROCESSING ||
+                option.key == HakuxOptions.AUDIO_RESAMPLER -> ApexFixGroup.SOFTWARE
             // Analog axis / stick / rumble options belong with the
             // controller, never under Display just because their key
             // contains "scale" (PPSSPP Analog Axis Scale did).

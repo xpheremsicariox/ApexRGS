@@ -269,4 +269,5 @@ internal fun controllerLabelRes(system: MetaSystemID): Int =
         MetaSystemID.NINTENDO_3DS -> R.string.controller_label_3ds
         MetaSystemID.GAMECUBE -> R.string.controller_label_gamecube
         MetaSystemID.DREAMCAST -> R.string.controller_label_dreamcast
+        MetaSystemID.XBOX -> R.string.controller_label_xbox
     }

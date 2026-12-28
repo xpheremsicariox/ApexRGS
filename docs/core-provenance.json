@@ -205,6 +205,14 @@
       "commercial_restriction": false,
       "status": "unverified",
       "origin": "Libretro buildbot mutable nightly, hash-locked in tools/prepare-dolphin.py FLYCAST_SHA256 365c16471e0a8742358b442eaa9957615b468862c0cb5cd5abcc7bd1d38065a7; exact source revision unprovable, deliberate bump commits only"
+    },
+    "hakux": {
+      "candidate_source": "https://github.com/portare-ch/hakuX-lr",
+      "source_revision": "5ad0326df0e81c3b5a0a82c149399374f4e5013b",
+      "license_reference": "GPL-3.0-or-later combined core; component licenses in release licenses/ (Hakux-GPLv3.txt, Hakux-LICENSE.txt in APK)",
+      "commercial_restriction": false,
+      "status": "pinned",
+      "origin": "hakuX-lr 0.39.1 Android ARM64 release zip linux-v0.39.1, hash-locked in tools/prepare-dolphin.py HAKUX_SHA256 e30b8b1c156bcee3e9294311d6d926a512f0005745ce299645d08ae6c1db3acf; experimental Android build"
     }
   }
 }
