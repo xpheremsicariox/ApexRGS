@@ -83,6 +83,21 @@ void probe(std::initializer_list<uint32_t> ops, uint32_t expected) {
     assert(!machine->error() && machine->pixels()[0] == expected);
 }
 
+void packedArithmeticTests() {
+    // Reproduce the reported stop at 00100008. Seed both halves of at with
+    // ones so treating PADDUW at,zero,zero as a no-op would fail.
+    assert(!machine->hasBios());
+    probe({0x70000ce9, 0, 0x70000c28, 0x7c010000, 0x8c09000c, 0x01214825}, 0);
+    // Use t1 as both source and destination. Check saturation at each width,
+    // independent adjacent lanes and the high word via SQ followed by LW.
+    probe({0x70004ce9, 0x71294c28, 0x7c090000, 0x8c09000c}, 0xffffff);
+    probe({0x24090001, 0x240a0002, 0x712a4c68}, 0);
+    probe({0x3c090003, 0x3529ffff, 0x240a0002, 0x712a4d28}, 0xffff03);
+    probe({0x3c090003, 0x240a0002, 0x712a4d68}, 0x000003);
+    probe({0x340901fe, 0x340a0205, 0x712a4e28}, 0xff0300);
+    probe({0x34090501, 0x340a0203, 0x712a4e68}, 0x000300);
+}
+
 void cpuTests() {
     probe({0x24090002, 0x51200002, 0x44000000, 0x21290003}, 0x050000); // BEQL annul
     probe({0x2409ffff, 0x05300002, 0x21290003, 0x44000000, 0x33e900ff}, 0x0c0000); // BLTZAL
@@ -271,6 +286,7 @@ int main(int argc, char** argv) {
     retro_run();
     assert(screen == initial);
     analogTests();
+    packedArithmeticTests();
     cpuTests();
     if (argc == 3) biosTests(info, argv[2]);
     retro_deinit();

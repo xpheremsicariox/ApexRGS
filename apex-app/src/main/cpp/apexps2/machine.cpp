@@ -13,6 +13,19 @@ uint32_t word(const uint8_t* p) {
 
 uint64_t sx(uint32_t n) { return int32_t(n); }
 
+// Process one 64-bit half of a packed register. Widen each lane before
+// clamping so a carry or borrow never spills into the adjacent lane.
+uint64_t saturatedUnsigned(uint64_t x, uint64_t y, unsigned bits, bool subtract) {
+    const uint64_t mask = (uint64_t{1} << bits) - 1;
+    uint64_t result = 0;
+    for (unsigned pos = 0; pos < 64; pos += bits) {
+        const auto a = (x >> pos) & mask, b = (y >> pos) & mask;
+        const auto lane = subtract ? (a < b ? 0 : a - b) : std::min(a + b, mask);
+        result |= lane << pos;
+    }
+    return result;
+}
+
 uint32_t physicalAddress(uint32_t addr) {
     if (addr >= 0x80000000 && addr < 0xc0000000) return addr & 0x1fffffff;
     if (addr - 0x20000000u < ramSize || addr - 0x30000000u < ramSize)
@@ -350,8 +363,21 @@ void Machine::step() {
     case 0x17: branch(int64_t(a) > 0, true); break;
     case 0x18: checked(target, int64_t(a), int64_t(imm)); break;
     case 0x19: target = a + imm; break;
-    case 0x1c: { // MMI2/MMI3 logical operations span both halves of a GPR.
+    case 0x1c: {
         const auto fn = op & 63;
+        if (fn == 0x28) { // MMI1. Bit 0 selects subtraction.
+            unsigned bits;
+            switch (shift) {
+            case 0x10: case 0x11: bits = 32; break; // PADDUW / PSUBUW
+            case 0x14: case 0x15: bits = 16; break; // PADDUH / PSUBUH
+            case 0x18: case 0x19: bits = 8; break;  // PADDUB / PSUBUB
+            default: return stop("Unsupported EE MMI instruction");
+            }
+            for (unsigned i = 0; i < 2; ++i)
+                gpr[rd][i] = saturatedUnsigned(gpr[rs][i], gpr[rt][i], bits, shift & 1);
+            break;
+        }
+        // MMI2/MMI3 logical operations span both halves of a GPR.
         if ((fn != 0x09 && fn != 0x29) || (shift != 0x12 && shift != 0x13))
             return stop("Unsupported EE MMI instruction");
         for (unsigned i = 0; i < 2; ++i) {
