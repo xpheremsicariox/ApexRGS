@@ -13,15 +13,22 @@ class Ps2HomebrewTest {
     fun requiresAnExplicitPs2HomebrewFolderBeforeReadingAnything() {
         assertTrue(Ps2Homebrew.isCandidate("primary:PS2/Star.ELF"))
         assertTrue(Ps2Homebrew.isCandidate("/ROMs/PlayStation 2/Homebrew/Star.elf"))
+        assertTrue(Ps2Homebrew.isCandidate("primary:PS2/Star.ISO"))
+        assertTrue(Ps2Homebrew.isCandidate("/ROMs/PlayStation 2/Homebrew/Star.iso"))
+        assertFalse(Ps2Homebrew.isCandidate("/ROMs/Star.iso"))
+        assertFalse(Ps2Homebrew.isCandidate("/ROMs/PS2 backups/Star.iso"))
         assertFalse(Ps2Homebrew.isCandidate(null))
         assertFalse(Ps2Homebrew.isCandidate("/ROMs/PS2 backup/Star.elf"))
         assertFalse(Ps2Homebrew.isCandidate("/ROMs/Star.elf"))
         for (dir in listOf("PS1", "PSX", "PlayStation", "PlayStation 1", "PSP", "PlayStation Portable", "PS3", "PS4")) {
             assertFalse(Ps2Homebrew.isCandidate("primary:$dir/Star.elf"))
+            assertFalse(Ps2Homebrew.isCandidate("/ROMs/$dir/Star.iso"))
+            assertFalse(Ps2Homebrew.isCandidate("/ROMs/$dir/PS2/Star.iso"))
+            assertFalse(Ps2Homebrew.isCandidate("/ROMs/PS2/$dir/Star.iso"))
             assertFalse(Ps2Homebrew.isCandidate("/ROMs/$dir/PS2/Star.elf"))
             assertFalse(Ps2Homebrew.isCandidate("/ROMs/PS2/$dir/Star.elf"))
         }
-        for (ext in listOf("iso", "cso", "cue", "bin", "chd", "pbp", "zip", "elf.iso")) {
+        for (ext in listOf("cso", "cue", "bin", "chd", "pbp", "zip", "iso.zip")) {
             assertFalse(Ps2Homebrew.isCandidate("/ROMs/PS2/Game.$ext"))
         }
     }
@@ -53,8 +60,9 @@ class Ps2HomebrewTest {
     fun hasAnIndependentCoreAndNoLegacyDiscRoutes() {
         val system = GameSystem.findById("ps2_homebrew")
         assertEquals(SystemID.PS2_HOMEBREW, system.id)
-        assertEquals(listOf("elf"), system.supportedExtensions)
+        assertEquals(listOf("elf", "iso"), system.supportedExtensions)
         assertNull(GameSystem.findByUniqueFileExtension("elf"))
+        assertFalse(GameSystem.findByUniqueFileExtension("iso")?.id == system.id)
         assertNull(GameSystem.findByIdOrNull("ps2"))
         val config = system.systemCoreConfigs.single()
         assertEquals(CoreID.APEX_PS2, config.coreID)

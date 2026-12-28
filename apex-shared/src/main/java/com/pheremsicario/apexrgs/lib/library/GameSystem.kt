@@ -901,9 +901,9 @@ data class GameSystem(
                             statesSupported = false,
                         ),
                     ),
-                    // ELF is a shared container. Only a matching R5900 header can select this system.
+                    // Only explicit PS2 folders with a validated executable can select this system.
                     uniqueExtensions = emptyList(),
-                    supportedExtensions = listOf("elf"),
+                    supportedExtensions = listOf("elf", "iso"),
                     scanOptions =
                         ScanOptions(
                             scanByFilename = false,

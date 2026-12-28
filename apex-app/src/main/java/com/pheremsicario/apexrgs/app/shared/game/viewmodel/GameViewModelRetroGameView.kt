@@ -334,6 +334,11 @@ class GameViewModelRetroGameView(
         // re-pushing identical values via updateVariables() into a
         // core still starting up.
         lastAppliedVariables = currentState.gameData.coreVariables.toList()
+        currentState.gameData.ps2BootDiagnostic?.let { diagnostic ->
+            loadDiagnostic += " $diagnostic"
+            recordNativeStage(diagnostic)
+            sideEffects.showToast(diagnostic)
+        }
         recordNativeStage("Preparing ${sessionCoreConfig.coreID.coreName} view")
         GameExitDiagnostics.recordAction(
             appContext,
@@ -809,8 +814,13 @@ class GameViewModelRetroGameView(
                     appContext.getString(com.pheremsicario.apexrgs.ext.R.string.game_loader_error_load_core)
                 }
                 is GameLoaderError.LoadGame -> {
-                    appContext.getString(R.string.game_loader_error_load_game)
+                    if (system.id == SystemID.PS2_HOMEBREW) {
+                        appContext.getString(R.string.apexps2_unsupported_executable)
+                    } else {
+                        appContext.getString(R.string.game_loader_error_load_game)
+                    }
                 }
+                is GameLoaderError.Ps2Disc -> appContext.getString(R.string.apexps2_disc_error, gameError.reason)
                 is GameLoaderError.AutoState -> {
                     appContext.getString(R.string.game_loader_error_auto_state)
                 }

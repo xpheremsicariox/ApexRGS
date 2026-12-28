@@ -28,6 +28,7 @@ import com.pheremsicario.apexrgs.lib.core.CoreVariablesManager
 import com.pheremsicario.apexrgs.lib.library.ApexLibrary
 import com.pheremsicario.apexrgs.lib.library.CoreID
 import com.pheremsicario.apexrgs.lib.library.GameSystem
+import com.pheremsicario.apexrgs.lib.library.Ps2Iso
 import com.pheremsicario.apexrgs.lib.library.SystemCoreConfig
 import com.pheremsicario.apexrgs.lib.library.db.ApexDatabase
 import com.pheremsicario.apexrgs.lib.library.db.entity.Game
@@ -42,6 +43,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import timber.log.Timber
 import java.io.File
+import java.io.IOException
 
 class GameLoader(
     private val apexLibrary: ApexLibrary,
@@ -128,8 +130,32 @@ class GameLoader(
                     }
 
                 // Prepare game files only after the save is readable.
-                val dataFiles = apexDatabase.dataFileDao().selectDataFilesForGame(game.id)
-                val gameFiles = apexLibrary.getGameFiles(game, dataFiles)
+                val ps2Boot =
+                    if (systemCoreConfig.coreID == CoreID.APEX_PS2 &&
+                        game.fileName.endsWith(".iso", ignoreCase = true)
+                    ) {
+                        try {
+                            apexLibrary.preparePs2Iso(game, appContext.cacheDir)
+                        } catch (e: Ps2Iso.Invalid) {
+                            throw GameLoaderException(GameLoaderError.Ps2Disc(e.message.orEmpty()), e)
+                        } catch (e: IOException) {
+                            throw GameLoaderException(
+                                GameLoaderError.Ps2Disc("Check local file access and free space."),
+                                e,
+                            )
+                        } catch (e: SecurityException) {
+                            throw GameLoaderException(GameLoaderError.Ps2Disc("Allow access to the PS2 folder."), e)
+                        }
+                    } else {
+                        null
+                    }
+                val gameFiles =
+                    if (ps2Boot != null) {
+                        listOf(ps2Boot.file)
+                    } else {
+                        val dataFiles = apexDatabase.dataFileDao().selectDataFilesForGame(game.id)
+                        apexLibrary.getGameFiles(game, dataFiles)
+                    }
 
                 val coreVariables =
                     coreVariablesManager
@@ -163,6 +189,7 @@ class GameLoader(
                             savesDirectory,
                             storedSave.recovered,
                             discSerial = pspId,
+                            ps2BootDiagnostic = ps2Boot?.disc?.diagnostic,
                         ),
                     ),
                 )
@@ -251,5 +278,6 @@ class GameLoader(
         val savesDirectory: File,
         val recoveredSave: Boolean,
         val discSerial: String? = null,
+        val ps2BootDiagnostic: String? = null,
     )
 }

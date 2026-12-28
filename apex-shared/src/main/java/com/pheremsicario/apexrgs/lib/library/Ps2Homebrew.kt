@@ -14,7 +14,7 @@ internal object Ps2Homebrew {
     // Only explicit homebrew paths qualify. Never probe a PS1 or PSP folder,
     // even if it contains a PS2 subfolder or a renamed executable.
     fun isCandidate(path: String?): Boolean {
-        if (path == null || !path.endsWith(".elf", ignoreCase = true)) return false
+        if (path == null || path.substringAfterLast('.', "").lowercase() !in setOf("elf", "iso")) return false
         var ps2 = false
         for (part in path.substringBeforeLast('/', "").split('/')) {
             when (part.substringAfterLast(':').trim().lowercase()) {

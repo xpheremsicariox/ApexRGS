@@ -72,4 +72,6 @@
     <string name="controller_label_gamecube">GameCube controller</string>
     <string name="controller_label_dreamcast">Dreamcast controller</string>
     <string name="controller_label_ps2_homebrew">DualShock 2 (PS2)</string>
+    <string name="apexps2_disc_error">PS2 ISO could not start. %1$s</string>
+    <string name="apexps2_unsupported_executable">ApexPS2 could not load this executable. Try the Star Catch homebrew demo.</string>
 </resources>

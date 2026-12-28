@@ -19,6 +19,7 @@
 
 package com.pheremsicario.apexrgs.lib.library
 
+import android.net.Uri
 import com.pheremsicario.apexrgs.common.coroutines.batchWithSizeAndTime
 import com.pheremsicario.apexrgs.lib.bios.BiosManager
 import com.pheremsicario.apexrgs.lib.library.covers.CustomCoverManager
@@ -119,6 +120,7 @@ class ApexLibrary(
                         scannedFileUris.addAll(batch.fileUris)
                         providerFiles += batch.fileUris.size
                         identificationErrors += batch.errors
+                        unsupportedDiscFiles.addAll(batch.discIssues)
                     }
             } catch (e: CancellationException) {
                 throw e
@@ -243,6 +245,7 @@ class ApexLibrary(
         val gameIds: Collection<Int>,
         val fileUris: Collection<String>,
         val errors: Int = 0,
+        val discIssues: List<String> = emptyList(),
     )
 
     private suspend fun processBatch(
@@ -259,11 +262,10 @@ class ApexLibrary(
             batch
                 .filter { group ->
                     val file = group.primaryFile
-                    if (file.extension.equals("elf", ignoreCase = true)) {
-                        Ps2Homebrew.isCandidate(file.path)
-                    } else {
-                        !PlayStationFolders.isRetiredFolder(file.path)
-                    }
+                    val restricted =
+                        file.extension.equals("elf", ignoreCase = true) ||
+                            PlayStationFolders.isRetiredFolder(file.path)
+                    !restricted || Ps2Homebrew.isCandidate(file.path)
                 }
                 .associateBy { it.primaryFile.uri.toString() }
         if (files.isEmpty()) return BatchResult(emptyList(), scannedUris)
@@ -273,11 +275,30 @@ class ApexLibrary(
         val cubeCorrections = mutableMapOf<Int, Pair<String, String>>()
         val tracks = mutableListOf<DataFile>()
         val additions = mutableListOf<Pair<GroupedStorageFiles, Game>>()
+        val discIssues = mutableListOf<String>()
         var errors = 0
         for ((uri, group) in files) {
             currentCoroutineContext().ensureActive()
             val file = group.primaryFile
             val extension = file.extension.lowercase()
+            if (extension == "iso" && Ps2Homebrew.isCandidate(file.path)) {
+                // This path is exclusive. Rejected PS2 discs must never reach PS1, PSP or GameCube matching.
+                if (uri in known) continue
+                try {
+                    val disc = Ps2Iso.inspect(provider.getInputStream(file.uri))
+                    val game = gameFromFolder(file, SystemID.PS2_HOMEBREW, startedAtMs)
+                    additions.add(group to game.copy(title = disc.title ?: game.title))
+                } catch (e: Ps2Iso.Invalid) {
+                    discIssues.add("${file.name} — ${e.message}")
+                } catch (e: IOException) {
+                    errors++
+                    discIssues.add("${file.name} — Cannot read PS2 ISO. Use a local file.")
+                } catch (e: SecurityException) {
+                    errors++
+                    discIssues.add("${file.name} — Allow access to the PS2 folder.")
+                }
+                continue
+            }
             if (extension == "elf") {
                 // Never reclassify an existing library entry or pass a failed ELF to metadata matching.
                 if (uri in known) continue
@@ -387,7 +408,7 @@ class ApexLibrary(
                 if (pending.isNotEmpty()) dataFiles.insert(pending)
             }
         }
-        return BatchResult(ids, scannedUris, errors)
+        return BatchResult(ids, scannedUris, errors, discIssues)
     }
 
     private fun gameFromFolder(
@@ -536,6 +557,14 @@ class ApexLibrary(
             coverFrontUrl = gameMetadata.thumbnail,
             lastIndexedAt = lastIndexedAt,
         )
+    }
+
+    internal fun preparePs2Iso(
+        game: Game,
+        cache: File,
+    ): Ps2Iso.Boot {
+        val provider = storageProviderRegistry.get().getProvider(game)
+        return Ps2Iso.prepare(provider.getInputStream(Uri.parse(game.fileUri)), cache)
     }
 
     fun getGameFiles(
