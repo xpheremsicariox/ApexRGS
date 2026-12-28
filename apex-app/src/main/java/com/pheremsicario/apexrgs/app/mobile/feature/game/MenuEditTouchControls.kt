@@ -168,7 +168,6 @@ private fun controllerDisplayName(id: TouchControllerID): String =
         TouchControllerID.DESMUME, TouchControllerID.MELONDS -> "Nintendo DS pad"
         TouchControllerID.PSX -> "PlayStation pad"
         TouchControllerID.PSX_DUALSHOCK -> "DualShock pad"
-        TouchControllerID.PS2_DUALSHOCK -> "DualShock 2 pad"
         TouchControllerID.PSP -> "PSP pad"
         TouchControllerID.N64 -> "Nintendo 64 pad"
         TouchControllerID.GAMECUBE -> "GameCube pad"
@@ -348,7 +347,6 @@ internal fun MenuEditTouchControls(
     val ffSpeed by viewModel.fastForwardSpeed.collectAsState()
     val autoSaveEnabled by viewModel.railAutoSaveEnabled.collectAsState()
     val autoSaveDate by viewModel.railAutoSaveDate.collectAsState()
-    val isPs2 = controllerConfig.touchControllerID == TouchControllerID.PS2_DUALSHOCK
     val isPsx = viewModel.menuSystemId == "psx"
     val psxBiosStatus by viewModel.railPsxBiosStatus.collectAsState()
     val selectedPad by viewModel.railSelectedPad.collectAsState()
@@ -1128,44 +1126,8 @@ internal fun MenuEditTouchControls(
     }
 
     @Composable
-    fun FixesGroupExtra(
-        group: ApexFixGroup,
-        optionsEmpty: Boolean,
-    ) {
-        if (group == ApexFixGroup.PINE) {
-            Text(
-                stringResource(R.string.apex_menu_pine_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = ApexSecondaryText,
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
-        }
-        if (isPs2 && group == ApexFixGroup.RECOMPILER) {
-            Text(
-                stringResource(R.string.apex_menu_ps2_core_note),
-                style = MaterialTheme.typography.bodySmall,
-                color = ApexSecondaryText,
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
-            MenuCard {
-                DisabledRow(
-                    stringResource(R.string.apex_menu_ee_cycle),
-                    stringResource(R.string.apex_menu_play_core_no_ee),
-                )
-                DisabledRow(
-                    stringResource(R.string.apex_menu_mtvu),
-                    stringResource(R.string.apex_menu_play_core_no_ee),
-                )
-                DisabledRow(
-                    stringResource(R.string.apex_menu_iop_thread),
-                    stringResource(R.string.apex_menu_play_core_no_ee),
-                )
-                DisabledRow(
-                    stringResource(R.string.apex_menu_recompiler),
-                    stringResource(R.string.apex_menu_play_core_no_ee),
-                )
-            }
-        } else if (group != ApexFixGroup.PINE && !coreOptionsLoading && optionsEmpty) {
+    fun FixesGroupExtra(optionsEmpty: Boolean) {
+        if (!coreOptionsLoading && optionsEmpty) {
             Text(
                 stringResource(R.string.apex_menu_no_fixes_group),
                 style = MaterialTheme.typography.bodySmall,
@@ -1225,57 +1187,6 @@ internal fun MenuEditTouchControls(
                 muted = it
                 viewModel.setGameAudio(!it)
             }
-        }
-    }
-
-    @Composable
-    fun PerformancePs2Card(coreOptionsEmpty: Boolean) {
-        if (isPs2) {
-            MenuCard {
-                DisabledRow(
-                    stringResource(R.string.apex_menu_ee_cycle),
-                    stringResource(R.string.apex_menu_play_core_no_ee),
-                )
-                DisabledRow(
-                    stringResource(R.string.apex_menu_mtvu),
-                    stringResource(R.string.apex_menu_play_core_no_ee),
-                )
-                DisabledRow(
-                    stringResource(R.string.apex_menu_iop_thread),
-                    stringResource(R.string.apex_menu_play_core_no_ee),
-                )
-                DisabledRow(
-                    stringResource(R.string.apex_menu_recompiler),
-                    stringResource(R.string.apex_menu_play_core_no_ee),
-                )
-                DisabledRow(
-                    stringResource(R.string.apex_menu_ee_clamping),
-                    stringResource(R.string.apex_menu_play_core_no_ee),
-                )
-                DisabledRow(
-                    stringResource(R.string.apex_menu_vu_clamping),
-                    stringResource(R.string.apex_menu_play_core_no_ee),
-                )
-                DisabledRow(
-                    stringResource(R.string.apex_menu_ee_round),
-                    stringResource(R.string.apex_menu_play_core_no_ee),
-                )
-                DisabledRow(
-                    stringResource(R.string.apex_menu_fast_cdvd),
-                    stringResource(R.string.apex_menu_play_core_no_ee),
-                )
-                DisabledRow(
-                    stringResource(R.string.apex_menu_vu1_aot),
-                    stringResource(R.string.apex_menu_play_core_no_ee),
-                )
-            }
-        } else if (!coreOptionsLoading && coreOptionsEmpty) {
-            Text(
-                stringResource(R.string.apex_menu_no_perf_options),
-                style = MaterialTheme.typography.bodySmall,
-                color = ApexSecondaryText,
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
         }
     }
 
@@ -1959,7 +1870,6 @@ internal fun MenuEditTouchControls(
                                         ) { option -> CoreOptionCard(option) }
                                         item(key = "fixes-extra") {
                                             FixesGroupExtra(
-                                                group,
                                                 currentFixOptions.isEmpty(),
                                             )
                                         }
@@ -1979,7 +1889,7 @@ internal fun MenuEditTouchControls(
                                             ),
                                         )
                                     }
-                                    if (performanceOptions.isEmpty() && !isPs2) {
+                                    if (performanceOptions.isEmpty()) {
                                         item(key = "performance-core-empty") {
                                             CoreOptionsEmptyOrLoading(empty = true)
                                         }
@@ -1988,9 +1898,6 @@ internal fun MenuEditTouchControls(
                                         performanceOptions,
                                         key = { "performance-${it.key}" },
                                     ) { option -> CoreOptionCard(option) }
-                                    item(key = "performance-ps2") {
-                                        PerformancePs2Card(performanceOptions.isEmpty())
-                                    }
                                     item(key = "performance-stats") {
                                         PerformanceStatsCard()
                                     }
@@ -2490,7 +2397,6 @@ private fun fixGroupTitle(group: ApexFixGroup): String =
             ApexFixGroup.GAMEDB -> R.string.apex_menu_fix_gamedb
             ApexFixGroup.RECOMPILER -> R.string.apex_menu_fix_recompiler
             ApexFixGroup.MEMORY -> R.string.apex_menu_fix_memory
-            ApexFixGroup.PINE -> R.string.apex_menu_fix_pine
         },
     )
 

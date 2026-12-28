@@ -216,12 +216,12 @@ class GameDeletionTest {
 
     @Test
     fun ownershipIsSegmentAware() {
-        assertTrue(isPathUnderRoot("/storage/emulated/0/ROMs/ps2/game.iso", "/storage/emulated/0/ROMs"))
+        assertTrue(isPathUnderRoot("/storage/emulated/0/ROMs/psp/game.iso", "/storage/emulated/0/ROMs"))
         assertTrue(isPathUnderRoot("/storage/emulated/0/ROMs", "/storage/emulated/0/ROMs/"))
         assertFalse(isPathUnderRoot("/storage/emulated/0/ROMs2/game.iso", "/storage/emulated/0/ROMs"))
         assertFalse(isPathUnderRoot("/storage/emulated/0/Download/game.iso", "/storage/emulated/0/ROMs"))
 
-        assertTrue(isDocumentUnderTree("primary:ROMs/ps2/game.iso", "primary:ROMs"))
+        assertTrue(isDocumentUnderTree("primary:ROMs/psp/game.iso", "primary:ROMs"))
         assertFalse(isDocumentUnderTree("primary:ROMs2/game.iso", "primary:ROMs"))
         assertFalse(isDocumentUnderTree("primary:Download/game.iso", "primary:ROMs"))
     }
@@ -230,8 +230,8 @@ class GameDeletionTest {
     fun manualCleanupPartitionsMissingAndUncheckable() {
         val entries =
             listOf(
-                MissingGameEntry(1, "Ghost", "ps2", "ghost.iso", EntryPresence.MISSING),
-                MissingGameEntry(2, "Locked", "ps2", "locked.iso", EntryPresence.UNCHECKABLE),
+                MissingGameEntry(1, "Ghost", "psp", "ghost.iso", EntryPresence.MISSING),
+                MissingGameEntry(2, "Locked", "psp", "locked.iso", EntryPresence.UNCHECKABLE),
                 MissingGameEntry(3, "Gone", "gc", "gone.iso", EntryPresence.MISSING),
             )
         val (missing, uncheckable) = partitionMissingEntries(entries)

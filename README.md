@@ -2,7 +2,7 @@
 
 ApexRGS is an independently maintained, modified fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid), originally developed by Filippo Scognamiglio (Swordfish90) and contributors. Pherem Sicario maintains the ApexRGS modifications and branding. Credit and copyright for upstream work remain with their respective authors.
 
-ApexRGS focuses on modern retro styling, customizable controls, performance profiles, Android compatibility and experimental PS2/GameCube integration. It is not an official Lemuroid release.
+ApexRGS focuses on modern retro styling, customizable controls, performance profiles, Android compatibility and experimental GameCube integration. It is not an official Lemuroid release.
 
 ## Open-source license and credits
 
@@ -202,20 +202,15 @@ ISO files can belong to several consoles, so the folder decides which one to use
 | --- | --- | --- |
 | `PS1` or `PSX` | CUE with BIN tracks, CHD, PBP, ISO, M3U | Built-in PCSX ReARMed |
 | `PSP` | ISO, CSO, PBP | Built-in PPSSPP |
-| `PS2` | ISO, CSO, ISZ, ELF, CHD, CUE with BIN tracks | Built-in Play! (experimental) |
-
-PS2 requires 64-bit ARM Android. Use your own game dumps and allow free internal storage
-for cached disc images. Play! uses its own memory cards; save states, save transfer and cloud
-sync are unavailable for this core. Clearing app data or uninstalling removes private saves.
 
 - **PS1** works with the built-in BIOS replacement. For a console BIOS, open
   **Settings → BIOS and firmware → Import PS1 BIOS** on mobile and select a
   supported 512 KiB dump. The file is identified by its contents and survives
   library rescans. Supported versions are listed on that screen.
-- **PS2** and **PSP** do not need a firmware download.
+- **PSP** uses built-in firmware support.
 
 Compatibility and performance depend on the device and game.
-[Core versions, sources and licenses](apex-app/src/main/assets/licenses/PlayStation.md)
+[Core versions, sources and licenses](docs/core-provenance.json)
 
 ### Opening games from storage
 
@@ -263,19 +258,6 @@ applies the native EGL shared-context backport from upstream commit
 The generated checkout is ignored by Git; Android SDK 33, build tools 34.0.0,
 CMake 3.22.1 and NDK 26.1.10909125 are used by CI.
 See [LibretroDroid source and GPL license](https://github.com/Swordfish90/LibretroDroid).
-
-The bundled Play! libretro core also receives Android's JavaVM via its exported
-`Framework::CJavaVM::SetJavaVM` before `retro_init` starts the PS2VM thread.
-This addresses the native null-VM crash in `AttachCurrentThread` and is scoped
-to Play! only. CI checks that the pinned core exposes the required entry point.
-
-### PS2 startup compatibility
-
-Play! implements PS2 system software internally and does not load imported BIOS dumps.
-The compatibility renderer uses a native-resolution, unfiltered presentation path,
-explicit synchronization between shared EGL contexts, and retains the last submitted
-frame. If Play! submits no video for 20 seconds while the game is active, ApexRGS
-shows a diagnostic warning. Game-specific compatibility is still limited by Play!.
 
 ### Nintendo GameCube (experimental)
 

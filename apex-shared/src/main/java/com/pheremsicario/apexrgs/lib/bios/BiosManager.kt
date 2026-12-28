@@ -36,40 +36,10 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
             Ps1Bios.importFile(system, SUPPORTED_BIOS, open() ?: throw IOException("Cannot open PS1 BIOS"))
         }
 
-    suspend fun importPs2Bios(open: () -> InputStream?): Boolean =
-        withContext(Dispatchers.IO) {
-            val system = directoriesManager.getSystemDirectory()
-            Ps2Bios.importFile(system, SUPPORTED_BIOS, open() ?: throw IOException("Cannot open PS2 BIOS"))
-        }
-
     suspend fun deleteBios(bios: Bios): Boolean =
         withContext(Dispatchers.IO) {
             deleteBiosFile(directoriesManager.getSystemDirectory(), SUPPORTED_BIOS, bios)
         }
-
-    fun prepareArmsx2Bios(): Boolean {
-        val system = directoriesManager.getSystemDirectory()
-        val destination = File(system, "pcsx2/bios")
-        if (!destination.mkdirs() && !destination.isDirectory) return false
-        val available =
-            SUPPORTED_BIOS.filter { it.systemID == SystemID.PS2 }
-                .filter { firmwareMatches(File(system, it.libretroFileName), it) }
-        for (bios in available) {
-            val source = File(system, bios.libretroFileName)
-            val target = File(destination, bios.libretroFileName)
-            if (firmwareMatches(target, bios)) continue
-            val temporary = File.createTempFile("bios-", ".part", destination)
-            try {
-                source.copyTo(temporary, overwrite = true)
-                if (!firmwareMatches(temporary, bios) || !temporary.renameTo(target)) {
-                    throw IOException("Cannot stage PS2 BIOS")
-                }
-            } finally {
-                temporary.delete()
-            }
-        }
-        return available.isNotEmpty()
-    }
 
     /**
      * Flycast expects BIOS/VMU under system/dc/. Stage a
@@ -135,7 +105,6 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
             .filter {
                 it.lastModified() < normalizeTimestamp(timestampMs) &&
                     !Ps1Bios.isManual(it) &&
-                    !Ps2Bios.isManual(it) &&
                     !File(it.parentFile, ".${it.name}.imported").isFile
             }
             .forEach {
@@ -238,42 +207,6 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
                     "PS Original 2.2 NTSC-U/C",
                     SystemID.PSX,
                     "37157331",
-                ),
-                Bios(
-                    "scph39001.bin",
-                    "D5CE2C7D119F563CE04BC04DBC3A323E",
-                    "PS2 1.60 NTSC-U/C",
-                    SystemID.PS2,
-                ),
-                Bios(
-                    "scph70012.bin",
-                    "D333558CC14561C1FDC334C75D5F37B7",
-                    "PS2 2.00 NTSC-U/C",
-                    SystemID.PS2,
-                ),
-                Bios(
-                    "scph70004.bin",
-                    "DC752F160044F2ED5FC1F4964DB2A095",
-                    "PS2 2.00 PAL",
-                    SystemID.PS2,
-                ),
-                Bios(
-                    "scph10000.bin",
-                    "ACF4730CEB38AC9D8C7D8E21F2614600",
-                    "PS2 1.00 NTSC-J",
-                    SystemID.PS2,
-                ),
-                Bios(
-                    "scph50000.bin",
-                    "00DA1B177096CFD2532C8FA22B43E667",
-                    "PS2 1.90 NTSC-J",
-                    SystemID.PS2,
-                ),
-                Bios(
-                    "scph50009.bin",
-                    "4D6A13F619E99A7065AA215682FA0FF3",
-                    "PS2 NTSC-C (China)",
-                    SystemID.PS2,
                 ),
                 Bios(
                     "bios_CD_U.bin",

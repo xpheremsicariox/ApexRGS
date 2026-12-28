@@ -6,7 +6,7 @@
   1a201918d1eb52602e314eb572815cd5a83196fa); keep unchanged.
 - Identify original developer, fork maintainer and modifications date.
 - Remove upstream store badges and screenshots from README introduction.
-- Bundle original GPL, native frontend GPL, existing Play! notice, Dolphin
+- Bundle original GPL, native frontend GPL, Dolphin
   licensing overview, four restricted-core reference licenses and inherited
   dependency notices; expose offline in Settings > About.
 - Link ApexRGS and original source repositories. Preserve package ID.
@@ -17,10 +17,9 @@
 - Inspected the pinned LemuroidCores tree and its update_cores.ipy: the collection
   contains precompiled libraries and an updater using mutable Libretro nightlies;
   it does not provide a complete per-binary source/build manifest.
-- Added core-provenance.json for all 22 emulator core IDs. Source links and
+- Added core-provenance.json for the emulator core IDs. Source links and
   license categories are reference leads, not claims of verified binary origin.
-  melonDS variant remains unconfirmed. Play! has a recorded revision and hash
-  but is still partial; Dolphin and its separately downloaded Sys remain unpinned.
+  melonDS variant remains unconfirmed. Dolphin and its Sys assets remain unpinned.
 - The build records exact APK/native hashes, matching legacy binary hashes,
   submodule revisions, native patch hash, app and patched frontend source
   snapshots, and resolved Gradle runtime dependency tree. These snapshots are
@@ -32,8 +31,7 @@
   repository is public, Actions downloads may be public too; avoid distributing
   or promoting test binaries pending review. Debug/test labeling is not an
   exemption from license duties.
-- Add the exact pinned Play! and Oboe license texts. The historical Play! notice
-  is retained as a historical record, not represented as the pinned source text.
+- Include the pinned Oboe license text.
 - Known non-commercial core references: Genesis Plus GX, Snes9x, FinalBurn Neo,
   MAME 2003-Plus. Review compatibility/permissions even for free distribution.
 
@@ -47,7 +45,7 @@
 2. Match each legacy core binary to exact source and license revision. The
    pinned LemuroidCores binary collection is not itself corresponding source.
    Match Dolphin's nightly to its actual source and include all applicable
-   per-file and Sys asset notices. Review Play! transitive dependencies too.
+   per-file and Sys asset notices.
 3. Audit current Gradle/native dependencies, metadata database, shaders,
    fonts, icons and artwork. Historical library notices are not exhaustive.
    Include required Apache NOTICE files and applicable source obligations.

@@ -11,8 +11,7 @@ class SerialScannerTest {
     @Test
     fun ps2DiscIsNotDetectedAsPs1() {
         val result = SerialScanner.extractInfo("game.iso") { ByteArrayInputStream(disc("BOOT2", 2048, 0)) }
-        assertEquals(SystemID.PS2, result.systemID)
-        assertEquals("SLUS-12345", result.serial)
+        assertEquals(SerialScanner.DiskInfo(null, null, unsupported = true), result)
     }
 
     @Test
@@ -23,9 +22,9 @@ class SerialScannerTest {
     }
 
     @Test
-    fun rawCdPs2DiscIsDetectedFromBin() {
+    fun rawCdBoot2DiscIsIgnored() {
         val result = SerialScanner.extractInfo("game.bin") { ByteArrayInputStream(disc("BOOT2", 2352, 24)) }
-        assertEquals(SystemID.PS2, result.systemID)
+        assertEquals(SerialScanner.DiskInfo(null, null, unsupported = true), result)
     }
 
     @Test

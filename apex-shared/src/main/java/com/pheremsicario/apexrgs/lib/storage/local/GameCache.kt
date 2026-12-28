@@ -22,7 +22,7 @@ internal data class RomSource(
 
 /** Keep each game's files together so playlists and cue sheets still resolve their relative tracks. */
 internal class GameCache(private val root: File) {
-    /** Play! and Flycast open relative paths themselves. Repair only staged manifests, never the player's originals. */
+    /** Flycast opens relative paths itself. Repair only staged manifests, never the player's originals. */
     fun prepareDiscSet(
         sources: List<RomSource>,
         localFiles: List<File>? = null,

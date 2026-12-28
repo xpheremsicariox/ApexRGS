@@ -35,8 +35,14 @@ class GameLauncher(
             return false
         }
 
+        // A shortcut can outlive a system's entry in the library.
+        val system = GameSystem.findByIdOrNull(game.systemId)
+        if (system == null) {
+            activity.displayToast(R.string.game_loader_error_load_game)
+            return false
+        }
+
         GlobalScope.launch {
-            val system = GameSystem.findById(game.systemId)
             val coreConfig = coresSelection.getCoreConfigForSystem(system)
             gameLaunchTaskHandler.handleGameStart(activity.applicationContext)
             BaseGameActivity.launchGame(activity, coreConfig, game, loadSave, leanback)

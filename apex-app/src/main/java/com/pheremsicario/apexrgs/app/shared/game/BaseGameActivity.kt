@@ -100,12 +100,17 @@ abstract class BaseGameActivity : ImmersiveActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setUpExceptionsHandler()
+        game = intent.getSerializableExtra(EXTRA_GAME) as Game
+        val supportedSystem = GameSystem.findByIdOrNull(game.systemId)
+        if (supportedSystem == null) {
+            finish()
+            return
+        }
+        system = supportedSystem
+        systemCoreConfig = intent.getSerializableExtra(EXTRA_SYSTEM_CORE_CONFIG) as SystemCoreConfig
         // TV controller setup also uses :game. Only a running game should hold this lock.
         GameProcessLock.acquire(applicationContext)
         GameService.startService(applicationContext, intent)
-        game = intent.getSerializableExtra(EXTRA_GAME) as Game
-        systemCoreConfig = intent.getSerializableExtra(EXTRA_SYSTEM_CORE_CONFIG) as SystemCoreConfig
-        system = GameSystem.findById(game.systemId)
         GameExitDiagnostics.sessionStarted(startGameTime)
         GameExitDiagnostics.record(applicationContext, "Starting ${systemCoreConfig.coreID.coreName} game activity")
         GameExitDiagnostics.recordAction(applicationContext, "game activity created")
@@ -227,12 +232,9 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         }
 
         // Menu metadata queries can block on the emulation thread/core lock
-        // for seconds (Play! busy at intro). Running them on the main thread
+        // for seconds. Running them on the main thread
         // ANRs the whole app (input dispatch timeout, exit reason 6), so
         // collect them on IO and only build/start the dialog back on main.
-        // Only multi-disk systems may query disk state; PS2/Play! has no
-        // disk-control answer and that query timed out and killed a running
-        // game at 88s. Failures fall back instead of crashing gameplay.
         lifecycleScope.launch {
             val (options, advancedOptions, diskState) =
                 withContext(Dispatchers.IO) {
@@ -288,8 +290,6 @@ abstract class BaseGameActivity : ImmersiveActivity() {
     protected abstract fun getDialogClass(): Class<out Activity>
 
     private fun getCoreOptions(): List<CoreOption> {
-        // PS2/Play! exposes no core settings in the menu; querying every
-        // variable anyway only risks blocking on a busy core for nothing.
         if (systemCoreConfig.exposedSettings.isEmpty() &&
             systemCoreConfig.exposedAdvancedSettings.isEmpty()
         ) {

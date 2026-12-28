@@ -7,7 +7,7 @@ package com.pheremsicario.apexrgs.app.shared.game.viewmodel
  * Why: the viewport setter crosses into the native view and can sync
  * with the GL/emulation thread. Applying it before the surface exists,
  * after it is destroyed, or for a stale surface generation (rotate
- * recreates the surface) races Play!'s GS present path. Every surface
+ * recreates the surface) races the renderer present path. Every surface
  * creation starts a new generation; viewport work is only applied to
  * the live generation with sane dimensions, deferred while no surface
  * is alive, and dropped when its generation has been superseded.
@@ -100,7 +100,7 @@ internal class ApexSurfaceGate {
         // A real game viewport is never a sliver: portrait game area is
         // ~0.48 of height, compact landscape ~0.6 of width, and even
         // 50% game-size scaling stays above 0.2. Anything under 0.05
-        // is a mid-layout transition rect; handing Play!'s GS a
+        // is a mid-layout transition rect; handing the renderer a
         // few-pixel viewport during boot is needless native risk.
         private const val MIN_SPAN = 0.05f
 

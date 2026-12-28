@@ -23,23 +23,3 @@ At launch the PSP cheat engine starts disabled. ApexRGS checks the running game 
 Select a game, check the region and revision, then tap the matching catalog name. The frontend handles simple RetroArch constant-value entries in the 16 MiB Dreamcast system RAM buffer exposed by Flycast. It supports aligned little-endian 8-, 16- and 32-bit entries. Consecutive entries marked “(Continued)” share one switch. Complex commands, repetitions and placeholders requiring a replacement value are skipped. Coverage varies. Manual entry is unavailable for Dreamcast and bulk enabling is disabled on both Dreamcast and PSP.
 
 Back up your VMU first. Use only the matching release and test one switch at a time. These entries are matched by name and tags, so check the edition carefully. Changes to game memory or saves may persist after deactivation. Gameplay testing on an Android device is pending.
-
-## Experimental PS2 presets
-
-Play! ignores the standard cheat API. Its frontend uses a fixed list of refill operations on emulated system RAM. Each preset requires the matching BOOT2 serial and boot executable checksum at launch. No downloaded PS2 codes are executed. Use an uncompressed ISO or BIN. Launch CUE games once for the library to remember the release. A replacement image must match again at launch.
-
-| Game | Disc and executable | Presets |
-| --- | --- | --- |
-| Resident Evil 4 (Europe) | SLES-53702_6BA2F6B9 | Leon’s health, pesetas |
-| Tekken 5 (USA) | SLUS-21059_652050D2 | Player 1 and player 2 health |
-| Final Fantasy X (Europe) | SCES-50492_941BB7D9 | Gil |
-| God of War II (USA) | SCUS-97481_2F123FD8 | Red orbs |
-
-Refills skip zero counters. Disabling a refill stops future changes. Previous changes can persist in memory or in a saved game. Back up memory cards first. These presets still need testing on a device with matching games. GameCube and 3DS have no cheat toggles.
-
-The counter locations and release identifiers were researched using the [PCSX2 cheats collection](https://github.com/xs1l3n7x/pcsx2_cheats_collection/tree/6cb57b55939f47dd91a157bfb6cdc7fd157a780c). Run the synthetic RAM tests with a C++17 compiler.
-
-```sh
-g++ -std=c++17 -Wall -Wextra -Werror tools/test-play-assists.cpp -o /tmp/test-play-assists
-/tmp/test-play-assists
-```

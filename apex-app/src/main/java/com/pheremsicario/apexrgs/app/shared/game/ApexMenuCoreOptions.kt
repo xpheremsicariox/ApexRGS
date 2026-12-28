@@ -30,7 +30,6 @@ enum class ApexFixGroup {
     GAMEDB,
     RECOMPILER,
     MEMORY,
-    PINE,
 }
 
 /**
@@ -110,7 +109,6 @@ object ApexMenuCoreOptions {
             "dynarec",
             "cached",
             "dual",
-            "mtvu",
             "clamp",
             "round",
             "compiler",
@@ -131,13 +129,7 @@ object ApexMenuCoreOptions {
             "dynarec",
             "clamp",
             "round",
-            "mtvu",
             "compiler",
-            "ee_",
-            "_ee",
-            "iop",
-            "vu0",
-            "vu1",
             "cpu_core",
             "cpu_clock",
             "overclock",

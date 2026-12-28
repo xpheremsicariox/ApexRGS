@@ -20,14 +20,8 @@ class CheatBrowserTest {
     }
 
     @Test
-    fun rejectsOversizedImportsAndUnrecognizedPresets() {
+    fun rejectsOversizedImports() {
         assertNull(CheatCatalogParser.read(ByteArray(2097153).inputStream()))
-        val release = "SLES-53702_6BA2F6B9"
-        val selected = setOf("health", "orbs", "anything")
-        assertEquals(listOf("$release/health"), PlayCheats.commands(release, selected))
-        assertTrue(PlayCheats.commands("SLES-53702_464C457F", selected).isEmpty())
-        assertTrue(PlayCheats.commands(null, selected).isEmpty())
-        assertTrue(PlayCheats.commands(release, emptySet()).isEmpty())
     }
 
     @Test
@@ -88,6 +82,7 @@ class CheatBrowserTest {
         assertEquals(CheatFormat.NDS, CheatFormat.forSystem("nds"))
         assertEquals(CheatFormat.PSP, CheatFormat.forSystem("psp"))
         assertNull(CheatFormat.forSystem("ps2"))
+        assertTrue(!CheatFormat.hasBrowser("ps2"))
         assertNull(CheatFormat.forSystem("gc"))
         assertEquals("Sony - PlayStation", CheatMatcher.folderForSystem("psx"))
         assertEquals("Sega - Mega-CD - Sega CD", CheatMatcher.folderForSystem("scd"))

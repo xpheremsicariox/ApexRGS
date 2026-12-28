@@ -181,15 +181,6 @@
       "status": "unverified",
       "origin": "LemuroidCores pinned binary collection; upstream update script uses mutable nightly downloads"
     },
-    "play": {
-      "candidate_source": "https://github.com/jpd002/Play-",
-      "source_revision": "fcca0c4ad8dc6cbc4f182194a067247a9c564f7c",
-      "known_sha256": "089162b530d4f58094ff3cfb05132bc6aff674d22996c2dd74a2d8a82f7835d9",
-      "license_reference": "BSD-2-Clause",
-      "commercial_restriction": false,
-      "status": "partial",
-      "origin": "Checked-in ARM64 library; reported version 0.77-22-gfcca0c4; source and hash recorded, complete build provenance and dependency notices not verified"
-    },
     "dolphin": {
       "candidate_source": "https://github.com/libretro/dolphin",
       "source_revision": null,

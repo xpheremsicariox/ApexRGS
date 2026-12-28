@@ -16,9 +16,6 @@ class PlayStationFoldersTest {
         assertEquals(SystemID.PSX, detect("/ROMs/psx/title/disc.chd"))
         assertEquals(SystemID.PSP, detect("/ROMs/PSP/Game.iso"))
         assertEquals(SystemID.PSP, detect("/ROMs/psp/Game.cso"))
-        assertEquals(SystemID.PS2, detect("/ROMs/PS2/USA/Game.ISO"))
-        assertEquals(SystemID.PS2, detect("/ROMs/PS2/Game.chd"))
-        assertEquals(SystemID.PS2, detect("/ROMs/PS2/Game.cue"))
         assertEquals(SystemID.GAMECUBE, detect("/ROMs/GameCube/USA/Game.iso"))
         assertEquals(SystemID.GAMECUBE, detect("/ROMs/gc/Game.rvz"))
         assertEquals(SystemID.GAMECUBE, detect("/ROMs/NGC/Game.rvz"))
@@ -26,7 +23,6 @@ class PlayStationFoldersTest {
         assertEquals(SystemID.GAMECUBE, detect("/ROMs/Nintendo GameCube/Game.gcm"))
         assertNull(detect("/ROMs/GameCube/Game.wbfs"))
         assertNull(detect("/ROMs/PS3/PS3UPDAT.PUP"))
-        assertEquals(SystemID.PS2, detect("/ROMs/PlayStation 2/Game.cso"))
         // Dreamcast exact aliases; sdc is Dreamcast, scd Sega CD.
         assertEquals(SystemID.DREAMCAST, detect("/ROMs/dreamcast/Game.chd"))
         assertEquals(SystemID.DREAMCAST, detect("/ROMs/Sega Dreamcast/Game.cue"))
@@ -70,7 +66,10 @@ class PlayStationFoldersTest {
         assertNull(detect("/ROMs/PS4/Game.iso"))
         assertTrue(PlayStationFolders.isRetiredFolder("/ROMs/PlayStation 3/Game.iso"))
         assertTrue(PlayStationFolders.isRetiredFolder("/ROMs/PS4/USA/Game.iso"))
-        assertFalse(PlayStationFolders.isRetiredFolder("/ROMs/PS2/Game.iso"))
+        assertTrue(PlayStationFolders.isRetiredFolder("/ROMs/PS2/Game.iso"))
+        assertNull(detect("/ROMs/PS2/USA/Game.ISO"))
+        assertNull(detect("/ROMs/PlayStation 2/Game.cso"))
+        assertNull(detect("/ROMs/PS2/PSX/Game.cue"))
     }
 
     @Test
@@ -85,18 +84,11 @@ class PlayStationFoldersTest {
     }
 
     @Test
-    fun playStationGamesHaveBuiltInCores() {
-        for ((id, core) in mapOf("ps2" to CoreID.PLAY)) {
-            val config = GameSystem.findById(id).systemCoreConfigs.single()
-            assertEquals(core, config.coreID)
-            assertTrue(core.bundledInApp)
-            assertTrue(core.managesOwnSaves)
-            assertEquals(setOf("arm64-v8a"), config.supportedOnlyArchitectures)
-            assertFalse(config.statesSupported)
-            assertTrue(config.controllerConfigs.getValue(0).isNotEmpty())
-        }
+    fun onlySupportedPlayStationSystemsCanLaunch() {
+        assertNull(GameSystem.findByIdOrNull("ps2"))
+        assertEquals(SystemID.PSX, GameSystem.findByIdOrNull("psx")?.id)
+        assertEquals(SystemID.PSP, GameSystem.findByIdOrNull("psp")?.id)
         assertTrue(GameSystem.findSystemForCore(CoreID.PCSX_REARMED).any { it.id == SystemID.PSX })
         assertTrue(GameSystem.findSystemForCore(CoreID.PPSSPP).any { it.id == SystemID.PSP })
-        assertFalse(GameSystem.findById("ps2").scanOptions.scanByPathAndSupportedExtensions)
     }
 }

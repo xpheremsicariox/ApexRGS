@@ -46,29 +46,6 @@ data class GameSystem(
         get() = systemCoreConfigs.all { it.coreID.managesOwnSaves }
 
     companion object {
-        private fun playStationCore(core: CoreID): SystemCoreConfig {
-            val pad =
-                ControllerConfigs.PSX_DUALSHOCK.copy(
-                    displayName = R.string.controller_dualshock2,
-                    touchControllerID = TouchControllerID.PS2_DUALSHOCK,
-                    libretroDescriptor = null,
-                    libretroId = 1,
-                )
-            return SystemCoreConfig(
-                coreID = core,
-                controllerConfigs = hashMapOf(0 to arrayListOf(pad), 1 to arrayListOf(pad)),
-                defaultSettings =
-                    listOf(
-                        CoreVariable("play_res_multi", "1x"),
-                        CoreVariable("play_presentation_mode", "Fit Screen"),
-                        CoreVariable("play_bilinear_filtering", "false"),
-                    ),
-                statesSupported = false,
-                skipDuplicateFrames = false,
-                supportedOnlyArchitectures = setOf("arm64-v8a"),
-            )
-        }
-
         private fun gameCubeCore(): SystemCoreConfig {
             val pad =
                 ControllerConfig(
@@ -1043,17 +1020,6 @@ data class GameSystem(
                     hasMultiDiskSupport = true,
                 ),
                 GameSystem(
-                    SystemID.PS2,
-                    "Sony - PlayStation 2",
-                    R.string.game_system_title_ps2,
-                    R.string.game_system_abbr_ps2,
-                    systemCoreConfigs = listOf(playStationCore(CoreID.PLAY)),
-                    uniqueExtensions = emptyList(),
-                    supportedExtensions = listOf("iso", "cso", "isz", "elf", "cue", "chd", "bin"),
-                    scanOptions = ScanOptions(scanByFilename = false, scanByPathAndSupportedExtensions = false),
-                    fastForwardSupport = false,
-                ),
-                GameSystem(
                     SystemID.PSP,
                     "Sony - PlayStation Portable",
                     R.string.game_system_title_psp,
@@ -1609,6 +1575,8 @@ data class GameSystem(
         }
 
         fun findById(id: String): GameSystem = byIdCache.getValue(id)
+
+        fun findByIdOrNull(id: String): GameSystem? = byIdCache[id]
 
         fun all() = SYSTEMS
 

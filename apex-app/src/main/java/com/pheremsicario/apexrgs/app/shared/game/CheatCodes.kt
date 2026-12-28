@@ -106,7 +106,7 @@ enum class CheatFormat(val hint: String, private val pattern: Regex) {
         const val MAX_CATALOG_CODE_LENGTH = 8192
         const val MAX_CATALOG_LINES = 512
 
-        fun hasBrowser(system: String) = system == "ps2" || forSystem(system) != null
+        fun hasBrowser(system: String) = forSystem(system) != null
 
         fun forSystem(system: String) =
             when (system) {

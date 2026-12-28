@@ -159,7 +159,7 @@ class LocalStorageProvider(
         dataFiles: List<DataFile>,
     ): List<File> {
         val files = listOf(getGameRom(game)) + dataFiles.map { getDataFile(it) }
-        if (game.systemId !in setOf(SystemID.DREAMCAST.dbname, SystemID.PS2.dbname) || dataFiles.isEmpty()) {
+        if (game.systemId != SystemID.DREAMCAST.dbname || dataFiles.isEmpty()) {
             return files
         }
         val sources = files.map { RomSource(it.path, it.name, it.length(), it.lastModified()) }

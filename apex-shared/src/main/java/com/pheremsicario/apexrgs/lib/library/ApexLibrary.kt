@@ -315,22 +315,15 @@ class ApexLibrary(
                 continue
             }
 
-            // Keep PS2 disc images out of the PS1 serial scanner and avoid reading large files.
             val game =
-                if (folder?.id == SystemID.PS2 ||
-                    (folder?.id == SystemID.GAMECUBE && inspectCube) ||
+                if ((folder?.id == SystemID.GAMECUBE && inspectCube) ||
                     extension in setOf("gcm", "rvz", "tgc") ||
                     cubeName != null
                 ) {
                     if (target == null) continue
                     gameFromFolder(file.copy(name = cubeName ?: file.name), target, startedAtMs)
                 } else {
-                    val detected = identifyGame(group, provider, metadata, startedAtMs) { errors++ }
-                    if (target != null && detected?.systemId != target.dbname) {
-                        gameFromFolder(file, target, startedAtMs)
-                    } else {
-                        detected
-                    }
+                    identifyGame(group, provider, metadata, startedAtMs, target) { errors++ }
                 }
             if (game != null) additions.add(group to game)
         }
@@ -426,6 +419,7 @@ class ApexLibrary(
         provider: StorageProvider,
         metadata: GameMetadataProvider,
         startedAtMs: Long,
+        folderSystem: SystemID?,
         onError: () -> Unit = {},
     ): Game? {
         val parsed = mutableListOf<StorageFile>()
@@ -445,6 +439,8 @@ class ApexLibrary(
                     Timber.w(e, "Skipping unreadable file")
                     null
                 } ?: continue
+            // A recognized unsupported disc must not fall back to a folder or title match.
+            if (storageFile.unsupported) return null
             val gameMetadata =
                 try {
                     metadata.retrieveMetadata(storageFile)
@@ -456,7 +452,13 @@ class ApexLibrary(
                     null
                 }
             val game = convertGameMetadataToGame(group, storageFile, gameMetadata, startedAtMs)
-            if (game != null) return game
+            if (game != null) {
+                return if (folderSystem != null && game.systemId != folderSystem.dbname) {
+                    gameFromFolder(group.primaryFile, folderSystem, startedAtMs)
+                } else {
+                    game
+                }
+            }
             parsed.add(storageFile)
         }
         // Reuse the parsed checksum. Only open a stream when a matching BIOS needs copying.
@@ -472,7 +474,7 @@ class ApexLibrary(
                 Timber.w(e, "BIOS check failed; continuing scan")
             }
         }
-        return null
+        return folderSystem?.let { gameFromFolder(group.primaryFile, it, startedAtMs) }
     }
 
     private fun sortedFilesForScanning(groupedStorageFile: GroupedStorageFiles): List<BaseStorageFile> =

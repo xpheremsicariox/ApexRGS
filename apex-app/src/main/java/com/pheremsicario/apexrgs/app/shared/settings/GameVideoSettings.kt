@@ -40,9 +40,7 @@ data class GameVideoSettings(
         val scale = minOf(longEdge / maxOf(width, height), shortEdge / minOf(width, height))
         if (scale >= 1f) return null
 
-        // Even edges only: odd EGL/GS surface sizes (431x960 in a
-        // Play! SIGSEGV report) are needless alignment risk for
-        // video pipelines that assume chroma-friendly dimensions.
+        // Keep even dimensions for video pipelines with chroma subsampling.
         fun even(value: Int): Int = (value - value % 2).coerceAtLeast(2)
         return even((width * scale).roundToInt()) to even((height * scale).roundToInt())
     }
