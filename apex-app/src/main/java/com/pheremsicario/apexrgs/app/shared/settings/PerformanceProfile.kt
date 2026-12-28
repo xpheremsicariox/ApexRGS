@@ -33,7 +33,24 @@ enum class PerformanceProfile(
             }
         val defaults = if (batterySaver) lightGraphics(config.coreID) + preset else preset
         if (defaults.isEmpty()) return config
-        return config.copy(defaultSettings = (defaults + config.defaultSettings).distinctBy { it.key })
+        // PS2 SPEED is also the forced safe mode on small-RAM /
+        // previously-crashed devices. Lock its core values so a
+        // saved cv_ps2_* resolution/bilinear choice cannot override
+        // them and re-enter the native crash window after first frame.
+        val locked =
+            if (this == SPEED && config.coreID == CoreID.PLAY) {
+                listOf(
+                    CoreVariable("play_res_multi", "1x"),
+                    CoreVariable("play_presentation_mode", "Fit Screen"),
+                    CoreVariable("play_bilinear_filtering", "false"),
+                )
+            } else {
+                config.lockedSettings
+            }
+        return config.copy(
+            defaultSettings = (defaults + config.defaultSettings).distinctBy { it.key },
+            lockedSettings = locked,
+        )
     }
 
     private fun balancedDefaults(core: CoreID): List<CoreVariable> =
