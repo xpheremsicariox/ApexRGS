@@ -203,7 +203,7 @@ ISO files can belong to several consoles, so the folder decides which one to use
 | --- | --- | --- |
 | `PS1` or `PSX` | CUE with BIN tracks, CHD, PBP, ISO, M3U | Built-in PCSX ReARMed |
 | `PSP` | ISO, CSO, PBP | Built-in PPSSPP |
-| `PS2` or `PlayStation 2` | ISO, CISO, CSO, CHD, ZSO, single data track CUE with BIN | [ParaLLEl PS2](docs/LRPS2.md) on ARM64 |
+| `PS2` or `PlayStation 2` | ISO, CISO, CSO, CHD, ZSO, single data track CUE with BIN, one disc per 7z archive | [ParaLLEl PS2](docs/LRPS2.md) on ARM64 |
 
 - **PS1** works with the built-in BIOS replacement. For a console BIOS, open
   **Settings → BIOS and firmware → Import BIOS or firmware files** on mobile and select a

@@ -28,7 +28,7 @@ class Ps2HomebrewTest {
             assertFalse(Ps2Homebrew.isCandidate("/ROMs/$dir/PS2/Star.elf"))
             assertFalse(Ps2Homebrew.isCandidate("/ROMs/PS2/$dir/Star.elf"))
         }
-        for (ext in listOf("iso", "cue", "ciso", "cso", "chd", "zso")) {
+        for (ext in listOf("iso", "cue", "ciso", "cso", "chd", "zso", "7z")) {
             assertTrue(Ps2Homebrew.isCandidate("/ROMs/PS2/Game.$ext"))
             assertFalse(Ps2Homebrew.isCandidate("/ROMs/PS1/PS2/Game.$ext"))
             assertFalse(Ps2Homebrew.isCandidate("/ROMs/PS2/PSP/Game.$ext"))
@@ -66,7 +66,7 @@ class Ps2HomebrewTest {
     fun hasAnIndependentCoreAndNoLegacyDiscRoutes() {
         val system = GameSystem.findById("ps2_homebrew")
         assertEquals(SystemID.PS2_HOMEBREW, system.id)
-        assertEquals(listOf("elf", "iso", "ciso", "cso", "zso", "chd", "cue"), system.supportedExtensions)
+        assertEquals(listOf("elf", "iso", "ciso", "cso", "zso", "chd", "cue", "7z"), system.supportedExtensions)
         assertNull(GameSystem.findByUniqueFileExtension("elf"))
         assertFalse(GameSystem.findByUniqueFileExtension("iso")?.id == system.id)
         assertNull(GameSystem.findByIdOrNull("ps2"))

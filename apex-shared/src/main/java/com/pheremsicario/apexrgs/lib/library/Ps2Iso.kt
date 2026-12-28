@@ -165,6 +165,8 @@ internal class Ps2Iso private constructor(private val image: Ps2Image) {
             return Ps2Iso(Ps2Image.plain(input.channel))
         }
 
+        fun inspect(image: Ps2Image): Disc = Ps2Iso(image).resolve().first
+
         fun inspect(
             input: InputStream?,
             extension: String = "iso",
@@ -173,7 +175,7 @@ internal class Ps2Iso private constructor(private val image: Ps2Image) {
                 if (it !is FileInputStream || it.channel.position() != 0L || it.channel.size() <= 0L) {
                     throw Invalid("Use a seekable local PS2 image")
                 }
-                Ps2Image.inspect(it, extension) { image -> Ps2Iso(image).resolve().first }
+                Ps2Image.inspect(it, extension, ::inspect)
             }
 
         fun prepare(

@@ -22,6 +22,7 @@ package com.pheremsicario.apexrgs.lib.library
 import android.net.Uri
 import com.pheremsicario.apexrgs.common.coroutines.batchWithSizeAndTime
 import com.pheremsicario.apexrgs.lib.bios.BiosManager
+import com.pheremsicario.apexrgs.lib.game.GameLoaderException
 import com.pheremsicario.apexrgs.lib.library.covers.CustomCoverManager
 import com.pheremsicario.apexrgs.lib.library.covers.LibretroArtwork
 import com.pheremsicario.apexrgs.lib.library.db.ApexDatabase
@@ -281,7 +282,7 @@ class ApexLibrary(
             currentCoroutineContext().ensureActive()
             val file = group.primaryFile
             val extension = file.extension.lowercase()
-            if (extension in Ps2Homebrew.discExtensions && Ps2Homebrew.isCandidate(file.path)) {
+            if (extension != "elf" && Ps2Homebrew.isCandidate(file.path)) {
                 // This path is exclusive. Rejected PS2 discs must never reach PS1, PSP or GameCube matching.
                 val indexed = known[uri]
                 if (indexed != null && indexed.systemId == SystemID.PS2_HOMEBREW.dbname) {
@@ -289,12 +290,16 @@ class ApexLibrary(
                     continue
                 }
                 try {
-                    val (_, disc) =
-                        Ps2Disc.inspect(
-                            file,
-                            group.dataFiles,
-                            BaseStorageFile::name,
-                        ) { provider.getInputStream(it.uri) }
+                    val disc =
+                        if (extension == "7z") {
+                            storageProviderRegistry.get().ps2Archives.inspect(uri) { provider.getInputStream(file.uri) }
+                        } else {
+                            Ps2Disc.inspect(
+                                file,
+                                group.dataFiles,
+                                BaseStorageFile::name,
+                            ) { provider.getInputStream(it.uri) }.second
+                        }
                     if (indexed != null) {
                         corrections[indexed.id] = SystemID.PS2_HOMEBREW to (disc.title ?: file.extensionlessName)
                         group.dataFiles.mapTo(tracks) { convertIntoDataFile(indexed.id, it, startedAtMs) }
@@ -304,6 +309,9 @@ class ApexLibrary(
                     additions.add(group to game.copy(title = disc.title ?: game.title))
                 } catch (e: Ps2Iso.Invalid) {
                     discIssues.add("${file.name} — ${e.message}")
+                } catch (e: GameLoaderException) {
+                    errors++
+                    discIssues.add("${file.name} — Free up space to extract the PS2 disc.")
                 } catch (e: IOException) {
                     errors++
                     discIssues.add("${file.name} — Cannot read PS2 disc. Use a local file.")
@@ -585,8 +593,12 @@ class ApexLibrary(
         game: Game,
         dataFiles: List<DataFile>,
     ): List<File> {
-        val provider = storageProviderRegistry.get()
-        return provider.getProvider(game).getGameRomFiles(game, dataFiles)
+        val registry = storageProviderRegistry.get()
+        val provider = registry.getProvider(game)
+        if (game.systemId == SystemID.PS2_HOMEBREW.dbname && game.fileName.endsWith(".7z", true)) {
+            return registry.ps2Archives.prepare(game.fileUri) { provider.getInputStream(Uri.parse(game.fileUri)) }
+        }
+        return provider.getGameRomFiles(game, dataFiles)
     }
 
     companion object {
