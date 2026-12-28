@@ -91,7 +91,7 @@ internal class GameCache(private val root: File) {
                 } else {
                     copyToCache(normalized, target) { manifest.inputStream() }
                 }
-            } else if (target.isFile && source.validLength(target.length())) {
+            } else if (target.isFile && source.validLength(target.length()) && isComplete(target)) {
                 // Explicit recency also works on Android filesystems with access times disabled.
                 target.setLastModified(System.currentTimeMillis())
             } else {
@@ -119,7 +119,14 @@ internal class GameCache(private val root: File) {
         open: (String) -> InputStream?,
     ) {
         if (!source.zipped && !source.sevenZip && source.size > 0 && source.size > root.usableSpace) {
-            throw GameLoaderException(GameLoaderError.InsufficientSpace)
+            // Disc caches are gigabytes and never evicted: Xbox/PS2
+            // copies fill the phone, then every later disc fails or
+            // a truncated copy reaches the core and crashes it.
+            // Evict least-recently-used sibling game caches first.
+            evictSiblings(target.parentFile, source.size)
+            if (source.size > root.usableSpace) {
+                throw GameLoaderException(GameLoaderError.InsufficientSpace)
+            }
         }
         // Rename within one directory only after EOF, ZIP checksum verification and successful close.
         val temporary = File.createTempFile(".rom-", ".part", target.parentFile)
@@ -146,8 +153,32 @@ internal class GameCache(private val root: File) {
                 }
             if (!source.validLength(copied)) throw IOException("Incomplete game file")
             if (!temporary.renameTo(target)) throw IOException("Cannot commit cached game")
+            // Completion marker: a cache truncated by a kill, purge
+            // or full disk must never be reused as a whole disc.
+            marker(target).writeText(copied.toString())
         } finally {
             temporary.delete()
+        }
+    }
+
+    private fun marker(target: File) = File(target.parentFile, target.name + ".complete")
+
+    private fun isComplete(target: File): Boolean =
+        runCatching { marker(target).readText().trim().toLong() == target.length() }
+            .getOrDefault(false)
+
+    private fun evictSiblings(
+        keep: File?,
+        needed: Long,
+    ) {
+        val siblings =
+            root.listFiles()
+                ?.filter { it.isDirectory && it != keep }
+                ?.sortedBy { dir -> dir.walkTopDown().filter { it.isFile }.maxOfOrNull { it.lastModified() } ?: 0L }
+                .orEmpty()
+        for (dir in siblings) {
+            if (needed <= root.usableSpace) break
+            dir.deleteRecursively()
         }
     }
 
