@@ -220,6 +220,18 @@ class GameCacheTest {
         }
     }
 
+    @Test
+    fun legacyCacheWithoutCompletionMarkerIsRecopiedNotTrusted() {
+        val file = cache.prepare(listOf(source)) { bytes.inputStream() }.single()
+        // Simulate a pre-fix truncated/poisoned cache of the right
+        // length: without the marker it must never reach a core.
+        file.writeBytes(byteArrayOf(9, 9, 9))
+        java.io.File(file.parentFile, file.name + ".complete").delete()
+        val repaired = cache.prepare(listOf(source)) { bytes.inputStream() }.single()
+        assertArrayEquals(bytes, repaired.readBytes())
+        assertEquals(file, cache.prepare(listOf(source)) { error("Reopened source") }.single())
+    }
+
     private fun archive(
         name: String,
         data: ByteArray,
