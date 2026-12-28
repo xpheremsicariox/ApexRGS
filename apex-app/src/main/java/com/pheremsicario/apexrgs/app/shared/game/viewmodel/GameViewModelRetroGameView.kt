@@ -246,7 +246,15 @@ class GameViewModelRetroGameView(
                         system.id == SystemID.GAMECUBE ||
                         system.id == SystemID.DREAMCAST
                     ) {
-                        it.copy(screenFilter = "smooth", hdQuality = null, immersiveMode = false)
+                        it.copy(
+                            screenFilter = "smooth",
+                            hdQuality = null,
+                            immersiveMode = false,
+                            // Play! GS boot on 4GB phones: cap EGL surface at native
+                            // PS2 height; 430x960 portrait slipped past the 540 cap
+                            // (long edge 960) in the SCES-53133 SIGSEGV reports.
+                            surfaceCapOverride = if (system.id == SystemID.PS2) 448 else null,
+                        )
                     } else {
                         it
                     }
