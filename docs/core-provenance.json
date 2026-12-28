@@ -21,6 +21,15 @@
     "recipient_source_access_verified": false
   },
   "cores": {
+    "pcsx2": {
+      "candidate_source": "https://github.com/libretro/parallel-ps2",
+      "source_revision": "a28c11eaa79e4a25cc7d593d1af1c4c96d698007",
+      "license_reference": "GPL/LGPL and upstream dependency notices, review pending",
+      "commercial_restriction": false,
+      "status": "unverified",
+      "origin": "Libretro Android ARM64 buildbot, binary hash locked in tools/prepare-lrps2.py, embedded version v2.0.0-a28c11e",
+      "sha256": "26da47b04b350b257b30805f0083d439de7526afb4e4e9b015047b579357532c"
+    },
     "apexps2": {
       "candidate_source": "https://github.com/xpheremsicariox/ApexRGS",
       "source_directory": "apex-app/src/main/cpp/apexps2",

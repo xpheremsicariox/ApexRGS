@@ -6,10 +6,9 @@ import java.io.IOException
 import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.nio.channels.FileChannel
 
 /** Reads plain ISO 9660 sectors. Disc paths are resolved inside the image only. */
-internal class Ps2Iso private constructor(private val channel: FileChannel) {
+internal class Ps2Iso private constructor(private val image: Ps2Image) {
     class Invalid(reason: String) : IOException(reason)
 
     data class Disc(
@@ -26,26 +25,14 @@ internal class Ps2Iso private constructor(private val channel: FileChannel) {
 
     private data class Entry(val offset: Long, val size: Int)
 
-    private val length = channel.size()
+    private val length = image.length
 
     private fun read(
         offset: Long,
         size: Int,
     ): ByteBuffer {
         if (offset < 0 || size < 0 || offset > length - size) throw Invalid("Truncated PS2 ISO")
-        val buffer = ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN)
-        readFully(offset, buffer)
-        return buffer
-    }
-
-    private fun readFully(
-        offset: Long,
-        buffer: ByteBuffer,
-    ) {
-        while (buffer.hasRemaining()) {
-            if (channel.read(buffer, offset + buffer.position()) <= 0) throw Invalid("Cannot read ISO sector")
-        }
-        buffer.rewind()
+        return ByteBuffer.wrap(image.read(offset, size)).order(ByteOrder.LITTLE_ENDIAN)
     }
 
     private fun entry(
@@ -138,13 +125,10 @@ internal class Ps2Iso private constructor(private val channel: FileChannel) {
         val temp = File.createTempFile("apexps2-", ".part", cache)
         try {
             temp.outputStream().use { output ->
-                val buffer = ByteBuffer.allocate(65536)
                 var copied = 0
                 while (copied < elf.size) {
-                    val count = minOf(buffer.capacity(), elf.size - copied)
-                    buffer.limit(count)
-                    readFully(elf.offset + copied, buffer)
-                    output.write(buffer.array(), 0, count)
+                    val count = minOf(65536, elf.size - copied)
+                    output.write(image.read(elf.offset + copied, count))
                     copied += count
                 }
             }
@@ -178,10 +162,19 @@ internal class Ps2Iso private constructor(private val channel: FileChannel) {
             if (input !is FileInputStream || input.channel.size() <= 0L || input.channel.position() != 0L) {
                 throw Invalid("Use a seekable local ISO file")
             }
-            return Ps2Iso(input.channel)
+            return Ps2Iso(Ps2Image.plain(input.channel))
         }
 
-        fun inspect(input: InputStream?): Disc = input.use { reader(it).resolve().first }
+        fun inspect(
+            input: InputStream?,
+            extension: String = "iso",
+        ): Disc =
+            input.use {
+                if (it !is FileInputStream || it.channel.position() != 0L || it.channel.size() <= 0L) {
+                    throw Invalid("Use a seekable local PS2 image")
+                }
+                Ps2Image.inspect(it, extension) { image -> Ps2Iso(image).resolve().first }
+            }
 
         fun prepare(
             input: InputStream?,

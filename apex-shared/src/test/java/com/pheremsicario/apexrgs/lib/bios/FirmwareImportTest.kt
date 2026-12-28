@@ -48,7 +48,11 @@ class FirmwareImportTest {
         val store = Ps2BiosStore(system, catalog)
         assertTrue(importKnownFirmware(system, catalog, data.inputStream(), manual = true))
         assertEquals(first, store.active())
+        val staged = File(store.prepareLrps2()!!, "pcsx2/bios/selected.bin")
+        assertTrue(firmwareMatches(staged, first))
         assertTrue(store.select(second))
+        store.prepareLrps2()
+        assertTrue(firmwareMatches(staged, second))
         assertEquals(second, Ps2BiosStore(system, catalog).active())
         assertFalse(importKnownFirmware(system, catalog, (data + 0.toByte()).inputStream(), manual = true))
         data[0] = 0
@@ -60,6 +64,8 @@ class FirmwareImportTest {
         assertFalse(File(system, ".${second.libretroFileName}.imported").exists())
         assertEquals(first, store.active())
         assertTrue(store.delete(first))
+        assertTrue(store.prepareLrps2() == null)
+        assertFalse(staged.exists())
         assertFalse(File(system, "apexps2.bin").exists())
     }
 

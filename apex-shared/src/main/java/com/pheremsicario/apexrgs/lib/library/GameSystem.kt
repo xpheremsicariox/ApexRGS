@@ -891,10 +891,35 @@ data class GameSystem(
                 ),
                 GameSystem(
                     SystemID.PS2_HOMEBREW,
-                    "ApexPS2 Homebrew",
+                    "Sony - PlayStation 2",
                     R.string.game_system_title_ps2_homebrew,
                     R.string.game_system_abbr_ps2_homebrew,
                     listOf(
+                        SystemCoreConfig(
+                            coreID = CoreID.LRPS2,
+                            // LRPS2 advertises DualShock 2 as JOYPAD and polls both analog sticks separately.
+                            controllerConfigs =
+                                hashMapOf(0 to arrayListOf(ControllerConfigs.PS2_HOMEBREW.copy(libretroId = 1))),
+                            defaultSettings =
+                                listOf(
+                                    CoreVariable("pcsx2_bios", "selected.bin"),
+                                    CoreVariable("pcsx2_renderer", "Software (SW)"),
+                                ),
+                            exposedSettings =
+                                listOf(
+                                    ExposedSetting(
+                                        "pcsx2_renderer",
+                                        R.string.setting_lrps2_renderer,
+                                        arrayListOf(
+                                            ExposedSetting.Value("Software (SW)", R.string.setting_lrps2_software),
+                                            ExposedSetting.Value("Auto", R.string.setting_lrps2_gl),
+                                        ),
+                                    ),
+                                ),
+                            supportedOnlyArchitectures = setOf("arm64-v8a"),
+                            statesSupported = false,
+                            skipDuplicateFrames = false,
+                        ),
                         SystemCoreConfig(
                             coreID = CoreID.APEX_PS2,
                             controllerConfigs = hashMapOf(0 to arrayListOf(ControllerConfigs.PS2_HOMEBREW)),
@@ -903,7 +928,7 @@ data class GameSystem(
                     ),
                     // Only explicit PS2 folders with a validated executable can select this system.
                     uniqueExtensions = emptyList(),
-                    supportedExtensions = listOf("elf", "iso"),
+                    supportedExtensions = Ps2Homebrew.extensions,
                     scanOptions =
                         ScanOptions(
                             scanByFilename = false,

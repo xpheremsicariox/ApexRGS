@@ -32,6 +32,21 @@ internal class Ps2BiosStore(
 
     fun active(): Bios? = identifyFirmware(activeFile, catalog)
 
+    // LRPS2 discovers firmware before game load. Expose one verified copy in a core-private system root.
+    fun prepareLrps2(): File? {
+        val root = File(system, "lrps2")
+        val directory = File(root, "pcsx2/bios")
+        val target = File(directory, "selected.bin")
+        val selected = active()
+        if (selected == null) {
+            if (target.isFile && !target.delete()) throw IOException("Cannot clear PS2 firmware")
+            return null
+        }
+        if (!directory.mkdirs() && !directory.isDirectory) throw IOException("Cannot create BIOS directory")
+        if (!firmwareMatches(target, selected) && !copyVerified(activeFile, target, selected)) return null
+        return root
+    }
+
     fun select(bios: Bios): Boolean {
         if (bios !in catalog) return false
         val previous = active()
@@ -48,6 +63,8 @@ internal class Ps2BiosStore(
 
     fun delete(bios: Bios): Boolean {
         if (bios !in catalog) return false
+        val staged = File(system, "lrps2/pcsx2/bios/selected.bin")
+        if (firmwareMatches(staged, bios) && !staged.delete()) return false
         if (active() == bios) {
             val replacement =
                 catalog.firstOrNull {
@@ -71,7 +88,7 @@ internal class Ps2BiosStore(
         bios: Bios,
     ): Boolean {
         if (source.length() != MAX_FIRMWARE_BYTES.toLong()) return false
-        val temp = File.createTempFile("ps2-", ".part", system)
+        val temp = File.createTempFile("ps2-", ".part", target.parentFile)
         try {
             source.copyTo(temp, overwrite = true)
             if (!firmwareMatches(temp, bios)) return false

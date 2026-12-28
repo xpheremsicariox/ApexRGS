@@ -83,9 +83,11 @@ def audit(apk, native_report, output, inventory):
             tree = git(ROOT, "rev-parse", f"{app_revision}:{record['source_directory']}")
             row["provenance"] = dict(record, source_revision=app_revision,
                                      source_tree=tree.decode().strip())
-        elif name in ("dolphin", "flycast"):
+        elif name in ("dolphin", "flycast", "pcsx2"):
             source = ROOT / "apex-app/src/main/jniLibs/arm64-v8a" / Path(item["file"]).name
             row["matches_prepared_binary"] = digest(source) == item["sha256"]
+            if name == "pcsx2" and (not row["matches_prepared_binary"] or item["sha256"] != record["sha256"]):
+                raise ValueError("The packaged LRPS2 core does not match the reviewed binary")
         else:
             source = (ROOT / "apex-cores" / ("lemuroid_core_" + name) /
                       "src/main/jniLibs" / item["abi"] / Path(item["file"]).name)

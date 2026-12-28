@@ -22,7 +22,12 @@ Core licensing reference: https://docs.libretro.com/development/licenses/
 Bundled core inventory: Stella, ProSystem, Handy, FCEUmm, Snes9x, Gambatte,
 mGBA, Genesis Plus GX, Mupen64Plus-Next, PCSX ReARMed, PPSSPP, FinalBurn Neo,
 MAME 2003-Plus, DeSmuME, melonDS, Beetle PCE Fast, Beetle NeoPop, Beetle Cygne,
-DOSBox Pure, Citra, Dolphin, Flycast and ApexPS2.
+DOSBox Pure, Citra, Dolphin, Flycast, ParaLLEl PS2 and ApexPS2.
+ParaLLEl PS2 (LRPS2) derives from PCSX2 and is distributed by Libretro.
+Candidate source https://github.com/libretro/parallel-ps2/tree/a28c11eaa79e4a25cc7d593d1af1c4c96d698007
+The PS2 scanner uses libchdr by Romain Tisserand and contributors.
+Source https://github.com/rtissera/libchdr/tree/72db197125ab29f1ef3bec4066884ec0e10851c8
+See the bundled libchdr.txt and GPL notices.
 ApexPS2 is built from apex-app/src/main/cpp/apexps2 in the ApexRGS source
 tree and is licensed under GPL-3.0-or-later.
 Dolphin: Dolphin developers and contributors; https://github.com/libretro/dolphin

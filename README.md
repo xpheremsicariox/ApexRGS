@@ -25,7 +25,7 @@ Development/test builds only pending the corresponding-source and component-lice
 - Sega Game Gear (GG) ([genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/))
 - Nintendo 64 (N64) ([mupen64plus](https://docs.libretro.com/library/mupen64plus/))
 - PlayStation 1 (PSX) ([PCSX-ReARMed](https://docs.libretro.com/library/pcsx_rearmed/))
-- PlayStation 2 homebrew ([ApexPS2](docs/APEXPS2.md), experimental R5900 ELF subset, standalone or booted from ISO 9660)
+- PlayStation 2 ([ParaLLEl PS2](docs/LRPS2.md) on ARM64, experimental, and [ApexPS2](docs/APEXPS2.md) for homebrew)
 - PlayStation Portable (PSP) ([ppsspp](https://docs.libretro.com/library/ppsspp/))
 - FinalBurn Neo (Arcade) ([fbneo](https://github.com/libretro/FBNeo/))
 - Nintendo DS (NDS) ([desmume](https://docs.libretro.com/library/desmume/)/[MelonDS](https://docs.libretro.com/library/melonds/))
@@ -196,19 +196,21 @@ slots keep the standard compression setting.
 ### PlayStation setup
 
 Select a single ROMs directory in ApexRGS. Create the following subfolders in it
-and tap **Rescan**. Folder names are case insensitive. Keep each game uncompressed.
+and tap **Rescan**. Folder names are case insensitive. Extract ZIP archives first.
 ISO files can belong to several consoles, so the folder decides which one to use.
 
 | Folder | Game files | Opens in |
 | --- | --- | --- |
 | `PS1` or `PSX` | CUE with BIN tracks, CHD, PBP, ISO, M3U | Built-in PCSX ReARMed |
 | `PSP` | ISO, CSO, PBP | Built-in PPSSPP |
+| `PS2` or `PlayStation 2` | ISO, CISO, CSO, CHD, ZSO, single data track CUE with BIN | [ParaLLEl PS2](docs/LRPS2.md) on ARM64 |
 
 - **PS1** works with the built-in BIOS replacement. For a console BIOS, open
-  **Settings → BIOS and firmware → Import PS1 BIOS** on mobile and select a
+  **Settings → BIOS and firmware → Import BIOS or firmware files** on mobile and select a
   supported 512 KiB dump. The file is identified by its contents and survives
   library rescans. Supported versions are listed on that screen.
 - **PSP** uses built-in firmware support.
+- **PS2** requires a supported BIOS from your console. Import it in **Settings → BIOS and firmware** and select the version to use. The separate ApexPS2 homebrew core remains available for Star Catch.
 
 Compatibility and performance depend on the device and game.
 [Core versions, sources and licenses](docs/core-provenance.json)
@@ -263,7 +265,7 @@ See [LibretroDroid source and GPL license](https://github.com/Swordfish90/Libret
 ### Nintendo GameCube (experimental)
 
 ApexRGS integrates the ARM64 Dolphin libretro core and its Sys files. CI runs
-`python3 tools/prepare-dolphin.py` before Gradle; do the same for local builds.
+`python3 tools/prepare-lrps2.py` and `python3 tools/prepare-dolphin.py` before Gradle. Run both for local builds.
 The script downloads from the official Libretro buildbot and reports the SHA-256
 of the downloaded core. The current nightly is not pinned to a fixed version.
 Source: https://github.com/libretro/dolphin (GPL-2.0-or-later).

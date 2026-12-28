@@ -1,0 +1,91 @@
+package com.pheremsicario.apexrgs.lib.library
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.zip.Deflater
+import kotlin.io.path.createTempDirectory
+
+class Ps2DiscTest {
+    private val iso =
+        listOf(File("examples/ps2"), File("../examples/ps2")).first { it.isDirectory }
+            .resolve("StarCatch.iso").readBytes()
+
+    private fun compressed(zso: Boolean): ByteArray {
+        val image = ByteBuffer.allocate(iso.size * 2).order(ByteOrder.LITTLE_ENDIAN)
+        val frames = iso.size / 2048
+        image.put(if (zso) "ZISO".toByteArray() else "CISO".toByteArray())
+        image.putInt(24).putLong(iso.size.toLong()).putInt(2048).putInt(1)
+        image.position(24 + (frames + 1) * 4)
+        val deflater = Deflater(1, true)
+        try {
+            repeat(frames) { frame ->
+                image.putInt(24 + frame * 4, image.position())
+                if (zso) {
+                    // LZ4 literal-only sequence, length 15 + 7 * 255 + 248.
+                    image.put(0xf0.toByte())
+                    repeat(7) { image.put(0xff.toByte()) }
+                    image.put(248.toByte())
+                    image.put(iso, frame * 2048, 2048)
+                } else {
+                    deflater.reset()
+                    deflater.setInput(iso, frame * 2048, 2048)
+                    deflater.finish()
+                    val block = ByteArray(4096)
+                    image.put(block, 0, deflater.deflate(block))
+                }
+            }
+        } finally {
+            deflater.end()
+        }
+        image.putInt(24 + frames * 4, image.position())
+        return image.array().copyOf(image.position())
+    }
+
+    @Test
+    fun launchesFullImagesAndRejectsInvalidIndexes() {
+        val dir = createTempDirectory().toFile()
+        try {
+            for (extension in listOf("iso", "cso", "ciso", "zso")) {
+                val image = dir.resolve("test.$extension")
+                val bytes = if (extension == "iso") iso else compressed(extension == "zso")
+                image.writeBytes(bytes)
+                val boot = Ps2Disc.prepare(listOf(image))
+                assertEquals(image, boot.file)
+                assertEquals("STAR CATCH ISO", boot.disc.title)
+                if (extension == "iso") continue
+                bytes.fill(0, 24 + 16 * 4, 24 + 17 * 4)
+                image.writeBytes(bytes)
+                assertTrue(runCatching { Ps2Disc.prepare(listOf(image)) }.exceptionOrNull() is Ps2Iso.Invalid)
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun cueLaunchesOnlyItsVerifiedSibling() {
+        val dir = createTempDirectory().toFile()
+        try {
+            val track = dir.resolve("track 1.bin")
+            track.outputStream().use { out ->
+                repeat(iso.size / 2048) {
+                    out.write(ByteArray(24))
+                    out.write(iso, it * 2048, 2048)
+                    out.write(ByteArray(280))
+                }
+            }
+            val cue = dir.resolve("game.cue")
+            cue.writeText("FILE \"Track 1.BIN\" BINARY\n TRACK 01 MODE2/2352\n INDEX 01 00:00:00")
+            assertEquals(track, Ps2Disc.prepare(listOf(cue, track)).file)
+            assertTrue(runCatching { Ps2Disc.prepare(listOf(cue)) }.exceptionOrNull() is Ps2Iso.Invalid)
+            cue.appendText("\n TRACK 02 AUDIO")
+            assertTrue(runCatching { Ps2Disc.prepare(listOf(cue, track)) }.exceptionOrNull() is Ps2Iso.Invalid)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+}

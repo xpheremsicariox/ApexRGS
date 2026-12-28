@@ -85,3 +85,4 @@
 
 ## LibretroDroid
 -keep class com.swordfish.libretrodroid.** { *; }
+-keep class com.pheremsicario.apexrgs.lib.library.Ps2Chd { *; }

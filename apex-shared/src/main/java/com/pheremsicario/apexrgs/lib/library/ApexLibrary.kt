@@ -281,18 +281,32 @@ class ApexLibrary(
             currentCoroutineContext().ensureActive()
             val file = group.primaryFile
             val extension = file.extension.lowercase()
-            if (extension == "iso" && Ps2Homebrew.isCandidate(file.path)) {
+            if (extension in Ps2Homebrew.discExtensions && Ps2Homebrew.isCandidate(file.path)) {
                 // This path is exclusive. Rejected PS2 discs must never reach PS1, PSP or GameCube matching.
-                if (uri in known) continue
+                val indexed = known[uri]
+                if (indexed != null && indexed.systemId == SystemID.PS2_HOMEBREW.dbname) {
+                    group.dataFiles.mapTo(tracks) { convertIntoDataFile(indexed.id, it, startedAtMs) }
+                    continue
+                }
                 try {
-                    val disc = Ps2Iso.inspect(provider.getInputStream(file.uri))
+                    val (_, disc) =
+                        Ps2Disc.inspect(
+                            file,
+                            group.dataFiles,
+                            BaseStorageFile::name,
+                        ) { provider.getInputStream(it.uri) }
+                    if (indexed != null) {
+                        corrections[indexed.id] = SystemID.PS2_HOMEBREW to (disc.title ?: file.extensionlessName)
+                        group.dataFiles.mapTo(tracks) { convertIntoDataFile(indexed.id, it, startedAtMs) }
+                        continue
+                    }
                     val game = gameFromFolder(file, SystemID.PS2_HOMEBREW, startedAtMs)
                     additions.add(group to game.copy(title = disc.title ?: game.title))
                 } catch (e: Ps2Iso.Invalid) {
                     discIssues.add("${file.name} — ${e.message}")
                 } catch (e: IOException) {
                     errors++
-                    discIssues.add("${file.name} — Cannot read PS2 ISO. Use a local file.")
+                    discIssues.add("${file.name} — Cannot read PS2 disc. Use a local file.")
                 } catch (e: SecurityException) {
                     errors++
                     discIssues.add("${file.name} — Allow access to the PS2 folder.")

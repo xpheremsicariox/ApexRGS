@@ -28,7 +28,13 @@ class Ps2HomebrewTest {
             assertFalse(Ps2Homebrew.isCandidate("/ROMs/$dir/PS2/Star.elf"))
             assertFalse(Ps2Homebrew.isCandidate("/ROMs/PS2/$dir/Star.elf"))
         }
-        for (ext in listOf("cso", "cue", "bin", "chd", "pbp", "zip", "iso.zip")) {
+        for (ext in listOf("iso", "cue", "ciso", "cso", "chd", "zso")) {
+            assertTrue(Ps2Homebrew.isCandidate("/ROMs/PS2/Game.$ext"))
+            assertFalse(Ps2Homebrew.isCandidate("/ROMs/PS1/PS2/Game.$ext"))
+            assertFalse(Ps2Homebrew.isCandidate("/ROMs/PS2/PSP/Game.$ext"))
+            assertFalse(Ps2Homebrew.isCandidate("/ROMs/Game.$ext"))
+        }
+        for (ext in listOf("bin", "inf", "ifo", "pbp", "zip", "iso.zip")) {
             assertFalse(Ps2Homebrew.isCandidate("/ROMs/PS2/Game.$ext"))
         }
     }
@@ -60,12 +66,17 @@ class Ps2HomebrewTest {
     fun hasAnIndependentCoreAndNoLegacyDiscRoutes() {
         val system = GameSystem.findById("ps2_homebrew")
         assertEquals(SystemID.PS2_HOMEBREW, system.id)
-        assertEquals(listOf("elf", "iso"), system.supportedExtensions)
+        assertEquals(listOf("elf", "iso", "ciso", "cso", "zso", "chd", "cue"), system.supportedExtensions)
         assertNull(GameSystem.findByUniqueFileExtension("elf"))
         assertFalse(GameSystem.findByUniqueFileExtension("iso")?.id == system.id)
         assertNull(GameSystem.findByIdOrNull("ps2"))
-        val config = system.systemCoreConfigs.single()
-        assertEquals(CoreID.APEX_PS2, config.coreID)
+        val config = system.systemCoreConfigs.first()
+        assertEquals(CoreID.LRPS2, config.coreID)
+        assertEquals(setOf("arm64-v8a"), config.supportedOnlyArchitectures)
+        assertEquals("Software (SW)", config.defaultSettings.single { it.key == "pcsx2_renderer" }.value)
+        assertEquals("selected.bin", config.defaultSettings.single { it.key == "pcsx2_bios" }.value)
+        assertEquals(CoreID.APEX_PS2, system.systemCoreConfigs.last().coreID)
+        assertTrue(system.managesOwnSaves)
         assertTrue(config.coreID.bundledInApp)
         assertFalse(config.statesSupported)
         assertFalse(system.fastForwardSupport)
@@ -74,6 +85,9 @@ class Ps2HomebrewTest {
         assertFalse(pad.touchControllerID == ControllerConfigs.PSP.touchControllerID)
         assertFalse(pad.touchControllerID == ControllerConfigs.PSX_DUALSHOCK.touchControllerID)
         assertFalse(pad.mergeDPADAndLeftStickEvents)
-        assertEquals(5, pad.libretroId)
+        assertEquals(1, pad.libretroId)
+        val homebrewPad = system.systemCoreConfigs.last().controllerConfigs.getValue(0).single()
+        assertEquals(5, homebrewPad.libretroId)
+        assertEquals(homebrewPad.touchControllerID, pad.touchControllerID)
     }
 }

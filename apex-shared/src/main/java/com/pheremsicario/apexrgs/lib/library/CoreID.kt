@@ -121,19 +121,24 @@ enum class CoreID(
         "Flycast",
         "libflycast_libretro_android.so",
     ),
+    LRPS2(
+        "pcsx2",
+        "ParaLLEl PS2",
+        "libpcsx2_libretro_android.so",
+    ),
     APEX_PS2(
         "apexps2",
-        "ApexPS2",
+        "ApexPS2 (homebrew)",
         "libapexps2_libretro_android.so",
     ),
     ;
 
     val bundledInApp: Boolean
-        get() = this == DOLPHIN || this == FLYCAST || this == APEX_PS2
+        get() = this == DOLPHIN || this == FLYCAST || this == APEX_PS2 || this == LRPS2
 
-    // The homebrew core exposes neither save RAM nor a memory card.
+    // LRPS2 writes memory cards itself. The homebrew core has no save RAM.
     val managesOwnSaves: Boolean
-        get() = this == DOLPHIN || this == FLYCAST || this == APEX_PS2
+        get() = this == DOLPHIN || this == FLYCAST || this == APEX_PS2 || this == LRPS2
 
     companion object {
         fun getAssetManager(coreID: CoreID): AssetsManager {

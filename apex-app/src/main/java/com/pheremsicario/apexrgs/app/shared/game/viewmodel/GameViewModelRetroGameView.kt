@@ -33,6 +33,7 @@ import com.pheremsicario.apexrgs.lib.core.FlycastOptions
 import com.pheremsicario.apexrgs.lib.game.GameLoader
 import com.pheremsicario.apexrgs.lib.game.GameLoaderError
 import com.pheremsicario.apexrgs.lib.game.GameLoaderException
+import com.pheremsicario.apexrgs.lib.library.CoreID
 import com.pheremsicario.apexrgs.lib.library.GameSystem
 import com.pheremsicario.apexrgs.lib.library.SystemCoreConfig
 import com.pheremsicario.apexrgs.lib.library.SystemID
@@ -814,7 +815,9 @@ class GameViewModelRetroGameView(
                     appContext.getString(com.pheremsicario.apexrgs.ext.R.string.game_loader_error_load_core)
                 }
                 is GameLoaderError.LoadGame -> {
-                    if (system.id == SystemID.PS2_HOMEBREW) {
+                    if (sessionCoreConfig.coreID == CoreID.LRPS2) {
+                        appContext.getString(R.string.lrps2_load_error)
+                    } else if (system.id == SystemID.PS2_HOMEBREW) {
                         appContext.getString(R.string.apexps2_unsupported_executable)
                     } else {
                         appContext.getString(R.string.game_loader_error_load_game)

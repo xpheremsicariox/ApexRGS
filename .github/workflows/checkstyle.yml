@@ -37,6 +37,15 @@ jobs:
         sdkmanager "ndk;26.1.10909125" "cmake;3.22.1" "platforms;android-33" "platforms;android-35" "build-tools;34.0.0"
         python3 tools/prepare-libretrodroid.py
 
+    - name: Cache pinned LRPS2 core
+      uses: actions/cache@v4
+      with:
+        path: apex-app/src/main/jniLibs/arm64-v8a/libpcsx2_libretro_android.so
+        key: lrps2-arm64-${{ hashFiles('tools/prepare-lrps2.py') }}
+
+    - name: Prepare LRPS2 and the CHD reader
+      run: python3 tools/prepare-lrps2.py
+
     - name: Prepare GameCube core and system files
       run: python3 tools/prepare-dolphin.py
 
@@ -61,12 +70,13 @@ jobs:
     - name: Check bundled native cores in the signed APK
       run: |
         set -eo pipefail
-        for core in pcsx_rearmed ppsspp dolphin flycast apexps2; do
+        for core in pcsx_rearmed ppsspp dolphin flycast apexps2 pcsx2; do
           library="lib/arm64-v8a/lib${core}_libretro_android.so"
           unzip -p "$RUNNER_TEMP/ApexRGS-debug.apk" "$library" > "$RUNNER_TEMP/$core.so"
           readelf -h "$RUNNER_TEMP/$core.so" | grep 'Machine:.*AArch64'
           readelf --dyn-syms --wide "$RUNNER_TEMP/$core.so" | grep -E ' retro_load_game$'
         done
+        unzip -t "$RUNNER_TEMP/ApexRGS-debug.apk" lib/arm64-v8a/libapexchd.so assets/licenses/libchdr.txt
         unzip -t "$RUNNER_TEMP/ApexRGS-debug.apk" assets/dolphin-sys.zip assets/dolphin-sys.sha256
 
     - name: Verify bundled attribution and license notices

@@ -106,6 +106,11 @@ class CoresSelection(
         private const val CORE_SELECTION_BINDING_PREFERENCE_BASE_KEY = "pref_key_core_selection"
 
         fun computeSystemPreferenceKey(systemID: SystemID) =
-            "${CORE_SELECTION_BINDING_PREFERENCE_BASE_KEY}_${systemID.dbname}"
+            if (systemID == SystemID.PS2_HOMEBREW) {
+                // The preview automatically saved its only engine. Let existing users start with LRPS2 too.
+                "${CORE_SELECTION_BINDING_PREFERENCE_BASE_KEY}_ps2_disc"
+            } else {
+                "${CORE_SELECTION_BINDING_PREFERENCE_BASE_KEY}_${systemID.dbname}"
+            }
     }
 }

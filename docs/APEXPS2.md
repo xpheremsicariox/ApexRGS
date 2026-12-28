@@ -2,11 +2,13 @@
 
 ApexPS2 is an original, source-built emulator core inside ApexRGS. The first goal is to run small PS2 Emotion Engine programs that draw directly through the Graphics Synthesizer. The Android app supplies the library, controls and video through its existing LibretroDroid frontend.
 
+For full PS2 disc images, see [ParaLLEl PS2](LRPS2.md). The instructions below apply to the separate ApexPS2 homebrew core.
+
 ## Try Star Catch
 
 1. Create a folder called `PS2` or `PlayStation 2` directly inside your selected games folder.
 2. Save [StarCatch.iso](../examples/ps2/StarCatch.iso) in that folder. On GitHub use **Download raw file**. Keep it uncompressed. You can keep [StarCatch.elf](../examples/ps2/StarCatch.elf) alongside it.
-3. Refresh your library and open **PlayStation 2 · Homebrew (experimental)**.
+3. Refresh your library. In Core selection, choose **ApexPS2 (homebrew)** for **PlayStation 2 (experimental)**.
 4. Launch **STAR CATCH ISO**. Look for **PS2 ISO · BOOT2 ELF (19328 bytes)** at startup. The standalone **StarCatch** entry launches the ELF directly and skips this message.
 5. Move the paddle with the **left stick** or **D-pad**. Star Catch only uses horizontal movement. The right stick and L3/R3 have no action in this game. Catch falling stars to light the ten bars across the top. A miss clears the streak. Use **Restart** to start over.
 

@@ -11,10 +11,13 @@ internal object Ps2Homebrew {
     private const val HEADER_SIZE = 52
     private const val MAX_SIZE = 64L * 1024 * 1024
 
-    // Only explicit homebrew paths qualify. Never probe a PS1 or PSP folder,
+    val discExtensions = listOf("iso", "ciso", "cso", "zso", "chd", "cue")
+    val extensions = listOf("elf") + discExtensions
+
+    // Only explicit PS2 paths qualify. Never probe a PS1 or PSP folder,
     // even if it contains a PS2 subfolder or a renamed executable.
     fun isCandidate(path: String?): Boolean {
-        if (path == null || path.substringAfterLast('.', "").lowercase() !in setOf("elf", "iso")) return false
+        if (path == null || path.substringAfterLast('.', "").lowercase() !in extensions) return false
         var ps2 = false
         for (part in path.substringBeforeLast('/', "").split('/')) {
             when (part.substringAfterLast(':').trim().lowercase()) {

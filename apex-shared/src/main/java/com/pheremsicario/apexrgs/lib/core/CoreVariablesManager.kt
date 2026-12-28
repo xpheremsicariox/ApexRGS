@@ -52,6 +52,10 @@ class CoreVariablesManager(
                         PcsxRearmedOptions.sanitize(merged, defaultMap),
                         resolveSelectedPadName(systemID, systemCoreConfig, gameKey),
                     )
+                CoreID.LRPS2 -> {
+                    val renderer = if (merged["pcsx2_renderer"] == "Auto") "Auto" else "Software (SW)"
+                    defaults + ("pcsx2_renderer" to renderer)
+                }
                 CoreID.FLYCAST -> FlycastOptions.sanitize(merged, defaultMap)
                 else -> merged
             }

@@ -23,11 +23,13 @@ import android.content.Context
 import android.os.Build
 import android.os.Process
 import com.pheremsicario.apexrgs.lib.bios.BiosManager
+import com.pheremsicario.apexrgs.lib.bios.Ps2BiosStore
 import com.pheremsicario.apexrgs.lib.core.CoreVariable
 import com.pheremsicario.apexrgs.lib.core.CoreVariablesManager
 import com.pheremsicario.apexrgs.lib.library.ApexLibrary
 import com.pheremsicario.apexrgs.lib.library.CoreID
 import com.pheremsicario.apexrgs.lib.library.GameSystem
+import com.pheremsicario.apexrgs.lib.library.Ps2Disc
 import com.pheremsicario.apexrgs.lib.library.Ps2Iso
 import com.pheremsicario.apexrgs.lib.library.SystemCoreConfig
 import com.pheremsicario.apexrgs.lib.library.db.ApexDatabase
@@ -85,7 +87,20 @@ class GameLoader(
                     throw GameLoaderException(GameLoaderError.UnsupportedArchitecture)
                 }
 
-                val systemDirectory = directoriesManager.getSystemDirectory()
+                val lrps2 = systemCoreConfig.coreID == CoreID.LRPS2
+                val systemDirectory =
+                    if (lrps2) {
+                        try {
+                            Ps2BiosStore(directoriesManager.getSystemDirectory()).prepareLrps2()
+                                ?: throw GameLoaderException(
+                                    GameLoaderError.Ps2Disc("Select a PS2 BIOS in Settings → BIOS."),
+                                )
+                        } catch (e: IOException) {
+                            throw GameLoaderException(GameLoaderError.Ps2Disc("Cannot stage the selected PS2 BIOS."), e)
+                        }
+                    } else {
+                        directoriesManager.getSystemDirectory()
+                    }
 
                 val coreLibrary =
                     runCatching {
@@ -130,32 +145,28 @@ class GameLoader(
                     }
 
                 // Prepare game files only after the save is readable.
+                fun resolveFiles(): List<File> {
+                    val tracks = apexDatabase.dataFileDao().selectDataFilesForGame(game.id)
+                    return apexLibrary.getGameFiles(game, tracks)
+                }
+
                 val ps2Boot =
-                    if (systemCoreConfig.coreID == CoreID.APEX_PS2 &&
-                        game.fileName.endsWith(".iso", ignoreCase = true)
-                    ) {
-                        try {
-                            apexLibrary.preparePs2Iso(game, appContext.cacheDir)
-                        } catch (e: Ps2Iso.Invalid) {
-                            throw GameLoaderException(GameLoaderError.Ps2Disc(e.message.orEmpty()), e)
-                        } catch (e: IOException) {
-                            throw GameLoaderException(
-                                GameLoaderError.Ps2Disc("Check local file access and free space."),
-                                e,
-                            )
-                        } catch (e: SecurityException) {
-                            throw GameLoaderException(GameLoaderError.Ps2Disc("Allow access to the PS2 folder."), e)
+                    try {
+                        when {
+                            lrps2 && !game.fileName.endsWith(".elf", true) -> Ps2Disc.prepare(resolveFiles())
+                            systemCoreConfig.coreID != CoreID.APEX_PS2 -> null
+                            game.fileName.endsWith(".iso", true) -> apexLibrary.preparePs2Iso(game, appContext.cacheDir)
+                            game.fileName.endsWith(".elf", true) -> null
+                            else -> throw Ps2Iso.Invalid("Select ParaLLEl PS2 in Core selection for this disc.")
                         }
-                    } else {
-                        null
+                    } catch (e: Ps2Iso.Invalid) {
+                        throw GameLoaderException(GameLoaderError.Ps2Disc(e.message.orEmpty()), e)
+                    } catch (e: IOException) {
+                        throw GameLoaderException(GameLoaderError.Ps2Disc("Check local file access and free space."), e)
+                    } catch (e: SecurityException) {
+                        throw GameLoaderException(GameLoaderError.Ps2Disc("Allow access to the PS2 folder."), e)
                     }
-                val gameFiles =
-                    if (ps2Boot != null) {
-                        listOf(ps2Boot.file)
-                    } else {
-                        val dataFiles = apexDatabase.dataFileDao().selectDataFilesForGame(game.id)
-                        apexLibrary.getGameFiles(game, dataFiles)
-                    }
+                val gameFiles = ps2Boot?.let { listOf(it.file) } ?: resolveFiles()
 
                 val coreVariables =
                     coreVariablesManager
@@ -189,7 +200,13 @@ class GameLoader(
                             savesDirectory,
                             storedSave.recovered,
                             discSerial = pspId,
-                            ps2BootDiagnostic = ps2Boot?.disc?.diagnostic,
+                            ps2BootDiagnostic =
+                                if (lrps2) {
+                                    listOfNotNull("ParaLLEl PS2", ps2Boot?.disc?.serial, ps2Boot?.disc?.region)
+                                        .joinToString(" · ")
+                                } else {
+                                    ps2Boot?.disc?.diagnostic
+                                },
                         ),
                     ),
                 )
