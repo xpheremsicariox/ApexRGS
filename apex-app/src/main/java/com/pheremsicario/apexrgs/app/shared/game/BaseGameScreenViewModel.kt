@@ -171,6 +171,7 @@ class BaseGameScreenViewModel(
 
     val supportsQuickSave = systemCoreConfig.statesSupported
     val supportsFastForward = system.fastForwardSupport
+    val supportsReset = system.resetSupport
     val hasQuickSave = saves.hasQuickSave
     private val playback =
         GamePlayback(
@@ -880,7 +881,15 @@ class BaseGameScreenViewModel(
         }
     }
 
-    suspend fun reset() =
+    suspend fun reset() {
+        // Hakux reset aborts natively (pthread_join SIGABRT,
+        // phone-proven); never call it for systems without
+        // reset support, whatever menu asked. Exit + relaunch
+        // is the honest restart there.
+        if (!supportsReset) {
+            Timber.w("Reset ignored: ${system.id} core reset unsupported")
+            return
+        }
         withLoading {
             try {
                 delay(appContext.longAnimationDuration().toLong())
@@ -898,6 +907,7 @@ class BaseGameScreenViewModel(
                 Timber.e(e, "Error in reset")
             }
         }
+    }
 
     fun requestFinish() {
         if (loadingState.value) return
