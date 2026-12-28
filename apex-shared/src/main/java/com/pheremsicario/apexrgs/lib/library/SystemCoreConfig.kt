@@ -10,6 +10,10 @@ data class SystemCoreConfig(
     val exposedSettings: List<ExposedSetting> = listOf(),
     val exposedAdvancedSettings: List<ExposedSetting> = listOf(),
     val defaultSettings: List<CoreVariable> = listOf(),
+    // Session-locked values (e.g. PS2 safe mode) applied after saved
+    // player options, so a stale cv_* pref cannot re-enable a
+    // crash-causing setting the profile was forced to avoid.
+    val lockedSettings: List<CoreVariable> = listOf(),
     val statesSupported: Boolean = true,
     val rumbleSupported: Boolean = false,
     val requiredBIOSFiles: List<String> = listOf(),
