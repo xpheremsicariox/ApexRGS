@@ -666,7 +666,15 @@ class GameViewModelRetroGameView(
             }
 
             is GameLoader.LoadingState.LoadingGame -> {
-                appContext.getString(R.string.game_loading_preparing_game)
+                if (system.id == SystemID.XBOX) {
+                    // Honest wait: SAF discs copy whole to cache and
+                    // the core creates Xbox storage + compiles
+                    // shaders on first boot. Not a hang.
+                    "Preparing Xbox game… first start copies the disc " +
+                        "and creates Xbox storage, this can take a while."
+                } else {
+                    appContext.getString(R.string.game_loading_preparing_game)
+                }
             }
 
             else -> ""
