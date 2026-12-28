@@ -31,11 +31,12 @@ class CoreVariablesManager(
             } else {
                 defaultMap
             }
+        val locked = convertCoreVariablesToMap(systemCoreConfig.lockedSettings)
         val merged =
             if (systemCoreConfig.coreID == CoreID.FLYCAST) {
-                defaults + FlycastOptions.migrateKeys(custom)
+                defaults + FlycastOptions.migrateKeys(custom) + locked
             } else {
-                defaults + custom
+                defaults + custom + locked
             }
         // Play! exposes exactly three variables. Saved cv_ps2_* keys
         // from older builds/menus can carry unknown keys or values
