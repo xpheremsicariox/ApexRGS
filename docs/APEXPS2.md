@@ -31,7 +31,7 @@ Programs still start at their ELF entry point. The core makes the ROM available 
 
 ## Developer notes
 
-The [core sources](../apex-app/src/main/cpp/apexps2/) build with CMake and the Android NDK. Each launch validates the ELF program headers, maps static load segments into 32 MiB of guest RAM and starts at the ELF entry point. The interpreter includes a 16 KiB scratchpad, branch delay slots and likely branches, checked arithmetic, integer division, variable shifts, unaligned word and doubleword transfers and a subset of 128-bit logical operations. Packed unsigned addition and subtraction saturate each byte, halfword or word independently. It bounds CPU, DMA and drawing work per frame.
+The [core sources](../apex-app/src/main/cpp/apexps2/) build with CMake and the Android NDK. Each launch validates the ELF program headers, maps static load segments into 32 MiB of guest RAM and starts at the ELF entry point. The interpreter includes a 16 KiB scratchpad, branch delay slots and likely branches, checked arithmetic, integer division, variable shifts, unaligned word and doubleword transfers and a subset of 128-bit logical operations. HI/LO and HI1/LO1 are independent register pairs for integer transfers, multiplication, division and multiply-add. Packed unsigned addition and subtraction saturate each byte, halfword or word independently. It bounds CPU, DMA and drawing work per frame.
 
 Graphics support covers one 320 × 240 software framebuffer, a simplified BGCOLOR clear, CSR vertical sync acknowledgement, GIF FIFO and normal GIF DMA. PACKED A+D packets can draw points and untextured sprites. Video runs at 60 frames per second. The core sends silent samples for timing.
 

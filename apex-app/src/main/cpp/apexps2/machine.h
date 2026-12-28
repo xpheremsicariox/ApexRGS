@@ -45,7 +45,11 @@ private:
     std::array<Pair, 32> gpr{};
     std::array<uint32_t, width * height> display{};
     uint32_t address = 0, next = 0;
-    uint64_t hi = 0, lo = 0;
+    struct Accumulator {
+        uint64_t hi = 0, lo = 0;
+        void execute(unsigned fn, uint64_t a, uint64_t b, uint64_t& dst);
+    };
+    std::array<Accumulator, 2> accumulators{};
     PadState pad;
     const char* fault = nullptr;
     bool vsync = false, yielded = false;

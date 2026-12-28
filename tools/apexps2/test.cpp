@@ -67,9 +67,14 @@ void machineTests(const char* path) {
 
 // Run short guest programs through the real interpreter. The low three bytes
 // of t1 are visible on the first pixel after the guest yields at VBlank.
-void probe(std::initializer_list<uint32_t> ops, uint32_t expected) {
+void probe(std::initializer_list<uint32_t> ops, uint32_t expected, size_t leadingNops = 0) {
     auto elf = program;
     size_t cursor = 128;
+    while (leadingNops > 0) {
+        put(elf, cursor, 0);
+        cursor += 4;
+        --leadingNops;
+    }
     for (auto op : ops) {
         put(elf, cursor, op);
         cursor += 4;
@@ -96,6 +101,23 @@ void packedArithmeticTests() {
     probe({0x3c090003, 0x240a0002, 0x712a4d68}, 0x000003);
     probe({0x340901fe, 0x340a0205, 0x712a4e28}, 0xff0300);
     probe({0x34090501, 0x340a0203, 0x712a4e68}, 0x000300);
+}
+
+void accumulatorTests() {
+    // Separate primary and secondary banks. Preserve 64-bit transfers and
+    // read the two halves after overwriting the other bank.
+    probe({0x24090023, 0x01200011, 0x24090042, 0x71200011, 0x00004810}, 0x230000);
+    probe({0x24090023, 0x71200013, 0x24090042, 0x01200013, 0x70004812}, 0x230000);
+    probe({0x24090035, 0x0009483c, 0x71200011, 0x70004810, 0x0009483e}, 0x350000);
+    // MULT1/MULTU1 and DIV1/DIVU1, including signed division by zero.
+    probe({0x2409fffe, 0x240a0003, 0x712a4818}, 0xfaffff);
+    probe({0x2409fffe, 0x240a0003, 0x712a0019, 0x70004810}, 0x020000);
+    probe({0x2409fff9, 0x240a0002, 0x712a001a, 0x70004812}, 0xfdffff);
+    probe({0x2409fff9, 0x7120001a, 0x70004812}, 0x010000);
+    probe({0x2409ffff, 0x240a0007, 0x712a001b, 0x70004810}, 0x030000);
+    // MADD1 carries out of LO1 into HI1. MADDU uses the primary bank.
+    probe({0x2409ffff, 0x71200013, 0x24090001, 0x71290020, 0x70004810}, 0x010000);
+    probe({0x2409ffff, 0x240a0002, 0x712a0001, 0x00004810}, 0x010000);
 }
 
 void cpuTests() {
@@ -159,6 +181,10 @@ void biosTests(const retro_game_info& info, const char* directory) {
     assert(retro_load_game(&info) && machine->hasBios());
     retro_reset();
     assert(machine->hasBios());
+    // Seed HI1 and LO1, then execute the reported MTHI1 zero at PC
+    // 00100080 with a mapped ROM and check both startup clears.
+    probe({0x24090007, 0x71200011, 0x71200013, 0x70000011, 0x70000013,
+           0x70004810, 0x70005012, 0x012a4825}, 0, 29);
     probe({0x3c0a1fc0, 0x91490000}, 0x7a0000);
     probe({0x3c0aa000, 0x9149ffff}, 0x4b0000); // 0x9fffffff
     probe({0x3c0abfc0, 0x0140f809, 0}, 0x7a0000); // JALR into ROM and return
@@ -287,6 +313,7 @@ int main(int argc, char** argv) {
     assert(screen == initial);
     analogTests();
     packedArithmeticTests();
+    accumulatorTests();
     cpuTests();
     if (argc == 3) biosTests(info, argv[2]);
     retro_deinit();

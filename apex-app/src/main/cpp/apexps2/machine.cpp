@@ -233,6 +233,38 @@ void Machine::draw(uint64_t data) {
     } else stop("Unsupported GS primitive");
 }
 
+// SPECIAL and MMI use the same transfer, multiply and divide functions
+// on independent HI/LO banks. Scalar transfers preserve all 64 bits.
+void Machine::Accumulator::execute(unsigned fn, uint64_t a, uint64_t b, uint64_t& dst) {
+    switch (fn) {
+    case 0x10: dst = hi; break;
+    case 0x11: hi = a; break;
+    case 0x12: dst = lo; break;
+    case 0x13: lo = a; break;
+    case 0x00: case 0x01: // MADD / MADDU
+    case 0x18: case 0x19: { // MULT / MULTU
+        uint64_t product = (fn & 1) ? uint64_t(uint32_t(a)) * uint32_t(b)
+                                    : uint64_t(int64_t(int32_t(a)) * int32_t(b));
+        if (fn < 2) product += (hi << 32) | uint32_t(lo);
+        dst = lo = sx(product);
+        hi = sx(product >> 32);
+        break;
+    }
+    case 0x1a: { // DIV. Widen first so INT_MIN / -1 is defined.
+        const int64_t x = int32_t(a), y = int32_t(b);
+        lo = sx(y ? x / y : (x < 0 ? 1 : -1));
+        hi = sx(y ? x % y : x);
+        break;
+    }
+    case 0x1b: {
+        const uint32_t x = a, y = b;
+        lo = sx(y ? x / y : UINT32_MAX);
+        hi = sx(y ? x % y : x);
+        break;
+    }
+    }
+}
+
 // Scalar subset of the Emotion Engine. The high half of each GPR is
 // preserved by scalar operations and transferred by LQ/SQ.
 void Machine::step() {
@@ -289,32 +321,13 @@ void Machine::step() {
             } else return stop("Unsupported kernel call");
             break;
         case 0x0f: break; // SYNC, single threaded
-        case 0x10: dst = hi; break;
-        case 0x11: hi = a; break;
-        case 0x12: dst = lo; break;
-        case 0x13: lo = a; break;
         case 0x14: dst = b << (a & 63); break;
         case 0x16: dst = b >> (a & 63); break;
         case 0x17: dst = int64_t(b) >> (a & 63); break;
-        case 0x18: case 0x19: {
-            const uint64_t product = (op & 1) ? uint64_t(uint32_t(a)) * uint32_t(b)
-                                              : uint64_t(int64_t(int32_t(a)) * int32_t(b));
-            dst = lo = sx(product);
-            hi = sx(product >> 32);
+        case 0x10: case 0x11: case 0x12: case 0x13:
+        case 0x18: case 0x19: case 0x1a: case 0x1b:
+            accumulators[0].execute(op & 63, a, b, dst);
             break;
-        }
-        case 0x1a: { // DIV. Widen first so INT_MIN / -1 is defined.
-            const int64_t x = int32_t(a), y = int32_t(b);
-            lo = sx(y ? x / y : (x < 0 ? 1 : -1));
-            hi = sx(y ? x % y : x);
-            break;
-        }
-        case 0x1b: {
-            const uint32_t x = a, y = b;
-            lo = sx(y ? x / y : UINT32_MAX);
-            hi = sx(y ? x % y : x);
-            break;
-        }
         case 0x20: checked(dst, int32_t(a), int32_t(b)); break;
         case 0x21: dst = sx(a + b); break;
         case 0x22: checked(dst, int32_t(a), int32_t(b), true); break;
@@ -365,6 +378,15 @@ void Machine::step() {
     case 0x19: target = a + imm; break;
     case 0x1c: {
         const auto fn = op & 63;
+        if ((fn >= 0x10 && fn <= 0x13) || (fn >= 0x18 && fn <= 0x1b)) {
+            accumulators[1].execute(fn, a, b, dst);
+            break;
+        }
+        if (fn == 0x00 || fn == 0x01 || fn == 0x20 || fn == 0x21) {
+            // MADD(U)1 selects the second accumulator with function bit 5.
+            accumulators[fn >> 5].execute(fn & 1, a, b, dst);
+            break;
+        }
         if (fn == 0x28) { // MMI1. Bit 0 selects subtraction.
             unsigned bits;
             switch (shift) {
