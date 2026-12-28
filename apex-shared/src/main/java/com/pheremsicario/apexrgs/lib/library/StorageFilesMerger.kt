@@ -78,7 +78,11 @@ object StorageFilesMerger {
                                 "with its .cue, or convert to .chd"
                     }
                 }
-        return MergeResult(groups, grouped.brokenManifests, unsupported)
+        // Xbox-looking discs that missed the folder gate get a
+        // named reason in the Last scan report, never a silent miss.
+        val xboxNotices =
+            files.mapNotNull { PlayStationFolders.xboxScanNotice(it.path, it.name) }
+        return MergeResult(groups, grouped.brokenManifests, unsupported + xboxNotices)
     }
 
     internal fun <T> groupFiles(
@@ -147,10 +151,11 @@ object StorageFilesMerger {
     ): List<String> {
         // An unreadable manifest is not an empty one. Never overwrite known tracks on a read failure.
         val lines = input?.readLines() ?: throw IOException("Cannot open game manifest")
-        return lines.mapNotNull { line ->
-            val text = line.removePrefix("\uFEFF")
-            referenceRange(extension, text)?.let { text.substring(it).trim('"') }
-        }.distinct()
+        return lines
+            .mapNotNull { line ->
+                val text = line.removePrefix("\uFEFF")
+                referenceRange(extension, text)?.let { text.substring(it).trim('"') }
+            }.distinct()
     }
 
     /** The exact path field, shared by the library scanner and the Flycast cache. */

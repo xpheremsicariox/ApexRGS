@@ -272,8 +272,10 @@ class ApexLibrary(
             val file = group.primaryFile
             val folder = PlayStationFolders.systemForFile(file.path)
             val extension = file.extension.lowercase()
+            val xboxImage = PlayStationFolders.isXboxImage(file.name)
             val inspectCube = extension in setOf("iso", "gcm", "rvz", "tgc", "zip")
-            val cubeCandidate = inspectCube && (folder == null || folder.id == SystemID.GAMECUBE)
+            val cubeCandidate =
+                inspectCube && !xboxImage && (folder == null || folder.id == SystemID.GAMECUBE)
             val cubeName =
                 if (cubeCandidate) {
                     try {
@@ -297,7 +299,9 @@ class ApexLibrary(
                 }
             val requiresCubeHeader = extension in setOf("gcm", "rvz", "tgc") || folder?.id == SystemID.GAMECUBE
             val target =
-                if (cubeName != null) {
+                if (xboxImage) {
+                    SystemID.XBOX
+                } else if (cubeName != null) {
                     SystemID.GAMECUBE
                 } else if (cubeCandidate && requiresCubeHeader) {
                     null
@@ -317,7 +321,8 @@ class ApexLibrary(
 
             // Keep PS2 disc images out of the PS1 serial scanner and avoid reading large files.
             val game =
-                if (folder?.id == SystemID.XBOX ||
+                if (xboxImage ||
+                    folder?.id == SystemID.XBOX ||
                     folder?.id == SystemID.PS2 ||
                     (folder?.id == SystemID.GAMECUBE && inspectCube) ||
                     extension in setOf("gcm", "rvz", "tgc") ||

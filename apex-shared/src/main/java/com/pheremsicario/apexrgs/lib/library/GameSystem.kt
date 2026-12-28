@@ -1610,14 +1610,16 @@ data class GameSystem(
                     R.string.game_system_abbr_xbox,
                     listOf(xboxCore()),
                     // ISO/CHD are shared disc containers: folder-gated
-                    // (xbox/og xbox/microsoft xbox) so a PS2/GameCube
-                    // disc never misfiles, and never whole-disc hashed.
-                    uniqueExtensions = listOf(),
-                    supportedExtensions = listOf("iso", "chd"),
+                    // (xbox/og xbox/microsoft xbox/original xbox) so a
+                    // PS2/GameCube disc never misfiles. XISO only ever
+                    // means Original Xbox, so it identifies anywhere.
+                    // Never whole-disc hashed either way.
+                    uniqueExtensions = listOf("xiso"),
+                    supportedExtensions = listOf("iso", "chd", "xiso"),
                     scanOptions =
                         ScanOptions(
                             scanByFilename = false,
-                            scanByUniqueExtension = false,
+                            scanByUniqueExtension = true,
                             scanByPathAndFilename = false,
                             scanByPathAndSupportedExtensions = false,
                         ),

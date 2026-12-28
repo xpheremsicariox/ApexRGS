@@ -7,9 +7,59 @@ internal object PlayStationFolders {
         extension: String,
     ): SystemID? = folder?.takeIf { extension.lowercase() in it.supportedExtensions }?.id
 
+    private fun normalizeFolder(name: String): String =
+        name
+            .substringAfterLast(':')
+            .trim()
+            .lowercase()
+            .replace(Regex("[_\\-]+"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+
+    /** .xiso (and the common .xiso.iso double extension) only ever
+     * means Original Xbox, so it identifies anywhere, no folder
+     * gate and no whole-disc hashing needed. */
+    fun isXboxImage(name: String): Boolean {
+        val lower = name.lowercase()
+        return lower.endsWith(".xiso") || lower.endsWith(".xiso.iso")
+    }
+
+    /** Plain reason an Xbox-looking disc did not become a game,
+     * for the Last scan report instead of a silent miss. */
+    fun xboxScanNotice(
+        path: String?,
+        name: String,
+    ): String? {
+        val extension = name.substringAfterLast('.', "").lowercase()
+        if (extension !in setOf("iso", "chd", "xiso", "cue", "bin", "zip")) return null
+        val parents =
+            path
+                ?.substringBeforeLast('/', "")
+                ?.split('/')
+                ?.map { normalizeFolder(it) }
+                .orEmpty()
+        if (parents.any { it in setOf("xbox 360", "xbox one", "xbox series x", "xbox series s") }) {
+            return "$name: Xbox 360/One/Series is not supported; " +
+                "Original Xbox games go in a folder named xbox"
+        }
+        val folder = systemForFile(path)
+        if (folder?.id == SystemID.XBOX) {
+            return if (extension in setOf("iso", "chd", "xiso")) {
+                null
+            } else {
+                "$name: Original Xbox needs a .iso, .xiso or .chd disc image"
+            }
+        }
+        if (extension in setOf("iso", "chd") && parents.any { "xbox" in it }) {
+            return "$name: folder name not recognized as Original Xbox; " +
+                "rename it to xbox (or og xbox / original xbox) and rescan"
+        }
+        return null
+    }
+
     fun isRetiredFolder(path: String?): Boolean =
         path?.substringBeforeLast('/', "")?.split('/')?.any {
-            it.substringAfterLast(':').lowercase() in
+            normalizeFolder(it) in
                 setOf(
                     "ps3",
                     "playstation 3",
@@ -26,7 +76,7 @@ internal object PlayStationFolders {
         if (isRetiredFolder(path)) return null
         val parent = path?.substringBeforeLast('/', "") ?: return null
         for (part in parent.split('/').asReversed()) {
-            val name = part.substringAfterLast(':').trim().lowercase()
+            val name = normalizeFolder(part)
             val id =
                 when (name) {
                     "ps1", "psx", "playstation", "playstation 1" -> SystemID.PSX
@@ -43,8 +93,8 @@ internal object PlayStationFolders {
                     "dreamcast", "sega dreamcast", "sdc", "dc" -> SystemID.DREAMCAST
                     // Exact folder names only: iso/chd are shared
                     // containers, the Xbox folder is the proof.
-                    "xbox", "og xbox", "microsoft xbox", "microsoft - xbox" -> SystemID.XBOX
-                    "sg-1000", "sg1000", "master system", "sms" -> SystemID.SMS
+                    "xbox", "og xbox", "microsoft xbox", "original xbox", "xbox original" -> SystemID.XBOX
+                    "sg 1000", "sg1000", "master system", "sms" -> SystemID.SMS
                     else -> continue
                 }
             return GameSystem.findById(id.dbname)
