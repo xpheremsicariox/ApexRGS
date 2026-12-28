@@ -35,6 +35,7 @@ class HakuxOptionsTest {
                 .associate { it.key to it.value }
         assertEquals("1", balanced[HakuxOptions.RENDER_SCALE])
         assertEquals("medium", balanced[HakuxOptions.ACCURACY_LEVEL])
+        assertEquals("fast", balanced[HakuxOptions.AUDIO_PROCESSING])
         val quality =
             HakuxOptions.profileDefaults(HakuxOptions.Profile.QUALITY)
                 .associate { it.key to it.value }
