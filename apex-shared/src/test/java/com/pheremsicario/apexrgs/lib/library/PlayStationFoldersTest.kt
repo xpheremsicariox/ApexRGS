@@ -84,7 +84,10 @@ class PlayStationFoldersTest {
     }
 
     @Test
-    fun playStationGamesHaveBuiltInCores() {
+    fun onlySupportedPlayStationSystemsCanLaunch() {
+        assertNull(GameSystem.findByIdOrNull("ps2"))
+        assertEquals(SystemID.PSX, GameSystem.findByIdOrNull("psx")?.id)
+        assertEquals(SystemID.PSP, GameSystem.findByIdOrNull("psp")?.id)
         assertTrue(GameSystem.findSystemForCore(CoreID.PCSX_REARMED).any { it.id == SystemID.PSX })
         assertTrue(GameSystem.findSystemForCore(CoreID.PPSSPP).any { it.id == SystemID.PSP })
     }

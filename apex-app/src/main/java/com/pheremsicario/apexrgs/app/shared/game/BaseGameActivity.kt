@@ -100,12 +100,17 @@ abstract class BaseGameActivity : ImmersiveActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setUpExceptionsHandler()
+        game = intent.getSerializableExtra(EXTRA_GAME) as Game
+        val supportedSystem = GameSystem.findByIdOrNull(game.systemId)
+        if (supportedSystem == null) {
+            finish()
+            return
+        }
+        system = supportedSystem
+        systemCoreConfig = intent.getSerializableExtra(EXTRA_SYSTEM_CORE_CONFIG) as SystemCoreConfig
         // TV controller setup also uses :game. Only a running game should hold this lock.
         GameProcessLock.acquire(applicationContext)
         GameService.startService(applicationContext, intent)
-        game = intent.getSerializableExtra(EXTRA_GAME) as Game
-        systemCoreConfig = intent.getSerializableExtra(EXTRA_SYSTEM_CORE_CONFIG) as SystemCoreConfig
-        system = GameSystem.findById(game.systemId)
         GameExitDiagnostics.sessionStarted(startGameTime)
         GameExitDiagnostics.record(applicationContext, "Starting ${systemCoreConfig.coreID.coreName} game activity")
         GameExitDiagnostics.recordAction(applicationContext, "game activity created")

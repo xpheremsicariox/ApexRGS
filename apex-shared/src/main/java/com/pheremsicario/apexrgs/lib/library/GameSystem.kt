@@ -1576,6 +1576,8 @@ data class GameSystem(
 
         fun findById(id: String): GameSystem = byIdCache.getValue(id)
 
+        fun findByIdOrNull(id: String): GameSystem? = byIdCache[id]
+
         fun all() = SYSTEMS
 
         fun getSupportedExtensions(): List<String> = SYSTEMS.flatMap { it.supportedExtensions }
