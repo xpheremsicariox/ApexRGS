@@ -19,8 +19,10 @@
 
 package com.pheremsicario.apexrgs.lib.library
 
+import android.net.Uri
 import com.pheremsicario.apexrgs.common.coroutines.batchWithSizeAndTime
 import com.pheremsicario.apexrgs.lib.bios.BiosManager
+import com.pheremsicario.apexrgs.lib.game.GameLoaderException
 import com.pheremsicario.apexrgs.lib.library.covers.CustomCoverManager
 import com.pheremsicario.apexrgs.lib.library.covers.LibretroArtwork
 import com.pheremsicario.apexrgs.lib.library.db.ApexDatabase
@@ -119,6 +121,7 @@ class ApexLibrary(
                         scannedFileUris.addAll(batch.fileUris)
                         providerFiles += batch.fileUris.size
                         identificationErrors += batch.errors
+                        unsupportedDiscFiles.addAll(batch.discIssues)
                     }
             } catch (e: CancellationException) {
                 throw e
@@ -243,6 +246,7 @@ class ApexLibrary(
         val gameIds: Collection<Int>,
         val fileUris: Collection<String>,
         val errors: Int = 0,
+        val discIssues: List<String> = emptyList(),
     )
 
     private suspend fun processBatch(
@@ -257,7 +261,10 @@ class ApexLibrary(
             }
         val files =
             batch
-                .filterNot { PlayStationFolders.isRetiredFolder(it.primaryFile.path) }
+                .filter { group ->
+                    val file = group.primaryFile
+                    !PlayStationFolders.isRetiredFolder(file.path) || Ps2DiscProbe.isCandidate(file.path)
+                }
                 .associateBy { it.primaryFile.uri.toString() }
         if (files.isEmpty()) return BatchResult(emptyList(), scannedUris)
         val games = apexdb.gameDao()
@@ -266,12 +273,52 @@ class ApexLibrary(
         val cubeCorrections = mutableMapOf<Int, Pair<String, String>>()
         val tracks = mutableListOf<DataFile>()
         val additions = mutableListOf<Pair<GroupedStorageFiles, Game>>()
+        val discIssues = mutableListOf<String>()
         var errors = 0
         for ((uri, group) in files) {
             currentCoroutineContext().ensureActive()
             val file = group.primaryFile
-            val folder = PlayStationFolders.systemForFile(file.path)
             val extension = file.extension.lowercase()
+            if (Ps2DiscProbe.isCandidate(file.path)) {
+                // This path is exclusive. Rejected PS2 discs must never reach PS1, PSP or GameCube matching.
+                val indexed = known[uri]
+                if (indexed != null && indexed.systemId == SystemID.PS2_DISC.dbname) {
+                    group.dataFiles.mapTo(tracks) { convertIntoDataFile(indexed.id, it, startedAtMs) }
+                    continue
+                }
+                try {
+                    val disc =
+                        if (extension == "7z") {
+                            storageProviderRegistry.get().ps2Archives.inspect(uri) { provider.getInputStream(file.uri) }
+                        } else {
+                            Ps2Disc.inspect(
+                                file,
+                                group.dataFiles,
+                                BaseStorageFile::name,
+                            ) { provider.getInputStream(it.uri) }.second
+                        }
+                    if (indexed != null) {
+                        corrections[indexed.id] = SystemID.PS2_DISC to (disc.title ?: file.extensionlessName)
+                        group.dataFiles.mapTo(tracks) { convertIntoDataFile(indexed.id, it, startedAtMs) }
+                        continue
+                    }
+                    val game = gameFromFolder(file, SystemID.PS2_DISC, startedAtMs)
+                    additions.add(group to game.copy(title = disc.title ?: game.title))
+                } catch (e: Ps2Iso.Invalid) {
+                    discIssues.add("${file.name} — ${e.message}")
+                } catch (e: GameLoaderException) {
+                    errors++
+                    discIssues.add("${file.name} — Free up space to extract the PS2 disc.")
+                } catch (e: IOException) {
+                    errors++
+                    discIssues.add("${file.name} — Cannot read PS2 disc. Use a local file.")
+                } catch (e: SecurityException) {
+                    errors++
+                    discIssues.add("${file.name} — Allow access to the PS2 folder.")
+                }
+                continue
+            }
+            val folder = PlayStationFolders.systemForFile(file.path)
             val inspectCube = extension in setOf("iso", "gcm", "rvz", "tgc", "zip")
             val cubeCandidate = inspectCube && (folder == null || folder.id == SystemID.GAMECUBE)
             val cubeName =
@@ -362,7 +409,7 @@ class ApexLibrary(
                 if (pending.isNotEmpty()) dataFiles.insert(pending)
             }
         }
-        return BatchResult(ids, scannedUris, errors)
+        return BatchResult(ids, scannedUris, errors, discIssues)
     }
 
     private fun gameFromFolder(
@@ -488,7 +535,7 @@ class ApexLibrary(
         gameMetadata: GameMetadata?,
         lastIndexedAt: Long,
     ): Game? {
-        if (gameMetadata == null) {
+        if (gameMetadata == null || gameMetadata.system == SystemID.PS2_DISC.dbname) {
             return null
         }
 
@@ -517,8 +564,12 @@ class ApexLibrary(
         game: Game,
         dataFiles: List<DataFile>,
     ): List<File> {
-        val provider = storageProviderRegistry.get()
-        return provider.getProvider(game).getGameRomFiles(game, dataFiles)
+        val registry = storageProviderRegistry.get()
+        val provider = registry.getProvider(game)
+        if (game.systemId == SystemID.PS2_DISC.dbname && game.fileName.endsWith(".7z", true)) {
+            return registry.ps2Archives.prepare(game.fileUri) { provider.getInputStream(Uri.parse(game.fileUri)) }
+        }
+        return provider.getGameRomFiles(game, dataFiles)
     }
 
     companion object {

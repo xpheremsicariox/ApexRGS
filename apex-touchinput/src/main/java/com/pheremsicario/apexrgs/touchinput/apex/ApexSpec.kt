@@ -92,7 +92,7 @@ object ApexSpecs {
                     lidKey = KeyEvent.KEYCODE_BUTTON_THUMBL,
                 )
             TouchControllerID.PSX -> playStation(dualShock = false)
-            TouchControllerID.PSX_DUALSHOCK -> playStation(dualShock = true)
+            TouchControllerID.PSX_DUALSHOCK, TouchControllerID.PS2_DISC -> playStation(dualShock = true)
             TouchControllerID.PSP -> psp()
             TouchControllerID.N64 -> n64()
             TouchControllerID.GAMECUBE -> gameCube()

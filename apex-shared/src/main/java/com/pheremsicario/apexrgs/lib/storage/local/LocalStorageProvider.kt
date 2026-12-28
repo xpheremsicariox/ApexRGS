@@ -159,6 +159,13 @@ class LocalStorageProvider(
         dataFiles: List<DataFile>,
     ): List<File> {
         val files = listOf(getGameRom(game)) + dataFiles.map { getDataFile(it) }
+        if (game.systemId == SystemID.PS2_DISC.dbname && files.first().extension.equals("ciso", true)) {
+            val file = files.first()
+            val source = RomSource(file.path, file.nameWithoutExtension + ".cso", file.length(), file.lastModified())
+            return GameCache(File(context.cacheDir, LOCAL_STORAGE_CACHE_SUBFOLDER)).prepare(listOf(source)) {
+                file.inputStream()
+            }
+        }
         if (game.systemId != SystemID.DREAMCAST.dbname || dataFiles.isEmpty()) {
             return files
         }

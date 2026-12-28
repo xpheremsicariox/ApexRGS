@@ -97,6 +97,16 @@ object ControllerConfigs {
             libretroDescriptor = "standard",
         )
 
+    val PS2_DISC =
+        ControllerConfig(
+            "apexps2_dualshock",
+            R.string.controller_ps2_disc,
+            TouchControllerID.PS2_DISC,
+            allowTouchRotation = true,
+            // ARMSX2 polls both analog sticks on its standard joypad port.
+            libretroId = 1,
+        )
+
     val PSX_DUALSHOCK =
         ControllerConfig(
             "dualshock",

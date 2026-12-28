@@ -334,6 +334,36 @@ class ApexControllerEngineTest {
     }
 
     @Test
+    fun ps2SticksMoveAndReleaseIndependently() {
+        val id = TouchControllerID.PS2_DISC
+        val controls = ApexSpecs.controls(id)
+        val engine = ApexInputEngine(controls)
+        val sticks =
+            listOf(
+                ApexGeometry(controls.single { it.motionSource == ApexMotionSource.LEFT_STICK }, 100f, 300f, 60f),
+                ApexGeometry(controls.single { it.motionSource == ApexMotionSource.RIGHT_STICK }, 600f, 300f, 60f),
+            )
+        assertTrue(controls.any { it.motionSource == ApexMotionSource.DPAD })
+        for ((stick, label) in sticks.zip(listOf("L3", "R3"))) {
+            val key = controls.single { it.label == label }.keyCode
+            assertEquals(if (label == "L3") KeyEvent.KEYCODE_BUTTON_THUMBL else KeyEvent.KEYCODE_BUTTON_THUMBR, key)
+            assertEquals(key, stick.control.stickPressKey)
+            assertEquals(label, touchComboButtons(id)[key])
+        }
+        engine.onDown(1L, 100f, 300f, sticks, emptySet())
+        engine.onDown(2L, 600f, 300f, sticks, emptySet())
+        val left = engine.onMove(1L, 150f, 300f, sticks, emptySet()).filterIsInstance<ApexEvent.Direction>().single()
+        val right = engine.onMove(2L, 600f, 250f, sticks, emptySet()).filterIsInstance<ApexEvent.Direction>().single()
+        assertTrue(left.source == ApexMotionSource.LEFT_STICK && left.x > 0f)
+        assertTrue(right.source == ApexMotionSource.RIGHT_STICK && right.y < 0f)
+        val release = engine.onUp(1L, 150f, 300f).filterIsInstance<ApexEvent.Direction>().single()
+        assertTrue(release.source == ApexMotionSource.LEFT_STICK && release.x == 0f)
+        assertTrue(sticks.last().control.id in engine.pressedControlIds())
+        engine.onUp(2L, 600f, 250f)
+        assertTrue(engine.pressedControlIds().isEmpty())
+    }
+
+    @Test
     fun pspComboMovesResizesAndHidesIndependently() {
         val id = TouchControllerID.PSP
         val settings = Settings(comboFirst = KeyEvent.KEYCODE_BUTTON_A, comboSecond = KeyEvent.KEYCODE_BUTTON_B)

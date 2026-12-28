@@ -23,11 +23,16 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
 import com.pheremsicario.apexrgs.lib.library.db.entity.Game
+import com.pheremsicario.apexrgs.lib.storage.local.LocalStorageProvider
+import com.pheremsicario.apexrgs.lib.storage.local.Ps2SevenZip
+import java.io.File
 
 class StorageProviderRegistry(context: Context, val providers: Set<StorageProvider>) {
     companion object {
         const val PREF_NAME = "storage_providers"
     }
+
+    internal val ps2Archives = Ps2SevenZip(File(context.cacheDir, LocalStorageProvider.LOCAL_STORAGE_CACHE_SUBFOLDER))
 
     private val providersByScheme =
         mapOf(

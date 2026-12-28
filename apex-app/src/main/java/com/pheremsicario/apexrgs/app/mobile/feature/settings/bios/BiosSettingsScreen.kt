@@ -8,10 +8,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -24,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import com.pheremsicario.apexrgs.R
@@ -40,8 +44,9 @@ fun BiosScreen(
     modifier: Modifier = Modifier,
     viewModel: BiosSettingsViewModel,
 ) {
+    val context = LocalContext.current.applicationContext
     ComposableLifecycle { _, event ->
-        if (event == Lifecycle.Event.ON_RESUME) viewModel.refresh()
+        if (event == Lifecycle.Event.ON_RESUME) viewModel.refresh(context)
     }
     val info by viewModel.uiState.collectAsState()
     ApexSettingsPage(modifier = modifier.fillMaxSize()) {
@@ -53,6 +58,8 @@ fun BiosScreen(
         PlayStationSetup(
             viewModel,
             state.detected.filter { it.systemID == SystemID.PSX },
+            state.detected.filter { it.systemID == SystemID.PS2_DISC },
+            state.activePs2,
         )
         if (state.detected.isNotEmpty()) {
             DetectedEntries(state.detected, viewModel)
@@ -67,11 +74,18 @@ fun BiosScreen(
 private fun PlayStationSetup(
     viewModel: BiosSettingsViewModel,
     ps1: List<Bios>,
+    ps2: List<Bios>,
+    activePs2: Bios?,
 ) {
     val context = LocalContext.current.applicationContext
     val firmwarePicker =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+            viewModel.importFirmware(context, uris)
+        }
+    val engineInstalled by viewModel.engineInstalled.collectAsState()
+    val enginePicker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null) viewModel.importFirmware(context, uri)
+            if (uri != null) viewModel.installEngine(context, uri)
         }
     val progress by viewModel.progress.collectAsState()
     val message by viewModel.message.collectAsState()
@@ -96,6 +110,58 @@ private fun PlayStationSetup(
                 },
                 style = MaterialTheme.typography.bodyMedium,
             )
+            Text(stringResource(R.string.ps2_engine), style = MaterialTheme.typography.titleMedium)
+            when {
+                !viewModel.supported -> Text(stringResource(R.string.ps2_engine_arm64))
+                engineInstalled == null -> LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                engineInstalled == true -> {
+                    Text(stringResource(R.string.ps2_engine_ready))
+                    TextButton(enabled = progress == null, onClick = { viewModel.removeEngine(context) }) {
+                        Text(stringResource(R.string.ps2_engine_remove))
+                    }
+                }
+                else -> {
+                    Text(stringResource(R.string.ps2_engine_description))
+                    OutlinedButton(
+                        enabled = progress == null,
+                        onClick = { viewModel.installEngine(context) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(stringResource(R.string.ps2_engine_install)) }
+                    TextButton(enabled = progress == null, onClick = { enginePicker.launch(arrayOf("*/*")) }) {
+                        Text(stringResource(R.string.ps2_engine_import))
+                    }
+                }
+            }
+            Text(stringResource(R.string.firmware_ps2), style = MaterialTheme.typography.titleMedium)
+            Text(
+                if (ps2.isEmpty()) {
+                    stringResource(R.string.firmware_ps2_default)
+                } else {
+                    stringResource(R.string.firmware_ps2_detected, ps2.size)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Column(Modifier.selectableGroup()) {
+                ps2.forEach { bios ->
+                    val selected = activePs2 == bios
+                    Row(
+                        modifier =
+                            Modifier.fillMaxWidth()
+                                .selectable(
+                                    selected = selected,
+                                    enabled = progress == null,
+                                    role = Role.RadioButton,
+                                    onClick = { if (!selected) viewModel.selectPs2Bios(context, bios) },
+                                )
+                                .padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        RadioButton(selected = selected, onClick = null, enabled = progress == null)
+                        Text(bios.description)
+                    }
+                }
+            }
             OutlinedButton(
                 enabled = progress == null,
                 onClick = { firmwarePicker.launch(arrayOf("*/*")) },

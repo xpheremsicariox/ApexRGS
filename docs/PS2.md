@@ -1,0 +1,39 @@
+# Optional PlayStation 2 engine
+
+ApexRGS loads ARMSX2 inside its game process on ARM64 Android. The APK includes the disc scanner and controls. The engine is a separate install. PS1 and PSP need no changes.
+
+## Setup
+
+1. Open **Settings → BIOS and firmware** on mobile. Under **PS2 engine · ARMSX2**, tap **Install PS2 engine**. Wait for **Installed and verified**. The app downloads about 13 MB from Libretro and installs a 34 MB library in private storage.
+2. Tap **Import BIOS or firmware files**. Choose a supported 4 MiB dump from your PS2 console. If you import several versions, select the one you want. No firmware comes with the engine.
+3. Put one uncompressed ISO in a folder named `PS2` or `PlayStation 2` under your games directory and rescan. Choose the game under **PlayStation 2 (experimental)**. Keep PS1 and PSP in separate folders.
+4. Start with OpenGL ES. If a game has graphics problems, switch the PS2 renderer to Software and restart the game. Both modes require a working graphics context. Software can be slow.
+5. Check the first playable scene, both sticks and L3/R3. Make a memory card save, close the game and reopen it to verify the save. Save states and fast-forward are disabled.
+
+**Remove engine and keep saves** removes the downloaded library. It leaves the BIOS, game files and ARMSX2 memory cards in place. Clearing Android app data or uninstalling ApexRGS can remove private saves.
+
+## Discs
+
+The scanner checks SYSTEM.CNF, its BOOT2 path and the target executable. Check **Last scan report** for rejected images. A recognized disc can still fail to boot.
+
+- Use ISO with 2048-byte sectors, CSO/CISO v1, ZSO or a standalone CHD.
+- For CUE, keep the matching single binary data track beside the sheet. Accepted modes are MODE1/2048, MODE2/2352 and MODE2/2336 starting at 00:00:00.
+- An unencrypted 7z archive can contain one supported disc with up to 10 GiB of unpacked contents. Keep CUE and track in the same directory. Leave enough free storage for the unpacked disc. Some images require extraction during scanning.
+- Use local, seekable storage. Extract ZIP files containing games first. The engine ZIP picker is only for the Libretro engine package.
+
+## Build and verification
+
+Run `python3 tools/prepare-chd.py` before Gradle for the read-only libchdr scanner. The APK build does not fetch ARMSX2. The GitHub Actions branch build checks that the APK contains no PS2 engine.
+
+The installer checks the exact entry name, size and SHA-256 before replacing the engine. The game process repeats the size and digest checks at launch. The [Libretro ARM64 nightly](https://buildbot.libretro.com/nightly/android/latest/arm64-v8a/armsx2_libretro_android.so.zip) can change. If the version check fails, use **Import verified ARMSX2 core ZIP** with a saved copy of the matching archive. Do not rename or substitute another core.
+
+| Item | Approved build |
+| --- | --- |
+| Native library | `armsx2_libretro_android.so` |
+| Bytes | 34247000 |
+| SHA-256 of library | `d2e69515fcac40a754863e872d4c8f123e9986b6c6d1a80e1a1c4c559cfd1cea` |
+| Source revision identified in the binary | [ARMSX2 643ee069](https://github.com/ARMSX2/ARMSX2/tree/643ee0696f80129df3e91bccddd76a2a1e63ba53) |
+| Engine data | `system/armsx2/pcsx2/` in app storage |
+| BIOS presented to ARMSX2 | `system/armsx2/pcsx2/bios/selected.bin` |
+
+See the [upstream libretro interface](https://github.com/ARMSX2/ARMSX2/blob/643ee0696f80129df3e91bccddd76a2a1e63ba53/pcsx2-libretro/Main.cpp) for the graphics and BIOS options. The revision string alone does not establish a reproducible build. Review source and license obligations before distributing any engine binaries.

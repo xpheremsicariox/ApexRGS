@@ -890,6 +890,49 @@ data class GameSystem(
                     uniqueExtensions = listOf("n64", "z64"),
                 ),
                 GameSystem(
+                    SystemID.PS2_DISC,
+                    "Sony - PlayStation 2",
+                    R.string.game_system_title_ps2_disc,
+                    R.string.game_system_abbr_ps2_disc,
+                    listOf(
+                        SystemCoreConfig(
+                            coreID = CoreID.ARMSX2,
+                            // ARMSX2 advertises DualShock 2 as JOYPAD and polls both analog sticks separately.
+                            controllerConfigs =
+                                hashMapOf(0 to arrayListOf(ControllerConfigs.PS2_DISC)),
+                            defaultSettings =
+                                listOf(
+                                    CoreVariable("armsx2_bios", "selected.bin"),
+                                    CoreVariable("armsx2_renderer", "OpenGL"),
+                                ),
+                            exposedSettings =
+                                listOf(
+                                    ExposedSetting(
+                                        "armsx2_renderer",
+                                        R.string.setting_armsx2_renderer,
+                                        arrayListOf(
+                                            ExposedSetting.Value("Software", R.string.setting_armsx2_software),
+                                            ExposedSetting.Value("OpenGL", R.string.setting_armsx2_gl),
+                                        ),
+                                    ),
+                                ),
+                            supportedOnlyArchitectures = setOf("arm64-v8a"),
+                            statesSupported = false,
+                            skipDuplicateFrames = false,
+                        ),
+                    ),
+                    // Only explicit PS2 folders with a validated executable can select this system.
+                    uniqueExtensions = emptyList(),
+                    supportedExtensions = Ps2DiscProbe.extensions,
+                    scanOptions =
+                        ScanOptions(
+                            scanByFilename = false,
+                            scanByUniqueExtension = false,
+                            scanByPathAndSupportedExtensions = false,
+                        ),
+                    fastForwardSupport = false,
+                ),
+                GameSystem(
                     SystemID.PSX,
                     "Sony - PlayStation",
                     R.string.game_system_title_psx,

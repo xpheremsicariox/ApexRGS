@@ -2,7 +2,7 @@ name: Checkstyle
 
 on:
   push:
-    branches: [ master ]
+    branches: [ master, feature/optional-ps2 ]
   pull_request:
     branches: [ master ]
 
@@ -33,6 +33,9 @@ jobs:
       run: |
         sdkmanager "ndk;26.1.10909125" "cmake;3.22.1" "platforms;android-33" "platforms;android-35" "build-tools;34.0.0"
         python3 tools/prepare-libretrodroid.py
+
+    - name: Prepare the read-only CHD disc scanner
+      run: python3 tools/prepare-chd.py
 
     - name: Cache pinned Flycast core
       uses: actions/cache@v4
@@ -70,6 +73,11 @@ jobs:
           readelf -h "$RUNNER_TEMP/$core.so" | grep 'Machine:.*AArch64'
           readelf --dyn-syms --wide "$RUNNER_TEMP/$core.so" | grep -E ' retro_load_game$'
         done
+        unzip -t "$RUNNER_TEMP/ApexRGS-debug.apk" lib/arm64-v8a/libapexchd.so assets/licenses/libchdr.txt
+        if unzip -Z1 "$RUNNER_TEMP/ApexRGS-debug.apk" | grep -E '/lib(armsx2|apexps2|pcsx2|play)_libretro_android\.so$'; then
+          echo "PS2 engines must stay outside the APK"
+          exit 1
+        fi
         unzip -t "$RUNNER_TEMP/ApexRGS-debug.apk" assets/dolphin-sys.zip assets/dolphin-sys.sha256
 
     - name: Verify bundled attribution and license notices

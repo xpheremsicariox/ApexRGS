@@ -258,6 +258,7 @@ internal fun controllerLabelRes(system: MetaSystemID): Int =
         MetaSystemID.GG -> R.string.controller_label_gg
         MetaSystemID.ATARI2600 -> R.string.controller_label_atari2600
         MetaSystemID.PSX -> R.string.controller_label_psx
+        MetaSystemID.PS2_DISC -> R.string.controller_label_ps2_disc
         MetaSystemID.ARCADE -> R.string.controller_label_arcade
         MetaSystemID.ATARI7800 -> R.string.controller_label_atari7800
         MetaSystemID.LYNX -> R.string.controller_label_lynx

@@ -23,11 +23,15 @@ import android.content.Context
 import android.os.Build
 import android.os.Process
 import com.pheremsicario.apexrgs.lib.bios.BiosManager
+import com.pheremsicario.apexrgs.lib.bios.Ps2BiosStore
 import com.pheremsicario.apexrgs.lib.core.CoreVariable
 import com.pheremsicario.apexrgs.lib.core.CoreVariablesManager
+import com.pheremsicario.apexrgs.lib.core.Ps2Engine
 import com.pheremsicario.apexrgs.lib.library.ApexLibrary
 import com.pheremsicario.apexrgs.lib.library.CoreID
 import com.pheremsicario.apexrgs.lib.library.GameSystem
+import com.pheremsicario.apexrgs.lib.library.Ps2Disc
+import com.pheremsicario.apexrgs.lib.library.Ps2Iso
 import com.pheremsicario.apexrgs.lib.library.SystemCoreConfig
 import com.pheremsicario.apexrgs.lib.library.db.ApexDatabase
 import com.pheremsicario.apexrgs.lib.library.db.entity.Game
@@ -42,6 +46,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import timber.log.Timber
 import java.io.File
+import java.io.IOException
 
 class GameLoader(
     private val apexLibrary: ApexLibrary,
@@ -83,11 +88,33 @@ class GameLoader(
                     throw GameLoaderException(GameLoaderError.UnsupportedArchitecture)
                 }
 
-                val systemDirectory = directoriesManager.getSystemDirectory()
+                val armsx2 = systemCoreConfig.coreID == CoreID.ARMSX2
+                val optionalEngine =
+                    if (armsx2) {
+                        Ps2Engine(appContext.noBackupFilesDir).verifiedFile()
+                            ?: throw GameLoaderException(
+                                GameLoaderError.Ps2Disc("Install the PS2 engine in Settings → BIOS and firmware."),
+                            )
+                    } else {
+                        null
+                    }
+                val systemDirectory =
+                    if (armsx2) {
+                        try {
+                            Ps2BiosStore(directoriesManager.getSystemDirectory()).prepareArmsx2()
+                                ?: throw GameLoaderException(
+                                    GameLoaderError.Ps2Disc("Select a PS2 BIOS in Settings → BIOS and firmware."),
+                                )
+                        } catch (e: IOException) {
+                            throw GameLoaderException(GameLoaderError.Ps2Disc("Cannot stage the selected PS2 BIOS."), e)
+                        }
+                    } else {
+                        directoriesManager.getSystemDirectory()
+                    }
 
                 val coreLibrary =
                     runCatching {
-                        findLibrary(appContext, systemCoreConfig.coreID)?.absolutePath
+                        optionalEngine?.absolutePath ?: findLibrary(appContext, systemCoreConfig.coreID)?.absolutePath
                             ?: throw GameLoaderException(GameLoaderError.LoadCore)
                     }.getOrElse { throw GameLoaderException(GameLoaderError.LoadCore) }
 
@@ -128,8 +155,22 @@ class GameLoader(
                     }
 
                 // Prepare game files only after the save is readable.
-                val dataFiles = apexDatabase.dataFileDao().selectDataFilesForGame(game.id)
-                val gameFiles = apexLibrary.getGameFiles(game, dataFiles)
+                fun resolveFiles(): List<File> {
+                    val tracks = apexDatabase.dataFileDao().selectDataFilesForGame(game.id)
+                    return apexLibrary.getGameFiles(game, tracks)
+                }
+
+                val ps2Boot =
+                    try {
+                        if (armsx2) Ps2Disc.prepare(resolveFiles()) else null
+                    } catch (e: Ps2Iso.Invalid) {
+                        throw GameLoaderException(GameLoaderError.Ps2Disc(e.message.orEmpty()), e)
+                    } catch (e: IOException) {
+                        throw GameLoaderException(GameLoaderError.Ps2Disc("Check local file access and free space."), e)
+                    } catch (e: SecurityException) {
+                        throw GameLoaderException(GameLoaderError.Ps2Disc("Allow access to the PS2 folder."), e)
+                    }
+                val gameFiles = ps2Boot?.let { listOf(it.file) } ?: resolveFiles()
 
                 val coreVariables =
                     coreVariablesManager
@@ -163,6 +204,10 @@ class GameLoader(
                             savesDirectory,
                             storedSave.recovered,
                             discSerial = pspId,
+                            ps2BootDiagnostic =
+                                ps2Boot?.let { boot ->
+                                    listOfNotNull("ARMSX2", boot.disc.serial, boot.disc.region).joinToString(" · ")
+                                },
                         ),
                     ),
                 )
@@ -229,7 +274,7 @@ class GameLoader(
         val abis = if (Process.is64Bit()) Build.SUPPORTED_64_BIT_ABIS else Build.SUPPORTED_32_BIT_ABIS
         val abi = abis.firstOrNull() ?: return null
         if (NativeCoreHeader.matches(bundled, abi)) return bundled
-        if (coreID.bundledInApp) return null
+        if (coreID.bundledInApp || coreID.optionalInstall) return null
 
         // Preserve bundled-core priority and restrict fallback to engine directories.
         val coresDirectory = directoriesManager.getCoresDirectory()
@@ -251,5 +296,6 @@ class GameLoader(
         val savesDirectory: File,
         val recoveredSave: Boolean,
         val discSerial: String? = null,
+        val ps2BootDiagnostic: String? = null,
     )
 }

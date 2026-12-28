@@ -249,7 +249,14 @@ class StorageAccessFrameworkProvider(
         game: Game,
         dataFiles: List<DataFile>,
     ): List<File> {
-        val main = describeSource(game.fileUri, game.fileName, allowZip = dataFiles.isEmpty())
+        val source = describeSource(game.fileUri, game.fileName, allowZip = dataFiles.isEmpty())
+        // ARMSX2 dispatches compressed images by extension and only recognizes CSO and ZSO.
+        val main =
+            if (game.systemId == SystemID.PS2_DISC.dbname && source.name.endsWith(".ciso", true)) {
+                source.copy(name = source.name.dropLast(5) + ".cso")
+            } else {
+                source
+            }
 
         val sources = listOf(main) + dataFiles.map { describeSource(it.fileUri, it.fileName, allowZip = false) }
         val cache = GameCache(File(context.cacheDir, SAF_CACHE_SUBFOLDER))
