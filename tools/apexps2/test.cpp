@@ -8,6 +8,8 @@
 namespace {
 unsigned frames, polls, batches;
 uint16_t buttons;
+int16_t axes[2][2];
+bool advertised;
 std::array<uint32_t, width * height> screen;
 uint32_t pixel(unsigned x, unsigned y) { return screen.at(y * width + x); }
 
@@ -41,14 +43,14 @@ void machineTests(const char* path) {
     };
     for (size_t i = 0; i < std::size(code); ++i) put(bytes, 128 + 4*i, code[i]);
     assert(m->load(bytes));
-    m->frame(0);
+    m->frame({});
     assert(!m->error() && m->pixels()[0] == 0x320000);
-    m->frame(0);
+    m->frame({});
     assert(m->error());
     put(bytes, 128, 0x1000ffff); // infinite guest loop
     put(bytes, 132, 0);
     assert(m->load(bytes));
-    m->frame(0);
+    m->frame({});
     assert(!m->error() && m->pc() == 0x100000);
     put(bytes, 128, 0x3c081000);
     put(bytes, 132, 0x3508a000);
@@ -57,17 +59,81 @@ void machineTests(const char* path) {
     put(bytes, 144, 0x24090101);
     put(bytes, 148, 0xad090000);
     assert(m->load(bytes));
-    m->frame(0);
+    m->frame({});
     assert(m->error());
+}
+
+void analogTests() {
+    // Star Catch still uses the original digital call. Check both signs,
+    // return to center, drift rejection, and D-pad priority.
+    axes[0][0] = 22000;
+    retro_run();
+    assert(pixel(138, 212) != 0x53edce && pixel(183, 212) == 0x53edce);
+    axes[0][0] = -22000;
+    retro_run();
+    assert(pixel(138, 212) == 0x53edce && pixel(183, 212) != 0x53edce);
+    axes[0][0] = 0;
+    axes[1][0] = 30000;
+    retro_run();
+    assert(pixel(138, 212) == 0x53edce && pixel(183, 212) != 0x53edce);
+    axes[0][0] = -500;
+    retro_run();
+    assert(pixel(138, 212) == 0x53edce && pixel(136, 212) != 0x53edce);
+    axes[0][0] = -30000;
+    buttons = 1 << 7;
+    retro_run();
+    assert(pixel(183, 212) == 0x53edce);
+
+    // A guest reads the raw pad once and displays each 16-bit field in
+    // turn through BGCOLOR. Exercise the frontend mapping and syscall together.
+    auto probe = program;
+    size_t cursor = 128;
+    auto emit = [&](uint32_t insn) {
+        put(probe, cursor, insn);
+        cursor += 4;
+    };
+    emit(0x3c081200); // lui t0,0x1200
+    emit(0x24090008); // addiu t1,zero,8
+    emit((0x4151 << 6) | 12);
+    emit(0xfd0200e0); // sd v0,BGCOLOR(t0)
+    emit(0xfd091000); // sd t1,CSR(t0)
+    for (int i = 0; i < 4; ++i) {
+        emit(0x306affff); // andi t2,v1,0xffff
+        emit(0xfd0a00e0); // sd t2,BGCOLOR(t0)
+        emit(0xfd091000); // sd t1,CSR(t0)
+        emit(0x00031c3a); // dsrl v1,v1,16
+    }
+    assert(machine->load(probe));
+    buttons = (1 << 14) | (1 << 15); // L3 and R3, no D-pad
+    axes[0][0] = 0x1234;
+    axes[0][1] = -0x5433;
+    axes[1][0] = 0x4567;
+    axes[1][1] = -0x7611;
+    for (unsigned expected : {0x00c000u, 0x341200u, 0xcdab00u, 0x674500u, 0xef8900u}) {
+        retro_run();
+        assert(!reported && pixel(0, 0) == expected);
+    }
 }
 } // namespace
 
 int main(int argc, char** argv) {
     assert(argc == 2);
     machineTests(argv[1]);
-    retro_set_environment([](unsigned cmd, void* p) { return cmd == 10 && *static_cast<int*>(p) == 1; });
+    retro_set_environment([](unsigned cmd, void* p) {
+        if (cmd == 35) {
+            auto ports = static_cast<const retro_controller_info*>(p);
+            advertised = ports[0].num_types == 1 && ports[0].types[0].id == 5 && !ports[1].types;
+            return advertised;
+        }
+        return cmd == 10 && *static_cast<int*>(p) == 1;
+    });
+    assert(advertised);
     retro_set_input_poll([] { ++polls; });
     retro_set_input_state([](unsigned port, unsigned dev, unsigned index, unsigned id) {
+        if (dev == 5) {
+            assert(!port && index < 2 && id < 2);
+            return axes[index][id];
+        }
         assert(!port && dev == 1 && !index && id < 16);
         return int16_t((buttons >> id) & 1);
     });
@@ -104,6 +170,7 @@ int main(int argc, char** argv) {
     assert(retro_load_game(&info));
     retro_run();
     assert(screen == initial);
+    analogTests();
     retro_deinit();
-    std::puts("ApexPS2 passed ELF bounds, CPU, memory, DMA, input, scoring, reset and reload tests");
+    std::puts("ApexPS2 passed ELF bounds, CPU, memory, DMA, dual analog input, scoring, reset and reload tests");
 }

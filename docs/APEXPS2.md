@@ -7,7 +7,7 @@ ApexPS2 is an original, source-built emulator core inside ApexRGS. The first goa
 1. Create a folder called `PS2` or `PlayStation 2` directly inside your selected games folder.
 2. Save [StarCatch.elf](../examples/ps2/StarCatch.elf) in that folder. On GitHub use **Download raw file**. Keep the file uncompressed.
 3. Refresh your library and open **PlayStation 2 · Homebrew (experimental)**.
-4. Launch **StarCatch**. Move the paddle with **Left** and **Right**. Catch falling stars to light the ten bars across the top. A miss clears the streak. Use **Restart** to start over.
+4. Launch **StarCatch**. Move the paddle with the **left stick** or **D-pad**. Star Catch only uses horizontal movement. The right stick and L3/R3 have no action in this game. Catch falling stars to light the ten bars across the top. A miss clears the streak. Use **Restart** to start over.
 
 The demo needs no BIOS. It runs its game logic as guest instructions and uses the experimental ApexPS2 digital input call. It is intended for this core. The first build has no sound, memory cards, save states or fast-forward.
 
@@ -24,7 +24,10 @@ The [core sources](../apex-app/src/main/cpp/apexps2/) build with CMake and the A
 
 Graphics support covers one 320 × 240 software framebuffer, a simplified BGCOLOR clear, CSR vertical sync acknowledgement, GIF FIFO and normal GIF DMA. PACKED A+D packets can draw points and untextured sprites. Video runs at 60 frames per second. The core sends silent samples for timing.
 
-The private homebrew extension `syscall 0x4150` returns the active-high RetroPad mask for port one in `v0`. This is a temporary input interface until the emulator implements PS2 controller services. Left and right are bits 6 and 7.
+The DualShock 2 layout has separate sticks, L3/R3 and a D-pad. ApexPS2 samples the pad once per frame. Homebrew can use two private calls until PS2 controller services are implemented.
+
+- `syscall 0x4150` returns an active-high RetroPad mask in `v0`. When the D-pad is idle, left stick movements of at least 37.5% on either axis trigger the corresponding directions for older homebrew. Left and right are bits 6 and 7.
+- `syscall 0x4151` returns the original button mask in `v0` (L3 and R3 are bits 14 and 15) and four signed 16-bit axes packed into `v1`. From low to high the fields are left X, left Y, right X and right Y. Positive values mean right or down.
 
 Run the reproducible host test from the repository root with Python 3 and a C++17 compiler with sanitizer support.
 

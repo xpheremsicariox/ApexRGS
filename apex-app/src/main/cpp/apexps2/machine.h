@@ -12,12 +12,20 @@ constexpr unsigned width = 320, height = 240;
 constexpr unsigned ramSize = 32 * 1024 * 1024;
 constexpr unsigned maxFile = 2 * ramSize;
 
+struct PadState {
+    uint16_t buttons = 0;
+    int16_t leftX = 0, leftY = 0, rightX = 0, rightY = 0;
+
+    uint16_t digital() const;
+    uint64_t axes() const;
+};
+
 // Everything, including the guest's program counter, belongs to one core instance.
 // Guest addresses are offsets only. Nothing in an ELF is executed by the host.
 class Machine {
 public:
     bool load(const std::vector<uint8_t>& elf);
-    void frame(uint16_t buttons);
+    void frame(PadState input);
     const uint32_t* pixels() const { return display.data(); }
     const char* error() const { return fault; }
     uint32_t pc() const { return address; }
@@ -29,7 +37,7 @@ private:
     std::array<uint32_t, width * height> display{};
     uint32_t address = 0, next = 0;
     uint64_t hi = 0, lo = 0;
-    uint16_t pad = 0;
+    PadState pad;
     const char* fault = nullptr;
     bool vsync = false, yielded = false;
     unsigned budget = 0;

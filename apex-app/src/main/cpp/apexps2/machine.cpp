@@ -63,11 +63,28 @@ bool Machine::load(const std::vector<uint8_t>& elf) {
     return true;
 }
 
+uint16_t PadState::digital() const {
+    // Older homebrew reads only the button mask. Give a held D-pad priority.
+    if (buttons & 0xf0) return buttons;
+    constexpr int threshold = 0x3000;
+    uint16_t mask = buttons;
+    if (leftX <= -threshold) mask |= 1 << 6;
+    if (leftX >= threshold) mask |= 1 << 7;
+    if (leftY <= -threshold) mask |= 1 << 4;
+    if (leftY >= threshold) mask |= 1 << 5;
+    return mask;
+}
+
+uint64_t PadState::axes() const {
+    return uint16_t(leftX) | (uint64_t(uint16_t(leftY)) << 16) |
+           (uint64_t(uint16_t(rightX)) << 32) | (uint64_t(uint16_t(rightY)) << 48);
+}
+
 // One bounded EE timeslice per frontend frame. Writing 1 to clear CSR.VSINT
 // yields until the next vertical blank. Polling loops never block Android.
-void Machine::frame(uint16_t buttons) {
+void Machine::frame(PadState input) {
     if (ram.empty() || fault) return;
-    pad = buttons;
+    pad = input;
     vsync = true;
     yielded = false;
     budget = 100000;
@@ -213,8 +230,13 @@ void Machine::step() {
         case 0x0b: if (b) dst = a; break;
         case 0x0c:
             // Explicit homebrew extension, separate from PS2 kernel calls.
-            if ((op >> 6) != 0x4150) return stop("Unsupported kernel call");
-            gpr[2][0] = pad;
+            if ((op >> 6) == 0x4150) {
+                gpr[2][0] = pad.digital();
+            } else if ((op >> 6) == 0x4151) {
+                // Read raw buttons and four signed axes from the same frame.
+                gpr[2][0] = pad.buttons;
+                gpr[3][0] = pad.axes();
+            } else return stop("Unsupported kernel call");
             break;
         case 0x0f: break; // SYNC, single threaded
         case 0x10: dst = hi; break;

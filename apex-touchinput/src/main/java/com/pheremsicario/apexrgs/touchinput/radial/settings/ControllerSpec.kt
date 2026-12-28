@@ -10,6 +10,8 @@ object ControllerSpec {
     private val digitalPlayStation =
         setOf("D-pad", "Triangle", "Circle", "Cross", "Square", "L1", "L2", "R1", "R2", "Select", "Start")
 
+    private val dualAnalogPlayStation = digitalPlayStation + setOf("Left stick", "Right stick", "L3", "R3")
+
     val controls: Map<TouchControllerID, Set<String>> =
         mapOf(
             TouchControllerID.GB to setOf("D-pad", "A", "B", "Select", "Start"),
@@ -19,25 +21,8 @@ object ControllerSpec {
             TouchControllerID.MELONDS to
                 setOf("D-pad", "A", "B", "X", "Y", "L", "R", "Select", "Start", "Microphone", "Close lid"),
             TouchControllerID.PSX to digitalPlayStation,
-            TouchControllerID.PS2_HOMEBREW to digitalPlayStation,
-            TouchControllerID.PSX_DUALSHOCK to
-                setOf(
-                    "D-pad",
-                    "Left stick",
-                    "Right stick",
-                    "L3",
-                    "R3",
-                    "Triangle",
-                    "Circle",
-                    "Cross",
-                    "Square",
-                    "L1",
-                    "L2",
-                    "R1",
-                    "R2",
-                    "Select",
-                    "Start",
-                ),
+            TouchControllerID.PS2_HOMEBREW to dualAnalogPlayStation,
+            TouchControllerID.PSX_DUALSHOCK to dualAnalogPlayStation,
             TouchControllerID.N64 to
                 setOf(
                     "D-pad",

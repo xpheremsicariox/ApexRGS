@@ -17,7 +17,12 @@ struct retro_system_av_info {
 };
 struct retro_game_info { const char* path; const void* data; size_t size; const char* meta; };
 
+struct retro_controller_description { const char* desc; unsigned id; };
+struct retro_controller_info { const retro_controller_description* types; unsigned num_types; };
+
 namespace {
+constexpr unsigned joypadDevice = 1, analogDevice = 5;
+constexpr unsigned setControllerInfo = 35;
 bool (*environment)(unsigned, void*);
 void (*video)(const void*, unsigned, unsigned, size_t);
 void (*poll)();
@@ -60,7 +65,12 @@ void showFault() {
 
 extern "C" {
 unsigned retro_api_version() { return 1; }
-void retro_set_environment(bool (*fn)(unsigned, void*)) { environment = fn; }
+void retro_set_environment(bool (*fn)(unsigned, void*)) {
+    environment = fn;
+    static const retro_controller_description controller{"DualShock 2", analogDevice};
+    static retro_controller_info ports[] = {{&controller, 1}, {nullptr, 0}};
+    if (environment) environment(setControllerInfo, ports);
+}
 void retro_set_video_refresh(void (*fn)(const void*, unsigned, unsigned, size_t)) { video = fn; }
 void retro_set_input_poll(void (*fn)()) { poll = fn; }
 void retro_set_input_state(int16_t (*fn)(unsigned, unsigned, unsigned, unsigned)) { input = fn; }
@@ -111,10 +121,15 @@ void retro_reset() {
 void retro_run() {
     if (!machine || !video) return;
     if (poll) poll();
-    uint16_t pad = 0;
-    if (input)
+    PadState pad;
+    if (input) {
         for (unsigned i = 0; i < 16; ++i)
-            if (input(0, 1, 0, i)) pad |= 1u << i;
+            if (input(0, joypadDevice, 0, i)) pad.buttons |= 1u << i;
+        pad.leftX = input(0, analogDevice, 0, 0);
+        pad.leftY = input(0, analogDevice, 0, 1);
+        pad.rightX = input(0, analogDevice, 1, 0);
+        pad.rightY = input(0, analogDevice, 1, 1);
+    }
     machine->frame(pad);
     if (machine->error() && !reported) showFault();
     video(reported ? diagnostic.data() : machine->pixels(), width, height, width * sizeof(uint32_t));

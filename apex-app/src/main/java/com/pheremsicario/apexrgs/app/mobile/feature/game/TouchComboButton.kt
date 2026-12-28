@@ -78,9 +78,8 @@ internal fun touchComboButtons(id: TouchControllerID): Map<Int, String> {
         TouchControllerID.GENESIS_6 -> sega + mapOf(l to "X", x to "Y", r to "Z", select to "Mode")
         TouchControllerID.GG, TouchControllerID.SMS -> mapOf(b to "1", a to "2", start to "Start")
         TouchControllerID.N64 -> mapOf(b to "A", y to "B", l2 to "Z", l to "L", r to "R", start to "Start")
-        TouchControllerID.PSX, TouchControllerID.PS2_HOMEBREW ->
-            playStation + mapOf(l to "L1", r to "R1", l2 to "L2", r2 to "R2")
-        TouchControllerID.PSX_DUALSHOCK -> dualShock + stickButtons
+        TouchControllerID.PSX -> dualShock
+        TouchControllerID.PSX_DUALSHOCK, TouchControllerID.PS2_HOMEBREW -> dualShock + stickButtons
         TouchControllerID.GAMECUBE -> cube
         TouchControllerID.DREAMCAST -> dreamcast
         TouchControllerID.PSP -> playStation + mapOf(l to "L", r to "R")

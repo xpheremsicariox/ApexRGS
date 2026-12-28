@@ -99,11 +99,12 @@ object ControllerConfigs {
 
     val PS2_HOMEBREW =
         ControllerConfig(
-            "apexps2_digital",
-            R.string.controller_standard,
+            "apexps2_dualshock",
+            R.string.controller_ps2_homebrew,
             TouchControllerID.PS2_HOMEBREW,
-            mergeDPADAndLeftStickEvents = true,
-            libretroId = 1,
+            allowTouchRotation = true,
+            // RETRO_DEVICE_ANALOG
+            libretroId = 5,
         )
 
     val PSX_DUALSHOCK =

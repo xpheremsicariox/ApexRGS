@@ -64,6 +64,8 @@ class Ps2HomebrewTest {
         val pad = config.controllerConfigs.getValue(0).single()
         assertFalse(pad.touchControllerID == ControllerConfigs.PSX_STANDARD.touchControllerID)
         assertFalse(pad.touchControllerID == ControllerConfigs.PSP.touchControllerID)
-        assertEquals(1, config.controllerConfigs[0]?.single()?.libretroId)
+        assertFalse(pad.touchControllerID == ControllerConfigs.PSX_DUALSHOCK.touchControllerID)
+        assertFalse(pad.mergeDPADAndLeftStickEvents)
+        assertEquals(5, pad.libretroId)
     }
 }

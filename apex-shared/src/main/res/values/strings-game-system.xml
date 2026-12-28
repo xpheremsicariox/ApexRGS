@@ -76,4 +76,5 @@
     <string name="game_system_title_arcade">Arcade</string>
     <string name="game_system_abbr_ps2_homebrew">PS2 ELF</string>
     <string name="game_system_title_ps2_homebrew">PlayStation 2 · Homebrew (experimental)</string>
+    <string name="controller_ps2_homebrew">DualShock 2 (PS2)</string>
 </resources>
