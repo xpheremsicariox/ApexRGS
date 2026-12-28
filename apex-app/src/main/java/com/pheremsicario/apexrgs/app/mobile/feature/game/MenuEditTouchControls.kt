@@ -711,10 +711,17 @@ internal fun MenuEditTouchControls(
                     stringResource(R.string.apex_menu_autosave_unsupported),
                 )
             }
-            ActionRow(
-                stringResource(R.string.game_menu_restart),
-                stringResource(R.string.apex_menu_restart_hint),
-            ) { confirmAction = "restart" }
+            if (viewModel.supportsReset) {
+                ActionRow(
+                    stringResource(R.string.game_menu_restart),
+                    stringResource(R.string.apex_menu_restart_hint),
+                ) { confirmAction = "restart" }
+            } else {
+                DisabledRow(
+                    stringResource(R.string.game_menu_restart),
+                    stringResource(R.string.apex_menu_restart_unsupported),
+                )
+            }
             if (viewModel.hasMultiDisk && diskState.second > 1) {
                 Text(
                     stringResource(R.string.apex_menu_swap_disc),
@@ -1121,10 +1128,17 @@ internal fun MenuEditTouchControls(
             ActionRow(stringResource(R.string.touch_reset_game_layout)) {
                 onReset()
             }
-            ActionRow(
-                stringResource(R.string.game_menu_restart),
-                stringResource(R.string.apex_menu_restart_hint),
-            ) { confirmAction = "restart" }
+            if (viewModel.supportsReset) {
+                ActionRow(
+                    stringResource(R.string.game_menu_restart),
+                    stringResource(R.string.apex_menu_restart_hint),
+                ) { confirmAction = "restart" }
+            } else {
+                DisabledRow(
+                    stringResource(R.string.game_menu_restart),
+                    stringResource(R.string.apex_menu_restart_unsupported),
+                )
+            }
         }
     }
 
