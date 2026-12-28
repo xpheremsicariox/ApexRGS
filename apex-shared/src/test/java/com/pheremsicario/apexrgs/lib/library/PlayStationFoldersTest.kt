@@ -74,6 +74,7 @@ class PlayStationFoldersTest {
         assertFalse(system.scanOptions.scanByPathAndSupportedExtensions)
         assertFalse(system.hasMultiDiskSupport)
         assertFalse(system.fastForwardSupport)
+        assertFalse(system.resetSupport)
         assertFalse(config.statesSupported)
         assertEquals(4, config.controllerConfigs.size)
         assertEquals(
