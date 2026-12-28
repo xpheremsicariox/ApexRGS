@@ -24,6 +24,7 @@ import com.pheremsicario.apexrgs.app.shared.GameMenuContract
 import com.pheremsicario.apexrgs.app.shared.game.CheatFormat
 import com.pheremsicario.apexrgs.app.utils.android.settings.ApexSettingsList
 import com.pheremsicario.apexrgs.app.utils.android.settings.ApexSettingsMenuLink
+import com.pheremsicario.apexrgs.lib.library.GameSystem
 import kotlin.reflect.KFunction1
 
 @Composable
@@ -81,11 +82,15 @@ fun GameMenuHomeScreen(
         }
 
         var confirmation by rememberSaveable { mutableStateOf<String?>(null) }
-        ApexSettingsMenuLink(
-            title = { Text(stringResource(R.string.game_menu_restart)) },
-            icon = { Icon(painterResource(R.drawable.ic_menu_restart), null) },
-            onClick = { confirmation = GameMenuContract.RESULT_RESET },
-        )
+        // Hakux native reset aborts; hide Restart where the
+        // system declares no reset support (exit + relaunch).
+        if (GameSystem.findById(gameMenuRequest.game.systemId).resetSupport) {
+            ApexSettingsMenuLink(
+                title = { Text(stringResource(R.string.game_menu_restart)) },
+                icon = { Icon(painterResource(R.drawable.ic_menu_restart), null) },
+                onClick = { confirmation = GameMenuContract.RESULT_RESET },
+            )
+        }
         ApexSettingsMenuLink(
             title = { Text(stringResource(R.string.game_menu_quit), color = MaterialTheme.colorScheme.error) },
             icon = { Icon(painterResource(R.drawable.ic_menu_quit), null, tint = MaterialTheme.colorScheme.error) },
