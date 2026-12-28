@@ -22,8 +22,7 @@ Core licensing reference: https://docs.libretro.com/development/licenses/
 Bundled core inventory: Stella, ProSystem, Handy, FCEUmm, Snes9x, Gambatte,
 mGBA, Genesis Plus GX, Mupen64Plus-Next, PCSX ReARMed, PPSSPP, FinalBurn Neo,
 MAME 2003-Plus, DeSmuME, melonDS, Beetle PCE Fast, Beetle NeoPop, Beetle Cygne,
-DOSBox Pure, Citra, Play!, Dolphin and Flycast.
-Play!: Jean-Philip Desjardins and contributors; see Play.txt and PlayStation.md.
+DOSBox Pure, Citra, Dolphin and Flycast.
 Dolphin: Dolphin developers and contributors; https://github.com/libretro/dolphin
 Flycast: flyinghead and Flycast contributors, GPLv2; https://github.com/flyinghead/flycast (see Flycast-GPLv2.txt)
 Core projects and source links: see the supported systems in README.md and
@@ -48,8 +47,6 @@ See docs/LICENSE-COMPLIANCE.md in the ApexRGS source repository before release.
 
 Phase 7 provenance: see docs/core-provenance.json and docs/LICENSE-COMPLIANCE.md.
 Pinned native Oboe license: https://github.com/google/oboe/blob/b15f5e39c01a7ada306d959e5129620b145fb8b4/LICENSE
-Pinned Play! source license: https://github.com/jpd002/Play-/blob/fcca0c4ad8dc6cbc4f182194a067247a9c564f7c/License.txt
-Play-source-license.txt is the pinned source text; Play.txt is the previous notice.
 
 The compressed filename indexes in assets/cheats are derived from the
 libretro-database cht tree by libretro contributors at revision
@@ -58,6 +55,3 @@ the file extensions, sorts the names and compresses the lists. The indexes
 and on-demand catalog data are licensed under CC BY-SA 4.0.
 https://github.com/libretro/libretro-database
 https://creativecommons.org/licenses/by-sa/4.0/
-
-PS2 counter locations and disc identifiers were researched using
-https://github.com/xs1l3n7x/pcsx2_cheats_collection

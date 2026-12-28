@@ -52,7 +52,7 @@ class CoreUpdateWork(context: Context, workerParams: WorkerParameters) :
             val cores =
                 apexDatabase.gameDao().selectSystems()
                     .asFlow()
-                    .map { GameSystem.findById(it) }
+                    .mapNotNull { GameSystem.findByIdOrNull(it) }
                     .map { coresSelection.getCoreConfigForSystem(it) }
                     .map { it.coreID }
                     .filterNot { it.bundledInApp }

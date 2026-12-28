@@ -12,7 +12,7 @@ class BiosDeletionTest {
     @get:Rule
     val folder = TemporaryFolder()
 
-    private val bios = Bios("scph70012.bin", "hash", "PS2 BIOS", SystemID.PS2)
+    private val bios = Bios("scph5501.bin", "hash", "PS1 BIOS", SystemID.PSX)
 
     @Test
     fun deletesOnlySelectedBiosAndImportMarker() {

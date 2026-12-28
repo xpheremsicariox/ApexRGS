@@ -67,7 +67,7 @@ import java.util.Locale
 import java.util.zip.GZIPInputStream
 
 private val SUPPORTED_SYSTEM_IDS =
-    listOf("psp", "ps2", "psx", "dreamcast", "nes", "snes", "gb", "gbc", "gba", "md", "scd", "sms", "gg", "n64", "nds")
+    listOf("psp", "psx", "dreamcast", "nes", "snes", "gb", "gbc", "gba", "md", "scd", "sms", "gg", "n64", "nds")
 
 @Composable
 fun CheatMenuScreen(

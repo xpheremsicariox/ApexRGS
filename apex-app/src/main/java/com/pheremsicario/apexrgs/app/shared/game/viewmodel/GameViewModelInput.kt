@@ -302,7 +302,7 @@ class GameViewModelInput(
         retroGameView.waitGLEvent<GLRetroView.GLRetroEvents.FrameRendered>()
         controllerConfigsState.safeCollect {
             // getControllers/setControllerType take the native core lock;
-            // a busy Play! core must not block the main thread into an ANR.
+            // a busy core must not block the main thread into an ANR.
             withContext(Dispatchers.IO) { updateControllers(it) }
         }
     }

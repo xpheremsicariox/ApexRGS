@@ -285,9 +285,7 @@
     <string name="mobile_settings_support">Support</string>
     <string name="apex_help_content"><![CDATA[
         <b>&#8226;How do I play PlayStation games?</b><br/>
-        Create PS1, PS2 or PSP folders inside your ROMs directory, add your game files and rescan.<br/>
-        PS2 is experimental on 64-bit ARM devices. Leave space for a copy of each game. Use the in-game save menu.<br/>
-        PS2 supports ISO, CHD, CUE with tracks, CSO, ISZ and ELF. No separate BIOS is needed.<br/>
+        Create PS1 or PSP folders inside your ROMs directory, add your game files and rescan.<br/>
         <b>&#8226;How do I use ApexRGS?</b><br/>
         Copy all your ROMs files into a directory on your device and select it within ApexRGS. This directory is allowed to have subdirectories. After the scan completes you should see your games.<br/><br/>
         <b>&#8226;Why aren\'t my games detected?</b><br/>
@@ -398,19 +396,6 @@
     <string name="apex_menu_opens_game_menu">Opens game menu</string>
     <string name="apex_menu_core_options_disk">Core options &amp; disc</string>
     <string name="apex_menu_fps_osd">FPS / speed OSD</string>
-    <string name="apex_menu_ee_cycle">EE cycle rate</string>
-    <string name="apex_menu_mtvu">MTVU thread</string>
-    <string name="apex_menu_iop_thread">IOP thread</string>
-    <string name="apex_menu_recompiler">Recompiler</string>
-    <string name="apex_menu_play_core_no_ee">Play! core has no EE/MTVU</string>
-    <string name="external_launch_action">Open in another emulator</string>
-    <string name="external_launch_title">Open in another emulator?</string>
-    <string name="external_launch_note">This hands the disc file to another app you choose. Apex controls, menu and saves do not carry over, and the other app may not accept discs this way. Nothing is copied or uploaded; it gets temporary read access to this one file.</string>
-    <string name="external_launch_confirm">Choose app</string>
-    <string name="external_launch_chooser_title">Open disc with</string>
-    <string name="external_launch_no_app">No app on this phone can open this disc file.</string>
-    <string name="external_launch_unavailable">This disc file cannot be shared with another app from its current location.</string>
-    <string name="apex_menu_ps2_core_note">PS2 core: Play! (HLE, no BIOS). Compatibility differs from PCSX2-family emulators — some games crash or stay black in this core even when the disc is fine.</string>
     <string name="apex_menu_rumble_hint">Applies next time the game starts</string>
     <string name="apex_menu_touch_layout">Edit touch layout</string>
     <string name="apex_menu_analog_sticks">Analog sticks</string>
@@ -644,11 +629,6 @@
     <string name="apex_menu_fps_cap_hint">Frame limit follows the core refresh rate</string>
     <string name="apex_menu_frame_skip">Frame skip</string>
     <string name="apex_menu_frame_skip_hint">Only where the core exposes it below</string>
-    <string name="apex_menu_ee_clamping">EE/FPU clamping</string>
-    <string name="apex_menu_vu_clamping">VU clamping</string>
-    <string name="apex_menu_ee_round">EE FPU round mode</string>
-    <string name="apex_menu_fast_cdvd">Fast CDVD</string>
-    <string name="apex_menu_vu1_aot">VU1 ahead-of-time compiler</string>
     <string name="apex_menu_macros_hint">One button sends a two-button combo</string>
     <string name="cheat_menu_title">Cheat Manager</string>
     <string name="cheat_menu_subtitle">Select console and game, toggle cheats on or off, and save</string>
@@ -660,8 +640,6 @@
     <string name="cheat_resume">Cheats paused · Resume selected</string>
     <string name="cheat_too_large">Too many codes to save. Remove some entries and try again.</string>
     <string name="cheat_offline">Could not download this set. Check your connection and tap Find online to retry.</string>
-    <string name="cheat_ps2_warning">Experimental PS2 refills can affect saves. Back up your memory card first. Refills start when the counter is above zero. Switching off stops future refills and leaves previous changes in place.</string>
-    <string name="cheat_ps2_missing">No verified disc match. Use an uncompressed ISO or BIN, or launch a CUE once. Presets require specific releases of Resident Evil 4 (Europe), Tekken 5 (USA), Final Fantasy X (Europe) or God of War II (USA).</string>
     <string name="cheat_psp_missing">Could not read the PSP game ID. Use an ISO, CSO v1 or PBP with a disc ID. For cloud files, try the Play menu after launching the game.</string>
     <string name="cheat_psp_file_error">PSP cheats paused. Check available storage and back up any existing custom file under PSP/Cheats before moving it.</string>
     <string name="cheat_dc_warning">Experimental Dreamcast cheats. Verify the release and region before choosing a set. Turn on one cheat at a time and back up your VMU first.</string>

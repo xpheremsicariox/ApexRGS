@@ -125,10 +125,12 @@ internal fun FeaturedGame(
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (game != null) {
-                    val system = GameSystem.findById(game.systemId)
+                    // Legacy rows for removed systems must not crash the header.
+                    val system = GameSystem.findByIdOrNull(game.systemId)
                     val label = if (game.lastPlayedAt == null) R.string.hub_first_pick else R.string.hub_last_played
                     Text(
-                        stringResource(label) + "  ·  " + stringResource(system.shortTitleResId),
+                        stringResource(label) +
+                            (system?.let { "  ·  " + stringResource(it.shortTitleResId) } ?: ""),
                         style = MaterialTheme.typography.labelMedium,
                         color = colors.primary,
                     )
@@ -258,7 +260,6 @@ internal fun controllerLabelRes(system: MetaSystemID): Int =
         MetaSystemID.GG -> R.string.controller_label_gg
         MetaSystemID.ATARI2600 -> R.string.controller_label_atari2600
         MetaSystemID.PSX -> R.string.controller_label_psx
-        MetaSystemID.PS2 -> R.string.controller_label_ps2
         MetaSystemID.ARCADE -> R.string.controller_label_arcade
         MetaSystemID.ATARI7800 -> R.string.controller_label_atari7800
         MetaSystemID.LYNX -> R.string.controller_label_lynx

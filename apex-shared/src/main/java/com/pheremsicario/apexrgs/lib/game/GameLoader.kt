@@ -22,7 +22,6 @@ package com.pheremsicario.apexrgs.lib.game
 import android.content.Context
 import android.os.Build
 import android.os.Process
-import android.system.Os
 import com.pheremsicario.apexrgs.lib.bios.BiosManager
 import com.pheremsicario.apexrgs.lib.core.CoreVariable
 import com.pheremsicario.apexrgs.lib.core.CoreVariablesManager
@@ -43,8 +42,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import timber.log.Timber
 import java.io.File
-
-private const val MAX_CUE_BYTES = 64 * 1024
 
 class GameLoader(
     private val apexLibrary: ApexLibrary,
@@ -77,7 +74,9 @@ class GameLoader(
             try {
                 emit(LoadingState.LoadingCore)
 
-                val system = GameSystem.findById(game.systemId)
+                val system =
+                    GameSystem.findByIdOrNull(game.systemId)
+                        ?: throw GameLoaderException(GameLoaderError.LoadCore)
 
                 if (system.systemCoreConfigs.none { it.coreID == systemCoreConfig.coreID }) {
                     throw GameLoaderException(GameLoaderError.LoadCore)
@@ -132,14 +131,7 @@ class GameLoader(
 
                 // Prepare game files only after the save is readable.
                 val dataFiles = apexDatabase.dataFileDao().selectDataFilesForGame(game.id)
-                val originalFiles = apexLibrary.getGameFiles(game, dataFiles)
-                rejectPs2DiscOnPs1Core(game, systemCoreConfig.coreID, originalFiles)
-                val gameFiles =
-                    if (systemCoreConfig.coreID == CoreID.PLAY) {
-                        preparePlayDisc(appContext, originalFiles)
-                    } else {
-                        originalFiles
-                    }
+                val gameFiles = apexLibrary.getGameFiles(game, dataFiles)
 
                 val coreVariables =
                     coreVariablesManager
@@ -151,13 +143,6 @@ class GameLoader(
                             // PCSX pad-type injection matches it.
                             gameKey = "${game.systemId}|${game.fileUri}",
                         ).toTypedArray()
-
-                val disc =
-                    if (systemCoreConfig.coreID == CoreID.PLAY) {
-                        Ps2DiscInspector.loadedIdentity(gameFiles)
-                    } else {
-                        null
-                    }
 
                 val pspId =
                     if (systemCoreConfig.coreID == CoreID.PPSSPP) {
@@ -179,8 +164,7 @@ class GameLoader(
                             systemDirectory,
                             savesDirectory,
                             storedSave.recovered,
-                            discSerial = disc?.serial ?: pspId,
-                            discRelease = disc?.releaseKey,
+                            discSerial = pspId,
                         ),
                     ),
                 )
@@ -195,118 +179,12 @@ class GameLoader(
             }
         }
 
-    private fun readCueText(file: File): String =
-        runCatching {
-            file.inputStream().use { input ->
-                val bytes = ByteArray(MAX_CUE_BYTES)
-                var total = 0
-                while (total < bytes.size) {
-                    val read = input.read(bytes, total, bytes.size - total)
-                    if (read <= 0) break
-                    total += read
-                }
-                String(bytes, 0, total, Charsets.US_ASCII)
-            }
-        }.getOrDefault("")
-
-    // Correct PS2 discs indexed as PS1 before handing them to PCSX ReARMed.
-    private fun rejectPs2DiscOnPs1Core(
-        game: Game,
-        coreID: CoreID,
-        files: List<File>,
-    ) {
-        if (coreID != CoreID.PCSX_REARMED) return
-        val primary = files.firstOrNull() ?: return
-        val extension = primary.extension.lowercase()
-        val isPs2Disc =
-            when (extension) {
-                "iso", "bin" -> Ps2DiscInspector.inspect(primary) == Ps2DiscInspector.Result.PS2
-                "cue" -> {
-                    val referenced = Ps2DiscInspector.referencedFileNames(readCueText(primary))
-                    val dataFiles =
-                        files
-                            .drop(1)
-                            .filter { candidate ->
-                                referenced.any { it.equals(candidate.name, ignoreCase = true) }
-                            }.ifEmpty {
-                                files.drop(1).filter {
-                                    it.extension.lowercase() in setOf("bin", "iso")
-                                }
-                            }
-                    dataFiles.any { Ps2DiscInspector.inspect(it) == Ps2DiscInspector.Result.PS2 }
-                }
-                // PS1 cannot use these containers; in this library they are PS2 images.
-                // CHD is deliberately excluded: PS1 CHDs are legitimate and a
-                // compressed CHD cannot be BOOT2-inspected here.
-                "cso", "isz", "elf" -> true
-                else -> false
-            }
-        if (!isPs2Disc) return
-        runCatching {
-            apexDatabase.gameDao().correctSystem(game.id, "ps2", game.title)
-        }.onFailure { Timber.w(it, "Could not correct PS2 game system") }
-        throw GameLoaderException(GameLoaderError.Ps2DiscIndexedAsPs1)
-    }
-
-    private fun preparePlayDisc(
-        context: Context,
-        files: List<File>,
-    ): List<File> {
-        val primary = files.firstOrNull() ?: throw GameLoaderException(GameLoaderError.LoadGame)
-        val extension = primary.extension.lowercase()
-        if (extension !in Ps2DiscInspector.supportedExtensions) {
-            throw GameLoaderException(GameLoaderError.InvalidPs2Disc)
-        }
-        if (extension == "iso" || extension == "bin") {
-            val result = Ps2DiscInspector.inspect(primary)
-            if (result != Ps2DiscInspector.Result.PS2) {
-                throw GameLoaderException(GameLoaderError.InvalidPs2Disc)
-            }
-        }
-        if (extension != "bin") return files
-
-        // Play! dispatches disc loading by extension and does not accept a standalone BIN.
-        // An app-private alias lets its automatic sector detection read the original bytes.
-        val directory = File(context.cacheDir, "play-disc")
-        if (!directory.mkdirs() && !directory.isDirectory) {
-            throw GameLoaderException(GameLoaderError.LoadGame)
-        }
-        val alias = File(directory, "disc.iso")
-        alias.delete()
-        Os.symlink(primary.absolutePath, alias.absolutePath)
-        return listOf(alias) + files.drop(1)
-    }
-
     // This runs in the dedicated :game process before LibretroDroid loads the library.
     private fun prepareCore(
         context: Context,
         core: CoreID,
     ) {
         when (core) {
-            CoreID.PLAY -> {
-                // Play! uses EXTERNAL_STORAGE for configuration and memory cards on Android.
-                val storage = File(context.filesDir, "play")
-                if (!storage.mkdirs() && !storage.isDirectory) throw GameLoaderException(GameLoaderError.Saves)
-                // Match Play!'s DefaultAppConfig and preserve its directory-based cards.
-                val data = File(storage, "Play Data Files")
-                for (name in listOf("vfs/mc0", "vfs/mc1", "vfs/rom0", "vfs/host", "vfs/hdd", "logs")) {
-                    val directory = File(data, name)
-                    if (!directory.mkdirs() && !directory.isDirectory) {
-                        throw GameLoaderException(GameLoaderError.Saves)
-                    }
-                }
-                Os.setenv("EXTERNAL_STORAGE", storage.absolutePath, true)
-            }
-            CoreID.ARMSX2 -> {
-                val system = directoriesManager.getSystemDirectory()
-                val root = File(system, "pcsx2")
-                if (!biosManager.prepareArmsx2Bios()) {
-                    throw GameLoaderException(GameLoaderError.MissingBiosFiles(listOf("PS2 BIOS")))
-                }
-                if (!File(root, "resources/GameIndex.yaml").isFile) {
-                    throw GameLoaderException(GameLoaderError.LoadCore)
-                }
-            }
             CoreID.FLYCAST -> {
                 // Stage user BIOS into system/dc; absent = HLE
                 // reios boot, never a load gate.

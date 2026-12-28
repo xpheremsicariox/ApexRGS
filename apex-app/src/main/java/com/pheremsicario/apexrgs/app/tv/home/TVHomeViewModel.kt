@@ -99,18 +99,23 @@ class TVHomeViewModel(apexDb: ApexDatabase, appContext: Context) : ViewModel() {
         .map { systemCounts ->
             systemCounts.asSequence()
                 .filter { (_, count) -> count > 0 }
-                .map { (systemId, count) -> GameSystem.findById(systemId).metaSystemID() to count }
+                .mapNotNull { (systemId, count) ->
+                    GameSystem.findByIdOrNull(systemId)?.metaSystemID()?.let { it to count }
+                }
                 .groupBy { (metaSystemId, _) -> metaSystemId }
                 .map { (metaSystemId, counts) -> MetaSystemInfo(metaSystemId, counts.sumBy { it.second }) }
                 .sortedBy { it.getName(appContext) }
                 .toList()
         }
 
+    // Legacy rows for removed systems are hidden rather than crashing home.
     private fun favoriteGames(apexDb: ApexDatabase) =
         apexDb.gameDao()
             .selectFirstFavoritesRecents(CAROUSEL_MAX_ITEMS + 1)
+            .map { games -> games.filter { GameSystem.findByIdOrNull(it.systemId) != null } }
 
     private fun recentGames(apexDb: ApexDatabase) =
         apexDb.gameDao()
             .selectFirstUnfavoriteRecents(CAROUSEL_MAX_ITEMS)
+            .map { games -> games.filter { GameSystem.findByIdOrNull(it.systemId) != null } }
 }

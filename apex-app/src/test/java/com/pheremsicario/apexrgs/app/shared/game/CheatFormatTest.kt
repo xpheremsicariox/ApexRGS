@@ -33,7 +33,7 @@ class CheatFormatTest {
         assertEquals(listOf("D0012345 0001+80012346 0002"), library.active(CheatFormat.PSX))
         assertEquals(emptyList<String>(), library.copy(enabled = false).active(CheatFormat.PSX))
         assertEquals(CheatFormat.PSX, CheatFormat.forSystem("psx"))
-        assertNull(CheatFormat.forSystem("ps2"))
+        assertNull(CheatFormat.forSystem("gc"))
     }
 
     @Test

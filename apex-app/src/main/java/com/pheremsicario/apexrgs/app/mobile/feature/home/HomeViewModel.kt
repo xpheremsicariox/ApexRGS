@@ -13,6 +13,7 @@ import com.pheremsicario.apexrgs.app.shared.settings.StorageFrameworkPickerLaunc
 import com.pheremsicario.apexrgs.common.coroutines.combine
 import com.pheremsicario.apexrgs.lib.core.CoresSelection
 import com.pheremsicario.apexrgs.lib.library.CoreID
+import com.pheremsicario.apexrgs.lib.library.GameSystem
 import com.pheremsicario.apexrgs.lib.library.SystemID
 import com.pheremsicario.apexrgs.lib.library.db.ApexDatabase
 import com.pheremsicario.apexrgs.lib.library.db.entity.Game
@@ -150,11 +151,18 @@ class HomeViewModel(
     private fun indexingInProgress(appContext: Context) =
         PendingOperationsMonitor(appContext).anyLibraryOperationInProgress()
 
-    private fun discoveryGames(apexDb: ApexDatabase) = apexDb.gameDao().selectFirstNotPlayed(CAROUSEL_MAX_ITEMS)
+    // Legacy rows for removed systems are hidden rather than crashing home.
+    private fun discoveryGames(apexDb: ApexDatabase) =
+        apexDb.gameDao().selectFirstNotPlayed(CAROUSEL_MAX_ITEMS).knownSystems()
 
-    private fun recentGames(apexDb: ApexDatabase) = apexDb.gameDao().observeRecents(CAROUSEL_MAX_ITEMS + 1)
+    private fun recentGames(apexDb: ApexDatabase) =
+        apexDb.gameDao().observeRecents(CAROUSEL_MAX_ITEMS + 1).knownSystems()
 
-    private fun favoritesGames(apexDb: ApexDatabase) = apexDb.gameDao().selectFirstFavorites(CAROUSEL_MAX_ITEMS)
+    private fun favoritesGames(apexDb: ApexDatabase) =
+        apexDb.gameDao().selectFirstFavorites(CAROUSEL_MAX_ITEMS).knownSystems()
+
+    private fun Flow<List<Game>>.knownSystems() =
+        map { games -> games.filter { GameSystem.findByIdOrNull(it.systemId) != null } }
 
     private fun dsGamesCount(apexDb: ApexDatabase): Flow<Int> {
         return apexDb.gameDao().selectSystemsWithCount()

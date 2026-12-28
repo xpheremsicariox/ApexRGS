@@ -16,7 +16,6 @@ import com.pheremsicario.apexrgs.app.mobile.feature.settings.SettingsManager
 import com.pheremsicario.apexrgs.app.shared.game.CheatCodes
 import com.pheremsicario.apexrgs.app.shared.game.CheatFormat
 import com.pheremsicario.apexrgs.app.shared.game.GameplaySmoothness
-import com.pheremsicario.apexrgs.app.shared.game.PlayCheats
 import com.pheremsicario.apexrgs.app.shared.game.PspCheats
 import com.pheremsicario.apexrgs.app.shared.game.ShaderChooser
 import com.pheremsicario.apexrgs.app.shared.gamecrash.GameExitDiagnostics
@@ -24,7 +23,6 @@ import com.pheremsicario.apexrgs.app.shared.rumble.RumbleManager
 import com.pheremsicario.apexrgs.app.shared.settings.GameVideoSettings
 import com.pheremsicario.apexrgs.app.shared.settings.GameViewport
 import com.pheremsicario.apexrgs.app.shared.settings.PerformanceProfile
-import com.pheremsicario.apexrgs.app.shared.settings.Ps2SafeMode
 import com.pheremsicario.apexrgs.app.utils.android.getGLSLVersion
 import com.pheremsicario.apexrgs.common.coroutines.MutableStateProperty
 import com.pheremsicario.apexrgs.common.coroutines.launchOnState
@@ -103,7 +101,7 @@ class GameViewModelRetroGameView(
     // #163 moved the viewport setter off main (ANR fix) but left it
     // unordered against surface create/destroy: an async apply could
     // land before the surface existed or after rotate tore it down,
-    // racing Play!'s GS present path (SIGSEGV, exit reason 2).
+    // racing the core's present path (SIGSEGV, exit reason 2).
     private val surfaceGate = ApexSurfaceGate()
     private val nativeSurfaceMutex = Mutex()
     private var lastViewport: RectF? = null
@@ -222,30 +220,14 @@ class GameViewModelRetroGameView(
         val autoSaveEnabled = settingsManager.autoSave()
         val activityManager = appContext.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val lowRamDevice = activityManager.isLowRamDevice
-        val memoryInfo = ActivityManager.MemoryInfo().also { activityManager.getMemoryInfo(it) }
-        val ps2SafeMode =
-            system.id == SystemID.PS2 &&
-                Ps2SafeMode.shouldForceSpeed(
-                    totalMemBytes = memoryInfo.totalMem,
-                    lowRamDevice = lowRamDevice,
-                    previousNativeCrash = GameExitDiagnostics.previousPlayNativeCrash(appContext),
-                )
-        if (ps2SafeMode) {
-            recordNativeStage("Play! safe mode: forcing SPEED profile")
-        }
         val video =
             settingsManager
                 .gameVideoSettings(system.id)
-                .let { settings ->
-                    if (ps2SafeMode) settings.copy(profile = PerformanceProfile.SPEED) else settings
-                }.resolve(
+                .resolve(
                     lowRam = lowRamDevice,
                     glesVersion = appContext.getGLSLVersion(),
                 ).let {
-                    if (system.id == SystemID.PS2 ||
-                        system.id == SystemID.GAMECUBE ||
-                        system.id == SystemID.DREAMCAST
-                    ) {
+                    if (system.id == SystemID.GAMECUBE || system.id == SystemID.DREAMCAST) {
                         it.copy(screenFilter = "smooth", hdQuality = null, immersiveMode = false)
                     } else {
                         it
@@ -261,7 +243,6 @@ class GameViewModelRetroGameView(
                 userEnabled =
                     settingsManager.lowLatencyAudio() &&
                         system.id != SystemID.GAMECUBE &&
-                        system.id != SystemID.PS2 &&
                         system.id != SystemID.DREAMCAST,
                 lowRamDevice = lowRamDevice,
                 speedProfile = video.profile == PerformanceProfile.SPEED,
@@ -272,8 +253,7 @@ class GameViewModelRetroGameView(
         loadDiagnostic =
             "system=${game.systemId} core=${sessionCoreConfig.coreID.coreName} " +
             "ext=${game.fileName.substringAfterLast('.', "none").lowercase()} " +
-            "source=${game.fileUri.substringBefore(':', "unknown")} " +
-            "ps2SafeMode=$ps2SafeMode"
+            "source=${game.fileUri.substringBefore(':', "unknown")}"
         recordNativeStage("Loading $loadDiagnostic")
 
         val hasMicrophonePermission =
@@ -352,7 +332,7 @@ class GameViewModelRetroGameView(
         // These variables reach the core through GLRetroViewData at
         // creation. Seeding the applied set stops the RESUMED flow
         // re-pushing identical values via updateVariables() into a
-        // core still in early GS boot (PS2 SIGSEGV window).
+        // core still in early boot (native crash window).
         lastAppliedVariables = currentState.gameData.coreVariables.toList()
         recordNativeStage("Preparing ${sessionCoreConfig.coreID.coreName} view")
         GameExitDiagnostics.recordAction(
@@ -367,13 +347,6 @@ class GameViewModelRetroGameView(
                     "${it.key}=${it.value}"
                 },
         )
-        if (system.id == SystemID.PS2) {
-            // Library browsing can reuse the last identification for a CUE. Applying the switches
-            // always checks the currently loaded image, even after the user replaces the file.
-            SharedPreferencesHelper.getSharedPreferences(appContext).edit()
-                .putString(PlayCheats.lastDiscKey(game), currentState.gameData.discRelease)
-                .apply()
-        }
         if (system.id == SystemID.PSP) {
             cheats =
                 currentState.gameData.discSerial?.let { id ->
@@ -422,8 +395,8 @@ class GameViewModelRetroGameView(
         lifecycle.lifecycle.addObserver(result)
 
         // No debug getVariables() probe here: debug APKs are the
-        // daily-driver build, and querying a busy Play! core on the
-        // main thread is an ANR risk for zero user benefit.
+        // daily-driver build, and querying a busy core on the main
+        // thread is an ANR risk for zero user benefit.
 
         if (currentState.gameData.recoveredSave) {
             sideEffects.showToast(appContext.getString(R.string.game_toast_save_recovered))
@@ -431,29 +404,18 @@ class GameViewModelRetroGameView(
         retroGameViewFlow.value = result
         gameState.value = GameState.Ready
         scope.launch {
-            if (system.id == SystemID.PS2 || system.id == SystemID.DREAMCAST) {
+            if (system.id == SystemID.DREAMCAST) {
                 // Hardware cores can submit frames that present black;
                 // FrameRendered alone proved nothing for Dreamcast CDI.
                 // Track submitted/dupe/audio/probe so a black screen
                 // report carries the exact native state.
-                val isDreamcast = system.id == SystemID.DREAMCAST
-                val label = if (isDreamcast) "Flycast" else "Play!"
+                val label = "Flycast"
 
-                fun audioFrames() =
-                    if (isDreamcast) {
-                        LibretroDroid.getFlycastAudioFrames()
-                    } else {
-                        LibretroDroid.getPlayAudioFrames()
-                    }
+                fun audioFrames() = LibretroDroid.getFlycastAudioFrames()
 
-                fun videoProbe() =
-                    if (isDreamcast) {
-                        LibretroDroid.getFlycastVideoProbe()
-                    } else {
-                        LibretroDroid.getPlayVideoProbe()
-                    }
+                fun videoProbe() = LibretroDroid.getFlycastVideoProbe()
 
-                fun dupeFrames() = if (isDreamcast) LibretroDroid.getFlycastDupeFrames() else 0
+                fun dupeFrames() = LibretroDroid.getFlycastDupeFrames()
                 recordNativeStage("$label initialized; waiting for native video")
                 var lastStage = ""
                 var firstFrameRecorded = false
@@ -496,11 +458,7 @@ class GameViewModelRetroGameView(
                     )
                     val message =
                         appContext.getString(
-                            if (isDreamcast) {
-                                R.string.dreamcast_boot_diagnostic
-                            } else {
-                                R.string.ps2_boot_diagnostic
-                            },
+                            R.string.dreamcast_boot_diagnostic,
                             video,
                             audio,
                             probe,
@@ -686,8 +644,9 @@ class GameViewModelRetroGameView(
         }
     }
 
+    /** PSP disc serial for the cheat workspace; null for other systems. */
     val discRelease: String?
-        get() = if (system.id == SystemID.PSP) createdGameData?.discSerial else createdGameData?.discRelease
+        get() = if (system.id == SystemID.PSP) createdGameData?.discSerial else null
 
     fun refreshCheats() {
         scope.launch { applyCheats(waitForFrame = false) }
@@ -696,18 +655,9 @@ class GameViewModelRetroGameView(
     private suspend fun applyCheats(waitForFrame: Boolean = true) {
         val view = retroGameViewFlow()
         val data = createdGameData ?: return
-        val release = data.discRelease
-        if (cheats == null && release == null) return
+        if (cheats == null) return
         if (waitForFrame) waitGLEvent<GLRetroView.GLRetroEvents.FrameRendered>()
-        val codes =
-            withContext(Dispatchers.IO) {
-                if (system.id == SystemID.PS2 && release != null) {
-                    val prefs = SharedPreferencesHelper.getSharedPreferences(appContext)
-                    PlayCheats.commands(release, PlayCheats.selected(prefs, data.game, release))
-                } else {
-                    cheats?.active().orEmpty()
-                }
-            }
+        val codes = withContext(Dispatchers.IO) { cheats?.active().orEmpty() }
         // Reset and replace together between frames. Keep the applied list on the GL thread.
         view.queueEvent {
             if (appliedCodes == codes) return@queueEvent
@@ -783,7 +733,7 @@ class GameViewModelRetroGameView(
     /**
      * Apply core variables off the main thread, only when they changed.
      * This runs on every RESUMED (menu return, background/foreground);
-     * re-pushing identical Play! variables into a busy core on main
+     * re-pushing identical variables into a busy core on main
      * each resume is needless ANR exposure. Initial values already
      * reach the core through GLRetroViewData.variables at creation.
      */
@@ -868,9 +818,6 @@ class GameViewModelRetroGameView(
                 is GameLoaderError.Saves -> {
                     appContext.getString(R.string.game_loader_error_save)
                 }
-                GameLoaderError.InvalidPs2Disc -> appContext.getString(R.string.ps2_invalid_disc)
-                GameLoaderError.Ps2DiscIndexedAsPs1 ->
-                    appContext.getString(R.string.ps2_disc_indexed_as_ps1)
                 GameLoaderError.InsufficientSpace -> appContext.getString(R.string.game_loader_space)
                 is GameLoaderError.UnsupportedArchitecture -> {
                     appContext.getString(R.string.game_loader_error_unsupported_architecture)

@@ -15,14 +15,18 @@ class GameContextMenuListener(
         v: View,
         menuInfo: ContextMenu.ContextMenuInfo?,
     ) {
-        val coreManagedSaves = GameSystem.findById(game.systemId).managesOwnSaves
-        val playLabel = if (coreManagedSaves) R.string.hub_play else R.string.game_context_menu_resume
-        menu.add(playLabel).setOnMenuItemClickListener {
-            gameInteractor.onGamePlay(game)
-            true
+        // Legacy rows for removed systems keep favorite/shortcut actions, no launch.
+        val system = GameSystem.findByIdOrNull(game.systemId)
+        val coreManagedSaves = system?.managesOwnSaves ?: false
+        if (system != null) {
+            val playLabel = if (coreManagedSaves) R.string.hub_play else R.string.game_context_menu_resume
+            menu.add(playLabel).setOnMenuItemClickListener {
+                gameInteractor.onGamePlay(game)
+                true
+            }
         }
 
-        if (!coreManagedSaves) {
+        if (system != null && !coreManagedSaves) {
             menu.add(R.string.game_context_menu_restart).setOnMenuItemClickListener {
                 gameInteractor.onGameRestart(game)
                 true

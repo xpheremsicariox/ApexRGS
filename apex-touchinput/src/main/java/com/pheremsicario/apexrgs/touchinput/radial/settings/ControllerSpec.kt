@@ -47,24 +47,6 @@ object ControllerSpec {
                     "Select",
                     "Start",
                 ),
-            TouchControllerID.PS2_DUALSHOCK to
-                setOf(
-                    "D-pad",
-                    "Left stick",
-                    "Right stick",
-                    "L3",
-                    "R3",
-                    "Triangle",
-                    "Circle",
-                    "Cross",
-                    "Square",
-                    "L1",
-                    "L2",
-                    "R1",
-                    "R2",
-                    "Select",
-                    "Start",
-                ),
             TouchControllerID.N64 to
                 setOf(
                     "D-pad",

@@ -12,7 +12,8 @@ import kotlinx.coroutines.launch
 
 class InputBindingUpdater(private val inputDeviceManager: InputDeviceManager, intent: Intent) {
     val extras = parseExtras(intent)
-    private val system = intent.getStringExtra(REQUEST_SYSTEM)?.let { SystemID.valueOf(it) }
+    private val system =
+        intent.getStringExtra(REQUEST_SYSTEM)?.let { runCatching { SystemID.valueOf(it) }.getOrNull() }
 
     fun getTitle(context: Context): String {
         val keyName = InputKey(extras.retroKey).displayName()

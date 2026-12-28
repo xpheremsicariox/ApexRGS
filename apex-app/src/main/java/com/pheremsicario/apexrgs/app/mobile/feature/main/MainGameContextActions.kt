@@ -33,7 +33,6 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material3.AlertDialog
@@ -59,7 +58,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.pheremsicario.apexrgs.R
@@ -67,7 +65,6 @@ import com.pheremsicario.apexrgs.app.mobile.feature.gamemenu.CheatDialog
 import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexGameTexts
 import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexSmallGameImage
 import com.pheremsicario.apexrgs.app.shared.game.CheatFormat
-import com.pheremsicario.apexrgs.app.shared.game.ExternalLaunch
 import com.pheremsicario.apexrgs.lib.library.GameDeletePlan
 import com.pheremsicario.apexrgs.lib.library.GameSystem
 import com.pheremsicario.apexrgs.lib.library.db.entity.Game
@@ -148,8 +145,6 @@ private fun ContextActionContent(
 ) {
     var showCustomNameDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember(selectedGame.id) { mutableStateOf(false) }
-    var showExternalLaunchDialog by remember(selectedGame.id) { mutableStateOf(false) }
-    val context = LocalContext.current
 
     val imagePickerLauncher =
         rememberLauncherForActivityResult(
@@ -170,17 +165,21 @@ private fun ContextActionContent(
     ) {
         ContextActionHeader(game = selectedGame)
         Divider()
-        val coreManagedSaves = GameSystem.findById(selectedGame.systemId).managesOwnSaves
-        val playLabel = if (coreManagedSaves) R.string.hub_play else R.string.game_context_menu_resume
-        ContextActionEntry(
-            label = stringResource(id = playLabel),
-            icon = Icons.Default.PlayArrow,
-            onClick = {
-                onGamePlay(selectedGame)
-                selectedGameState.value = null
-            },
-        )
-        if (!coreManagedSaves) {
+        // Legacy rows for removed systems keep manage actions, no launch.
+        val system = GameSystem.findByIdOrNull(selectedGame.systemId)
+        val coreManagedSaves = system?.managesOwnSaves ?: false
+        if (system != null) {
+            val playLabel = if (coreManagedSaves) R.string.hub_play else R.string.game_context_menu_resume
+            ContextActionEntry(
+                label = stringResource(id = playLabel),
+                icon = Icons.Default.PlayArrow,
+                onClick = {
+                    onGamePlay(selectedGame)
+                    selectedGameState.value = null
+                },
+            )
+        }
+        if (system != null && !coreManagedSaves) {
             ContextActionEntry(
                 label = stringResource(id = R.string.game_context_menu_restart),
                 icon = Icons.Default.RestartAlt,
@@ -188,16 +187,6 @@ private fun ContextActionContent(
                     onGameRestart(selectedGame)
                     selectedGameState.value = null
                 },
-            )
-        }
-
-        // Optional fallback for titles the internal PS2 core cannot
-        // run. Per-game tap only, never default or automatic.
-        if (ExternalLaunch.isSupported(selectedGame)) {
-            ContextActionEntry(
-                label = stringResource(id = R.string.external_launch_action),
-                icon = Icons.Default.OpenInNew,
-                onClick = { showExternalLaunchDialog = true },
             )
         }
 
@@ -285,31 +274,6 @@ private fun ContextActionContent(
             label = stringResource(R.string.library_delete_game),
             icon = Icons.Default.Delete,
             onClick = { showDeleteDialog = true },
-        )
-    }
-
-    if (showExternalLaunchDialog) {
-        AlertDialog(
-            onDismissRequest = { showExternalLaunchDialog = false },
-            title = { Text(stringResource(R.string.external_launch_title)) },
-            text = { Text(stringResource(R.string.external_launch_note)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showExternalLaunchDialog = false
-                        if (ExternalLaunch.launch(context, selectedGame)) {
-                            selectedGameState.value = null
-                        }
-                    },
-                ) {
-                    Text(stringResource(R.string.external_launch_confirm))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showExternalLaunchDialog = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
         )
     }
 

@@ -59,7 +59,7 @@ class TVGamesFragment : VerticalGridSupportFragment() {
         }
 
         args.metaSystemId.let {
-            gamesViewModel.metaSystemId.value = MetaSystemID.valueOf(it)
+            gamesViewModel.metaSystemId.value = runCatching { MetaSystemID.valueOf(it) }.getOrNull()
         }
 
         onItemViewClickedListener =

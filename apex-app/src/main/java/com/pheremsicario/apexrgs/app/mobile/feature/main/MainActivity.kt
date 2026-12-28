@@ -293,7 +293,7 @@ class MainActivity :
                                     factory =
                                         GamesViewModel.Factory(
                                             apexDb,
-                                            MetaSystemID.valueOf(metaSystemId!!),
+                                            metaSystemId?.let { runCatching { MetaSystemID.valueOf(it) }.getOrNull() },
                                         ),
                                 ),
                             onGameClick = onGameClick,

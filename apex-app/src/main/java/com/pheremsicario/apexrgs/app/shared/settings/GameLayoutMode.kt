@@ -3,7 +3,7 @@ package com.pheremsicario.apexrgs.app.shared.settings
 /**
  * Landscape layout presets. Compact/Mini keep the game centered in the
  * black space between the touch pads (SNES-style side margins) instead of
- * overlaying controls on a full-screen game, e.g. PSP/PS2 widescreen.
+ * overlaying controls on a full-screen game, e.g. PSP widescreen.
  */
 enum class GameLayoutMode {
     FULL,

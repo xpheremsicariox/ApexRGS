@@ -262,18 +262,18 @@ object SerialScanner {
             .firstOrNull() ?: DiskInfo(null, SystemID.PSX)
     }
 
-    // PS1 and PS2 discs share the PLAYSTATION ISO9660 system identifier and
-    // serial prefixes such as SLUS/SLES, so the magic number alone cannot
-    // tell them apart. SYSTEM.CNF can: PS2 discs boot with BOOT2, PS1 discs
-    // with BOOT. Inspect a bounded prefix; GameLoader re-checks the whole
-    // disc with random access before a PS1 core may launch it.
+    // Retired-system discs share the PLAYSTATION ISO9660 system identifier
+    // and serial prefixes such as SLUS/SLES with PS1 discs, so the magic
+    // number alone cannot tell them apart. SYSTEM.CNF can: retired discs
+    // boot with BOOT2, PS1 discs with BOOT. A BOOT2 disc is never indexed
+    // as PSX; it returns no system at all.
     private fun extractInfoForPlayStation(openedStream: InputStream): DiskInfo {
         val prefix = readPrefix(openedStream)
-        val system = playStationDiscSystem(prefix) ?: SystemID.PSX
+        if (isBoot2Disc(prefix)) return DiskInfo(null, null)
         val serial =
             runCatching { extractInfoForPSX(ByteArrayInputStream(prefix)).serial }
                 .getOrNull()
-        return DiskInfo(serial, system)
+        return DiskInfo(serial, SystemID.PSX)
     }
 
     private fun readPrefix(openedStream: InputStream): ByteArray {
@@ -287,20 +287,20 @@ object SerialScanner {
         return prefix.copyOf(read)
     }
 
-    private fun playStationDiscSystem(prefix: ByteArray): SystemID? {
+    private fun isBoot2Disc(prefix: ByteArray): Boolean {
         val layouts = listOf(2048 to 0, 2352 to 16, 2352 to 24)
         for ((stride, offset) in layouts) {
-            val system = playStationDiscSystem(prefix, stride, offset)
-            if (system != null) return system
+            val boot2 = isBoot2Disc(prefix, stride, offset)
+            if (boot2 != null) return boot2
         }
-        return null
+        return false
     }
 
-    private fun playStationDiscSystem(
+    private fun isBoot2Disc(
         prefix: ByteArray,
         stride: Int,
         offset: Int,
-    ): SystemID? {
+    ): Boolean? {
         val pvd = sectorOffset(prefix, 16, stride, offset) ?: return null
         if (prefix[pvd].toInt() != 1 || String(prefix, pvd + 1, 5, Charsets.US_ASCII) != "CD001") {
             return null
@@ -327,7 +327,7 @@ object SerialScanner {
                         readSectors(prefix, extent, configSize.toInt(), stride, offset)
                             ?: return null
                     val text = String(config, Charsets.US_ASCII)
-                    return if (BOOT2_REGEX.containsMatchIn(text)) SystemID.PS2 else SystemID.PSX
+                    return BOOT2_REGEX.containsMatchIn(text)
                 }
                 cursor += length
             }

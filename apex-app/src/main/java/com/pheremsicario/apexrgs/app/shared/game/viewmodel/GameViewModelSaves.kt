@@ -82,7 +82,7 @@ class GameViewModelSaves(
 
     /**
      * Full-frame capture for the rail menu screenshot row. Bounded: if
-     * the GL thread is stalled inside the core (Play! FMV), PixelCopy
+     * the GL thread is stalled inside the core (core FMV), PixelCopy
      * may never answer — fail the capture instead of hanging forever.
      */
     suspend fun captureScreenshot(): Bitmap? {

@@ -51,16 +51,6 @@ enum class CoreID(
         "PCSXReARMed",
         "libpcsx_rearmed_libretro_android.so",
     ),
-    PLAY(
-        "play",
-        "Play!",
-        "libplay_libretro_android.so",
-    ),
-    ARMSX2(
-        "armsx2",
-        "ARMSX2 (experimental)",
-        "libarmsx2_libretro_android.so",
-    ),
     PPSSPP(
         "ppsspp",
         "PPSSPP",
@@ -134,10 +124,10 @@ enum class CoreID(
     ;
 
     val bundledInApp: Boolean
-        get() = this == PLAY || this == DOLPHIN || this == ARMSX2 || this == FLYCAST
+        get() = this == DOLPHIN || this == FLYCAST
 
     val managesOwnSaves: Boolean
-        get() = this == PLAY || this == DOLPHIN || this == FLYCAST
+        get() = this == DOLPHIN || this == FLYCAST
 
     companion object {
         fun getAssetManager(coreID: CoreID): AssetsManager {

@@ -52,7 +52,7 @@ enum class ApexRailTab {
  * Quantizes analog/dpad direction updates before they cross into the
  * native core. Pointer-move floods during a stick drag otherwise call
  * sendMotionEvent per move event on the main thread; if the core's
- * input path contends with a busy emulation thread (Play! FMV), that
+ * input path contends with a busy emulation thread (core FMV), that
  * is input-dispatch ANR exposure. 1/64 steps are below thumb
  * precision. Release (0,0) always passes when anything was held.
  */
