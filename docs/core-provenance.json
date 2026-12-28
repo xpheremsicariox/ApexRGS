@@ -195,7 +195,7 @@
       "license_reference": "GPLv2 (reference)",
       "commercial_restriction": false,
       "status": "unverified",
-      "origin": "Libretro buildbot mutable nightly, hash-locked in tools/prepare-dolphin.py FLYCAST_SHA256 365c16471e0a8742358b442eaa9957615b468862c0cb5cd5abcc7bd1d38065a7; exact source revision unprovable, deliberate bump commits only"
+      "origin": "Libretro buildbot mutable nightly, hash-locked in tools/prepare-dolphin.py FLYCAST_SHA256 863d00229a521f9f78ea29791845c36ba1c47cbecebbcc6c149904fa81a2e0e8; exact source revision unprovable, deliberate bump commits only"
     }
   }
 }
