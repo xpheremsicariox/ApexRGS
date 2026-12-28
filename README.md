@@ -45,8 +45,9 @@ recognized as Original Xbox anywhere. Other systems' `.iso`/`.chd` files are
 never claimed. Xbox 360/One/Series folders are not supported. No BIOS, MCPX or hard-drive image is required or
 bundled. Saves live in the core's emulated hard drive. Save states, rewind,
 run-ahead and fast-forward are not supported. The core renders with Vulkan
-1.1 (timeline semaphores); defaults are 1x render scale and Potato accuracy
-for smoothness on budget phones, and both can be raised in the game menu.
+1.1 (timeline semaphores); defaults are 1x render scale, Medium accuracy
+and fast audio for smoothness on budget phones (Potato accuracy is faster
+but can break 3D geometry in some games), adjustable in the game menu.
 Games in a local folder load in place. Games picked through the system
 folder picker are copied into the app cache on first launch, so keep a
 disc's worth of free space for those. Compatibility is early: some games will not boot or will run slowly. Use only
