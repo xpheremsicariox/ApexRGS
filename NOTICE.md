@@ -22,7 +22,9 @@ Core licensing reference: https://docs.libretro.com/development/licenses/
 Bundled core inventory: Stella, ProSystem, Handy, FCEUmm, Snes9x, Gambatte,
 mGBA, Genesis Plus GX, Mupen64Plus-Next, PCSX ReARMed, PPSSPP, FinalBurn Neo,
 MAME 2003-Plus, DeSmuME, melonDS, Beetle PCE Fast, Beetle NeoPop, Beetle Cygne,
-DOSBox Pure, Citra, Dolphin and Flycast.
+DOSBox Pure, Citra, Dolphin, Flycast and ApexPS2.
+ApexPS2 is built from apex-app/src/main/cpp/apexps2 in the ApexRGS source
+tree and is licensed under GPL-3.0-or-later.
 Dolphin: Dolphin developers and contributors; https://github.com/libretro/dolphin
 Flycast: flyinghead and Flycast contributors, GPLv2; https://github.com/flyinghead/flycast (see Flycast-GPLv2.txt)
 Core projects and source links: see the supported systems in README.md and

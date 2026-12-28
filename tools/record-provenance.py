@@ -68,6 +68,7 @@ def audit(apk, native_report, output, inventory):
         raise ValueError("Unexpected bundled-core collection revision")
     if git_revision(FRONTEND) != inventory["native_frontend"]["revision"]:
         raise ValueError("Unexpected LibretroDroid revision")
+    app_revision = git_revision(ROOT)
     packaged = []
     for item in report["libraries"]:
         if not item["file"].endswith("_libretro_android.so"):
@@ -77,7 +78,12 @@ def audit(apk, native_report, output, inventory):
         if record is None:
             raise ValueError("Uninventoried emulator core: " + name)
         row = dict(item, core=name, provenance=record)
-        if name in ("dolphin", "flycast"):
+        if "source_directory" in record:
+            # In-tree cores ship in the app source archive, outside the prebuilt collection.
+            tree = git(ROOT, "rev-parse", f"{app_revision}:{record['source_directory']}")
+            row["provenance"] = dict(record, source_revision=app_revision,
+                                     source_tree=tree.decode().strip())
+        elif name in ("dolphin", "flycast"):
             source = ROOT / "apex-app/src/main/jniLibs/arm64-v8a" / Path(item["file"]).name
             row["matches_prepared_binary"] = digest(source) == item["sha256"]
         else:
@@ -97,7 +103,7 @@ def audit(apk, native_report, output, inventory):
     return {
         "status": "TEST_ONLY_NOT_CLEARED_FOR_RELEASE",
         "apk_sha256": report["apk_sha256"],
-        "app_revision": git_revision(ROOT),
+        "app_revision": app_revision,
         "core_collection_revision": git_revision(ROOT / "apex-cores"),
         "native_frontend_revision": git_revision(FRONTEND),
         "native_submodules": git(FRONTEND, "submodule", "status", "--recursive").decode().splitlines(),

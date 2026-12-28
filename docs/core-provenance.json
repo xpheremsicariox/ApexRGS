@@ -21,6 +21,15 @@
     "recipient_source_access_verified": false
   },
   "cores": {
+    "apexps2": {
+      "candidate_source": "https://github.com/xpheremsicariox/ApexRGS",
+      "source_directory": "apex-app/src/main/cpp/apexps2",
+      "source_revision": null,
+      "license_reference": "GPL-3.0-or-later",
+      "commercial_restriction": false,
+      "status": "unverified",
+      "origin": "Built from the ApexRGS app revision with CMake and the Android NDK"
+    },
     "stella": {
       "candidate_source": "https://github.com/libretro/stella",
       "license_reference": "GPLv2 (reference)",
