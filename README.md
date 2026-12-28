@@ -39,9 +39,10 @@ Development/test builds only pending the corresponding-source and component-lice
 ### Original Xbox (experimental)
 
 Put your own dumped `.iso` (XISO or Redump) or `.chd` games in a folder named
-`xbox`, `og xbox` or `microsoft xbox` inside your scanned ROM folder. Only
-games in that folder are treated as Xbox, so other systems' `.iso`/`.chd`
-files are never claimed. No BIOS, MCPX or hard-drive image is required or
+`xbox`, `og xbox`, `microsoft xbox` or `original xbox` inside your scanned ROM
+folder (subfolders inside it are fine). `.xiso` and `.xiso.iso` files are
+recognized as Original Xbox anywhere. Other systems' `.iso`/`.chd` files are
+never claimed. Xbox 360/One/Series folders are not supported. No BIOS, MCPX or hard-drive image is required or
 bundled. Saves live in the core's emulated hard drive. Save states, rewind,
 run-ahead and fast-forward are not supported. The core renders with Vulkan
 1.1 (timeline semaphores); defaults are 1x render scale and Potato accuracy
