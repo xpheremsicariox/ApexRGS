@@ -245,9 +245,10 @@ data class GameSystem(
                 // No BIOS/MCPX/HDD: the core boots its own kernel
                 // and creates Xbox storage in the save directory.
                 // Smoothness first on a 4 GB phone: 1x render,
-                // Potato accuracy, fast audio, network off.
+                // Medium accuracy (Potato shattered 007 geometry
+                // on-device), fast audio, network off.
                 defaultSettings =
-                    HakuxOptions.profileDefaults(HakuxOptions.Profile.PERFORMANCE) +
+                    HakuxOptions.profileDefaults(HakuxOptions.Profile.BALANCED) +
                         listOf(
                             CoreVariable(HakuxOptions.RUMBLE, "enabled"),
                             CoreVariable(HakuxOptions.CROP_OVERSCAN, "enabled"),
