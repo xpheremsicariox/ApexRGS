@@ -10,6 +10,7 @@ namespace apexps2 {
 
 constexpr unsigned width = 320, height = 240;
 constexpr unsigned ramSize = 32 * 1024 * 1024;
+constexpr unsigned biosSize = 4 * 1024 * 1024;
 constexpr unsigned maxFile = 2 * ramSize;
 
 struct PadState {
@@ -25,14 +26,22 @@ struct PadState {
 class Machine {
 public:
     bool load(const std::vector<uint8_t>& elf);
+    bool mapBios(std::vector<uint8_t> image);
+    bool hasBios() const { return !bios.empty(); }
     void frame(PadState input);
     const uint32_t* pixels() const { return display.data(); }
     const char* error() const { return fault; }
-    uint32_t pc() const { return address; }
+    uint32_t pc() const { return fault ? currentPc : address; }
+    bool fetched() const { return haveInstruction; }
+    uint32_t instruction() const { return currentOp; }
+    uint32_t v1() const { return uint32_t(gpr[3][0]); }
 
 private:
     using Pair = std::array<uint64_t, 2>;
-    std::vector<uint8_t> ram;
+    std::vector<uint8_t> ram, bios;
+    std::array<uint8_t, 16 * 1024> scratch{};
+    uint32_t currentPc = 0, currentOp = 0;
+    bool haveInstruction = false;
     std::array<Pair, 32> gpr{};
     std::array<uint32_t, width * height> display{};
     uint32_t address = 0, next = 0;
@@ -48,6 +57,7 @@ private:
     bool first = true;
 
     void step();
+    uint8_t* backing(uint32_t physical, unsigned bytes, bool store);
     bool memory(uint32_t addr, unsigned bytes, Pair& value, bool store);
     void gif(const Pair& data);
     void draw(uint64_t data);

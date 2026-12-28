@@ -120,8 +120,14 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
         val missing = mutableListOf<Bios>()
         SUPPORTED_BIOS.groupBy { it.libretroFileName }.values.forEach { variants ->
             val file = File(system, variants.first().libretroFileName)
-            val match = variants.firstOrNull { firmwareMatches(file, it) }
-            if (match != null) detected.add(match) else missing.add(variants.first())
+            val match = identifyFirmware(file, variants)
+            if (match != null) {
+                detected.add(match)
+            } else if (variants.first().systemID == SystemID.PS2_HOMEBREW) {
+                missing.addAll(variants)
+            } else {
+                missing.add(variants.first())
+            }
         }
         return BiosInfo(detected, missing)
     }
@@ -159,6 +165,7 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
     companion object {
         private val SUPPORTED_BIOS =
             listOf(
+                *apexPs2Bios.toTypedArray(),
                 Bios(
                     "scph101.bin",
                     "6E3735FF4C7DC899EE98981385F6F3D0",

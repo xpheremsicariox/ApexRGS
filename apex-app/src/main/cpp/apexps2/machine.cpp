@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <utility>
 
 namespace apexps2 {
 namespace {
@@ -12,10 +13,23 @@ uint32_t word(const uint8_t* p) {
 
 uint64_t sx(uint32_t n) { return int32_t(n); }
 
+uint32_t physicalAddress(uint32_t addr) {
+    if (addr >= 0x80000000 && addr < 0xc0000000) return addr & 0x1fffffff;
+    if (addr - 0x20000000u < ramSize || addr - 0x30000000u < ramSize)
+        return addr & (ramSize - 1);
+    return addr;
+}
+
 uint32_t rgb(uint64_t rgba) {
     return ((rgba & 255) << 16) | (rgba & 0xff00) | ((rgba >> 16) & 255);
 }
 } // namespace
+
+bool Machine::mapBios(std::vector<uint8_t> image) {
+    if (image.size() != biosSize) return false;
+    bios = std::move(image);
+    return true;
+}
 
 bool Machine::load(const std::vector<uint8_t>& elf) {
     const auto* p = elf.data();
@@ -48,7 +62,10 @@ bool Machine::load(const std::vector<uint8_t>& elf) {
     }
     if (!executable) return false;
 
+    // A frontend reset reloads the ELF with the same read-only ROM.
+    auto rom = std::move(bios);
     *this = Machine{};
+    bios = std::move(rom);
     ram.resize(ramSize);
     for (unsigned i = 0; i < count; ++i) {
         const auto* segment = p + table + i * 32;
@@ -94,12 +111,21 @@ void Machine::frame(PadState input) {
     }
 }
 
+uint8_t* Machine::backing(uint32_t addr, unsigned bytes, bool store) {
+    if (addr <= ramSize - bytes) return ram.data() + addr;
+    const auto offset = addr - 0x70000000u;
+    if (offset <= scratch.size() - bytes) return scratch.data() + offset;
+    const auto rom = addr - 0x1fc00000u;
+    if (!store && hasBios() && rom <= biosSize - bytes) return bios.data() + rom;
+    return nullptr;
+}
+
 bool Machine::memory(uint32_t addr, unsigned bytes, Pair& value, bool store) {
     if (addr % bytes) return false;
-    if (addr >= 0x80000000 && addr < 0xc0000000) addr &= 0x1fffffff;
-    if (addr <= ramSize - bytes) {
-        if (store) std::memcpy(ram.data() + addr, value.data(), bytes);
-        else std::memcpy(value.data(), ram.data() + addr, bytes);
+    addr = physicalAddress(addr);
+    if (auto* data = backing(addr, bytes, store)) {
+        if (store) std::memcpy(data, value.data(), bytes);
+        else std::memcpy(value.data(), data, bytes);
         return true;
     }
     if (addr == 0x12001000) {
@@ -197,11 +223,11 @@ void Machine::draw(uint64_t data) {
 // Scalar subset of the Emotion Engine. The high half of each GPR is
 // preserved by scalar operations and transferred by LQ/SQ.
 void Machine::step() {
-    const uint32_t pc = address;
-    uint32_t physical = pc;
-    if (pc >= 0x80000000 && pc < 0xc0000000) physical &= 0x1fffffff;
-    if (physical % 4 || physical > ramSize - 4) return stop("Invalid instruction address");
-    const auto op = word(ram.data() + physical);
+    const uint32_t pc = currentPc = address;
+    const auto* source = backing(physicalAddress(pc), 4, false);
+    haveInstruction = source && !(pc & 3);
+    if (!haveInstruction) return stop("Invalid instruction address");
+    const auto op = currentOp = word(source);
     const unsigned rs = (op >> 21) & 31, rt = (op >> 16) & 31, rd = (op >> 11) & 31;
     const unsigned shift = (op >> 6) & 31;
     const auto a = gpr[rs][0], b = gpr[rt][0];
@@ -212,8 +238,19 @@ void Machine::step() {
     // Keep one instruction in the pipeline for branch delay slots.
     address = next;
     next += 4;
-    const auto branch = [&] (bool take) {
+    const auto branch = [&](bool take, bool likely = false) {
         if (take) next = pc + 4 + imm * 4;
+        else if (likely) {
+            address = next; // Annul the delay slot on a failed likely branch.
+            next += 4;
+        }
+    };
+    const auto checked = [&](uint64_t& out, auto left, auto right, bool subtract = false) {
+        decltype(left) result;
+        const bool overflow = subtract ? __builtin_sub_overflow(left, right, &result)
+                                       : __builtin_add_overflow(left, right, &result);
+        if (overflow) stop("EE integer overflow");
+        else out = result;
     };
     switch (op >> 26) {
     case 0:
@@ -243,6 +280,9 @@ void Machine::step() {
         case 0x11: hi = a; break;
         case 0x12: dst = lo; break;
         case 0x13: lo = a; break;
+        case 0x14: dst = b << (a & 63); break;
+        case 0x16: dst = b >> (a & 63); break;
+        case 0x17: dst = int64_t(b) >> (a & 63); break;
         case 0x18: case 0x19: {
             const uint64_t product = (op & 1) ? uint64_t(uint32_t(a)) * uint32_t(b)
                                               : uint64_t(int64_t(int32_t(a)) * int32_t(b));
@@ -250,7 +290,21 @@ void Machine::step() {
             hi = sx(product >> 32);
             break;
         }
+        case 0x1a: { // DIV. Widen first so INT_MIN / -1 is defined.
+            const int64_t x = int32_t(a), y = int32_t(b);
+            lo = sx(y ? x / y : (x < 0 ? 1 : -1));
+            hi = sx(y ? x % y : x);
+            break;
+        }
+        case 0x1b: {
+            const uint32_t x = a, y = b;
+            lo = sx(y ? x / y : UINT32_MAX);
+            hi = sx(y ? x % y : x);
+            break;
+        }
+        case 0x20: checked(dst, int32_t(a), int32_t(b)); break;
         case 0x21: dst = sx(a + b); break;
+        case 0x22: checked(dst, int32_t(a), int32_t(b), true); break;
         case 0x23: dst = sx(a - b); break;
         case 0x24: dst = a & b; break;
         case 0x25: dst = a | b; break;
@@ -258,7 +312,9 @@ void Machine::step() {
         case 0x27: dst = ~(a | b); break;
         case 0x2a: dst = int64_t(a) < int64_t(b); break;
         case 0x2b: dst = a < b; break;
+        case 0x2c: checked(dst, int64_t(a), int64_t(b)); break;
         case 0x2d: dst = a + b; break;
+        case 0x2e: checked(dst, int64_t(a), int64_t(b), true); break;
         case 0x2f: dst = a - b; break;
         case 0x38: dst = b << shift; break;
         case 0x3a: dst = b >> shift; break;
@@ -270,8 +326,9 @@ void Machine::step() {
         }
         break;
     case 0x01:
-        if (rt > 1) return stop("Unsupported REGIMM instruction");
-        branch((int64_t(a) < 0) == (rt == 0));
+        if (rt & 0x0c) return stop("Unsupported REGIMM instruction");
+        if (rt & 16) gpr[31][0] = sx(pc + 8);
+        branch((int64_t(a) < 0) == !(rt & 1), rt & 2);
         break;
     case 0x03: gpr[31][0] = sx(pc + 8); [[fallthrough]];
     case 0x02: next = ((pc + 4) & 0xf0000000) | ((op & 0x3ffffff) << 2); break;
@@ -279,6 +336,7 @@ void Machine::step() {
     case 0x05: branch(a != b); break;
     case 0x06: branch(int64_t(a) <= 0); break;
     case 0x07: branch(int64_t(a) > 0); break;
+    case 0x08: checked(target, int32_t(a), imm); break;
     case 0x09: target = sx(a + imm); break;
     case 0x0a: target = int64_t(a) < imm; break;
     case 0x0b: target = a < uint64_t(imm); break;
@@ -286,7 +344,45 @@ void Machine::step() {
     case 0x0d: target = a | uint16_t(op); break;
     case 0x0e: target = a ^ uint16_t(op); break;
     case 0x0f: target = sx(op << 16); break;
+    case 0x14: branch(a == b, true); break;
+    case 0x15: branch(a != b, true); break;
+    case 0x16: branch(int64_t(a) <= 0, true); break;
+    case 0x17: branch(int64_t(a) > 0, true); break;
+    case 0x18: checked(target, int64_t(a), int64_t(imm)); break;
     case 0x19: target = a + imm; break;
+    case 0x1c: { // MMI2/MMI3 logical operations span both halves of a GPR.
+        const auto fn = op & 63;
+        if ((fn != 0x09 && fn != 0x29) || (shift != 0x12 && shift != 0x13))
+            return stop("Unsupported EE MMI instruction");
+        for (unsigned i = 0; i < 2; ++i) {
+            const auto x = gpr[rs][i], y = gpr[rt][i];
+            if (fn == 0x09) gpr[rd][i] = shift == 0x12 ? (x & y) : (x ^ y);
+            else gpr[rd][i] = shift == 0x12 ? (x | y) : ~(x | y);
+        }
+        break;
+    }
+    case 0x1a: case 0x1b: case 0x22: case 0x26: // LDL/LDR, LWL/LWR
+    case 0x2a: case 0x2e: case 0x2c: case 0x2d: { // SWL/SWR, SDL/SDR
+        const unsigned code = op >> 26;
+        const bool store = code >= 0x2a;
+        const bool wide = code <= 0x1b || code == 0x2c || code == 0x2d;
+        const bool left = !(code & (wide ? 1 : 4));
+        const unsigned bytes = wide ? 8 : 4;
+        const unsigned index = addr % bytes;
+        auto* data = backing(physicalAddress(addr - index), bytes, store);
+        if (!data) return stop(store ? "Invalid EE store" : "Invalid EE load");
+        // Little-endian left merges end at addr, right merges start there.
+        const unsigned count = left ? index + 1 : bytes - index;
+        auto* reg = reinterpret_cast<uint8_t*>(&target) + (left ? bytes - count : 0);
+        data += left ? 0 : index;
+        if (store) std::memcpy(data, reg, count);
+        else {
+            std::memcpy(reg, data, count);
+            if (!wide) target = sx(target);
+        }
+        break;
+    }
+    case 0x33: break; // PREF is a non-faulting cache hint.
     case 0x1e: case 0x20: case 0x21: case 0x23: case 0x24:
     case 0x25: case 0x27: case 0x37: {
         Pair value{};

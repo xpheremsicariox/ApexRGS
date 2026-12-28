@@ -53,6 +53,7 @@ fun BiosScreen(
         PlayStationSetup(
             viewModel,
             state.detected.filter { it.systemID == SystemID.PSX },
+            state.detected.firstOrNull { it.systemID == SystemID.PS2_HOMEBREW },
         )
         if (state.detected.isNotEmpty()) {
             DetectedEntries(state.detected, viewModel)
@@ -67,6 +68,7 @@ fun BiosScreen(
 private fun PlayStationSetup(
     viewModel: BiosSettingsViewModel,
     ps1: List<Bios>,
+    ps2: Bios?,
 ) {
     val context = LocalContext.current.applicationContext
     val firmwarePicker =
@@ -93,6 +95,15 @@ private fun PlayStationSetup(
                     stringResource(R.string.firmware_ps1_default)
                 } else {
                     stringResource(R.string.firmware_ps1_detected, ps1.joinToString { it.libretroFileName })
+                },
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(stringResource(R.string.firmware_ps2), style = MaterialTheme.typography.titleMedium)
+            Text(
+                if (ps2 == null) {
+                    stringResource(R.string.firmware_ps2_default)
+                } else {
+                    stringResource(R.string.firmware_ps2_detected, ps2.description)
                 },
                 style = MaterialTheme.typography.bodyMedium,
             )

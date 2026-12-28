@@ -4,7 +4,10 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <iterator>
 #include <memory>
+#include <string>
+#include <utility>
 
 using namespace apexps2;
 struct retro_system_info {
@@ -22,7 +25,7 @@ struct retro_controller_info { const retro_controller_description* types; unsign
 
 namespace {
 constexpr unsigned joypadDevice = 1, analogDevice = 5;
-constexpr unsigned setControllerInfo = 35;
+constexpr unsigned getSystemDirectory = 9, setControllerInfo = 35;
 bool (*environment)(unsigned, void*);
 void (*video)(const void*, unsigned, unsigned, size_t);
 void (*poll)();
@@ -41,24 +44,49 @@ void label(const char* s, int y, uint32_t color) {
         0x2bed,0x6bae,0x3923,0x6b6e,0x79a7,0x79a4,0x396b,0x5bed,0x7497,
         0x124e,0x5bad,0x4927,0x5fed,0x5ffd,0x2b6a,0x6ba4,0x2b7b,0x6bad,
         0x388e,0x7492,0x5b6f,0x5b6a,0x5bfd,0x5aad,0x5a92,0x72a7,
+        0x7b6f,0x2c97,0x73e7,0x73cf,0x5bc9,0x79cf,0x79ef,0x7252,0x7bef,0x7bcf,
     };
     for (int x = 16; *s && x < int(width) - 8; ++s, x += 8) {
         const int ch = *s | 32;
-        if (ch < 'a' || ch > 'z') continue;
+        const int glyph = ch >= '0' && ch <= '9' ? 26 + ch - '0' : ch - 'a';
+        if (glyph < 0 || glyph >= int(std::size(font))) continue;
         for (int i = 0; i < 15; ++i)
-            if (font[ch - 'a'] & (1 << (14 - i)))
+            if (font[glyph] & (1 << (14 - i)))
                 for (int dy = 0; dy < 2; ++dy)
                     std::fill_n(diagnostic.data() + (y + i / 3 * 2 + dy) * width + x + i % 3 * 2, 2, color);
     }
 }
 
+void loadOptionalBios() {
+    const char* directory = nullptr;
+    if (!environment(getSystemDirectory, &directory) || !directory || !*directory) return;
+    const auto path = std::string(directory) + "/apexps2.bin";
+    std::unique_ptr<FILE, int (*)(FILE*)> f(std::fopen(path.c_str(), "rb"), std::fclose);
+    if (!f || std::fseek(f.get(), 0, SEEK_END) || std::ftell(f.get()) != long(biosSize) ||
+        std::fseek(f.get(), 0, SEEK_SET)) return;
+    std::vector<uint8_t> bytes(biosSize);
+    if (std::fread(bytes.data(), 1, biosSize, f.get()) == biosSize)
+        machine->mapBios(std::move(bytes));
+}
+
 void showFault() {
     diagnostic.fill(0x101623);
-    label("APEX PS HOMEBREW", 66, 0x52ebd2);
-    label("Program stopped", 100, 0xffffff);
-    label(machine->error(), 120, 0xff9077);
-    label("Open menu to quit", 162, 0xd6deef);
-    std::fprintf(stderr, "ApexPS2: %s at PC %08x\n", machine->error(), machine->pc());
+    label("APEXPS2", 38, 0x52ebd2);
+    label("Program stopped", 70, 0xffffff);
+    label(machine->error(), 90, 0xff9077);
+    char detail[40];
+    if (machine->fetched() && machine->instruction() == 12) {
+        // A kernel syscall usually encodes the service number in v1.
+        std::snprintf(detail, sizeof(detail), "PC %08X  OP %08X  V1 %08X",
+                      machine->pc(), machine->instruction(), machine->v1());
+    } else if (machine->fetched())
+        std::snprintf(detail, sizeof(detail), "PC %08X  OP %08X", machine->pc(), machine->instruction());
+    else
+        std::snprintf(detail, sizeof(detail), "PC %08X  NO FETCH", machine->pc());
+    label(detail, 118, 0xffffff);
+    label(machine->hasBios() ? "BIOS mapped" : "BIOS absent", 138, 0xd6deef);
+    label("Open menu to quit", 184, 0xd6deef);
+    std::fprintf(stderr, "ApexPS2: %s  %s\n", machine->error(), detail);
     reported = true;
 }
 } // namespace
@@ -85,7 +113,7 @@ void retro_unload_game() {
 }
 void retro_deinit() { retro_unload_game(); }
 void retro_get_system_info(retro_system_info* out) {
-    *out = {"ApexPS2", "0.1", "elf", true, false};
+    *out = {"ApexPS2", "0.3", "elf", true, false};
 }
 void retro_get_system_av_info(retro_system_av_info* out) {
     *out = {{width, height, width, height, 4.0f / 3.0f}, {60.0, 48000.0}};
@@ -102,8 +130,10 @@ bool retro_load_game(const retro_game_info* info) {
     try {
         program.resize(size);
         machine = std::make_unique<Machine>();
-        if (std::fread(program.data(), 1, size, f.get()) == program.size() && machine->load(program))
+        if (std::fread(program.data(), 1, size, f.get()) == program.size() && machine->load(program)) {
+            loadOptionalBios();
             return true;
+        }
     } catch (const std::bad_alloc&) {
         // Treat a low-memory device like a failed game load.
     }

@@ -3,6 +3,7 @@
 #include "libretro.cpp"
 
 #include <cassert>
+#include <cstdlib>
 #include <fstream>
 
 namespace {
@@ -10,6 +11,7 @@ unsigned frames, polls, batches;
 uint16_t buttons;
 int16_t axes[2][2];
 bool advertised;
+const char* systemDirectory = nullptr;
 std::array<uint32_t, width * height> screen;
 uint32_t pixel(unsigned x, unsigned y) { return screen.at(y * width + x); }
 
@@ -61,6 +63,100 @@ void machineTests(const char* path) {
     assert(m->load(bytes));
     m->frame({});
     assert(m->error());
+}
+
+// Run short guest programs through the real interpreter. The low three bytes
+// of t1 are visible on the first pixel after the guest yields at VBlank.
+void probe(std::initializer_list<uint32_t> ops, uint32_t expected) {
+    auto elf = program;
+    size_t cursor = 128;
+    for (auto op : ops) {
+        put(elf, cursor, op);
+        cursor += 4;
+    }
+    put(elf, cursor, 0x3c081200);      // lui t0,0x1200
+    put(elf, cursor+4, 0xfd0900e0);    // sd t1,BGCOLOR(t0)
+    put(elf, cursor+8, 0x24090008);
+    put(elf, cursor+12, 0xfd091000);   // sd t1,CSR(t0)
+    assert(machine->load(elf));
+    machine->frame({});
+    assert(!machine->error() && machine->pixels()[0] == expected);
+}
+
+void cpuTests() {
+    probe({0x24090002, 0x51200002, 0x44000000, 0x21290003}, 0x050000); // BEQL annul
+    probe({0x2409ffff, 0x05300002, 0x21290003, 0x44000000, 0x33e900ff}, 0x0c0000); // BLTZAL
+    probe({0x2409fff9, 0x240a0002, 0x012a001a, 0x00004812}, 0xfdffff); // -7 / 2
+    probe({0x2409fff9, 0x0120001a, 0x00004812}, 0x010000); // DIV by zero
+    probe({0x3c098000, 0x240affff, 0x012a001a, 0x00004812, 0x00094fc2}, 0x010000);
+    probe({0x2409ffff, 0x240a0007, 0x012a001b, 0x00004810}, 0x030000); // DIVU remainder
+    probe({0x24090004, 0x240a0028, 0x01494814, 0x01494816}, 0x040000); // DSLLV/DSRLV
+    probe({0x24090005, 0x240a0003, 0x712a4cc9}, 0x060000); // PXOR
+    probe({0x3c0a7000, 0x2409005a, 0xad493ffc, 0x8d493ffc}, 0x5a0000); // last scratch word
+    probe({0x3c0a2000, 0x2409006b, 0xad490004, 0x3c0a3000, 0x8d490004}, 0x6b0000);
+    // Unaligned stores and loads spanning consecutive aligned words.
+    probe({0x3c091234, 0x35295678, 0xa8090004, 0xb8090001, 0x24090000,
+           0x88090004, 0x98090001}, 0x785634);
+    probe({0x3c091234, 0x35295678, 0x0009483c, 0xb009000a, 0xb4090003,
+           0x24090000, 0x6809000a, 0x6c090003, 0x0009483e}, 0x785634);
+    auto elf = program;
+    put(elf, 128, 0x10000002);
+    put(elf, 132, 0x44000000); // COP1 in a taken branch's delay slot
+    assert(machine->load(elf));
+    machine->frame({});
+    assert(machine->error() && machine->pc() == 0x100004 && machine->fetched());
+    assert(machine->instruction() == 0x44000000);
+    showFault();
+    assert(reported && diagnostic[118 * width + 16 + 3 * 8] == 0xffffff); // first PC digit
+    reported = false;
+    put(elf, 128, 0x24030042); // addiu v1,zero,0x42
+    put(elf, 132, 12); // syscall
+    assert(machine->load(elf));
+    machine->frame({});
+    assert(machine->error() && machine->instruction() == 12 && machine->v1() == 0x42);
+    put(elf, 128, 0x3c098000);
+    put(elf, 132, 0x2129ffff); // ADDI INT_MIN,-1
+    assert(machine->load(elf));
+    machine->frame({});
+    assert(machine->error() && machine->pc() == 0x100004 && machine->instruction() == 0x2129ffff);
+    put(elf, 128, 0x3c09bfc0);
+    put(elf, 132, 0x01200008); // JR to absent BIOS
+    put(elf, 136, 0);
+    assert(machine->load(elf));
+    machine->frame({});
+    assert(machine->error() && !machine->fetched() && machine->pc() == 0xbfc00000);
+}
+
+void biosTests(const retro_game_info& info, const char* directory) {
+    systemDirectory = directory;
+    const auto path = std::string(directory) + "/apexps2.bin";
+    // Never overwrite an existing file if the host test is invoked directly.
+    auto* file = std::fopen(path.c_str(), "wbx");
+    if (!file) std::abort();
+    std::fputc('x', file);
+    std::fclose(file);
+    assert(retro_load_game(&info) && !machine->hasBios());
+    std::vector<uint8_t> data(biosSize);
+    put(data, 0, 0x2409007a); // addiu t1,zero,0x7a
+    put(data, 4, 0x03e00008); // jr ra
+    data.back() = 0x4b;
+    std::ofstream(path, std::ios::binary).write(reinterpret_cast<const char*>(data.data()), data.size());
+    assert(retro_load_game(&info) && machine->hasBios());
+    retro_reset();
+    assert(machine->hasBios());
+    probe({0x3c0a1fc0, 0x91490000}, 0x7a0000);
+    probe({0x3c0aa000, 0x9149ffff}, 0x4b0000); // 0x9fffffff
+    probe({0x3c0abfc0, 0x0140f809, 0}, 0x7a0000); // JALR into ROM and return
+    auto elf = program;
+    put(elf, 128, 0x3c0abfc0);
+    put(elf, 132, 0xad400000); // ROM write
+    assert(machine->load(elf));
+    machine->frame({});
+    assert(machine->error() && machine->pc() == 0x100004);
+    probe({0x3c0abfc0, 0x91490000}, 0x7a0000);
+    assert(std::remove(path.c_str()) == 0);
+    assert(retro_load_game(&info) && !machine->hasBios());
+    systemDirectory = nullptr;
 }
 
 void analogTests() {
@@ -117,9 +213,13 @@ void analogTests() {
 } // namespace
 
 int main(int argc, char** argv) {
-    assert(argc == 2);
+    assert(argc == 2 || argc == 3);
     machineTests(argv[1]);
     retro_set_environment([](unsigned cmd, void* p) {
+        if (cmd == 9 && systemDirectory) {
+            *static_cast<const char**>(p) = systemDirectory;
+            return true;
+        }
         if (cmd == 35) {
             auto ports = static_cast<const retro_controller_info*>(p);
             advertised = ports[0].num_types == 1 && ports[0].types[0].id == 5 && !ports[1].types;
@@ -171,6 +271,8 @@ int main(int argc, char** argv) {
     retro_run();
     assert(screen == initial);
     analogTests();
+    cpuTests();
+    if (argc == 3) biosTests(info, argv[2]);
     retro_deinit();
-    std::puts("ApexPS2 passed ELF bounds, CPU, memory, DMA, dual analog input, scoring, reset and reload tests");
+    std::puts("ApexPS2 passed ELF bounds, CPU, fault diagnostics, memory, DMA, dual analog input, scoring, reset and reload tests");
 }

@@ -4,6 +4,9 @@
     <string name="firmware_ps1_default">The built-in BIOS replacement is ready. Some games work better with a BIOS from your console.</string>
     <string name="firmware_ps1_detected">Detected %1$s</string>
     <string name="firmware_pick_ps1">Import PS1 BIOS</string>
+    <string name="firmware_ps2">PS2 BIOS (optional)</string>
+    <string name="firmware_ps2_default">Star Catch works without a BIOS. You can import a supported 4 MiB dump from your own PS2 for homebrew to read. BIOS startup is unavailable.</string>
+    <string name="firmware_ps2_detected">%1$s is available to homebrew. Programs still start directly. Importing another PS2 BIOS replaces this one.</string>
     <string name="firmware_builtin">PSP uses built-in system support. No firmware download is needed.</string>
     <string name="firmware_cancel">Cancel · %1$d%%</string>
     <string name="firmware_cancelled">Setup cancelled.</string>
