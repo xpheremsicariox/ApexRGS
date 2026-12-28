@@ -246,11 +246,12 @@ data class GameSystem(
                 // and creates Xbox storage in the save directory.
                 // Smoothness first on a 4 GB phone: 1x render,
                 // Potato accuracy, fast audio, network off.
-                defaultSettings = HakuxOptions.profileDefaults(HakuxOptions.Profile.PERFORMANCE) +
-                    listOf(
-                        CoreVariable(HakuxOptions.RUMBLE, "enabled"),
-                        CoreVariable(HakuxOptions.CROP_OVERSCAN, "enabled"),
-                    ),
+                defaultSettings =
+                    HakuxOptions.profileDefaults(HakuxOptions.Profile.PERFORMANCE) +
+                        listOf(
+                            CoreVariable(HakuxOptions.RUMBLE, "enabled"),
+                            CoreVariable(HakuxOptions.CROP_OVERSCAN, "enabled"),
+                        ),
                 exposedSettings =
                     listOf(
                         ExposedSetting(HakuxOptions.RENDER_SCALE, R.string.setting_hakux_render_scale),

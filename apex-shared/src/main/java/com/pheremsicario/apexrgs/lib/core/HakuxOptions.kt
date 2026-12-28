@@ -34,8 +34,7 @@ object HakuxOptions {
 
     private val liveKeys = setOf(CROP_OVERSCAN, RUMBLE, FRAME_PACE, REPEAT_FRAMES)
 
-    fun isControllerKey(key: String): Boolean =
-        key == RUMBLE || key == COMMUNICATOR || key == MIC_SENSITIVITY
+    fun isControllerKey(key: String): Boolean = key == RUMBLE || key == COMMUNICATOR || key == MIC_SENSITIVITY
 
     fun isRestartRequired(key: String): Boolean = key.startsWith("hakux_") && key !in liveKeys
 

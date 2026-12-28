@@ -55,6 +55,12 @@ subprojects {
             // BaseExtension is common parent for application, library and test modules
             apply(plugin = "org.jlleitschuh.gradle.ktlint")
 
+            // Pin the ktlint version the plugin defaults to so CI resolution
+            // cannot drift to an incompatible ktlint release.
+            extensions.configure<org.jlleitschuh.gradle.ktlint.KtlintExtension> {
+                version.set("1.0.1")
+            }
+
             extensions.configure(BaseExtension::class.java) {
                 compileSdkVersion(deps.android.compileSdkVersion)
                 buildToolsVersion(deps.android.buildToolsVersion)

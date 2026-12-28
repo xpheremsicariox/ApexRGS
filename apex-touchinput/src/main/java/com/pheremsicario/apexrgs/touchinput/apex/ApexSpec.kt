@@ -462,7 +462,6 @@ object ApexSpecs {
             add(menu())
         }
 
-
     /**
      * Original Xbox pad: left stick upper-left, D-pad below it,
      * right stick lower-right, A/B/X/Y diamond (bottom A, right B,

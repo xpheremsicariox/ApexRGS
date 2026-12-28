@@ -9,16 +9,17 @@ internal object PlayStationFolders {
 
     fun isRetiredFolder(path: String?): Boolean =
         path?.substringBeforeLast('/', "")?.split('/')?.any {
-            it.substringAfterLast(':').lowercase() in setOf(
-                "ps3",
-                "playstation 3",
-                "ps4",
-                "playstation 4",
-                "xbox 360",
-                "xbox one",
-                "xbox series x",
-                "xbox series s",
-            )
+            it.substringAfterLast(':').lowercase() in
+                setOf(
+                    "ps3",
+                    "playstation 3",
+                    "ps4",
+                    "playstation 4",
+                    "xbox 360",
+                    "xbox one",
+                    "xbox series x",
+                    "xbox series s",
+                )
         } == true
 
     fun systemForFile(path: String?): GameSystem? {
