@@ -8,10 +8,11 @@ data class GameVideoSettings(
     val hdQuality: HDModeQuality?,
     val immersiveMode: Boolean,
     val batterySaver: Boolean = false,
+    val surfaceCapOverride: Int? = null,
 ) {
     // Reduce only the EGL buffer. Keep touch coordinates and the core's timing unchanged.
     val maxSurfaceHeight: Int?
-        get() = if (batterySaver) PerformanceProfile.SPEED.maxHeight else profile.maxHeight
+        get() = surfaceCapOverride ?: if (batterySaver) PerformanceProfile.SPEED.maxHeight else profile.maxHeight
 
     fun resolve(
         lowRam: Boolean,
