@@ -37,15 +37,8 @@ class CoreVariablesManager(
             } else {
                 defaults + custom
             }
-        // Play! exposes exactly three variables. Saved cv_ps2_* keys
-        // from older builds/menus can carry unknown keys or values
-        // the core never advertised (booleans stored as
-        // enabled/disabled); handing those to the native core at
-        // load, during GS boot, is unforced risk. Whitelist keys
-        // and values, fall back to defaults for anything invalid.
         val options =
             when (systemCoreConfig.coreID) {
-                CoreID.PLAY -> sanitizePlayVariables(merged)
                 // Validate known PCSX keys/values; unknown extra keys
                 // pass through so menu changes survive relaunch. A
                 // saved explicit DRC=disabled is valid and respected:
@@ -155,22 +148,6 @@ class CoreVariablesManager(
         }
 
     companion object {
-        /** Valid Play! libretro variables and values, per upstream core. */
-        internal fun sanitizePlayVariables(variables: Map<String, String>): Map<String, String> {
-            val clean = linkedMapOf<String, String>()
-            variables["play_res_multi"]
-                ?.takeIf { it in setOf("1x", "2x", "4x", "8x") }
-                ?.let { clean["play_res_multi"] = it }
-            variables["play_presentation_mode"]
-                ?.takeIf { it in setOf("Fit Screen", "Fill Screen", "Original Size") }
-                ?.let { clean["play_presentation_mode"] = it }
-            when (variables["play_bilinear_filtering"]) {
-                "true", "enabled" -> clean["play_bilinear_filtering"] = "true"
-                "false", "disabled" -> clean["play_bilinear_filtering"] = "false"
-            }
-            return clean
-        }
-
         private const val DOLPHIN_SCALE = "dolphin_efb_scale"
         private const val PSP_AUTO = "ppsspp_auto_frameskip"
         private const val PSP_SKIP = "ppsspp_frameskip"

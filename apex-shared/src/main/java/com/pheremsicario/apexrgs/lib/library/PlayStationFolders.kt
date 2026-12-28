@@ -9,7 +9,8 @@ internal object PlayStationFolders {
 
     fun isRetiredFolder(path: String?): Boolean =
         path?.substringBeforeLast('/', "")?.split('/')?.any {
-            it.substringAfterLast(':').lowercase() in setOf("ps3", "playstation 3", "ps4", "playstation 4")
+            it.substringAfterLast(':').trim().lowercase() in
+                setOf("ps2", "playstation 2", "ps3", "playstation 3", "ps4", "playstation 4")
         } == true
 
     fun systemForFile(path: String?): GameSystem? {
@@ -20,7 +21,6 @@ internal object PlayStationFolders {
             val id =
                 when (name) {
                     "ps1", "psx", "playstation", "playstation 1" -> SystemID.PSX
-                    "ps2", "playstation 2" -> SystemID.PS2
                     "psp", "playstation portable" -> SystemID.PSP
                     "gamecube", "game cube", "gc", "ngc", "nintendo gamecube", "nintendo - gamecube",
                     "nintendo gamecube (gc)", "gamecube (gc)", "nintendo game cube",

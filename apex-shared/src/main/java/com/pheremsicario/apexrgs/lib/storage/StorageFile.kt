@@ -31,6 +31,7 @@ data class StorageFile(
     val uri: Uri,
     val path: String? = null,
     val systemID: SystemID? = null,
+    val unsupported: Boolean = false,
 ) {
     val extension: String
         get() = FileUtils.extractExtension(name)

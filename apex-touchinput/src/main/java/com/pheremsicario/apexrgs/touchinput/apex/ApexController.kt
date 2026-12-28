@@ -140,7 +140,6 @@ private fun consoleSkin(
     when (controllerId) {
         TouchControllerID.PSX,
         TouchControllerID.PSX_DUALSHOCK,
-        TouchControllerID.PS2_DUALSHOCK,
         TouchControllerID.PSP,
         ->
             when (label) {
@@ -1189,10 +1188,7 @@ fun ApexController(
                         )
                         if (!isPressed &&
                             skinMode == TouchControllerSettingsManager.SKIN_CONSOLE &&
-                            (
-                                controllerId == TouchControllerID.PSX_DUALSHOCK ||
-                                    controllerId == TouchControllerID.PS2_DUALSHOCK
-                            )
+                            controllerId == TouchControllerID.PSX_DUALSHOCK
                         ) {
                             // Restrained red center dot on DualShock knobs.
                             drawCircle(

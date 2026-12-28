@@ -467,7 +467,6 @@ class BaseGameScreenViewModel(
      * Load everything the rail menu shows inline: exposed core options
      * (IO, never main — a busy core must not ANR the menu), disc state
      * for multi-disc systems only, save-slot timestamps, GPU name.
-     * PS2/Play! exposes no options, so its variables are never queried.
      */
     fun refreshRailMenuData() {
         viewModelScope.launch {
@@ -676,13 +675,7 @@ class BaseGameScreenViewModel(
             }
             apply()
         }
-        // PS2/Play! exposes no menu options; never push variables into
-        // it from the menu even if a stale option list somehow exists.
-        // Other cores apply off the main thread: updateVariables can
-        // sync with a busy emulation thread.
-        if (system.id != SystemID.PS2 &&
-            (option == null || !ApexMenuCoreOptions.isRestartRequired(option))
-        ) {
+        if (option == null || !ApexMenuCoreOptions.isRestartRequired(option)) {
             viewModelScope.launch(Dispatchers.IO) {
                 runCatching {
                     // Use the same raw Flycast values on live updates and launch.
@@ -881,7 +874,7 @@ class BaseGameScreenViewModel(
             try {
                 delay(appContext.longAnimationDuration().toLong())
                 // Native reset can wait on the emulation thread; a busy
-                // Play! core must not block input dispatch on main, and
+                // core must not block input dispatch on main, and
                 // reset must serialize with surface/viewport transitions.
                 // Live pad variables/device are already applied;
                 // the reboot polls the selected pad from boot,

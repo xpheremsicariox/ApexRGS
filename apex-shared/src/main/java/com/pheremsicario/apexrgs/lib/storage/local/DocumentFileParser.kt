@@ -87,6 +87,7 @@ object DocumentFileParser {
             baseStorageFile.uri,
             baseStorageFile.uri.path,
             diskInfo.systemID,
+            unsupported = diskInfo.unsupported,
         )
     }
 
@@ -100,7 +101,7 @@ object DocumentFileParser {
             }
 
         val crc32 =
-            if (baseStorageFile.size < MAX_SIZE_CRC32 && diskInfo.serial == null) {
+            if (!diskInfo.unsupported && baseStorageFile.size < MAX_SIZE_CRC32 && diskInfo.serial == null) {
                 context.contentResolver.openInputStream(baseStorageFile.uri)?.calculateCrc32()
             } else {
                 null
@@ -116,6 +117,7 @@ object DocumentFileParser {
             baseStorageFile.uri,
             baseStorageFile.uri.path,
             diskInfo.systemID,
+            unsupported = diskInfo.unsupported,
         )
     }
 

@@ -67,11 +67,6 @@ enum class PerformanceProfile(
                     CoreVariable("ppsspp_internal_resolution", "480x272"),
                     CoreVariable("ppsspp_texture_anisotropic_filtering", "disabled"),
                 )
-            CoreID.PLAY ->
-                listOf(
-                    CoreVariable("play_res_multi", "1x"),
-                    CoreVariable("play_bilinear_filtering", "false"),
-                )
             CoreID.CITRA -> listOf(CoreVariable("citra_resolution_factor", "1x (Native)"))
             CoreID.DOLPHIN ->
                 listOf(
@@ -122,7 +117,6 @@ enum class PerformanceProfile(
                 SystemID.NDS,
                 SystemID.NINTENDO_3DS,
                 SystemID.GAMECUBE,
-                SystemID.PS2,
                 SystemID.DREAMCAST,
             )
 

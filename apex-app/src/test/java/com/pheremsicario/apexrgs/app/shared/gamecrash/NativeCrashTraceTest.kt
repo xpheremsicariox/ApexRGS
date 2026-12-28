@@ -8,7 +8,7 @@ import org.junit.Test
 class NativeCrashTraceTest {
     @Test
     fun selectsCrashingThreadAndRedactsDirectory() {
-        val frame = scalar(1, 42) + field(4, "Boot".toByteArray()) + field(6, "/private/libplay.so".toByteArray())
+        val frame = scalar(1, 42) + field(4, "Boot".toByteArray()) + field(6, "/private/libexample.so".toByteArray())
         val thread = field(2, "GLThread".toByteArray()) + field(4, frame)
         val other = field(2, "OtherThread".toByteArray())
         val entries = field(16, scalar(1, 9) + field(2, other)) + field(16, scalar(1, 7) + field(2, thread))
@@ -16,7 +16,7 @@ class NativeCrashTraceTest {
         val report = NativeCrashTrace.summarize(trace.inputStream()).orEmpty()
 
         assertTrue(report.contains("GLThread"))
-        assertTrue(report.contains("0x2a libplay.so (Boot+0)"))
+        assertTrue(report.contains("0x2a libexample.so (Boot+0)"))
         assertFalse(report.contains("/private"))
         assertFalse(report.contains("OtherThread"))
     }

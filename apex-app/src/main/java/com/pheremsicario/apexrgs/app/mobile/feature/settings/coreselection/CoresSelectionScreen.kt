@@ -34,13 +34,6 @@ fun CoresSelectionScreen(
             style = MaterialTheme.typography.bodyMedium,
         )
         ApexCardSettingsGroup {
-            Text(
-                modifier = Modifier.padding(16.dp),
-                text = stringResource(R.string.apexrgs_ps2_engine_status),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
-        ApexCardSettingsGroup {
             cores.forEach { (system, core) ->
                 val state = rememberMemoryIntSettingState(system.systemCoreConfigs.indexOf(core))
 
