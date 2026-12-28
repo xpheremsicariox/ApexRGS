@@ -119,9 +119,15 @@ internal fun touchLayoutControls(
     if (controls.any { (it.keyCode == first || it.keyCode == second) && settings.apexHidden(it) }) {
         return controls
     }
-    // The GameCube Z button and N64 C pad occupy the usual shortcut area.
-    val center =
-        id == TouchControllerID.GAMECUBE || id == TouchControllerID.N64 || id == TouchControllerID.XBOX
+    // The GameCube Z button and N64 C pad occupy the usual shortcut
+    // area. Xbox White/Black pills sit where the centered shortcut
+    // lands in portrait, so Xbox parks it upper-center instead.
+    val (anchorX, anchorY) =
+        when (id) {
+            TouchControllerID.XBOX -> 0.44f to 0.20f
+            TouchControllerID.GAMECUBE, TouchControllerID.N64 -> 0.48f to 0.31f
+            else -> 0.74f to 0.31f
+        }
     return controls +
         ApexControl(
             id = COMBO_CONTROL_ID,
@@ -129,8 +135,8 @@ internal fun touchLayoutControls(
             kind = ApexControlKind.BUTTON,
             keyCode = first,
             comboKeyCode = second,
-            anchorX = if (center) 0.48f else 0.74f,
-            anchorY = 0.31f,
+            anchorX = anchorX,
+            anchorY = anchorY,
             sizeDp = 72f,
         )
 }
