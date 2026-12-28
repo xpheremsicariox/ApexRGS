@@ -444,6 +444,7 @@
     <string name="apex_menu_report_hint">Share diagnostics and game info</string>
     <string name="apex_menu_close_hint">Save progress and exit</string>
     <string name="apex_menu_restart_hint">Reset the console</string>
+    <string name="apex_menu_restart_unsupported">Not supported by this core — exit and relaunch to restart</string>
     <string name="apex_menu_on_screen">On-screen</string>
     <string name="apex_menu_ff_off">Off · Normal speed (1×)</string>
     <string name="apex_menu_ff_on">On · %1$d× speed</string>
