@@ -43,6 +43,13 @@ class PlayStationFoldersTest {
         assertEquals(SystemID.XBOX, detect("/ROMs/OG Xbox/Game.chd"))
         assertEquals(SystemID.XBOX, detect("/ROMs/Microsoft Xbox/USA/Game.ISO"))
         assertEquals(SystemID.XBOX, detect("/ROMs/Microsoft - Xbox/Game.chd"))
+        assertEquals(SystemID.XBOX, detect("/XGames/Original Xbox/Game.iso"))
+        assertEquals(SystemID.XBOX, detect("/XGames/xbox_original/USA/Game.chd"))
+        assertEquals(SystemID.XBOX, detect("/XGames/OG-XBOX/Game.xiso"))
+        assertEquals(SystemID.XBOX, detect("/XGames/XBOX/Game.XISO"))
+        assertNull(detect("/ROMs/xbox 360/Game.xiso"))
+        assertNull(detect("/ROMs/Xbox-One/Game.iso"))
+        assertNull(detect("/ROMs/xbox series x/Game.chd"))
         assertNull(detect("/ROMs/xbox/Game.cue"))
         assertNull(detect("/ROMs/xbox/Game.bin"))
         assertNull(detect("/ROMs/xbox/Game.zip"))
@@ -59,10 +66,10 @@ class PlayStationFoldersTest {
         assertTrue(CoreID.HAKUX.bundledInApp)
         assertTrue(CoreID.HAKUX.managesOwnSaves)
         assertEquals(setOf("arm64-v8a"), config.supportedOnlyArchitectures)
-        assertEquals(emptyList<String>(), system.uniqueExtensions)
-        assertEquals(listOf("iso", "chd"), system.supportedExtensions)
+        assertEquals(listOf("xiso"), system.uniqueExtensions)
+        assertEquals(listOf("iso", "chd", "xiso"), system.supportedExtensions)
         assertFalse(system.scanOptions.scanByFilename)
-        assertFalse(system.scanOptions.scanByUniqueExtension)
+        assertTrue(system.scanOptions.scanByUniqueExtension)
         assertFalse(system.scanOptions.scanByPathAndFilename)
         assertFalse(system.scanOptions.scanByPathAndSupportedExtensions)
         assertFalse(system.hasMultiDiskSupport)
@@ -81,6 +88,33 @@ class PlayStationFoldersTest {
             "disabled",
             config.defaultSettings.single { it.key == "hakux_network" }.value,
         )
+    }
+
+    @Test
+    fun xisoIdentifiesAnywhereAndMissesAreExplained() {
+        assertTrue(PlayStationFolders.isXboxImage("007 - Everything or Nothing.xiso"))
+        assertTrue(PlayStationFolders.isXboxImage("007 - Everything or Nothing.xiso.iso"))
+        assertTrue(PlayStationFolders.isXboxImage("Game.XISO"))
+        assertFalse(PlayStationFolders.isXboxImage("Game.iso"))
+        assertFalse(PlayStationFolders.isXboxImage("xiso-game.chd"))
+        assertNull(PlayStationFolders.xboxScanNotice("/XGames/xbox/Game.iso", "Game.iso"))
+        assertNull(PlayStationFolders.xboxScanNotice("/XGames/Game.xiso", "Game.xiso"))
+        assertTrue(
+            PlayStationFolders
+                .xboxScanNotice("/XGames/xbox games/Game.iso", "Game.iso")!!
+                .contains("rename it to xbox"),
+        )
+        assertTrue(
+            PlayStationFolders
+                .xboxScanNotice("/XGames/xbox/Game.cue", "Game.cue")!!
+                .contains(".iso, .xiso or .chd"),
+        )
+        assertTrue(
+            PlayStationFolders
+                .xboxScanNotice("/XGames/xbox 360/Game.iso", "Game.iso")!!
+                .contains("not supported"),
+        )
+        assertNull(PlayStationFolders.xboxScanNotice("/XGames/ps2/Game.iso", "Game.iso"))
     }
 
     @Test
