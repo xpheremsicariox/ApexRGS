@@ -82,7 +82,7 @@ class PlayStationFoldersTest {
             config.defaultSettings.single { it.key == "hakux_render_scale" }.value,
         )
         assertEquals(
-            "potato",
+            "medium",
             config.defaultSettings.single { it.key == "hakux_accuracy_level" }.value,
         )
         assertEquals(
