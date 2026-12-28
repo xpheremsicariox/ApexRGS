@@ -243,6 +243,7 @@ class PerformanceProfileTest {
         val mid = balanced.configure(xbox)
         assertEquals("1", mid.option("hakux_render_scale"))
         assertEquals("medium", mid.option("hakux_accuracy_level"))
+        assertEquals("fast", mid.option("hakux_audio_processing"))
         val pretty = quality.configure(xbox)
         assertEquals("2", pretty.option("hakux_render_scale"))
         assertEquals("high", pretty.option("hakux_accuracy_level"))
