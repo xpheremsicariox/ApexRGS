@@ -41,7 +41,7 @@ object HakuxOptions {
     private val curatedTitles =
         mapOf(
             RENDER_SCALE to "Render scale (1x = Xbox native)",
-            ACCURACY_LEVEL to "Accuracy level (Potato = fastest)",
+            ACCURACY_LEVEL to "Accuracy level (Medium recommended)",
             AUDIO_PROCESSING to "Audio processing",
             SCREEN_FORMAT to "Screen format",
             CROP_OVERSCAN to "Crop overscan",
@@ -71,7 +71,8 @@ object HakuxOptions {
                 "1x is the Xbox native resolution and fastest on this phone. " +
                     "Higher is sharper and heavier. Applies next start."
             ACCURACY_LEVEL ->
-                "Potato is fastest and may show visual errors. Medium is balanced. " +
+                "Medium is the recommended default. Potato is fastest but can " +
+                    "break 3D geometry into shattered polygons in some games. " +
                     "Applies next start."
             NETWORK ->
                 "Off by default. On plugs in the network cable for Insignia " +
@@ -90,8 +91,12 @@ object HakuxOptions {
     /**
      * Smoothness first on a 4 GB phone: the core defaults to 2x
      * render scale and Custom accuracy, so every profile pins 1x
-     * except Quality. Network stays off by default (also keeps
-     * the core's save-state restriction satisfied).
+     * except Quality. Phone proof (007, 2026-12-27): Potato
+     * accuracy shattered gameplay geometry while HUD stayed
+     * readable, so the default profile is BALANCED (Medium +
+     * fast dry audio); Potato survives only as the explicit
+     * Speed/battery choice. Network stays off by default (also
+     * keeps the core's save-state restriction satisfied).
      */
     fun profileDefaults(profile: Profile): List<CoreVariable> =
         when (profile) {
@@ -107,7 +112,9 @@ object HakuxOptions {
                 listOf(
                     CoreVariable(RENDER_SCALE, "1"),
                     CoreVariable(ACCURACY_LEVEL, "medium"),
-                    CoreVariable(AUDIO_PROCESSING, "auto"),
+                    // Fast dry mix, not auto/DSP: audio lag was part
+                    // of the phone verdict and DSP costs CPU.
+                    CoreVariable(AUDIO_PROCESSING, "fast"),
                     CoreVariable(NETWORK, "disabled"),
                     CoreVariable(CONSOLE_RAM, "64"),
                 )
