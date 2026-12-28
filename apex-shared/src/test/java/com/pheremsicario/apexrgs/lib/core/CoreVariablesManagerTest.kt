@@ -155,6 +155,33 @@ class CoreVariablesManagerTest {
     }
 
     @Test
+    fun lockedPlaySettingsWinOverSavedValues() =
+        runBlocking {
+            val config =
+                SystemCoreConfig(
+                    coreID = CoreID.PLAY,
+                    controllerConfigs = hashMapOf(),
+                    defaultSettings = listOf(CoreVariable("play_res_multi", "1x")),
+                    lockedSettings =
+                        listOf(
+                            CoreVariable("play_res_multi", "1x"),
+                            CoreVariable("play_bilinear_filtering", "false"),
+                        ),
+                )
+            val saved =
+                mutableMapOf<String, Any?>(
+                    "cv_ps2_play_res_multi" to "4x",
+                    "cv_ps2_play_bilinear_filtering" to "true",
+                )
+            val options =
+                managerWith(saved)
+                    .getOptionsForCore(SystemID.PS2, config)
+                    .associate { it.key to it.value }
+            assertEquals("1x", options["play_res_multi"])
+            assertEquals("false", options["play_bilinear_filtering"])
+        }
+
+    @Test
     fun playVariablesDropInvalidValuesAndMapLegacyBooleans() {
         val clean =
             CoreVariablesManager.sanitizePlayVariables(
