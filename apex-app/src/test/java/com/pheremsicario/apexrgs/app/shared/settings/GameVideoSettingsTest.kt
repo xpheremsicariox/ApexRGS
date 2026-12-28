@@ -75,6 +75,16 @@ class GameVideoSettingsTest {
     }
 
     @Test
+    fun ps2SurfaceCapOverrideShrinksPortraitSurface() {
+        // SCES-53133 SIGSEGV: 430x960 portrait slipped past the
+        // 540 SPEED cap because the long edge is exactly 960.
+        val ps2 = auto.copy(profile = PerformanceProfile.SPEED, surfaceCapOverride = 448)
+        assertEquals(448, ps2.maxSurfaceHeight)
+        assertEquals(356 to 796, ps2.fixedSurfaceSize(430, 960))
+        assertEquals(796 to 356, ps2.fixedSurfaceSize(960, 430))
+    }
+
+    @Test
     fun smallerWindowsAndNormalModeUseLayoutSize() {
         assertNull(auto.fixedSurfaceSize(3840, 2160))
         assertNull(performance.fixedSurfaceSize(1280, 720))
