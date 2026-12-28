@@ -27,32 +27,65 @@ class FirmwareImportTest {
         assertFalse(importKnownFirmware(system, listOf(bios), byteArrayOf(0).inputStream(), manual = true))
     }
 
+    private fun variant(
+        index: Int,
+        data: ByteArray,
+    ) = apexPs2Bios[index].copy(md5 = MessageDigest.getInstance("MD5").digest(data).toHexString())
+
     @Test
-    fun ps2UsesOneOptionalSlotAndKeepsManualImportsAcrossScans() {
-        assertTrue(apexPs2Bios.all { it.systemID == SystemID.PS2_HOMEBREW && it.libretroFileName == "apexps2.bin" })
+    fun ps2ImportsCoexistAndSelectionSurvivesDuplicateImportsAndDeletion() {
+        assertTrue(apexPs2Bios.all { it.systemID == SystemID.PS2_HOMEBREW })
+        assertEquals(apexPs2Bios.size, apexPs2Bios.distinctBy { it.libretroFileName }.size)
         assertEquals(apexPs2Bios.size, apexPs2Bios.distinctBy { it.md5 }.size)
         val system = folder.newFolder("ps2")
-        val rom = File(system, "apexps2.bin")
         val data = ByteArray(4 * 1024 * 1024)
-
-        fun variant(index: Int) =
-            apexPs2Bios[index].copy(
-                md5 = MessageDigest.getInstance("MD5").digest(data).toHexString(),
-            )
-
         assertFalse(importKnownFirmware(system, apexPs2Bios, data.inputStream(), manual = true))
-        val first = variant(0)
+        val first = variant(0, data)
         assertTrue(importKnownFirmware(system, listOf(first), data.inputStream(), manual = true))
         data[0] = 1
-        val second = variant(1)
+        val second = variant(1, data)
         val catalog = listOf(first, second)
-        importKnownFirmware(system, catalog, data.inputStream(), manual = false)
-        assertEquals(first, identifyFirmware(rom, catalog))
+        val store = Ps2BiosStore(system, catalog)
         assertTrue(importKnownFirmware(system, catalog, data.inputStream(), manual = true))
-        assertEquals(second, identifyFirmware(rom, catalog))
+        assertEquals(first, store.active())
+        assertTrue(store.select(second))
+        assertEquals(second, Ps2BiosStore(system, catalog).active())
         assertFalse(importKnownFirmware(system, catalog, (data + 0.toByte()).inputStream(), manual = true))
-        assertTrue(deleteBiosFile(system, catalog, second))
-        assertFalse(rom.exists())
+        data[0] = 0
+        assertTrue(importKnownFirmware(system, catalog, data.inputStream(), manual = true))
+        assertTrue(importKnownFirmware(system, catalog, data.inputStream(), manual = false))
+        assertEquals(second, store.active())
+        assertTrue(store.delete(second))
+        assertFalse(File(system, second.libretroFileName).exists())
+        assertFalse(File(system, ".${second.libretroFileName}.imported").exists())
+        assertEquals(first, store.active())
+        assertTrue(store.delete(first))
+        assertFalse(File(system, "apexps2.bin").exists())
+    }
+
+    @Test
+    fun ps2PreservesLegacyImportAndRejectsDamagedAlternatives() {
+        val system = folder.newFolder("legacy")
+        val data = ByteArray(MAX_FIRMWARE_BYTES)
+        File(system, "apexps2.bin").writeBytes(data)
+        File(system, ".apexps2.bin.imported").createNewFile()
+        val legacy = variant(0, data)
+        data[0] = 2
+        val newer = variant(1, data)
+        val catalog = listOf(legacy, newer)
+        val store = Ps2BiosStore(system, catalog)
+        assertTrue(importKnownFirmware(system, catalog, data.inputStream(), manual = true))
+        assertEquals(legacy, store.active())
+        assertTrue(store.select(newer))
+        assertTrue(File(system, ".${legacy.libretroFileName}.imported").isFile)
+        assertTrue(store.select(legacy))
+        data[1] = 1
+        File(system, newer.libretroFileName).writeBytes(data)
+        assertFalse(store.select(newer))
+        assertFalse(store.select(apexPs2Bios.last()))
+        assertTrue(store.delete(newer))
+        assertEquals(legacy, store.active())
+        assertTrue(store.delete(legacy))
         assertFalse(File(system, ".apexps2.bin.imported").exists())
     }
 

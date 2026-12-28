@@ -14,7 +14,9 @@ The demo needs no BIOS. It runs its game logic as guest instructions and uses th
 
 ## Optional PS2 BIOS
 
-In **Settings → BIOS**, choose **Import BIOS or firmware** and select a supported 4 MiB dump from your own console. ApexRGS identifies the file by checksum and shows the detected version. A second PS2 import replaces the first. Delete the imported copy from the detected list to go back to running without it.
+In **Settings → BIOS**, choose **Import BIOS or firmware files**. Select one or more supported 4 MiB dumps from your own consoles. ApexRGS checks each file by checksum and counts each version once. The first PS2 import becomes active. Later imports keep your choice, including a BIOS imported with an earlier build.
+
+Select a version under **PS2 BIOS** for the next launch. Delete individual copies in the detected list. Removing the active version selects another valid installed copy if available. Removing the last one returns to running without a BIOS.
 
 Programs still start at their ELF entry point. The core makes the ROM available read-only at `0x1FC00000`, `0x9FC00000` and `0xBFC00000`. Importing firmware does not start the BIOS, initialize kernel services or enable commercial games.
 

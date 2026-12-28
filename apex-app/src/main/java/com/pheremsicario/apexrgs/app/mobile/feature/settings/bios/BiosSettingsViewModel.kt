@@ -36,9 +36,12 @@ class BiosSettingsViewModel(private val biosManager: BiosManager) : ViewModel() 
     val message = result.asStateFlow()
     private var worker: Job? = null
 
+    private var refreshJob: Job? = null
+
     fun refresh() {
         if (worker != null) return
-        viewModelScope.launch { info.value = biosManager.getBiosInfoAsync() }
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch { info.value = biosManager.getBiosInfoAsync() }
     }
 
     fun cancel() {
@@ -47,10 +50,38 @@ class BiosSettingsViewModel(private val biosManager: BiosManager) : ViewModel() 
 
     fun importFirmware(
         context: Context,
-        uri: Uri,
+        uris: List<Uri>,
     ) {
-        transfer(context, R.string.firmware_invalid_any) {
-            biosManager.importFirmware { context.contentResolver.openInputStream(uri) }
+        if (uris.isEmpty()) return
+        transfer(context) { progress ->
+            var accepted = 0
+            var failed = false
+            uris.forEachIndexed { index, uri ->
+                try {
+                    if (biosManager.importFirmware { context.contentResolver.openInputStream(uri) }) accepted++
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    failed = true
+                    Timber.w(e, "Could not import firmware")
+                }
+                progress((index + 1) * 100 / uris.size)
+            }
+            when {
+                accepted == uris.size -> R.string.firmware_saved
+                accepted > 0 -> R.string.firmware_partial
+                failed -> R.string.firmware_failed
+                else -> R.string.firmware_invalid_any
+            }
+        }
+    }
+
+    fun selectPs2Bios(
+        context: Context,
+        bios: Bios,
+    ) {
+        transfer(context) {
+            if (biosManager.selectPs2Bios(bios)) R.string.firmware_ps2_selected else R.string.firmware_failed
         }
     }
 
@@ -58,8 +89,9 @@ class BiosSettingsViewModel(private val biosManager: BiosManager) : ViewModel() 
         context: Context,
         uri: Uri,
     ) {
-        transfer(context, R.string.firmware_invalid_ps1) {
-            biosManager.importPs1Bios { context.contentResolver.openInputStream(uri) }
+        transfer(context) {
+            val saved = biosManager.importPs1Bios { context.contentResolver.openInputStream(uri) }
+            if (saved) R.string.firmware_saved else R.string.firmware_invalid_ps1
         }
     }
 
@@ -67,30 +99,24 @@ class BiosSettingsViewModel(private val biosManager: BiosManager) : ViewModel() 
         context: Context,
         bios: Bios,
     ) {
-        transfer(context, R.string.firmware_delete_failed, success = R.string.firmware_deleted) {
-            biosManager.deleteBios(bios)
+        transfer(context) {
+            if (biosManager.deleteBios(bios)) R.string.firmware_deleted else R.string.firmware_delete_failed
         }
     }
 
     private fun transfer(
         context: Context,
-        invalid: Int,
-        success: Int = R.string.firmware_saved,
-        action: suspend ((Int) -> Unit) -> Boolean,
+        action: suspend ((Int) -> Unit) -> Int,
     ) {
         if (worker != null) return
+        refreshJob?.cancel()
         result.value = null
         percent.value = 0
         worker =
             viewModelScope.launch {
                 try {
                     val busy = withContext(Dispatchers.IO) { GameProcessLock.isHeldByAnotherProcess(context) }
-                    result.value =
-                        when {
-                            busy -> R.string.firmware_close_game
-                            action { percent.value = it } -> success
-                            else -> invalid
-                        }
+                    result.value = if (busy) R.string.firmware_close_game else action { percent.value = it }
                 } catch (e: CancellationException) {
                     result.value = R.string.firmware_cancelled
                     throw e

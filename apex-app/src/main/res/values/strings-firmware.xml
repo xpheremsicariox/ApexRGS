@@ -5,12 +5,14 @@
     <string name="firmware_ps1_detected">Detected %1$s</string>
     <string name="firmware_pick_ps1">Import PS1 BIOS</string>
     <string name="firmware_ps2">PS2 BIOS (optional)</string>
-    <string name="firmware_ps2_default">Star Catch works without a BIOS. You can import a supported 4 MiB dump from your own PS2 for homebrew to read. BIOS startup is unavailable.</string>
-    <string name="firmware_ps2_detected">%1$s is available to homebrew. Programs still start directly. Importing another PS2 BIOS replaces this one.</string>
+    <string name="firmware_ps2_default">Star Catch works without a BIOS. Select one or more supported 4 MiB dumps from your own PS2 consoles. BIOS startup is unavailable.</string>
+    <string name="firmware_ps2_detected">Installed PS2 versions · %1$d. Choose one for the next launch. Homebrew still starts directly.</string>
+    <string name="firmware_ps2_selected">PS2 BIOS selected.</string>
+    <string name="firmware_partial">Some files could not be imported. Check the detected list for the versions saved.</string>
     <string name="firmware_builtin">PSP uses built-in system support. No firmware download is needed.</string>
     <string name="firmware_cancel">Cancel · %1$d%%</string>
     <string name="firmware_cancelled">Setup cancelled.</string>
-    <string name="firmware_saved">File saved in ApexRGS.</string>
+    <string name="firmware_saved">Firmware saved in ApexRGS.</string>
     <string name="firmware_invalid_ps1">Choose a supported 512 KiB PS1 BIOS dump. See the list below for supported versions.</string>
     <string name="firmware_failed">Could not save the file. Check the connection, file access and free space, then try again.</string>
     <string name="firmware_close_game">Close the running game before changing firmware.</string>
@@ -24,7 +26,7 @@
     <string name="game_copy_crash_report">Copy crash report</string>
     <string name="game_crash_report_copied">Crash report copied.</string>
     <string name="game_native_trace_unavailable">Android did not provide a readable native backtrace.</string>
-    <string name="firmware_pick_any">Import BIOS or firmware</string>
+    <string name="firmware_pick_any">Import BIOS or firmware files</string>
     <string name="firmware_invalid_any">Unknown or invalid firmware. Use a verified dump from your own console.</string>
     <string name="firmware_catalog_hint">Imports are identified by checksum, not filename. Optional firmware may require a core setting.</string>
     <string name="touch_opacity">Control opacity</string>

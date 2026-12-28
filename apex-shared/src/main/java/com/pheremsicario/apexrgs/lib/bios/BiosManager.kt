@@ -36,9 +36,19 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
             Ps1Bios.importFile(system, SUPPORTED_BIOS, open() ?: throw IOException("Cannot open PS1 BIOS"))
         }
 
+    suspend fun selectPs2Bios(bios: Bios): Boolean =
+        withContext(Dispatchers.IO) {
+            Ps2BiosStore(directoriesManager.getSystemDirectory()).select(bios)
+        }
+
     suspend fun deleteBios(bios: Bios): Boolean =
         withContext(Dispatchers.IO) {
-            deleteBiosFile(directoriesManager.getSystemDirectory(), SUPPORTED_BIOS, bios)
+            val system = directoriesManager.getSystemDirectory()
+            if (bios.systemID == SystemID.PS2_HOMEBREW) {
+                Ps2BiosStore(system).delete(bios)
+            } else {
+                deleteBiosFile(system, SUPPORTED_BIOS, bios)
+            }
         }
 
     /**
@@ -116,20 +126,19 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
     @Deprecated("Use the suspend variant")
     fun getBiosInfo(): BiosInfo {
         val system = directoriesManager.getSystemDirectory()
+        val activePs2 = Ps2BiosStore(system).active()
         val detected = mutableListOf<Bios>()
         val missing = mutableListOf<Bios>()
         SUPPORTED_BIOS.groupBy { it.libretroFileName }.values.forEach { variants ->
             val file = File(system, variants.first().libretroFileName)
-            val match = identifyFirmware(file, variants)
+            val match = activePs2?.takeIf { it in variants } ?: identifyFirmware(file, variants)
             if (match != null) {
                 detected.add(match)
-            } else if (variants.first().systemID == SystemID.PS2_HOMEBREW) {
-                missing.addAll(variants)
             } else {
                 missing.add(variants.first())
             }
         }
-        return BiosInfo(detected, missing)
+        return BiosInfo(detected, missing, activePs2)
     }
 
     suspend fun getBiosInfoAsync(): BiosInfo =
@@ -160,6 +169,7 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
     data class BiosInfo(
         val detected: List<Bios>,
         val notDetected: List<Bios>,
+        val activePs2: Bios?,
     )
 
     companion object {
