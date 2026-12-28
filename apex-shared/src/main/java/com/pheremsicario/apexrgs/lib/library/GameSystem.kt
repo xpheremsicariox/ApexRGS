@@ -41,6 +41,10 @@ data class GameSystem(
     val supportedExtensions: List<String> = uniqueExtensions,
     val hasMultiDiskSupport: Boolean = false,
     val fastForwardSupport: Boolean = true,
+    // Native core reset (retro_reset). Hakux aborts inside
+    // pthread_join on reset (phone-proven SIGABRT), so Xbox
+    // disables it honestly; exit + relaunch is the restart.
+    val resetSupport: Boolean = true,
     val hasTouchScreen: Boolean = false,
 ) {
     val managesOwnSaves: Boolean
@@ -1626,6 +1630,7 @@ data class GameSystem(
                         ),
                     hasMultiDiskSupport = false,
                     fastForwardSupport = false,
+                    resetSupport = false,
                 ),
                 GameSystem(
                     SystemID.NINTENDO_3DS,
