@@ -491,13 +491,16 @@ object ApexSpecs {
                     "Y",
                     "X",
                     centerX = 0.875f,
-                    centerY = 0.48f,
+                    // 0.54, not 0.48: at 0.48 the top Y button
+                    // overlapped the White/Black pills in every
+                    // style (PR #50 geometry tests).
+                    centerY = 0.54f,
                     spacingDp = 58f,
                     size = 56f,
                 ),
             )
-            add(btn("white", "White", KeyEvent.KEYCODE_BUTTON_L1, 0.795f, 0.24f, size = 52f))
-            add(btn("black", "Black", KeyEvent.KEYCODE_BUTTON_R1, 0.935f, 0.24f, size = 52f))
+            add(btn("white", "White", KeyEvent.KEYCODE_BUTTON_L1, 0.795f, 0.23f, size = 52f))
+            add(btn("black", "Black", KeyEvent.KEYCODE_BUTTON_R1, 0.935f, 0.23f, size = 52f))
             add(
                 stick(
                     "right",
