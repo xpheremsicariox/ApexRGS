@@ -257,7 +257,14 @@ class ApexLibrary(
             }
         val files =
             batch
-                .filterNot { PlayStationFolders.isRetiredFolder(it.primaryFile.path) }
+                .filter { group ->
+                    val file = group.primaryFile
+                    if (file.extension.equals("elf", ignoreCase = true)) {
+                        Ps2Homebrew.isCandidate(file.path)
+                    } else {
+                        !PlayStationFolders.isRetiredFolder(file.path)
+                    }
+                }
                 .associateBy { it.primaryFile.uri.toString() }
         if (files.isEmpty()) return BatchResult(emptyList(), scannedUris)
         val games = apexdb.gameDao()
@@ -270,8 +277,26 @@ class ApexLibrary(
         for ((uri, group) in files) {
             currentCoroutineContext().ensureActive()
             val file = group.primaryFile
-            val folder = PlayStationFolders.systemForFile(file.path)
             val extension = file.extension.lowercase()
+            if (extension == "elf") {
+                // Never reclassify an existing library entry or pass a failed ELF to metadata matching.
+                if (uri in known) continue
+                val matches =
+                    try {
+                        provider.getInputStream(file.uri)?.use { Ps2Homebrew.matches(it, file.size) } == true
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        errors++
+                        Timber.w(e, "Unable to inspect homebrew header")
+                        false
+                    }
+                if (matches) {
+                    additions.add(group to gameFromFolder(file, SystemID.PS2_HOMEBREW, startedAtMs))
+                }
+                continue
+            }
+            val folder = PlayStationFolders.systemForFile(file.path)
             val inspectCube = extension in setOf("iso", "gcm", "rvz", "tgc", "zip")
             val cubeCandidate = inspectCube && (folder == null || folder.id == SystemID.GAMECUBE)
             val cubeName =
@@ -488,7 +513,7 @@ class ApexLibrary(
         gameMetadata: GameMetadata?,
         lastIndexedAt: Long,
     ): Game? {
-        if (gameMetadata == null) {
+        if (gameMetadata == null || gameMetadata.system == SystemID.PS2_HOMEBREW.dbname) {
             return null
         }
 

@@ -7,6 +7,9 @@ package com.pheremsicario.apexrgs.touchinput.radial.settings
  * ControllerSpecTest so a layout cannot silently lose a control again.
  */
 object ControllerSpec {
+    private val digitalPlayStation =
+        setOf("D-pad", "Triangle", "Circle", "Cross", "Square", "L1", "L2", "R1", "R2", "Select", "Start")
+
     val controls: Map<TouchControllerID, Set<String>> =
         mapOf(
             TouchControllerID.GB to setOf("D-pad", "A", "B", "Select", "Start"),
@@ -15,20 +18,8 @@ object ControllerSpec {
                 setOf("D-pad", "A", "B", "X", "Y", "L", "R", "Select", "Start", "Microphone", "Close lid"),
             TouchControllerID.MELONDS to
                 setOf("D-pad", "A", "B", "X", "Y", "L", "R", "Select", "Start", "Microphone", "Close lid"),
-            TouchControllerID.PSX to
-                setOf(
-                    "D-pad",
-                    "Triangle",
-                    "Circle",
-                    "Cross",
-                    "Square",
-                    "L1",
-                    "L2",
-                    "R1",
-                    "R2",
-                    "Select",
-                    "Start",
-                ),
+            TouchControllerID.PSX to digitalPlayStation,
+            TouchControllerID.PS2_HOMEBREW to digitalPlayStation,
             TouchControllerID.PSX_DUALSHOCK to
                 setOf(
                     "D-pad",

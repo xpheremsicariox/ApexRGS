@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.22)
+project(apexps2 LANGUAGES CXX)
+add_library(apexps2_libretro_android SHARED machine.cpp libretro.cpp)
+target_compile_features(apexps2_libretro_android PRIVATE cxx_std_17)
+target_compile_options(apexps2_libretro_android PRIVATE -Wall -Wextra)
+target_link_options(apexps2_libretro_android PRIVATE "-Wl,-z,max-page-size=16384")

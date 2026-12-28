@@ -16,6 +16,9 @@ jobs:
       with:
         submodules: recursive
 
+    - name: Test ApexPS2 homebrew core with sanitizers
+      run: bash tools/apexps2/check.sh
+
     - name: set up JDK 17
       uses: actions/setup-java@v4
       with:
@@ -58,7 +61,7 @@ jobs:
     - name: Check bundled native cores in the signed APK
       run: |
         set -eo pipefail
-        for core in pcsx_rearmed ppsspp dolphin flycast; do
+        for core in pcsx_rearmed ppsspp dolphin flycast apexps2; do
           library="lib/arm64-v8a/lib${core}_libretro_android.so"
           unzip -p "$RUNNER_TEMP/ApexRGS-debug.apk" "$library" > "$RUNNER_TEMP/$core.so"
           readelf -h "$RUNNER_TEMP/$core.so" | grep 'Machine:.*AArch64'

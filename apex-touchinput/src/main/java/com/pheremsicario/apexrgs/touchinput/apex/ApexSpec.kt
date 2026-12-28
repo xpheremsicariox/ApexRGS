@@ -91,7 +91,7 @@ object ApexSpecs {
                     micKey = KeyEvent.KEYCODE_BUTTON_L2,
                     lidKey = KeyEvent.KEYCODE_BUTTON_THUMBL,
                 )
-            TouchControllerID.PSX -> playStation(dualShock = false)
+            TouchControllerID.PSX, TouchControllerID.PS2_HOMEBREW -> playStation(dualShock = false)
             TouchControllerID.PSX_DUALSHOCK -> playStation(dualShock = true)
             TouchControllerID.PSP -> psp()
             TouchControllerID.N64 -> n64()

@@ -74,4 +74,6 @@
     <string name="game_system_title_3ds">Nintendo 3DS (Beta)</string>
 
     <string name="game_system_title_arcade">Arcade</string>
+    <string name="game_system_abbr_ps2_homebrew">PS2 ELF</string>
+    <string name="game_system_title_ps2_homebrew">PlayStation 2 · Homebrew (experimental)</string>
 </resources>

@@ -9,6 +9,14 @@ plugins {
 }
 
 android {
+    ndkVersion = "26.1.10909125"
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/apexps2/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+
     defaultConfig {
         versionCode = 253
         versionName = "1.18.0" // Always remember to update Cores Tag!

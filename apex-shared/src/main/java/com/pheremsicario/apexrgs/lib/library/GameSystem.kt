@@ -890,6 +890,29 @@ data class GameSystem(
                     uniqueExtensions = listOf("n64", "z64"),
                 ),
                 GameSystem(
+                    SystemID.PS2_HOMEBREW,
+                    "ApexPS2 Homebrew",
+                    R.string.game_system_title_ps2_homebrew,
+                    R.string.game_system_abbr_ps2_homebrew,
+                    listOf(
+                        SystemCoreConfig(
+                            coreID = CoreID.APEX_PS2,
+                            controllerConfigs = hashMapOf(0 to arrayListOf(ControllerConfigs.PS2_HOMEBREW)),
+                            statesSupported = false,
+                        ),
+                    ),
+                    // ELF is a shared container. Only a matching R5900 header can select this system.
+                    uniqueExtensions = emptyList(),
+                    supportedExtensions = listOf("elf"),
+                    scanOptions =
+                        ScanOptions(
+                            scanByFilename = false,
+                            scanByUniqueExtension = false,
+                            scanByPathAndSupportedExtensions = false,
+                        ),
+                    fastForwardSupport = false,
+                ),
+                GameSystem(
                     SystemID.PSX,
                     "Sony - PlayStation",
                     R.string.game_system_title_psx,

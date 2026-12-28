@@ -139,6 +139,7 @@ private fun consoleSkin(
 ): PadSkin =
     when (controllerId) {
         TouchControllerID.PSX,
+        TouchControllerID.PS2_HOMEBREW,
         TouchControllerID.PSX_DUALSHOCK,
         TouchControllerID.PSP,
         ->

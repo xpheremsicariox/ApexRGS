@@ -97,6 +97,15 @@ object ControllerConfigs {
             libretroDescriptor = "standard",
         )
 
+    val PS2_HOMEBREW =
+        ControllerConfig(
+            "apexps2_digital",
+            R.string.controller_standard,
+            TouchControllerID.PS2_HOMEBREW,
+            mergeDPADAndLeftStickEvents = true,
+            libretroId = 1,
+        )
+
     val PSX_DUALSHOCK =
         ControllerConfig(
             "dualshock",

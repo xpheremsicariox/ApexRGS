@@ -167,6 +167,7 @@ private fun controllerDisplayName(id: TouchControllerID): String =
         TouchControllerID.SNES -> "SNES pad"
         TouchControllerID.DESMUME, TouchControllerID.MELONDS -> "Nintendo DS pad"
         TouchControllerID.PSX -> "PlayStation pad"
+        TouchControllerID.PS2_HOMEBREW -> "ApexPS2 digital pad"
         TouchControllerID.PSX_DUALSHOCK -> "DualShock pad"
         TouchControllerID.PSP -> "PSP pad"
         TouchControllerID.N64 -> "Nintendo 64 pad"

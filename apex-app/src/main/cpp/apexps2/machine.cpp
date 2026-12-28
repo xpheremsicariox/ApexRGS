@@ -1,0 +1,292 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "machine.h"
+
+#include <algorithm>
+#include <cstring>
+
+namespace apexps2 {
+namespace {
+uint32_t word(const uint8_t* p) {
+    return p[0] | (p[1] << 8) | (p[2] << 16) | (uint32_t(p[3]) << 24);
+}
+
+uint64_t sx(uint32_t n) { return int32_t(n); }
+
+uint32_t rgb(uint64_t rgba) {
+    return ((rgba & 255) << 16) | (rgba & 0xff00) | ((rgba >> 16) & 255);
+}
+} // namespace
+
+bool Machine::load(const std::vector<uint8_t>& elf) {
+    const auto* p = elf.data();
+    if (elf.size() < 52 || elf.size() > maxFile ||
+        std::memcmp(p, "\x7f" "ELF\x01\x01\x01", 7) ||
+        word(p + 16) != 0x00080002 || word(p + 20) != 1 ||
+        (word(p + 36) & 0xff0000) != 0x920000 || word(p + 40) != 0x00200034)
+        return false; // ELF32, little-endian MIPS executable, R5900
+    const uint32_t entry = word(p + 24), table = word(p + 28);
+    const unsigned count = word(p + 44) & 0xffff;
+    if (entry % 4 || !count || count > 128 || table < 52 ||
+        table > elf.size() || count * 32 > elf.size() - table)
+        return false;
+
+    bool executable = false;
+    uint32_t total = 0;
+    for (unsigned i = 0; i < count; ++i) {
+        const auto* segment = p + table + i * 32;
+        const auto type = word(segment);
+        if (type == 2 || type == 3) return false; // No dynamic linking.
+        if (type != 1) continue;
+        const auto file = word(segment + 4), start = word(segment + 8);
+        const auto size = word(segment + 16), span = word(segment + 20);
+        if (file > elf.size() || size > elf.size() - file || size > span ||
+            start >= ramSize || span > ramSize - start || span > ramSize - total)
+            return false;
+        total += span;
+        if ((word(segment + 24) & 1) && entry >= start && entry + uint64_t(4) <= start + size)
+            executable = true;
+    }
+    if (!executable) return false;
+
+    *this = Machine{};
+    ram.resize(ramSize);
+    for (unsigned i = 0; i < count; ++i) {
+        const auto* segment = p + table + i * 32;
+        if (word(segment) != 1) continue;
+        auto* dest = ram.data() + word(segment + 8);
+        std::memset(dest, 0, word(segment + 20));
+        std::memcpy(dest, p + word(segment + 4), word(segment + 16));
+    }
+    address = entry;
+    next = entry + 4;
+    gpr[29][0] = ramSize - 16;
+    return true;
+}
+
+// One bounded EE timeslice per frontend frame. Writing 1 to clear CSR.VSINT
+// yields until the next vertical blank. Polling loops never block Android.
+void Machine::frame(uint16_t buttons) {
+    if (ram.empty() || fault) return;
+    pad = buttons;
+    vsync = true;
+    yielded = false;
+    budget = 100000;
+    while (!yielded && !fault && budget) {
+        --budget;
+        step();
+    }
+}
+
+bool Machine::memory(uint32_t addr, unsigned bytes, Pair& value, bool store) {
+    if (addr % bytes) return false;
+    if (addr >= 0x80000000 && addr < 0xc0000000) addr &= 0x1fffffff;
+    if (addr <= ramSize - bytes) {
+        if (store) std::memcpy(ram.data() + addr, value.data(), bytes);
+        else std::memcpy(value.data(), ram.data() + addr, bytes);
+        return true;
+    }
+    if (addr == 0x12001000) {
+        if (!store) value[0] = vsync ? 8 : 0;
+        else if (value[0] & 8) {
+            vsync = false;
+            yielded = true;
+        }
+        return true;
+    }
+    if (!store) {
+        if (addr == 0x1000a000 || addr == 0x10003020) return true; // DMA idle, FIFO empty
+        return false;
+    }
+    switch (addr) {
+    case 0x120000e0: // BGCOLOR
+        if (budget < width * height / 16) return false;
+        budget -= width * height / 16;
+        display.fill(rgb(value[0]));
+        break;
+    case 0x10006000: // GIF FIFO
+        if (bytes != 16) return false;
+        gif(value);
+        break;
+    case 0x1000a010: dmaSource = value[0]; break;
+    case 0x1000a020: dmaCount = value[0] & 0xffff; break;
+    case 0x1000a000: // GIF normal DMA, no chains
+        if (!(value[0] & 0x100)) break;
+        if ((value[0] & 0xc) || dmaSource % 16 || dmaSource >= ramSize ||
+            dmaCount > (ramSize - dmaSource) / 16 || dmaCount > budget)
+            return false;
+        budget -= dmaCount;
+        while (dmaCount && !fault) {
+            Pair packet;
+            std::memcpy(packet.data(), ram.data() + dmaSource, 16);
+            gif(packet);
+            dmaSource += 16;
+            --dmaCount;
+        }
+        break;
+    default: return false;
+    }
+    return true;
+}
+
+void Machine::gif(const Pair& data) {
+    if (!remaining) {
+        // PACKED mode with one A+D register descriptor.
+        if ((data[0] >> 58) != 4 || (data[1] & 15) != 14)
+            return stop("Unsupported GIF packet");
+        remaining = data[0] & 0x7fff;
+        if ((data[0] >> 46) & 1) {
+            primitive = (data[0] >> 47) & 0x7ff;
+            first = true;
+        }
+        return;
+    }
+    --remaining;
+    switch (data[1] & 255) {
+    case 0x00: primitive = data[0] & 0x7ff; first = true; break;
+    case 0x01: color = rgb(data[0]); break;
+    case 0x05: draw(data[0]); break;
+    case 0x18: offset = (data[0] & 0xffff) | ((data[0] >> 16) & 0xffff0000); break;
+    case 0x0f: break; // NOP
+    default: stop("Unsupported GS register");
+    }
+}
+
+void Machine::draw(uint64_t data) {
+    const int x = (int(data & 65535) - int(offset & 65535)) >> 4;
+    const int y = (int((data >> 16) & 65535) - int(offset >> 16)) >> 4;
+    if (primitive == 0) {
+        if (unsigned(x) < width && unsigned(y) < height) display[y * width + x] = color;
+    } else if (primitive == 6) {
+        if (first) {
+            firstX = x;
+            firstY = y;
+        } else {
+            const int left = std::max(0, std::min(x, firstX));
+            const int right = std::min(int(width), std::max(x, firstX));
+            const int bottom = std::min(int(height), std::max(y, firstY));
+            const int top = std::max(0, std::min(y, firstY));
+            if (right > left && bottom > top) {
+                const unsigned cost = (right - left) * (bottom - top) / 16 + 1;
+                if (cost > budget) return stop("GS drawing budget exceeded");
+                budget -= cost;
+                for (int row = top; row < bottom; ++row)
+                    std::fill_n(display.data() + row * width + left, right - left, color);
+            }
+        }
+        first = !first;
+    } else stop("Unsupported GS primitive");
+}
+
+// Scalar subset of the Emotion Engine. The high half of each GPR is
+// preserved by scalar operations and transferred by LQ/SQ.
+void Machine::step() {
+    const uint32_t pc = address;
+    uint32_t physical = pc;
+    if (pc >= 0x80000000 && pc < 0xc0000000) physical &= 0x1fffffff;
+    if (physical % 4 || physical > ramSize - 4) return stop("Invalid instruction address");
+    const auto op = word(ram.data() + physical);
+    const unsigned rs = (op >> 21) & 31, rt = (op >> 16) & 31, rd = (op >> 11) & 31;
+    const unsigned shift = (op >> 6) & 31;
+    const auto a = gpr[rs][0], b = gpr[rt][0];
+    const int32_t imm = int16_t(op);
+    const uint32_t addr = uint32_t(a) + imm;
+    auto& dst = gpr[rd][0];
+    auto& target = gpr[rt][0];
+    // Keep one instruction in the pipeline for branch delay slots.
+    address = next;
+    next += 4;
+    const auto branch = [&] (bool take) {
+        if (take) next = pc + 4 + imm * 4;
+    };
+    switch (op >> 26) {
+    case 0:
+        switch (op & 63) {
+        case 0x00: dst = sx(b << shift); break;
+        case 0x02: dst = sx(uint32_t(b) >> shift); break;
+        case 0x03: dst = sx(int32_t(b) >> shift); break;
+        case 0x04: dst = sx(b << (a & 31)); break;
+        case 0x06: dst = sx(uint32_t(b) >> (a & 31)); break;
+        case 0x07: dst = sx(int32_t(b) >> (a & 31)); break;
+        case 0x08: next = a; break;
+        case 0x09: next = a; dst = sx(pc + 8); break;
+        case 0x0a: if (!b) dst = a; break;
+        case 0x0b: if (b) dst = a; break;
+        case 0x0c:
+            // Explicit homebrew extension, separate from PS2 kernel calls.
+            if ((op >> 6) != 0x4150) return stop("Unsupported kernel call");
+            gpr[2][0] = pad;
+            break;
+        case 0x0f: break; // SYNC, single threaded
+        case 0x10: dst = hi; break;
+        case 0x11: hi = a; break;
+        case 0x12: dst = lo; break;
+        case 0x13: lo = a; break;
+        case 0x18: case 0x19: {
+            const uint64_t product = (op & 1) ? uint64_t(uint32_t(a)) * uint32_t(b)
+                                              : uint64_t(int64_t(int32_t(a)) * int32_t(b));
+            dst = lo = sx(product);
+            hi = sx(product >> 32);
+            break;
+        }
+        case 0x21: dst = sx(a + b); break;
+        case 0x23: dst = sx(a - b); break;
+        case 0x24: dst = a & b; break;
+        case 0x25: dst = a | b; break;
+        case 0x26: dst = a ^ b; break;
+        case 0x27: dst = ~(a | b); break;
+        case 0x2a: dst = int64_t(a) < int64_t(b); break;
+        case 0x2b: dst = a < b; break;
+        case 0x2d: dst = a + b; break;
+        case 0x2f: dst = a - b; break;
+        case 0x38: dst = b << shift; break;
+        case 0x3a: dst = b >> shift; break;
+        case 0x3b: dst = int64_t(b) >> shift; break;
+        case 0x3c: dst = b << (shift + 32); break;
+        case 0x3e: dst = b >> (shift + 32); break;
+        case 0x3f: dst = int64_t(b) >> (shift + 32); break;
+        default: stop("Unsupported EE special instruction");
+        }
+        break;
+    case 0x01:
+        if (rt > 1) return stop("Unsupported REGIMM instruction");
+        branch((int64_t(a) < 0) == (rt == 0));
+        break;
+    case 0x03: gpr[31][0] = sx(pc + 8); [[fallthrough]];
+    case 0x02: next = ((pc + 4) & 0xf0000000) | ((op & 0x3ffffff) << 2); break;
+    case 0x04: branch(a == b); break;
+    case 0x05: branch(a != b); break;
+    case 0x06: branch(int64_t(a) <= 0); break;
+    case 0x07: branch(int64_t(a) > 0); break;
+    case 0x09: target = sx(a + imm); break;
+    case 0x0a: target = int64_t(a) < imm; break;
+    case 0x0b: target = a < uint64_t(imm); break;
+    case 0x0c: target = a & uint16_t(op); break;
+    case 0x0d: target = a | uint16_t(op); break;
+    case 0x0e: target = a ^ uint16_t(op); break;
+    case 0x0f: target = sx(op << 16); break;
+    case 0x19: target = a + imm; break;
+    case 0x1e: case 0x20: case 0x21: case 0x23: case 0x24:
+    case 0x25: case 0x27: case 0x37: {
+        Pair value{};
+        const unsigned code = op >> 26;
+        const unsigned bytes = code == 0x1e ? 16 : code == 0x37 ? 8 : (code & 3) + 1;
+        if (!memory(addr, bytes, value, false)) return stop("Invalid EE load");
+        if (code == 0x1e) gpr[rt] = value;
+        else if (code == 0x20) target = int8_t(value[0]);
+        else if (code == 0x21) target = int16_t(value[0]);
+        else if (code == 0x23) target = sx(value[0]);
+        else target = value[0];
+        break;
+    }
+    case 0x1f: case 0x28: case 0x29: case 0x2b: case 0x3f: {
+        const unsigned code = op >> 26;
+        const unsigned bytes = code == 0x1f ? 16 : code == 0x3f ? 8 : (code & 3) + 1;
+        if (!memory(addr, bytes, gpr[rt], true)) return stop("Invalid EE store");
+        break;
+    }
+    default: stop("Unsupported EE instruction");
+    }
+    gpr[0] = {};
+}
+
+} // namespace apexps2
