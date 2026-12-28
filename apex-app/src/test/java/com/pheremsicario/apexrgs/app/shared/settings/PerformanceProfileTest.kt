@@ -138,6 +138,16 @@ class PerformanceProfileTest {
         val play = config(CoreID.PLAY, CoreVariable("play_res_multi", "1x"))
         assertEquals("1x", speed.configure(play).option("play_res_multi"))
         assertEquals("false", speed.configure(play).option("play_bilinear_filtering"))
+        // Safe-mode lock: saved cv_ps2_* values must not override SPEED.
+        assertEquals(
+            mapOf(
+                "play_res_multi" to "1x",
+                "play_presentation_mode" to "Fit Screen",
+                "play_bilinear_filtering" to "false",
+            ),
+            speed.configure(play).lockedSettings.associate { it.key to it.value },
+        )
+        assertEquals(emptyList<CoreVariable>(), balanced.configure(play).lockedSettings)
         assertSame(play, balanced.configure(play))
         assertSame(play, quality.configure(play))
         assertEquals("performance_profile_ps2", PerformanceProfile.preferenceKey(SystemID.PS2))
