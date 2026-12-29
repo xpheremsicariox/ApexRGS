@@ -73,13 +73,13 @@ Run `python3 tools/prepare-chd.py` before Gradle for the read-only libchdr scann
 
 The installer checks the exact entry name, size and SHA-256 before replacing the engine. The game process repeats the size and digest checks at launch. The [Libretro ARM64 nightly](https://buildbot.libretro.com/nightly/android/latest/arm64-v8a/armsx2_libretro_android.so.zip) can change. If the version check fails, use **Import verified ARMSX2 core ZIP** with a saved copy of the matching archive. Do not rename or substitute another core.
 
-| Item | Approved build |
-| --- | --- |
-| Native library | `armsx2_libretro_android.so` |
-| Bytes | 34247000 |
-| SHA-256 of library | `d2e69515fcac40a754863e872d4c8f123e9986b6c6d1a80e1a1c4c559cfd1cea` |
-| Source revision identified in the binary | [ARMSX2 643ee069](https://github.com/ARMSX2/ARMSX2/tree/643ee0696f80129df3e91bccddd76a2a1e63ba53) |
-| Engine data | `system/armsx2/pcsx2/` in app storage |
-| BIOS presented to ARMSX2 | `system/armsx2/pcsx2/bios/selected.bin` |
+The installer and game loader accept the following ARM64 builds. An existing verified installation can stay in place. A failed download or import leaves the existing engine intact.
+
+| Revision identified in the library | Bytes | SHA-256 of uncompressed library |
+| --- | ---: | --- |
+| [643ee069](https://github.com/ARMSX2/ARMSX2/tree/643ee0696f80129df3e91bccddd76a2a1e63ba53) | 34247000 | `d2e69515fcac40a754863e872d4c8f123e9986b6c6d1a80e1a1c4c559cfd1cea` |
+| [d883613a](https://github.com/ARMSX2/ARMSX2/tree/d883613a29b07ed7d2d47535c59c2df2d85020d7) | 34257624 | `ff396be78da8eeeabb01b87dc94f69b9066045c24ca3c130797a46970f034d64` |
+
+The ZIP must contain only `armsx2_libretro_android.so`. Engine data lives in `system/armsx2/pcsx2/` under app storage, with the selected BIOS at `bios/selected.bin`.
 
 See the [upstream libretro interface](https://github.com/ARMSX2/ARMSX2/blob/643ee0696f80129df3e91bccddd76a2a1e63ba53/pcsx2-libretro/Main.cpp) for the graphics and BIOS options. The revision string alone does not establish a reproducible build. Review source and license obligations before distributing any engine binaries.

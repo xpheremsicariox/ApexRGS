@@ -42,7 +42,8 @@
     <string name="ps2_engine_description">Optional in-app engine from Libretro. Downloads about 13 MB and uses 34 MB of storage. Games and BIOS are supplied separately.</string>
     <string name="ps2_engine_install">Install PS2 engine</string>
     <string name="ps2_engine_import">Import verified ARMSX2 core ZIP</string>
-    <string name="ps2_engine_wrong_version">This engine does not match the approved version. Import a matching ARMSX2 ZIP or update ApexRGS.</string>
+    <string name="ps2_engine_wrong_version">Choose a supported ARM64 ARMSX2 core ZIP. Keep it zipped and select the file again.</string>
+    <string name="ps2_engine_download_changed">The Libretro download does not match a verified ARMSX2 build. Update ApexRGS or import a previously verified core ZIP. Your saves and BIOS are unchanged.</string>
     <string name="ps2_engine_installed">ARMSX2 installed.</string>
     <string name="ps2_engine_ready">Installed and verified. Put disc images or single-disc .7z files in a PS2 folder and rescan your library.</string>
     <string name="ps2_engine_remove">Remove engine and keep saves</string>

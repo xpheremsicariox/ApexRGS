@@ -19,7 +19,7 @@ class Ps2EngineTest {
     private val payload = "test engine".toByteArray()
     private val hash = MessageDigest.getInstance("SHA-256").digest(payload).toHexString()
     private val target by lazy { folder.root.resolve("ps2/core.so") }
-    private val engine by lazy { VerifiedEngine(target, "core.so", payload.size.toLong(), hash) }
+    private val engine by lazy { VerifiedEngine(target, "core.so", setOf(EngineBuild(payload.size.toLong(), hash))) }
 
     private fun archive(
         bytes: ByteArray = payload,
@@ -34,6 +34,32 @@ class Ps2EngineTest {
             if (extra) zip.putNextEntry(ZipEntry("second.so"))
         }
         return stream.toByteArray()
+    }
+
+    @Test
+    fun acceptsBothApprovedBuildsAndPreservesTheInstalledCopyOnMismatch() {
+        val newer = "new engine build".toByteArray()
+        val newHash = MessageDigest.getInstance("SHA-256").digest(newer).toHexString()
+        val updated =
+            VerifiedEngine(
+                target,
+                "core.so",
+                setOf(EngineBuild(payload.size.toLong(), hash), EngineBuild(newer.size.toLong(), newHash)),
+            )
+        engine.install(archive().inputStream()) {}
+        assertEquals(target, updated.verifiedFile())
+        for (bytes in listOf(newer, payload)) {
+            val progress = mutableListOf<Int>()
+            updated.install(archive(bytes).inputStream()) { progress += it }
+            assertEquals(100, progress.last())
+            assertEquals(target, updated.verifiedFile())
+            for (bad in listOf(bytes.reversedArray(), newer.copyOf(newer.size + 1))) {
+                assertThrows(Ps2Engine.WrongVersion::class.java) {
+                    updated.install(archive(bad).inputStream()) { assertTrue(it < 100) }
+                }
+                assertTrue(bytes.contentEquals(updated.verifiedFile()!!.readBytes()))
+            }
+        }
     }
 
     @Test
