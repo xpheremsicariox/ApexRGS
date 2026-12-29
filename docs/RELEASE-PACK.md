@@ -21,11 +21,15 @@ python3 tools/prepare-chd.py
 python3 tools/prepare-dolphin.py
 ./gradlew ktlintCheck :apex-shared:testDebugUnitTest :apex-app:testFreeBundleDebugUnitTest
 ./gradlew :apex-app:assembleFreeBundleRelease
-export APEX_KEYSTORE=/absolute/path/outside/checkout/release.jks
-export APEX_KEY_ALIAS=your-release-alias
+export APEX_KEYSTORE=/absolute/path/outside/checkout/ApexRGS-release.p12
+export APEX_KEY_ALIAS=apexrgs
 bash tools/pack-apk.sh release apex-app/build/outputs/apk/freeBundle/release/*-unsigned.apk dist
 ```
 
-Android's signing tool prompts for passwords. Keep the keystore and its backup outside the repository. Use the same certificate for updates. The script checks the package, label, signature and native binaries and creates the versioned ZIP in dist. Keep the native report, provenance snapshots and R8 mapping with the build record. Arrange complete corresponding source access separately.
+## Restore and check the signing key
+
+Extract the private backup outside the checkout and set `APEX_KEYSTORE` as above. Run `bash tools/check-signing-key.sh` independently to compare the public certificate against `config/apexrgs-release.sha256`. The packaging script checks that fingerprint both before signing and on the signed APK. The certificate identifies this app for Android updates. It does not grant redistribution rights.
+
+The tools prompt for the password. For unattended use, `APEX_PASSWORD_FILE` can point to a private password file outside the checkout. Never pass the password itself on the command line or store it in source control. Keep the keystore and its backup outside the repository. Use the same certificate for updates. The script checks the package, label, signature and native binaries and creates the versioned ZIP in dist. Keep the native report, provenance snapshots and R8 mapping with the build record. Arrange complete corresponding source access separately.
 
 The production ID `com.swordfish.lemuroid` is inherited from upstream. It can conflict with a separately signed Lemuroid installation. The test ID ends in `.debug`. Back up and transfer saves before removing either app. Test production installs and updates on a spare device before distribution.

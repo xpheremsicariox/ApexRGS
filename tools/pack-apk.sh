@@ -10,7 +10,8 @@ case "$mode" in
     release)
         python3 tools/record-provenance.py --check-release
         package=com.swordfish.lemuroid
-        : "${APEX_KEYSTORE:?Set the path to your release keystore}" "${APEX_KEY_ALIAS:?Set the release alias}"
+        APEX_KEY_ALIAS=${APEX_KEY_ALIAS:-apexrgs}
+        : "${APEX_KEYSTORE:?Set the path to your release keystore}"
         ;;
     *) die "Unknown pack type" ;;
 esac
@@ -39,8 +40,14 @@ if grep -Ei '/lib(armsx2|apexps2|pcsx2|play)_libretro_android\.so$|\.(iso|chd|bi
 fi
 dest="$work/ApexRGS.apk"
 if [[ "$mode" == release ]]; then
+    python3 tools/verify-notices.py "$apk"
+    bash tools/check-signing-key.sh
     "$tools/zipalign" -p 4 "$apk" "$work/aligned.apk"
-    "$tools/apksigner" sign --ks "$APEX_KEYSTORE" --ks-key-alias "$APEX_KEY_ALIAS" \
+    pass=()
+    if [[ -n "${APEX_PASSWORD_FILE:-}" ]]; then
+        pass=(--ks-pass "file:$APEX_PASSWORD_FILE")
+    fi
+    "$tools/apksigner" sign "${pass[@]}" --ks "$APEX_KEYSTORE" --ks-key-alias "$APEX_KEY_ALIAS" \
         --out "$dest" "$work/aligned.apk"
 else
     cp "$apk" "$dest"
@@ -50,6 +57,9 @@ if [[ "$mode" == release ]]; then
     if grep -Eiq 'CN=Android Debug|ce3ebf1d972c09583470e184d9b86edd20eb4679fedc632d31ac9f58e8741fc8' <<< "$cert"; then
         die "Cannot use the development certificate for releases"
     fi
+    expected=$(cat config/apexrgs-release.sha256)
+    actual=$(sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p' <<< "$cert")
+    [[ "$actual" == "$expected" ]] || die "Unexpected APK signing certificate"
     python3 tools/audit-native.py "$dest" --output "$out/native-compatibility.json"
     python3 tools/record-provenance.py --apk "$dest" --native-report "$out/native-compatibility.json" \
         --output "$out/build-provenance"
