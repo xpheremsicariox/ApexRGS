@@ -266,9 +266,12 @@ See [LibretroDroid source and GPL license](https://github.com/Swordfish90/Libret
 
 ApexRGS integrates the ARM64 Dolphin libretro core and its Sys files. CI runs
 `python3 tools/prepare-chd.py` and `python3 tools/prepare-dolphin.py` before Gradle. Run both scripts for local builds.
-The build checks the Dolphin binary and Sys archive against SHA-256 values
-from [build 308](docs/BUILD-308-SOURCES.md). If the nightly changes, review
-the new binary, source and notices before updating the hashes.
+On a cache miss the build restores Dolphin, Flycast and the normalized Dolphin Sys
+archive from the [versioned build 308 ZIP](https://github.com/xpheremsicariox/ApexRGS/releases/download/v1.19.0/ApexRGS-1.19.0-preview.zip).
+Keep that release asset available. For an offline build, set `APEX_BUILD_308_ZIP`
+to a local copy of the same ZIP. The script verifies both archives and checks
+the three files against pinned SHA-256 values even when cached. Review new
+binaries, sources and notices before updating the pins.
 Source: https://github.com/libretro/dolphin (GPL-2.0-or-later).
 
 Place your GameCube discs in a folder named `GameCube` or `gc`, and rescan.
