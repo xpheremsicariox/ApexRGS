@@ -33,6 +33,8 @@ import kotlinx.coroutines.withContext
 private val notices =
     listOf(
         "Credits and core sources" to "NOTICE.txt",
+        "Emulator credits and license references" to "Core-credits.txt",
+        "mGBA — Mozilla Public License 2.0" to "MPL-2.0.txt",
         "ApexRGS / Lemuroid — GPLv3" to "ApexRGS-GPLv3.txt",
         "LibretroDroid — GPLv3" to "LibretroDroid-GPLv3.txt",
         "Oboe — Apache 2.0" to "Oboe-LICENSE.txt",

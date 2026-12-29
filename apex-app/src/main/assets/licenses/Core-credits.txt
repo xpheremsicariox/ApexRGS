@@ -1,0 +1,441 @@
+Core license references for the Android preview
+
+These references identify the texts reviewed. Binary provenance remains open.
+Citra, DOSBox Pure, Beetle Cygne and melonDS DS use reference revisions only.
+
+citra
+https://github.com/libretro/citra/blob/5263fae3344e5e9af43036e0e38bec2d10fb2407/license.txt
+
+desmume
+https://github.com/libretro/desmume/blob/7f05a8d447b00acd9e0798aee97b4f72eb505ef9/license.txt
+
+dolphin
+https://github.com/libretro/dolphin/blob/d53ba41be239378f32b449d3afb28ce0bd1baf8b/COPYING
+
+dosbox_pure
+https://github.com/schellingb/dosbox-pure/blob/78a2d8b7d1354ca60e3f0e39dae18be7c902ece9/LICENSE
+
+fbneo
+https://github.com/libretro/FBNeo/blob/56ab07bab7ba385d49e7da3324f68fc597a51e49/src/license.txt
+
+fceumm
+https://github.com/libretro/libretro-fceumm/blob/5cd4a43e16a7f3cd35628d481c347a0a98cfdfa2/Copying
+
+flycast
+https://github.com/flyinghead/flycast/blob/fca27f0acddac84e997ecf4bfb2e6e12a8df8ecc/LICENSE
+
+gambatte
+https://github.com/libretro/gambatte-libretro/blob/b75225203ffea8b65124bb31acb598e91e7f22d9/COPYING
+
+genesis_plus_gx
+https://github.com/libretro/Genesis-Plus-GX/blob/cecccacf767b1c8e86af3e315223b052a7f81b95/LICENSE.txt
+
+handy
+https://github.com/libretro/libretro-handy/blob/fca239207e9c111da3e85d2faf0b1b9d7524e498/lynx/license.txt
+
+mame2003_plus
+https://github.com/libretro/mame2003-plus-libretro/blob/870e8ba3fa4e6635e2eb9d85c939589498659c32/LICENSE.md
+
+mednafen_ngp
+https://github.com/libretro/beetle-ngp-libretro/blob/139fe34c8dfc5585d6ee1793a7902bca79d544de/COPYING
+
+mednafen_pce_fast
+https://github.com/libretro/beetle-pce-fast-libretro/blob/d5c2b28ee6931ae43a4a79455937693ae8ccc8a1/COPYING
+
+mednafen_wswan
+https://github.com/libretro/beetle-wswan-libretro/blob/2aeb47d3a58bf0360c686f842d9bb5bd201306fe/COPYING
+
+melonds
+https://github.com/JesseTG/melonds-ds/blob/33c48260402865ef77667487528efd5ca7ce1233/LICENSE
+
+mgba
+https://github.com/mgba-emu/mgba/blob/c758314a639aa0066e7b65a8341448181b73c804/LICENSE
+
+mupen64plus_next_gles3
+https://github.com/libretro/mupen64plus-libretro-nx/blob/222acbd3f98391458a047874d0372fe78e14fe94/LICENSE
+
+pcsx_rearmed
+https://github.com/libretro/pcsx_rearmed/blob/228c14e10e9a8fae0ead8adf30daad2cdd8655b9/COPYING
+
+ppsspp
+https://github.com/hrydgard/ppsspp/blob/eab2cc85bca530d47873c2015457cfa754a0115d/LICENSE.TXT
+
+prosystem
+https://github.com/libretro/prosystem-libretro/blob/acae250da8d98b8b9707cd499e2a0bf6d8500652/License.txt
+
+snes9x
+https://github.com/libretro/snes9x/blob/5a40cd5514e63e691e39141d64267798357a1424/LICENSE
+
+stella
+https://github.com/stella-emu/stella/blob/749a21f653cf85fcedf4fe514ac8df1ad308be8e/License.txt
+
+PPSSPP and PSPSDK
+https://github.com/hrydgard/ppsspp/blob/eab2cc85bca530d47873c2015457cfa754a0115d/LICENSE.TXT
+
+PSPSDK BSD-compatible copyright notice (Some parts of the PSPSDK were used in this emulator (defines, constants, headers))
+
+Copyright (c) 2005  adresd
+Copyright (c) 2005  Marcus R. Brown
+Copyright (c) 2005  James Forshaw
+Copyright (c) 2005  John Kelley
+Copyright (c) 2005  Jesper Svennevid
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in the
+   documentation and/or other materials provided with the distribution.
+3. The names of the authors may not be used to endorse or promote products
+   derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE AUTHORS ``AS IS'' AND ANY EXPRESS OR
+IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES
+OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED.
+IN NO EVENT SHALL THE AUTHORS BE LIABLE FOR ANY DIRECT, INDIRECT,
+INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT
+NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
+THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+Atari Lynx / Handy
+https://github.com/libretro/libretro-handy/blob/fca239207e9c111da3e85d2faf0b1b9d7524e498/lynx/license.txt
+
+//
+// Copyright (c) 2004 K. Wilkins
+//
+// This software is provided 'as-is', without any express or implied warranty.
+// In no event will the authors be held liable for any damages arising from
+// the use of this software.
+//
+// Permission is granted to anyone to use this software for any purpose,
+// including commercial applications, and to alter it and redistribute it
+// freely, subject to the following restrictions:
+//
+// 1. The origin of this software must not be misrepresented; you must not
+//    claim that you wrote the original software. If you use this software
+//    in a product, an acknowledgment in the product documentation would be
+//    appreciated but is not required.
+//
+// 2. Altered source versions must be plainly marked as such, and must not
+//    be misrepresented as being the original software.
+//
+// 3. This notice may not be removed or altered from any source distribution.
+//
+
+Atari 2600 / Stella
+https://github.com/stella-emu/stella/blob/749a21f653cf85fcedf4fe514ac8df1ad308be8e/Copyright.txt
+
+===========================================================================
+
+   SSSS    tt          lll  lll
+  SS  SS   tt           ll   ll
+  SS     tttttt  eeee   ll   ll   aaaa
+   SSSS    tt   ee  ee  ll   ll      aa
+      SS   tt   eeeeee  ll   ll   aaaaa  --  "An Atari 2600 VCS Emulator"
+  SS  SS   tt   ee      ll   ll  aa  aa
+   SSSS     ttt  eeeee llll llll  aaaaa
+
+===========================================================================
+                  License Information and Copyright Notice
+===========================================================================
+
+Copyright (c) 1995-2025 by Bradford W. Mott, Stephen Anthony and the
+Stella Team
+
+This program is free software; you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the Free
+Software Foundation; either version 2 of the License, or any later version.
+
+You should have received a copy of the GNU General Public License version 2
+along with this program (License.txt); if not, write to the Free Software
+Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111, USA.
+
+This program is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY. IN NO EVENT SHALL THE AUTHORS OR DISTRIBUTORS BE LIABLE TO
+ANY PARTY FOR DIRECT, INDIRECT, SPECIAL, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES ARISING OUT OF THE USE OF THIS SOFTWARE, ITS DOCUMENTATION, OR ANY
+DERIVATIVES THEREOF, EVEN IF THE AUTHORS HAVE BEEN ADVISED OF THE
+POSSIBILITY OF SUCH DAMAGE.
+
+THE AUTHORS AND DISTRIBUTORS SPECIFICALLY DISCLAIM ANY WARRANTIES,
+INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT. THIS SOFTWARE IS
+PROVIDED ON AN "AS IS" BASIS, AND THE AUTHORS AND DISTRIBUTORS HAVE NO
+OBLIGATION TO PROVIDE MAINTENANCE, SUPPORT, UPDATES, ENHANCEMENTS, OR
+MODIFICATIONS.
+
+/***************************************************************************
+The Stella project uses certain portions of code under the following
+licensing; the specific files also contain this disclaimer:
+
+    Copyright Aaron Giles
+    All rights reserved.
+
+    Redistribution and use in source and binary forms, with or without
+    modification, are permitted provided that the following conditions are
+    met:
+
+        * Redistributions of source code must retain the above copyright
+          notice, this list of conditions and the following disclaimer.
+        * Redistributions in binary form must reproduce the above copyright
+          notice, this list of conditions and the following disclaimer in
+          the documentation and/or other materials provided with the
+          distribution.
+        * Neither the name 'MAME' nor the names of its contributors may be
+          used to endorse or promote products derived from this software
+          without specific prior written permission.
+
+    THIS SOFTWARE IS PROVIDED BY AARON GILES ''AS IS'' AND ANY EXPRESS OR
+    IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+    WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+    DISCLAIMED. IN NO EVENT SHALL AARON GILES BE LIABLE FOR ANY DIRECT,
+    INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+    (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+    SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+    HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT,
+    STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING
+    IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+    POSSIBILITY OF SUCH DAMAGE.
+
+***************************************************************************/
+
+FCEUmm
+https://github.com/libretro/libretro-fceumm/blob/5cd4a43e16a7f3cd35628d481c347a0a98cfdfa2/Authors
+
+A list of people who have contributed code to FCE Ultra follows.
+Please note that the "Contributions" field may not be all inclusive;
+the coder may have done more than what is listed.
+
+Name/Alias	Contributions			Contact Information
+------------------------------------------------------------------------------
+Aaron Oneal	Many changes to compile		http://www.morphgear.com
+		with MSVC and first frame
+		skipping code.
+
+BERO		Base FCE code.			bero at geocities.co.jp
+
+CaH4e3 		Some mapper code.		CaH4e3 at mail dot ru
+
+Joe Nahmias	man pages.
+
+Mitsutaka 	YM2413 emulator.
+ Okazaki
+
+Paul 		Various code for the official	kuliniew at purdue.edu
+ Kuliniewicz	SDL port.
+
+Quietust	VRC7 "translation" code.	quietust at ircN dot org
+
+Xodnizel        Most of the FCE Ultra code.     http://xodnizel.net/
+
+PCSX ReARMed
+https://github.com/libretro/pcsx_rearmed/blob/228c14e10e9a8fae0ead8adf30daad2cdd8655b9/AUTHORS
+
+(C) 1999-2003 PCSX Team
+	(c) 1998 Vision Thing
+	Linuzappz     <linuzappz@pcsx.net>
+	Shadow        <shadow@pcsx.net>
+	Pete Bernett  <psswitch@online.de>
+	NoComp        <NoComp@mailcity.com>
+	Nik3d
+	Akumax        <akumax@pcsx.net>
+
+(C) 2005-2009 PCSX-df Team
+	(c) Ryan Schultz <schultz.ryan@gmail.com>
+	(c) Andrew Burton <adb@iinet.net.au>
+	(c) Stephen Chao <schao@myrealbox.com>
+	(c) Marcus Comstedt <marcus@mc.pp.se>
+	Stefan Sikora <hoshy@schrauberstube.de>
+
+(C) 2009-2011 PCSX-Reloaded Team
+	edgbla (Root counters, various core/plugin fixes)
+	shalma (GTE Divider, many core improvements, sound plugin fixes)
+	Firnis (GTE code from PCSX-Revolution Project)
+	Gabriele Gorla (MDEC decoder)
+	Peter Collingbourne (Various core/psxbios fixes)
+	Dario, NeToU, siveritas (Various bugfixes)
+	Wei Mingzhi (Maintainer, input plugin, iso/cheat support, misc stuff)
+
+ARM NEON GPU plugin:
+	(C) 2011-2012 Exophase
+	(C) 2011-2012 notaz
+
+PCSX4ALL GPU plugin:
+	(C) 2010 PCSX4ALL Team
+	(C) 2010 Unai
+	Franxis <franxism@gmail.com>
+	Chui <sdl_gp32@yahoo.es>
+
+GLES plugin (psx4m project):
+	(C) 1999-2009 by Pete Bernert
+	EQ
+	Olli Hinkka
+	Proger
+	Pickle
+
+P.E.Op.S. GPU plugin:
+	(C) Pete Bernert and the P.E.Op.S. team
+
+P.E.Op.S. SPU plugin:
+	(C) Pete Bernert and the P.E.Op.S. team
+	(C) SPU2-X, gigaherz, Pcsx2 Development Team
+	shalma
+	notaz
+
+MIPS->ARM recompiler:
+	(C) 2009-2011 Ari64
+
+integration, optimization and frontend:
+	(C) 2010-2012 notaz
+
+Special thanks to Mednafen author, shalma/gretar and Rokas for
+various help and ideas while developing this emulator.
+
+some implementation ideas (and maybe code?) likely originated from
+MAME/smf/pSXauthor and were integrated by various people to PCSX.
+
+PCSX ReARMed plugin header
+https://github.com/libretro/pcsx_rearmed/blob/228c14e10e9a8fae0ead8adf30daad2cdd8655b9/COPYING
+
+The file 'PSEmu_Plugin_Defs.h' is released to the public domain, contrary
+to its headers. This is an excerpt from a forum, by Pete Bernert (who wrote
+many of the plugins and was a PCSX contributor):
+
+"The "PSEmu Plugin Def.h" header file is very old (1998) and (as you
+have noticed) contains just a few basic defines. When PSemu Pro died in
+early 1999, and new psx emus showed up, the Vision Thing crew allowed
+free usage/enhancements of the interface. Sure, nobody ever updated the
+header file to state something new, but Duddie gave his agreement, as
+well as Kazz with his XA audio defines (used in the spu plugin
+interface). So, there is nothing to worry about using the headers."
+
+DOSBox
+https://github.com/schellingb/dosbox-pure/blob/78a2d8b7d1354ca60e3f0e39dae18be7c902ece9/DOSBOX-AUTHORS
+
+The DOSBox Team
+---------------
+
+Sjoerd v.d. Berg <harekiet>
+Peter Veenstra <qbix79>
+Ulf Wohlers <finsterr>
+Tommy Frössman <fanskapet>
+Dean Beeler <canadacow>
+Sebastian Strohhäcker <c2woody>
+Ralf Grillenberger <h-a-l-9000>
+
+nick_without_<> @ users.sourceforge.net
+
+Citra icon credits
+https://github.com/libretro/citra/blob/5263fae3344e5e9af43036e0e38bec2d10fb2407/license.txt
+
+The icons used in this project have the following licenses:
+
+Icon Name                          | License       | Origin/Author
+---                                | ---           | ---
+checked.png                        | CC BY-ND 3.0  | https://icons8.com
+connected.png                      | CC BY-ND 3.0  | https://icons8.com
+connected_notification.png         | CC BY-ND 3.0  | https://icons8.com
+disconnected.png                   | CC BY-ND 3.0  | https://icons8.com
+failed.png                         | CC BY-ND 3.0  | https://icons8.com
+lock.png                           | CC BY-ND 3.0  | https://icons8.com
+plus_folder.png                    | CC BY-ND 3.0  | https://icons8.com
+bad_folder.png                     | CC BY-ND 3.0  | https://icons8.com
+chip.png                           | CC BY-ND 3.0  | https://icons8.com
+folder.png                         | CC BY-ND 3.0  | https://icons8.com
+plus.png (Default, Dark)           | CC0 1.0       | Designed by BreadFish64 from the Citra team
+plus.png (Colorful, Colorful Dark) | CC BY-ND 3.0  | https://icons8.com
+sd_card.png                        | CC BY-ND 3.0  | https://icons8.com
+
+Dolphin dependencies
+https://github.com/libretro/dolphin/blob/d53ba41be239378f32b449d3afb28ce0bd1baf8b/Externals/licenses.md
+
+Dolphin includes or links code of the following third-party software projects:
+
+- [ALSA](http://www.alsa-project.org/):
+   [LGPLv2.1+](http://git.alsa-project.org/?p=alsa-lib.git;a=blob;f=COPYING)
+- [BlueZ](http://www.bluez.org/):
+   [LGPLv2.1+](https://git.kernel.org/cgit/bluetooth/bluez.git/tree/COPYING.LIB)
+- [Bochs](http://bochs.sourceforge.net/):
+   [LGPLv2.1+](http://bochs.sourceforge.net/cgi-bin/lxr/source/COPYING)
+- [bzip2](https://www.sourceware.org/bzip2/):
+   [bzip2 license](https://www.sourceware.org/git/?p=bzip2.git;a=blob;f=LICENSE;hb=HEAD) (similar to 3-clause BSD)
+- [cpp-ipc](https://github.com/mutouyun/cpp-ipc):
+   [MIT](https://github.com/mutouyun/cpp-ipc/blob/master/LICENSE)
+- [cubeb](https://github.com/kinetiknz/cubeb):
+   [ISC](https://github.com/kinetiknz/cubeb/blob/master/LICENSE)
+- [cwdemangle](https://github.com/encounter/cwdemangle)
+   [CC0-1.0](https://github.com/encounter/cwdemangle/blob/main/LICENSE)
+- [Discord-RPC](https://github.com/discordapp/discord-rpc):
+   [MIT](https://github.com/discordapp/discord-rpc/blob/master/LICENSE)
+- [ENet](http://enet.bespin.org/):
+   [MIT](http://enet.bespin.org/License.html)
+- [expr](https://github.com/zserge/expr):
+   [MIT](https://github.com/zserge/expr/blob/master/LICENSE)
+- [FatFs](http://elm-chan.org/fsw/ff/00index_e.html):
+   [BSD 1-Clause](http://elm-chan.org/fsw/ff/doc/appnote.html#license)
+- [GCEmu](http://sourceforge.net/projects/gcemu-project/):
+   GPLv2+
+- [gettext](https://www.gnu.org/software/gettext/):
+   [GPLv3+](http://git.savannah.gnu.org/cgit/gettext.git/tree/COPYING)
+- [googletest](https://github.com/google/googletest):
+   [BSD 3-Clause](https://github.com/google/googletest/blob/master/LICENSE)
+- [libao](https://www.xiph.org/ao/):
+   [GPLv2+](https://trac.xiph.org/browser/trunk/ao/README)
+- [libav](https://libav.org/):
+   [GPLv2+](https://libav.org/legal.html)
+- [libcdio](https://www.gnu.org/software/libcdio/):
+   [GPLv3+](http://git.savannah.gnu.org/gitweb/?p=libcdio.git;a=blob_plain;f=COPYING)
+- [libiconv](https://www.gnu.org/software/libiconv/):
+   [LGPLv2.1+](http://git.savannah.gnu.org/cgit/libiconv.git/tree/COPYING.LIB)
+- [liblzma](https://tukaani.org/xz/):
+   [Public domain](https://git.tukaani.org/?p=xz.git;a=blob_plain;f=COPYING;hb=HEAD)
+- [libspng](https://github.com/randy408/libspng):
+   [BSD 2-Clause](https://github.com/randy408/libspng/blob/master/LICENSE)
+- [libusb](http://libusb.info/):
+   [LGPLv2.1+](https://github.com/libusb/libusb/blob/master/COPYING)
+- [LLVM](http://llvm.org/):
+   [University of Illinois/NCSA Open Source license](http://llvm.org/docs/DeveloperPolicy.html#license)
+- [LZO](http://www.oberhumer.com/opensource/lzo/):
+   [GPLv2+](http://www.oberhumer.com/opensource/gpl.html)
+- [mGBA](http://mgba.io)
+   [MPL 2.0](https://github.com/mgba-emu/mgba/blob/master/LICENSE)
+- [MiniUPnPc](http://miniupnp.free.fr/):
+   [BSD 3-Clause](https://github.com/miniupnp/miniupnp/blob/master/miniupnpc/LICENSE)
+- [Microsoft Visual C++ Runtime Library](http://www.microsoft.com/en-us/download/details.aspx?id=40784):
+   [System Library if not distributed](https://www.gnu.org/licenses/gpl-faq.html#WindowsRuntimeAndGPL)
+- [OpenAL Soft](http://kcat.strangesoft.net/openal.html):
+   [LGPLv2+](http://repo.or.cz/w/openal-soft.git/blob/HEAD:/COPYING)
+- [OpenGL Header (MESA)](http://mesa3d.org/):
+   [MIT](http://cgit.freedesktop.org/mesa/mesa/tree/include/GL/gl.h)
+- [OpenGL Extension Header (Khronos)](https://www.opengl.org/registry/#headers):
+   [MIT](https://www.opengl.org/registry/api/GL/glext.h)
+- [PearPC](http://pearpc.sourceforge.net/):
+   [GPLv2](http://pearpc.cvs.sourceforge.net/viewvc/pearpc/pearpc/COPYING?view=markup) (with permission by the author to license under GPLv2+)
+- [mbed TLS](https://tls.mbed.org/):
+   [Apache 2.0](https://github.com/ARMmbed/mbedtls/blob/development/LICENSE)
+- [PulseAudio](http://www.freedesktop.org/wiki/Software/PulseAudio/):
+   [LGPLv2.1+](http://cgit.freedesktop.org/pulseaudio/pulseaudio/tree/LICENSE)
+- [Qt5](http://qt-project.org/):
+   [LGPLv3 and other licenses](http://doc.qt.io/qt-5/licensing.html)
+- [SDL](https://www.libsdl.org/):
+   [zlib license](http://hg.libsdl.org/SDL/file/tip/COPYING.txt)
+- [SFML](http://www.sfml-dev.org/):
+   [zlib license](http://www.sfml-dev.org/license.php)
+- [TAP-Windows](https://openvpn.net/):
+   header only
+- [Windows Implementation Libraries](https://github.com/microsoft/wil):
+   [MIT](https://github.com/microsoft/wil/blob/master/LICENSE)
+- [xxHash](https://github.com/Cyan4973/xxHash):
+   [BSD 2-Clause](https://github.com/Cyan4973/xxHash/blob/master/LICENSE)
+- [YACardEmu](https://github.com/GXTX/YACardEmu)
+   [GPLv2+](https://github.com/GXTX/YACardEmu/blob/master/license.txt)
+- [zlib-ng](https://github.com/zlib-ng/zlib-ng):
+   [zlib license](https://github.com/zlib-ng/zlib-ng/blob/develop/LICENSE.md)
+- [Zstandard](https://facebook.github.io/zstd/):
+   [BSD 3-Clause](https://github.com/facebook/zstd/blob/dev/LICENSE) or [GPLv2](https://github.com/facebook/zstd/blob/dev/COPYING)

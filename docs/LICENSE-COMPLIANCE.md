@@ -37,8 +37,8 @@
 
 ## Build 308 follow-up
 
-- [Core source investigation](BUILD-308-SOURCES.md) records the exact release commit, archive hashes and candidate commits for 17 of the 22 cores. Five remain unresolved. The source verification flags stay open until the build inputs and licenses have been confirmed.
-- The next build verifies SHA-256 locks for the Dolphin binary and input Sys archive, checks every bundled license against the source tree, and includes libchdr in the archived sources.
+- [Core source investigation](BUILD-308-SOURCES.md) records the exact release commit, archive hashes and candidate commits for 18 of the 22 cores. Four remain unresolved. The source verification flags stay open until the build inputs and licenses have been confirmed.
+- The build verifies SHA-256 locks for the Dolphin binary and input Sys archive, checks every bundled license against the source tree, and includes libchdr in the archived sources.
 - PS2 filename data comes from separate repositories. Review those permissions independently from the libretro-database terms.
 - The private signing key lives outside source control. The public certificate fingerprint is in config/apexrgs-release.sha256.
 
