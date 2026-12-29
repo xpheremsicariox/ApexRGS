@@ -28,7 +28,7 @@ bash tools/pack-apk.sh release apex-app/build/outputs/apk/freeBundle/release/*-u
 
 ## Restore and check the signing key
 
-Extract the private backup outside the checkout and set `APEX_KEYSTORE` as above. Run `bash tools/check-signing-key.sh` independently to compare the public certificate against `config/apexrgs-release.sha256`. The packaging script checks that fingerprint both before signing and on the signed APK. The certificate identifies this app for Android updates. It does not grant redistribution rights.
+Extract the private backup outside the checkout and set `APEX_KEYSTORE` as above. Run `bash tools/check-signing-key.sh` independently to compare the public certificate against `config/apexrgs-release.sha256`. Run `bash tools/test-signing-key.sh` to verify that the restored key can sign a locally generated empty test package for Android 6 and newer. The check verifies v1, v2 and v3 signatures and deletes the test package on exit. It creates no distributable APK. The packaging script checks that fingerprint both before signing and on the signed APK. The certificate identifies this app for Android updates. It does not grant redistribution rights.
 
 The tools prompt for the password. For unattended use, `APEX_PASSWORD_FILE` can point to a private password file outside the checkout. Never pass the password itself on the command line or store it in source control. Keep the keystore and its backup outside the repository. Use the same certificate for updates. The script checks the package, label, signature and native binaries and creates the versioned ZIP in dist. Keep the native report, provenance snapshots and R8 mapping with the build record. Arrange complete corresponding source access separately.
 

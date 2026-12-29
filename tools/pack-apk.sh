@@ -38,9 +38,12 @@ unzip -Z1 "$apk" > "$work/files"
 if grep -Ei '/lib(armsx2|apexps2|pcsx2|play)_libretro_android\.so$|\.(iso|chd|bios)$|/(scph[^/]*|ps2-[^/]*)\.bin$' "$work/files"; then
     die "Unexpected PS2 engine, firmware or game in APK"
 fi
+python3 tools/verify-notices.py "$apk"
 dest="$work/ApexRGS.apk"
 if [[ "$mode" == release ]]; then
-    python3 tools/verify-notices.py "$apk"
+    python3 tools/audit-native.py "$apk" --output "$work/unsigned-native.json"
+    python3 tools/record-provenance.py --apk "$apk" --native-report "$work/unsigned-native.json" \
+        --output "$work/unsigned-sources"
     bash tools/check-signing-key.sh
     "$tools/zipalign" -p 4 "$apk" "$work/aligned.apk"
     pass=()
@@ -65,6 +68,8 @@ if [[ "$mode" == release ]]; then
         --output "$out/build-provenance"
 fi
 cp COPYING NOTICE.md docs/RELEASE-NOTES.md "$work/"
+mkdir "$work/licenses"
+cp apex-app/src/main/assets/licenses/*.txt "$work/licenses/"
 {
     echo "ApexRGS $version ($mode)"
     if [[ "$mode" == preview ]]; then
@@ -76,7 +81,7 @@ cp COPYING NOTICE.md docs/RELEASE-NOTES.md "$work/"
 } > "$work/INSTALL.txt"
 (
     cd "$work"
-    files=(ApexRGS.apk INSTALL.txt RELEASE-NOTES.md NOTICE.md COPYING)
+    files=(ApexRGS.apk INSTALL.txt RELEASE-NOTES.md NOTICE.md COPYING licenses/*.txt)
     sha256sum "${files[@]}" > SHA256SUMS
     zip -q -0 "$bundle" "${files[@]}" SHA256SUMS
     unzip -tq "$bundle"

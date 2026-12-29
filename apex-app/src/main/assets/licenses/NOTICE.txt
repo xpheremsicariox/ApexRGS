@@ -71,3 +71,7 @@ CHD scanner sources and dependency notices
 https://github.com/rtissera/libchdr/tree/72db197125ab29f1ef3bec4066884ec0e10851c8
 See libchdr.txt and libchdr-components.txt for the CHD reader, LZMA SDK,
 miniz, Zstandard, xxHash and dr_flac.
+
+See Core-credits.txt for core license references, the PSPSDK notice, Handy,
+Stella, FCEUmm, PCSX ReARMed, DOSBox, Citra and Dolphin acknowledgments.
+The Mozilla Public License 2.0 text for mGBA is in MPL-2.0.txt.
