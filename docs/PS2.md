@@ -12,6 +12,12 @@ ApexRGS loads ARMSX2 inside its game process on ARM64 Android. The APK includes 
 
 **Remove engine and keep saves** removes the downloaded library. It leaves the BIOS, game files and ARMSX2 memory cards in place. Clearing Android app data or uninstalling ApexRGS can remove private saves.
 
+## DualShock 2 touch controls
+
+In landscape, both sticks sit inward from the D-pad and face buttons. In portrait, L3 and R3 sit between the sticks, above SELECT and START. Hold the separate L3 or R3 button to keep it pressed while moving a stick. You can also tap the center of a fixed stick for a quick click.
+
+Open the pause menu and choose **Edit Controls** to move, resize or hide individual controls, including the two-button shortcut. Saved offsets still apply to the new layout.
+
 ## Discs
 
 The scanner checks SYSTEM.CNF, its BOOT2 path and the target executable. Check **Last scan report** for rejected images. A recognized disc can still fail to boot.

@@ -27,6 +27,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.hypot
 
 class ApexControllerEngineTest {
     @Test
@@ -364,8 +365,70 @@ class ApexControllerEngineTest {
     }
 
     @Test
-    fun pspComboMovesResizesAndHidesIndependently() {
-        val id = TouchControllerID.PSP
+    fun ps2StickRimsStayPlayableBesideButtonsAndDpad() {
+        val sizes = listOf(800f to 360f, 640f to 360f, 720f to 320f, 360f to 800f, 360f to 720f, 320f to 640f)
+        val settings = Settings(comboFirst = KeyEvent.KEYCODE_BUTTON_A, comboSecond = KeyEvent.KEYCODE_BUTTON_B)
+        val controls = touchLayoutControls(TouchControllerID.PS2_DISC, settings)
+        val engine = ApexInputEngine(controls)
+        for ((width, height) in sizes) {
+            for (style in ApexButtonStyle.entries) {
+                val layout =
+                    controls.map {
+                        val b = ApexLayoutMath.bounds(it, width, height, style = style)
+                        ApexGeometry(it, b.centerXDp, b.centerYDp, b.radiusDp, b.halfWidthDp, b.halfHeightDp)
+                    }
+                for (stick in layout.filter { it.control.kind == ApexControlKind.STICK }) {
+                    // Probe the edge nearest every competing hit target, including its touch padding.
+                    for (other in layout.filter { it != stick }) {
+                        val dx = other.centerX - stick.centerX
+                        val dy = other.centerY - stick.centerY
+                        val scale = stick.radiusPx / hypot(dx, dy)
+                        engine.onDown(1, stick.centerX + dx * scale, stick.centerY + dy * scale, layout, emptySet())
+                        assertEquals(
+                            "${stick.control.label} toward ${other.control.label} at ${width}x$height in $style",
+                            setOf(stick.control.id),
+                            engine.pressedControlIds(),
+                        )
+                        engine.onCancel(1)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun ps2StickTapIgnoresReturnSwipesAndHeldClicks() {
+        val controls = ApexSpecs.controls(TouchControllerID.PS2_DISC)
+        val engine = ApexInputEngine(controls)
+        for (stick in controls.filter { it.kind == ApexControlKind.STICK }) {
+            val key = requireNotNull(stick.stickPressKey)
+            val button = controls.single { it.keyCode == key }
+            val layout = listOf(ApexGeometry(stick, 100f, 100f, 50f), ApexGeometry(button, 250f, 100f, 21f))
+            val press = ApexEvent.Button(key, true)
+            val release = ApexEvent.Button(key, false)
+            engine.onDown(1, 100f, 100f, layout, emptySet(), 10)
+            engine.onMove(1, 145f, 100f, layout, emptySet())
+            engine.onMove(1, 100f, 100f, layout, emptySet())
+            assertTrue(engine.onUp(1, 100f, 100f, 110).isEmpty())
+
+            assertEquals(listOf(press), engine.onDown(2, 250f, 100f, layout, emptySet(), 120))
+            engine.onDown(1, 100f, 100f, layout, emptySet(), 130)
+            assertTrue(engine.onUp(1, 100f, 100f, 210).isEmpty())
+            assertEquals(listOf(release), engine.onCancel(2))
+
+            engine.onDown(1, 100f, 100f, layout, emptySet(), 220)
+            assertEquals(listOf(press, release), engine.onUp(1, 100f, 100f, 290))
+        }
+    }
+
+    @Test
+    fun playStationComboMovesResizesAndHidesIndependently() {
+        for (id in listOf(TouchControllerID.PSP, TouchControllerID.PS2_DISC)) {
+            checkPlayStationComboEdits(id)
+        }
+    }
+
+    private fun checkPlayStationComboEdits(id: TouchControllerID) {
         val settings = Settings(comboFirst = KeyEvent.KEYCODE_BUTTON_A, comboSecond = KeyEvent.KEYCODE_BUTTON_B)
         val controls = touchLayoutControls(id, settings)
         val combo = controls.single { it.id == COMBO_CONTROL_ID }

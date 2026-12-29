@@ -106,7 +106,13 @@ class ApexInputEngine(
         val downTimeMs: Long,
         val radiusPx: Float,
         var dpadDirection: Pair<Float, Float> = 0f to 0f,
-    )
+        var dragged: Boolean = false,
+    ) {
+        fun exceedsTapSlop(
+            x: Float,
+            y: Float,
+        ): Boolean = hypot(x - downX, y - downY) >= radiusPx * 0.35f
+    }
 
     private val pointers = mutableMapOf<Long, Pointer>()
     private var emittedKeys: Set<Int> = emptySet()
@@ -181,6 +187,10 @@ class ApexInputEngine(
         val pointer = pointers[pointerId] ?: return emptyList()
         pointer.x = x
         pointer.y = y
+        // A fast stick sweep can end exactly where it started.
+        if (pointer.control.stickPressKey != null && pointer.exceedsTapSlop(x, y)) {
+            pointer.dragged = true
+        }
         // Hold shortcuts until lift. Sliding between ordinary buttons must never trigger a combo.
         if (pointer.control.kind == ApexControlKind.BUTTON &&
             !pointer.control.isMenu &&
@@ -215,11 +225,11 @@ class ApexInputEngine(
         // grabbing the stick, never a hidden button press.
         val pressKey = pointer.control.stickPressKey
         if (pointer.control.kind == ApexControlKind.STICK && pressKey != null && !isFloating(pointer.control)) {
-            val moved = hypot(x - pointer.downX, y - pointer.downY)
             val centerDistance = hypot(pointer.downX - pointer.baseX, pointer.downY - pointer.baseY)
             val quickTap = nowMs == 0L || nowMs - pointer.downTimeMs <= 350L
             if (quickTap &&
-                moved < pointer.radiusPx * 0.35f &&
+                !pointer.dragged && !pointer.exceedsTapSlop(x, y) &&
+                pressKey !in emittedKeys &&
                 centerDistance < pointer.radiusPx * 0.45f
             ) {
                 events += ApexEvent.Button(pressKey, true)
