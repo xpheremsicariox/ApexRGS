@@ -116,6 +116,10 @@
         [
           "    bool dirtyVideo = false;",
           "    bool dirtyVideo = false;\n    bool coreInitialized = false;\n    bool gameLoaded = false;\n    bool hardwareContextReady = false;"
+        ],
+        [
+          "    bool isFlycastCore = false;",
+          "    bool isFlycastCore = false;\n    bool isMupen64Core = false;"
         ]
       ]
     },
@@ -317,6 +321,18 @@
         [
           "    core->retro_serialize(data, size);",
           "    if (!size || !core->retro_serialize(data, size)) return std::pair(data, size_t(0));"
+        ],
+        [
+          "    Environment::getInstance().setForceSharedContext(isFlycastCore);",
+          "    // GLideN64 caches GLES state between frames. Keep the frontend's\n    // VAO, depth and sampler resets out of the core's context.\n    isMupen64Core = soFilePath.find(\"mupen64plus_next_gles3_libretro\") != std::string::npos;\n    Environment::getInstance().setForceSharedContext(isFlycastCore || isMupen64Core);"
+        ],
+        [
+          "    const bool gpuFences = sharedContext && useDolphinGpuFences;",
+          "    const bool gpuFences = sharedContext && (useDolphinGpuFences || isMupen64Core);"
+        ],
+        [
+          "            if (!gpuFences) glFinish();\n        }\n    } else if (video && !video->rendersInVideoCallback()) {",
+          "            if (!gpuFences) glFinish();\n        } else if (isMupen64Core) {\n            // GLSurfaceView still swaps during boot and after a resize.\n            glBindFramebuffer(GL_FRAMEBUFFER, 0);\n            glClearColor(0.f, 0.f, 0.f, 1.f);\n            glClear(GL_COLOR_BUFFER_BIT);\n        }\n    } else if (video && !video->rendersInVideoCallback()) {"
         ]
       ]
     },
@@ -465,6 +481,10 @@
         [
           "uintptr_t FramebufferRenderer::getTexture() {",
           "// Called on the frontend EGL context only, after the producer has finished.\nint FramebufferRenderer::probeVisiblePixels() {\n    if (!framebuffer || !framebuffer->width || !framebuffer->height) return -1;\n    GLint previous = 0;\n    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &previous);\n    glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer->framebuffer);\n    int result = 1;\n    if (glCheckFramebufferStatus(GL_READ_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {\n        result = -1;\n    } else {\n        for (unsigned y = 1; y <= 3 && result == 1; ++y) {\n            for (unsigned x = 1; x <= 3 && result == 1; ++x) {\n                GLubyte pixel[4] = {};\n                glReadPixels(framebuffer->width * x / 4, framebuffer->height * y / 4,\n                             1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);\n                if (glGetError() != GL_NO_ERROR) result = -1;\n                else if (pixel[0] > 8 || pixel[1] > 8 || pixel[2] > 8) result = 2;\n            }\n        }\n    }\n    glBindFramebuffer(GL_READ_FRAMEBUFFER, previous);\n    return result;\n}\n\nuintptr_t FramebufferRenderer::getTexture() {"
+        ],
+        [
+          "    if (sharedContext) {\n        SharedContext::Scope context(sharedContext, SharedContext::Target::Core);\n        GLint previousFramebuffer;",
+          "    if (sharedContext) {\n        // Newly allocated attachments have undefined contents. Initialize\n        // once on the frontend before sharing them, never on duplicate frames.\n        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, framebuffer->framebuffer);\n        const GLfloat black[] = {0.f, 0.f, 0.f, 1.f};\n        const GLfloat farDepth = 1.f;\n        glClearBufferfv(GL_COLOR, 0, black);\n        if (stencil) glClearBufferfi(GL_DEPTH_STENCIL, 0, farDepth, 0);\n        else if (depth) glClearBufferfv(GL_DEPTH, 0, &farDepth);\n        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);\n        glFinish();\n\n        SharedContext::Scope context(sharedContext, SharedContext::Target::Core);\n        GLint previousFramebuffer;"
         ]
       ]
     },

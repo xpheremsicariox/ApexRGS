@@ -33,6 +33,7 @@ import com.pheremsicario.apexrgs.common.view.disableTouchEvents
 import com.pheremsicario.apexrgs.lib.core.CoreVariable
 import com.pheremsicario.apexrgs.lib.core.CoreVariablesManager
 import com.pheremsicario.apexrgs.lib.core.FlycastOptions
+import com.pheremsicario.apexrgs.lib.core.N64Options
 import com.pheremsicario.apexrgs.lib.game.GameLoader
 import com.pheremsicario.apexrgs.lib.game.GameLoaderError
 import com.pheremsicario.apexrgs.lib.game.GameLoaderException
@@ -780,10 +781,12 @@ class GameViewModelRetroGameView(
             val options =
                 coreVariablesManager.getOptionsForCore(system.id, sessionCoreConfig, gameKey)
             // A resume after closing the menu must respect "Applies next start".
-            if (system.id == SystemID.DREAMCAST) {
+            if (system.id == SystemID.DREAMCAST || system.id == SystemID.N64) {
                 val changed =
                     options.filterNot {
-                        FlycastOptions.isRestartRequired(it.key) || it in lastAppliedVariables.orEmpty()
+                        FlycastOptions.isRestartRequired(it.key) ||
+                            N64Options.isRestartRequired(it.key) ||
+                            it in lastAppliedVariables.orEmpty()
                     }
                 pushCoreVariables(changed)
             } else {

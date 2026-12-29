@@ -24,6 +24,7 @@ import com.pheremsicario.apexrgs.lib.R
 import com.pheremsicario.apexrgs.lib.controller.ControllerConfig
 import com.pheremsicario.apexrgs.lib.core.CoreVariable
 import com.pheremsicario.apexrgs.lib.core.FlycastOptions
+import com.pheremsicario.apexrgs.lib.core.N64Options
 import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControllerID
 import java.util.Locale
 
@@ -810,6 +811,14 @@ data class GameSystem(
                             exposedSettings =
                                 listOf(
                                     ExposedSetting(
+                                        N64Options.RENDERER,
+                                        R.string.setting_n64_renderer,
+                                        arrayListOf(
+                                            ExposedSetting.Value(N64Options.HARDWARE, R.string.value_n64_hardware),
+                                            ExposedSetting.Value(N64Options.SOFTWARE, R.string.value_n64_software),
+                                        ),
+                                    ),
+                                    ExposedSetting(
                                         "mupen64plus-43screensize",
                                         R.string.setting_mupen64plus_43screensize,
                                     ),
@@ -880,6 +889,8 @@ data class GameSystem(
                                 ),
                             defaultSettings =
                                 listOf(
+                                    CoreVariable(N64Options.RENDERER, N64Options.HARDWARE),
+                                    CoreVariable("mupen64plus-EnableTextureCache", "False"),
                                     CoreVariable("mupen64plus-43screensize", "320x240"),
                                     CoreVariable("mupen64plus-FrameDuping", "True"),
                                 ),
