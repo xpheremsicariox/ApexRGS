@@ -20,6 +20,7 @@ internal class Ps2Image(val length: Long, val read: (Long, Int) -> ByteArray) {
             val channel = input.channel
             return when (extension.lowercase()) {
                 "iso", "mode1/2048" -> probe(plain(channel))
+                "mode1/2352" -> probe(sectors(channel.size(), 2352, 16) { pos, size -> channel.bytes(pos, size) })
                 "mode2/2352" -> probe(sectors(channel.size(), 2352, 24) { pos, size -> channel.bytes(pos, size) })
                 "mode2/2336" -> probe(sectors(channel.size(), 2336, 8) { pos, size -> channel.bytes(pos, size) })
                 "cso", "ciso", "zso" -> probe(compressed(channel))

@@ -10,6 +10,18 @@ import java.nio.ByteOrder
 
 class Ps2DiscProbeTest {
     @Test
+    fun onlyReportsUnsupportedDiscFilesInDedicatedPs2Folders() {
+        for (name in listOf("Disc.BIN", "Disc.img", "Disc.zip", "Disc.RAR", "Disc.7Z.001")) {
+            assertTrue(Ps2DiscProbe.skippedReason("primary:PS2/USA/$name") != null)
+            assertNull(Ps2DiscProbe.skippedReason("primary:PSP/PS2/$name"))
+            assertNull(Ps2DiscProbe.skippedReason("primary:PS1/$name"))
+            assertNull(Ps2DiscProbe.skippedReason("primary:ROMs/$name"))
+        }
+        assertNull(Ps2DiscProbe.skippedReason("primary:PS2/Disc.7z"))
+        assertNull(Ps2DiscProbe.skippedReason("primary:PS2/Disc.001"))
+    }
+
+    @Test
     fun requiresAnExplicitPs2FolderBeforeReadingAnything() {
         assertFalse(Ps2DiscProbe.isCandidate("primary:PS2/Star.ELF"))
         assertFalse(Ps2DiscProbe.isCandidate("/ROMs/PlayStation 2/Homebrew/Star.elf"))

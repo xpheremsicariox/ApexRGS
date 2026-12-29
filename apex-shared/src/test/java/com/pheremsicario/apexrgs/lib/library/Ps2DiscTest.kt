@@ -46,6 +46,33 @@ class Ps2DiscTest {
     }
 
     @Test
+    fun readsModeOneRawCueAndRejectsWrongSectorOffsetsAndTruncation() {
+        val dir = createTempDirectory().toFile()
+        try {
+            val track = dir.resolve("game.bin")
+            track.outputStream().use { out ->
+                repeat(iso.size / 2048) {
+                    out.write(ByteArray(16).apply { this[15] = 1 })
+                    out.write(iso, it * 2048, 2048)
+                    out.write(ByteArray(288))
+                }
+            }
+            val cue = dir.resolve("game.cue")
+            val sheet = "FILE \"game.bin\" BINARY\n TRACK 01 MODE1/2352\n INDEX 01 00:00:00"
+            val files = listOf(cue, track)
+            cue.writeText(sheet)
+            assertEquals("STAR CATCH ISO", Ps2Disc.prepare(files).disc.title)
+            cue.writeText(sheet.replace("MODE1", "MODE2"))
+            assertTrue(runCatching { Ps2Disc.prepare(files) }.exceptionOrNull() is Ps2Iso.Invalid)
+            cue.writeText(sheet)
+            track.appendBytes(byteArrayOf(0))
+            assertTrue(runCatching { Ps2Disc.prepare(files) }.exceptionOrNull() is Ps2Iso.Invalid)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun launchesFullImagesAndRejectsInvalidIndexes() {
         val dir = createTempDirectory().toFile()
         try {

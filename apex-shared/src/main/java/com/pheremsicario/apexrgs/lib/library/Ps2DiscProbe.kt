@@ -16,8 +16,11 @@ internal object Ps2DiscProbe {
 
     // Only explicit PS2 paths qualify. Never probe a PS1 or PSP folder,
     // even if it contains a PS2 subfolder or a renamed executable.
-    fun isCandidate(path: String?): Boolean {
-        if (path == null || path.substringAfterLast('.', "").lowercase() !in extensions) return false
+    fun isCandidate(path: String?): Boolean =
+        path != null && path.substringAfterLast('.', "").lowercase() in extensions && inPs2Folder(path)
+
+    fun inPs2Folder(path: String?): Boolean {
+        if (path == null) return false
         var ps2 = false
         for (part in path.substringBeforeLast('/', "").split('/')) {
             when (part.substringAfterLast(':').trim().lowercase()) {
@@ -28,6 +31,18 @@ internal object Ps2DiscProbe {
             }
         }
         return ps2
+    }
+
+    // Called after CUE grouping so a track belonging to a valid sheet is never flagged.
+    fun skippedReason(path: String?): String? {
+        val reason =
+            when (path?.substringAfterLast('.', "")?.lowercase()) {
+                "bin", "img" -> "Keep the matching PS2 CUE sheet beside this data track."
+                "zip", "rar" -> "Extract the PS2 disc into this folder and rescan."
+                "001" -> if (path.endsWith(".7z.001", true)) "Extract all 7z parts together and rescan." else null
+                else -> null
+            }
+        return reason?.takeIf { inPs2Folder(path) }
     }
 
     fun matches(

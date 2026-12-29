@@ -5,7 +5,7 @@ import java.io.InputStream
 
 /** Keep all PS2 image routing behind both an explicit folder and a verified BOOT2 target. */
 internal object Ps2Disc {
-    private val track = Regex("""(?i)TRACK\s+01\s+(MODE1/2048|MODE2/2352|MODE2/2336)""")
+    private val track = Regex("""(?i)TRACK\s+01\s+(MODE1/2048|MODE1/2352|MODE2/2352|MODE2/2336)""")
     private val binary = Regex("""(?i)FILE\s+(?:"([^"]+)"|(\S+))\s+BINARY""")
     private val index = Regex("""(?i)INDEX\s+01\s+00:00:00""")
 

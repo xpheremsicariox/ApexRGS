@@ -7,6 +7,29 @@ import java.io.IOException
 
 class StorageFilesMergerTest {
     @Test
+    fun ps2PlaylistLeavesDiscsVisibleAndKeepsCueTracksAttached() {
+        val files = listOf("Disc 1.iso", "Disc 2.cue", "Disc 2.bin", "Set.M3U")
+
+        fun scan(folder: String) =
+            StorageFilesMerger.groupFiles(files, { it }, { "primary:$folder/$it" }) {
+                when (it) {
+                    "Disc 2.cue" -> "FILE \"Disc 2.bin\" BINARY".byteInputStream()
+                    "Set.M3U" -> "Disc 1.iso\nDisc 2.cue".byteInputStream()
+                    else -> error("Unexpected file $it")
+                }
+            }.groups
+        for (folder in listOf("PS2", "PlayStation 2/USA")) {
+            val groups = scan(folder)
+            assertEquals(
+                listOf("Disc 1.iso", "Disc 2.cue"),
+                groups.keys.filter { Ps2DiscProbe.isCandidate("primary:$folder/$it") },
+            )
+            assertEquals(listOf("Disc 2.bin"), groups["Disc 2.cue"])
+        }
+        assertEquals(files.dropLast(1), scan("PS1").getValue("Set.M3U"))
+    }
+
+    @Test
     fun readsEachManifestOnceAndKeepsPlaylistOrder() {
         val files = listOf("b.bin", "b.CUE", "a.bin", "a.cue", "game.M3U", "other.nes")
         val reads = mutableListOf<String>()

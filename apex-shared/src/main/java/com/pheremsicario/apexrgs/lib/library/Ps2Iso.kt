@@ -91,8 +91,15 @@ internal class Ps2Iso private constructor(private val image: Ps2Image) {
         val root = entry(volume, 156, true)
         val config = child(root, "SYSTEM.CNF")
         if (config.size > 65536) throw Invalid("Oversized SYSTEM.CNF")
-        val text = String(read(config.offset, config.size).array(), Charsets.US_ASCII).trimEnd('\u0000')
-        val lines = text.lineSequence().filter { it.substringBefore('=').trim().equals("BOOT2", true) }
+        val text =
+            String(
+                read(config.offset, config.size).array(),
+                Charsets.UTF_8,
+            ).removePrefix("\uFEFF").trimEnd('\u0000')
+        val lines = text.lines().filter { it.substringBefore('=').trim().equals("BOOT2", true) }
+        if (lines.isEmpty() && text.lineSequence().any { it.substringBefore('=').trim().equals("BOOT", true) }) {
+            throw Invalid("Found a PS1 BOOT entry. Check the disc and move PS1 games to the PS1 folder.")
+        }
         val value = lines.singleOrNull()?.substringAfter('=', "")?.trim()
         val path =
             value?.let { bootLine.matchEntire(it)?.groupValues?.get(1) }
@@ -109,17 +116,21 @@ internal class Ps2Iso private constructor(private val image: Ps2Image) {
             throw Invalid("BOOT2 target is not a supported R5900 ELF")
         }
         val label = String(volume.array(), 40, 32, Charsets.US_ASCII).trim { it <= ' ' }
+        // Generic mastering labels and disc IDs are less useful than the player's filename.
         val title =
-            label.takeIf { it.isNotBlank() && it.all { c -> c in ' '..'~' } && it.uppercase() !in genericLabels }
-                ?.replace('_', ' ')
+            label.takeIf {
+                it.isNotBlank() && it.all { c -> c in ' '..'~' } &&
+                    it.uppercase().filter { c -> c.isLetterOrDigit() } !in genericLabels && serialFrom(it) == null
+            }?.replace('_', ' ')
         val serial = serialFrom(name)
         return Disc(title, serial, regionOf(serial), elf.size)
     }
 
     companion object {
         private const val SECTOR = 2048
-        private val genericLabels = setOf("PLAYSTATION", "PLAYSTATION2", "PS2", "DVDROM", "CDROM", "NO NAME")
-        private val bootLine = Regex("""(?i)cdrom0:[\\/]([^;:\x00-\x1f]+)(?:;1)?""")
+        private val genericLabels =
+            setOf("PLAYSTATION", "PLAYSTATION2", "PS2", "DVDROM", "CDROM", "NONAME", "PS2DVD", "PS2CD", "UNTITLED")
+        private val bootLine = Regex("""(?i)cdrom0:[\\/]*([^;:\x00-\x1f]+)(?:;1)?""")
         private val discId = Regex("""([A-Z]{4})[_-](\d{3})\.?(\d{2})""")
 
         internal fun serialFrom(name: String): String? =

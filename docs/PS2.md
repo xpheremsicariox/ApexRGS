@@ -17,8 +17,9 @@ ApexRGS loads ARMSX2 inside its game process on ARM64 Android. The APK includes 
 The scanner checks SYSTEM.CNF, its BOOT2 path and the target executable. Check **Last scan report** for rejected images. A recognized disc can still fail to boot.
 
 - Use ISO with 2048-byte sectors, CSO/CISO v1, ZSO or a standalone CHD.
-- For CUE, keep the matching single binary data track beside the sheet. Accepted modes are MODE1/2048, MODE2/2352 and MODE2/2336 starting at 00:00:00.
+- For CUE, keep the matching single binary data track beside the sheet. Accepted modes are MODE1/2048, MODE1/2352, MODE2/2352 and MODE2/2336 starting at 00:00:00.
 - An unencrypted 7z archive can contain one supported disc with up to 10 GiB of unpacked contents. Keep CUE and track in the same directory. Leave enough free storage for the unpacked disc. Some images require extraction during scanning.
+- Keep each disc of a multi-disc game in the PS2 folder. ApexRGS scans each disc separately even if an M3U playlist is present. Launch each disc from the library.
 - Use local, seekable storage. Extract ZIP files containing games first. The engine ZIP picker is only for the Libretro engine package.
 
 ## Build and verification

@@ -46,6 +46,19 @@ class Ps2IsoTest {
     }
 
     @Test
+    fun acceptsBootPathVariantsAndFallsBackToFilenameForGenericLabels() {
+        for (path in listOf("GAME/STAR.ELF", """\\GAME\STAR.ELF""", "/GAME/STAR.ELF")) {
+            val data = changedConfig("\uFEFFBOOT2 = cdrom0:$path;1\r\n")
+            for (label in listOf("PLAYSTATION 2", "PS2_DVD", "SLUS_123.45", "NO_NAME")) {
+                label.padEnd(32).toByteArray().copyInto(data, 16 * 2048 + 40)
+                withImage(data) { assertNull(Ps2Iso.inspect(it.inputStream()).title) }
+            }
+        }
+        reject(changedConfig("BOOT2=cdrom0:../GAME/STAR.ELF;1"))
+        reject(changedConfig("BOOT2=cdrom0:GAME/STAR.ELF;1\nBOOT2=cdrom0:GAME/STAR.ELF;1"))
+    }
+
+    @Test
     fun followsBoot2IntoSubdirectoryAndPassesTheWholeDisc() {
         val original = disc.readBytes()
         withImage(original) { file ->
