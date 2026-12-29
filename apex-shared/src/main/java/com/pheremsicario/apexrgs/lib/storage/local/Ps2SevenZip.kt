@@ -87,14 +87,15 @@ internal class Ps2SevenZip(private val root: File) {
         val sources =
             entries.associateBy { entry ->
                 val name = entry.path.substringAfterLast('/')
-                val target = if (entry.extension == "ciso") name.dropLast(4) + "cso" else name
                 RomSource(
                     "$uri\u0000${entry.name}\u0000${entry.crcValue}",
-                    target,
+                    name,
                     entry.size,
                     revision,
                 )
             }
+        val ciso = sources.entries.singleOrNull()?.takeIf { it.value.extension == "ciso" }
+        if (ciso != null) return cache.preparePs2Ciso(ciso.key) { archive.getInputStream(ciso.value) }
         return cache.prepare(sources.keys.toList()) { key ->
             archive.getInputStream(sources.entries.single { it.key.uri == key }.value)
         }

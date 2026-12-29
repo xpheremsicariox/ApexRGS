@@ -68,6 +68,7 @@ class ApexLibrary(
         val completedProviders = mutableListOf<StorageProvider>()
         val providerReports = mutableListOf<ProviderScanReport>()
         var identificationErrors = 0
+        val identificationIssues = mutableListOf<String>()
         val brokenManifests = mutableListOf<String>()
         val unsupportedDiscFiles = mutableListOf<String>()
 
@@ -110,6 +111,11 @@ class ApexLibrary(
                                 // so their entries count as present instead
                                 // of poisoning the whole provider scan.
                                 identificationErrors++
+                                if (identificationIssues.size < MAX_ISSUES) {
+                                    identificationIssues.add(
+                                        "Could not group disc files. Check CUE, GDI and M3U files.",
+                                    )
+                                }
                                 Timber.w(e, "Could not group disc files; scanning ungrouped")
                                 files.map { GroupedStorageFiles(it, emptyList()) }
                             }
@@ -121,6 +127,7 @@ class ApexLibrary(
                         scannedFileUris.addAll(batch.fileUris)
                         providerFiles += batch.fileUris.size
                         identificationErrors += batch.errors
+                        identificationIssues.addAll(batch.issues.take(MAX_ISSUES - identificationIssues.size))
                         unsupportedDiscFiles.addAll(batch.discIssues)
                     }
             } catch (e: CancellationException) {
@@ -207,6 +214,7 @@ class ApexLibrary(
             keptReasons = keptReasons,
             providerReports = providerReports,
             identificationErrors = identificationErrors,
+            identificationIssues = identificationIssues.distinct(),
             brokenManifests = brokenManifests.distinct(),
             unsupportedDiscFiles = unsupportedDiscFiles.distinct(),
         )
@@ -247,6 +255,7 @@ class ApexLibrary(
         val fileUris: Collection<String>,
         val errors: Int = 0,
         val discIssues: List<String> = emptyList(),
+        val issues: List<String> = emptyList(),
     )
 
     private suspend fun processBatch(
@@ -275,6 +284,16 @@ class ApexLibrary(
         val additions = mutableListOf<Pair<GroupedStorageFiles, Game>>()
         val discIssues = mutableListOf<String>()
         var errors = 0
+        val issues = mutableListOf<String>()
+
+        fun reportIssue(
+            name: String,
+            reason: String,
+        ) {
+            errors++
+            if (issues.size < MAX_ISSUES) issues.add("$name — $reason")
+        }
+
         for ((uri, group) in files) {
             currentCoroutineContext().ensureActive()
             val file = group.primaryFile
@@ -345,7 +364,7 @@ class ApexLibrary(
                         throw e
                     } catch (e: Exception) {
                         // One unreadable disc header must not poison the scan.
-                        errors++
+                        reportIssue(file.name, "Could not read disc header.")
                         Timber.w(e, "Cannot inspect GameCube disc header")
                         null
                     }
@@ -380,7 +399,12 @@ class ApexLibrary(
                     if (target == null) continue
                     gameFromFolder(file.copy(name = cubeName ?: file.name), target, startedAtMs)
                 } else {
-                    identifyGame(group, provider, metadata, startedAtMs, target) { errors++ }
+                    val before = errors
+                    val identified = identifyGame(group, provider, metadata, startedAtMs, target, ::reportIssue)
+                    if (identified == null && extension == "7z" && before == errors) {
+                        reportIssue(file.name, "Unrecognized 7z. For PS2, put one disc per archive in a PS2 folder.")
+                    }
+                    identified
                 }
             if (game != null) additions.add(group to game)
         }
@@ -419,7 +443,7 @@ class ApexLibrary(
                 if (pending.isNotEmpty()) dataFiles.insert(pending)
             }
         }
-        return BatchResult(ids, scannedUris, errors, discIssues)
+        return BatchResult(ids, scannedUris, errors, discIssues, issues)
     }
 
     private fun gameFromFolder(
@@ -477,7 +501,7 @@ class ApexLibrary(
         metadata: GameMetadataProvider,
         startedAtMs: Long,
         folderSystem: SystemID?,
-        onError: () -> Unit = {},
+        onError: (String, String) -> Unit,
     ): Game? {
         val parsed = mutableListOf<StorageFile>()
         for (file in sortedFilesForScanning(group)) {
@@ -492,7 +516,13 @@ class ApexLibrary(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    onError()
+                    val reason =
+                        if (file.extension.equals("7z", true)) {
+                            "Cannot read 7z. For PS2, use a PS2 folder with one disc per archive."
+                        } else {
+                            "Could not read file. Check access and file integrity."
+                        }
+                    onError(file.name, reason)
                     Timber.w(e, "Skipping unreadable file")
                     null
                 } ?: continue
@@ -504,7 +534,7 @@ class ApexLibrary(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    onError()
+                    onError(file.name, "Could not look up game information.")
                     Timber.w(e, "Metadata lookup failed; skipping file")
                     null
                 }
@@ -527,7 +557,7 @@ class ApexLibrary(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                onError()
+                onError(file.name, "Could not check firmware.")
                 Timber.w(e, "BIOS check failed; continuing scan")
             }
         }
@@ -584,6 +614,7 @@ class ApexLibrary(
 
     companion object {
         // We batch database updates to avoid unnecessary UI updates.
+        private const val MAX_ISSUES = 20
         const val MAX_BUFFER_SIZE = 200
         const val MAX_TIME = 5000
     }

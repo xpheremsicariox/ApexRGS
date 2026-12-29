@@ -1,6 +1,9 @@
 package com.pheremsicario.apexrgs.lib.library
 
+import com.pheremsicario.apexrgs.lib.storage.local.GameCache
+import com.pheremsicario.apexrgs.lib.storage.local.RomSource
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -88,6 +91,57 @@ class Ps2DiscTest {
                 image.writeBytes(bytes)
                 assertTrue(runCatching { Ps2Disc.prepare(listOf(image)) }.exceptionOrNull() is Ps2Iso.Invalid)
             }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun cisoUsesTheVerifiedImageFormatAtScanAndLaunch() {
+        val dir = createTempDirectory().toFile()
+        try {
+            val cache = GameCache(dir.resolve("cache"))
+            val file = dir.resolve("test.CISO")
+            for ((suffix, bytes) in listOf("iso" to iso, "cso" to compressed(false), "zso" to compressed(true))) {
+                file.writeBytes(bytes)
+                val source = RomSource(file.path, file.name, file.length(), file.lastModified())
+                val scan = Ps2Iso.inspect(file.inputStream(), "CISO", checksum = true)
+                val boot = Ps2Disc.prepare(cache.preparePs2Ciso(source) { file.inputStream() })
+                assertEquals("test.$suffix", boot.file.name)
+                assertEquals("STAR CATCH ISO", scan.title)
+                assertEquals(scan, boot.disc)
+                assertTrue(file.readBytes().contentEquals(bytes))
+            }
+            val ps1 = iso.copyOf().apply { "BOOT ".toByteArray().copyInto(this, 22 * 2048) }
+            file.writeBytes(ps1)
+            assertThrows(Ps2Iso.Invalid::class.java) { Ps2Iso.inspect(file.inputStream(), "ciso") }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun reportsTheDetectedCisoVariantInsteadOfGuessingFromTheGameTitle() {
+        val dir = createTempDirectory().toFile()
+        try {
+            val file = dir.resolve("test.ciso")
+
+            fun reason(bytes: ByteArray): String {
+                file.writeBytes(bytes)
+                return assertThrows(Ps2Iso.Invalid::class.java) {
+                    Ps2Iso.inspect(file.inputStream(), "ciso")
+                }.message.orEmpty()
+            }
+            val sparse = ByteBuffer.allocate(0x8020).order(ByteOrder.LITTLE_ENDIAN)
+            sparse.put("CISO".toByteArray()).putInt(2 shl 20).put(1)
+            assertTrue("GameCube" !in reason(sparse.array()))
+            sparse.order(ByteOrder.BIG_ENDIAN).putInt(0x801c, 0xC2339F3D.toInt())
+            assertTrue("GameCube" in reason(sparse.array()))
+            sparse.putInt(0x801c, 0).putInt(0x8018, 0x5D1C9EA3)
+            assertTrue("Wii" in reason(sparse.array()))
+            assertTrue("CSO v2" in reason(compressed(false).apply { this[20] = 2 }))
+            assertTrue("7z" in reason(byteArrayOf(0x37, 0x7a, -68, -81, 0x27, 0x1c) + ByteArray(32)))
+            assertTrue("Incomplete" in reason(byteArrayOf(1)))
         } finally {
             dir.deleteRecursively()
         }

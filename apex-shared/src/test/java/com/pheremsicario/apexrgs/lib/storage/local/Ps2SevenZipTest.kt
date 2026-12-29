@@ -92,6 +92,15 @@ class Ps2SevenZipTest {
     }
 
     @Test
+    fun archivedCisoUsesTheActualDiscFormat() {
+        archive("folder/Star.ciso" to iso)
+        assertEquals("STAR CATCH ISO", scan().title)
+        val boot = Ps2Disc.prepare(prepare())
+        assertEquals("Star.iso", boot.file.name)
+        assertArrayEquals(iso, boot.file.readBytes())
+    }
+
+    @Test
     fun streamedCueOpensProviderOnlyOnce() {
         val cue = "FILE \"DISC.BIN\" BINARY\nTRACK 01 MODE1/2048\nINDEX 01 00:00:00".toByteArray()
         archive("set/disc.bin" to iso, "set/disc.cue" to cue)

@@ -216,6 +216,9 @@ class LibraryIndexWork(
                     cleanup.identificationErrors,
                 ),
             )
+            if (cleanup.identificationIssues.isNotEmpty()) {
+                lines.add(cleanup.identificationIssues.joinToString("\n") { "• $it" })
+            }
         }
         return lines.joinToString("\n\n")
     }

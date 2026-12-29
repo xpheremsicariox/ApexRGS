@@ -23,7 +23,7 @@ internal class Ps2Image(val length: Long, val read: (Long, Int) -> ByteArray) {
                 "mode1/2352" -> probe(sectors(channel.size(), 2352, 16) { pos, size -> channel.bytes(pos, size) })
                 "mode2/2352" -> probe(sectors(channel.size(), 2352, 24) { pos, size -> channel.bytes(pos, size) })
                 "mode2/2336" -> probe(sectors(channel.size(), 2336, 8) { pos, size -> channel.bytes(pos, size) })
-                "cso", "ciso", "zso" -> probe(compressed(channel))
+                "cso", "ciso", "zso" -> probe(compressed(channel, extension.equals("ciso", true)))
                 "chd" -> Ps2Chd.inspect(input, probe)
                 else -> throw Ps2Iso.Invalid("Unsupported PS2 disc format")
             }
@@ -61,17 +61,59 @@ internal class Ps2Image(val length: Long, val read: (Long, Int) -> ByteArray) {
             return buffer.array()
         }
 
-        private fun compressed(channel: FileChannel): Ps2Image {
+        // ARMSX2 selects the reader from the staged suffix. The scanner still validates BOOT2.
+        fun cisoExtension(signature: ByteArray): String =
+            when (String(signature, 0, 4, Charsets.US_ASCII)) {
+                "CISO" -> "cso"
+                "ZISO" -> "zso"
+                else -> "iso"
+            }
+
+        private fun compressed(
+            channel: FileChannel,
+            allowPlain: Boolean,
+        ): Ps2Image {
+            if (channel.size() < 24) throw Ps2Iso.Invalid("Incomplete disc header. Check the download.")
             val header = ByteBuffer.wrap(channel.bytes(0, 24)).order(ByteOrder.LITTLE_ENDIAN)
-            val magic = String(header.array(), 0, 4, Charsets.US_ASCII)
+            val format = cisoExtension(header.array())
+            if (format == "iso") {
+                if (allowPlain && channel.size() >= 32774 &&
+                    String(channel.bytes(32769, 5), Charsets.US_ASCII) == "CD001"
+                ) {
+                    return plain(channel)
+                }
+                val message =
+                    when (header.getInt(0)) {
+                        0xAFBC7A37.toInt() -> "Found a 7z archive. Use the .7z extension and rescan."
+                        0x04034B50 -> "Found a ZIP archive. Extract the disc and rescan."
+                        0x21726152 -> "Found a RAR archive. Extract the disc and rescan."
+                        0x6F43684D -> "Found a CHD header. Use the .chd extension and rescan."
+                        else -> "Unrecognized disc header. Check the download or use a PS2 ISO."
+                    }
+                throw Ps2Iso.Invalid(message)
+            }
+            // Nintendo sparse CISO has a 32 KiB block map instead of a CSO index.
+            // Require the actual disc magic before suggesting a different console.
+            if (format == "cso" && header.getInt(4) >= 32768 && header.get(8).toInt() == 1 &&
+                channel.size() >= 0x8020
+            ) {
+                val disc = ByteBuffer.wrap(channel.bytes(0x8000, 32))
+                if (disc.getInt(28) == 0xC2339F3D.toInt()) {
+                    throw Ps2Iso.Invalid("GameCube CISO. Move this file to the GameCube folder and rescan.")
+                }
+                if (disc.getInt(24) == 0x5D1C9EA3) throw Ps2Iso.Invalid("Wii CISO. Wii is not supported.")
+            }
+            val version = header.get(20).toInt() and 255
+            if (version > 1) {
+                throw Ps2Iso.Invalid("Unsupported ${format.uppercase()} v$version. Convert to PS2 ISO or CSO v1.")
+            }
             val length = header.getLong(8)
             val frame = header.getInt(16)
             val shift = header.get(21).toInt()
-            if (magic !in setOf("CISO", "ZISO") || header.get(20).toInt() !in 0..1 ||
-                length !in 34816L..(9L shl 30) || length % 2048 != 0L || shift !in 0..16 ||
+            if (length !in 34816L..(9L shl 30) || length % 2048 != 0L || shift !in 0..16 ||
                 frame !in 2048..1048576 || frame.countOneBits() != 1
             ) {
-                throw Ps2Iso.Invalid("Expected a CSO v1 or ZSO disc")
+                throw Ps2Iso.Invalid("Invalid compressed disc size or block layout. Check the original image.")
             }
             val dataStart = 24 + ((length + frame - 1) / frame + 1) * 4
             return Ps2Image(length) { offset, size ->
@@ -95,7 +137,7 @@ internal class Ps2Image(val length: Long, val read: (Long, Int) -> ByteArray) {
                         channel.bytes(start + within, count).copyInto(result, copied)
                     } else {
                         val encoded = channel.bytes(start, (end - start).toInt())
-                        val decoded = if (magic == "ZISO") lz4(encoded, expected) else inflate(encoded, expected)
+                        val decoded = if (format == "zso") lz4(encoded, expected) else inflate(encoded, expected)
                         decoded.copyInto(result, copied, within, within + count)
                     }
                     copied += count

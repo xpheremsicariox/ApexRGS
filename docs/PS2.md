@@ -61,7 +61,7 @@ Open the pause menu and choose **Edit Controls** to move, resize or hide individ
 
 The scanner checks SYSTEM.CNF, its BOOT2 path and the target executable. Check **Last scan report** for rejected images. A recognized disc can still fail to boot.
 
-- Use ISO with 2048-byte sectors, CSO/CISO v1, ZSO or a standalone CHD.
+- Use ISO with 2048-byte sectors, CSO/CISO v1, ZSO or a standalone CHD. ApexRGS checks the contents of `.ciso` files. It can also open a plain PS2 ISO or ZSO with this extension. If the scan report identifies a GameCube CISO, move it to the GameCube folder and rescan. Changing a filename cannot convert a game to a different console.
 - For CUE, keep the matching single binary data track beside the sheet. Accepted modes are MODE1/2048, MODE1/2352, MODE2/2352 and MODE2/2336 starting at 00:00:00.
 - Put each unencrypted `.7z` in a dedicated PS2 folder such as `PS2`, `PS2 Games` or `Sony - PlayStation 2`, then rescan. Each archive can contain one supported disc with up to 10 GiB of unpacked contents. Keep CUE and track in the same directory. Leave enough free storage for the unpacked disc. Some images require extraction during scanning. If the Android file provider only streams data, ApexRGS also needs temporary space for the archive.
 - Use M3U for the supported multi-disc formats listed above.

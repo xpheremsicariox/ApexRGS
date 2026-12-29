@@ -161,8 +161,8 @@ class LocalStorageProvider(
         val files = listOf(getGameRom(game)) + dataFiles.map { getDataFile(it) }
         if (game.systemId == SystemID.PS2_DISC.dbname && files.first().extension.equals("ciso", true)) {
             val file = files.first()
-            val source = RomSource(file.path, file.nameWithoutExtension + ".cso", file.length(), file.lastModified())
-            return GameCache(File(context.cacheDir, LOCAL_STORAGE_CACHE_SUBFOLDER)).prepare(listOf(source)) {
+            val source = RomSource(file.path, file.name, file.length(), file.lastModified())
+            return GameCache(File(context.cacheDir, LOCAL_STORAGE_CACHE_SUBFOLDER)).preparePs2Ciso(source) {
                 file.inputStream()
             }
         }
