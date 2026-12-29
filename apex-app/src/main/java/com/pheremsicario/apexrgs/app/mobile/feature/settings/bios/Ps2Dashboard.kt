@@ -33,20 +33,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun Ps2Dashboard(
-    engine: Boolean?,
-    biosCount: Int,
-) {
+internal fun Ps2Dashboard() {
     val automatic = booleanPreferenceState(Ps2Extras.AUTO_BIOS, true)
-    Text(
-        when {
-            engine == null -> "Checking PS2 engine…"
-            !engine -> "Setup needed · Install ARMSX2"
-            biosCount == 0 -> "Setup needed · Import a PS2 BIOS"
-            else -> "Ready to launch · $biosCount BIOS installed"
-        },
-        style = MaterialTheme.typography.titleMedium,
-    )
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("Match BIOS to disc region", Modifier.weight(1f))
         Switch(checked = automatic.value, onCheckedChange = { automatic.value = it })
@@ -55,9 +43,12 @@ internal fun Ps2Dashboard(
     Ps2CardManager()
     Text("Disc swapping", style = MaterialTheme.typography.titleMedium)
     Text(
-        "List 2–8 sibling ISO, CSO, ZSO or CHD files in an M3U. Rescan and open it. Use Play → Swap disc.",
+        "Put 2–8 ISO, CSO, ZSO or CHD files in one folder. List them in an M3U playlist, one filename per line. " +
+            "Rescan your library, open the playlist and choose Play → Swap disc.",
     )
-    Text("Open a game to configure cheats and compatibility in Play, or adjust graphics in Performance.")
+    Text("Game settings", style = MaterialTheme.typography.titleMedium)
+    Text("Open Settings → Cheat Manager → PS2. Save your changes and reopen the game to apply them.")
+    Text("In the pause menu, choose Play for compatibility and patches or Performance for graphics.")
 }
 
 @Composable
