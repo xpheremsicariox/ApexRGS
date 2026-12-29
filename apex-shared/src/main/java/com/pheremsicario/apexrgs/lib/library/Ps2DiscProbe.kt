@@ -24,7 +24,7 @@ internal object Ps2DiscProbe {
         var ps2 = false
         for (part in path.substringBeforeLast('/', "").split('/')) {
             when (part.substringAfterLast(':').trim().lowercase()) {
-                "ps2", "playstation 2" -> ps2 = true
+                in PlayStationFolders.ps2Names -> ps2 = true
                 "ps1", "psx", "playstation", "playstation 1", "psp", "playstation portable",
                 "ps3", "playstation 3", "ps4", "playstation 4",
                 -> return false

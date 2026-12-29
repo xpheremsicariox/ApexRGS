@@ -43,7 +43,7 @@
     <string name="ps2_engine_import">Import verified ARMSX2 core ZIP</string>
     <string name="ps2_engine_wrong_version">This engine does not match the approved version. Import a matching ARMSX2 ZIP or update ApexRGS.</string>
     <string name="ps2_engine_installed">ARMSX2 installed.</string>
-    <string name="ps2_engine_ready">Installed and verified. Put discs in a PS2 folder and rescan your library.</string>
+    <string name="ps2_engine_ready">Installed and verified. Put disc images or single-disc .7z files in a PS2 folder and rescan your library.</string>
     <string name="ps2_engine_remove">Remove engine and keep saves</string>
     <string name="ps2_engine_removed">Engine removed. BIOS, saves and games are unchanged.</string>
 </resources>

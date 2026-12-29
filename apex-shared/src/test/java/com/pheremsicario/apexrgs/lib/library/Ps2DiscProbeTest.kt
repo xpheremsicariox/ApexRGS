@@ -27,6 +27,12 @@ class Ps2DiscProbeTest {
         assertFalse(Ps2DiscProbe.isCandidate("/ROMs/PlayStation 2/Homebrew/Star.elf"))
         assertTrue(Ps2DiscProbe.isCandidate("primary:PS2/Star.ISO"))
         assertTrue(Ps2DiscProbe.isCandidate("/ROMs/PlayStation 2/Homebrew/Star.iso"))
+        for (dir in listOf("PS2 Games", "PlayStation 2 Games", "Sony - PlayStation 2", "PS2 ROMs")) {
+            assertTrue(Ps2DiscProbe.isCandidate("primary:$dir/USA/Game.7Z"))
+            assertTrue(PlayStationFolders.isRetiredFolder("/ROMs/$dir/Game.7Z"))
+            assertFalse(Ps2DiscProbe.isCandidate("/ROMs/$dir/PS1/Game.7z"))
+            assertFalse(Ps2DiscProbe.isCandidate("/ROMs/PSP/$dir/Game.7z"))
+        }
         assertFalse(Ps2DiscProbe.isCandidate("/ROMs/Star.iso"))
         assertFalse(Ps2DiscProbe.isCandidate("/ROMs/PS2 backups/Star.iso"))
         assertFalse(Ps2DiscProbe.isCandidate(null))
