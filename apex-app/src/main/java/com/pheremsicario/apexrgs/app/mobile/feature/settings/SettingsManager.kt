@@ -9,6 +9,7 @@ import com.pheremsicario.apexrgs.app.shared.settings.BatteryHeatGuard
 import com.pheremsicario.apexrgs.app.shared.settings.GameVideoSettings
 import com.pheremsicario.apexrgs.app.shared.settings.HDModeQuality
 import com.pheremsicario.apexrgs.app.shared.settings.PerformanceProfile
+import com.pheremsicario.apexrgs.app.shared.settings.PhoneTuning
 import com.pheremsicario.apexrgs.app.shared.settings.Ps2Graphics
 import com.pheremsicario.apexrgs.common.math.Fraction
 import com.pheremsicario.apexrgs.lib.core.CoreVariablesManager
@@ -46,6 +47,7 @@ class SettingsManager(
                 prefs.getString(keys?.profile ?: PerformanceProfile.gamePreferenceKey(system, it), null)
             }
         val systemProfile = prefs.getString(PerformanceProfile.preferenceKey(system), null)
+        val tuning = PhoneTuning.fromKey(prefs.getString(PhoneTuning.PREFERENCE, null))
         val thermal = thermalStatus()
         val powerSave = powerSaveMode()
         val profile =
@@ -54,6 +56,7 @@ class SettingsManager(
                 systemProfile,
                 prefs.getBoolean(getString(R.string.pref_key_performance_mode), false),
                 lowEndDefault = ps2 && lowRam,
+                recommendation = tuning?.profile(system),
             )
         val ps2Saver =
             ps2 &&

@@ -137,11 +137,17 @@ enum class PerformanceProfile(
             systemSaved: String?,
             performanceMode: Boolean,
             lowEndDefault: Boolean = false,
+            recommendation: PerformanceProfile? = null,
         ): PerformanceProfile {
             val game = entries.find { it.key == gameSaved }
             if (game != null && game != INHERIT) return game
-            if (lowEndDefault && resolve(systemSaved, false) == INHERIT) return SPEED
-            return resolve(systemSaved, performanceMode)
+            val console = resolve(systemSaved, false)
+            if (console != INHERIT) return console
+            if (lowEndDefault) return SPEED
+            if (recommendation != null && recommendation != INHERIT) {
+                return if (performanceMode && recommendation == QUALITY) BALANCED else recommendation
+            }
+            return resolve(null, performanceMode)
         }
 
         fun resolve(

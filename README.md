@@ -98,9 +98,18 @@ strength respond to strong signals from either motor channel.
 
 ### Performance by console
 
-Open **Settings → Performance by console** on your phone or TV, choose a console,
-then close and reopen the game. **Use general settings** follows the Performance mode
-switch above. Choosing a preset overrides that switch for the selected console.
+On your phone, tap **Apply recommendations** on Home to set a starting profile
+for every system. ApexRGS checks RAM, CPU core count, OpenGL ES support and
+whether the app runs in 64-bit mode. The check runs locally. Only the recommended
+performance tier is saved. It does not benchmark games or scan your files.
+
+Open **Settings → Performance by console** to rescan, turn recommendations off
+or choose **Show all systems**. **Auto** uses the recommended profile.
+**Use general settings** follows the Performance mode switch when recommendations
+are off. Manual game and console profiles take priority. Battery and heat limits
+still apply. Close and reopen the game after a change.
+
+On TV, choose a console under **Settings → Performance by console**.
 Options you set in the in-game core menu take priority over preset defaults.
 
 | Preset | Display | Core defaults |
