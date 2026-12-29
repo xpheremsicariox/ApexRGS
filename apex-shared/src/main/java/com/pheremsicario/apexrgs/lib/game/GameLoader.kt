@@ -30,6 +30,7 @@ import com.pheremsicario.apexrgs.lib.core.Ps2Engine
 import com.pheremsicario.apexrgs.lib.core.Ps2Extras
 import com.pheremsicario.apexrgs.lib.library.ApexLibrary
 import com.pheremsicario.apexrgs.lib.library.CoreID
+import com.pheremsicario.apexrgs.lib.library.GameCubeRelease
 import com.pheremsicario.apexrgs.lib.library.GameSystem
 import com.pheremsicario.apexrgs.lib.library.Ps2Disc
 import com.pheremsicario.apexrgs.lib.library.Ps2Iso
@@ -211,11 +212,14 @@ class GameLoader(
                             gameKey = "${game.systemId}|${game.fileUri}",
                         ).plus(ps2Options).toTypedArray()
 
-                val pspId =
-                    if (systemCoreConfig.coreID == CoreID.PPSSPP) {
-                        gameFiles.firstOrNull()?.let { PspDiscInspector.identify(it) }
-                    } else {
-                        null
+                val discSerial =
+                    when (systemCoreConfig.coreID) {
+                        CoreID.PPSSPP -> gameFiles.firstOrNull()?.let { PspDiscInspector.identify(it) }
+                        CoreID.DOLPHIN ->
+                            runCatching {
+                                GameCubeRelease.identify(gameFiles.first().inputStream())
+                            }.getOrNull()
+                        else -> null
                     }
                 val savesDirectory = directoriesManager.getSavesDirectory()
 
@@ -231,7 +235,7 @@ class GameLoader(
                             systemDirectory,
                             savesDirectory,
                             storedSave.recovered,
-                            discSerial = pspId,
+                            discSerial = discSerial,
                             ps2BootDiagnostic =
                                 ps2Boot?.let { boot ->
                                     listOfNotNull("ARMSX2", boot.disc.serial, boot.disc.region).joinToString(" · ")

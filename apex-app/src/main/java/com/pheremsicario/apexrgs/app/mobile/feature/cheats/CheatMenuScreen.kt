@@ -58,6 +58,7 @@ import com.pheremsicario.apexrgs.app.shared.game.CheatFetcher
 import com.pheremsicario.apexrgs.app.shared.game.CheatFormat
 import com.pheremsicario.apexrgs.app.shared.game.CheatLibrary
 import com.pheremsicario.apexrgs.app.shared.game.CheatMatcher
+import com.pheremsicario.apexrgs.app.shared.game.DolphinCheats
 import com.pheremsicario.apexrgs.lib.library.GameSystem
 import com.pheremsicario.apexrgs.lib.library.db.entity.Game
 import kotlinx.coroutines.Dispatchers
@@ -69,7 +70,7 @@ import java.util.zip.GZIPInputStream
 private val SUPPORTED_SYSTEM_IDS =
     listOf(
         "psp", "psx", "ps2_disc", "dreamcast",
-        "nes", "snes", "gb", "gbc", "gba", "md", "scd", "sms", "gg", "n64", "nds",
+        "nes", "snes", "gb", "gbc", "gba", "gc", "md", "scd", "sms", "gg", "n64", "nds",
     )
 
 @Composable
@@ -187,12 +188,17 @@ internal fun GameCheatWorkspace(
     store: CheatCodes,
     onSaved: () -> Unit,
     dismiss: () -> Unit,
+    bundled: List<CheatEntry>? = null,
 ) {
     val context = LocalContext.current
     val format = CheatFormat.forSystem(game.systemId) ?: return
     val scope = rememberCoroutineScope()
 
-    var library by remember(game.id) { mutableStateOf(store.load()) }
+    val gameCube = format == CheatFormat.GAMECUBE
+    var library by remember(store, bundled) {
+        val saved = store.load()
+        mutableStateOf(if (gameCube) DolphinCheats.restore(saved, requireNotNull(bundled)) else saved)
+    }
     var dirty by remember(game.id) { mutableStateOf(false) }
     var search by remember(game.id) { mutableStateOf("") }
     var favoritesOnly by remember(game.id) { mutableStateOf(false) }
@@ -297,6 +303,7 @@ internal fun GameCheatWorkspace(
     var retry by remember { mutableStateOf(0) }
 
     LaunchedEffect(retry) {
+        if (gameCube) return@LaunchedEffect
         if (chosen == null) {
             if (retry == 0 && library.entries.any { it.source == onlineSource }) return@LaunchedEffect
             busy = true
@@ -361,7 +368,7 @@ internal fun GameCheatWorkspace(
                 Text(game.displayName(), style = MaterialTheme.typography.titleLarge)
                 val subtitle =
                     store.ps2Crc?.let { stringResource(R.string.cheat_ps2_hint, it) }
-                        ?: store.pspId ?: game.fileName
+                        ?: store.gameCubeId ?: store.pspId ?: game.fileName
                 Text(subtitle, style = MaterialTheme.typography.bodySmall)
                 if (dreamcast) {
                     Text(stringResource(R.string.cheat_dc_warning), style = MaterialTheme.typography.bodySmall)
@@ -391,13 +398,15 @@ internal fun GameCheatWorkspace(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { advanced = !advanced }) { Text(stringResource(R.string.cheat_options)) }
                     Spacer(Modifier.weight(1f))
-                    TextButton(
-                        enabled = !busy,
-                        onClick = {
-                            chosen = null
-                            retry++
-                        },
-                    ) { Text(stringResource(R.string.cheat_find_online)) }
+                    if (!gameCube) {
+                        TextButton(
+                            enabled = !busy,
+                            onClick = {
+                                chosen = null
+                                retry++
+                            },
+                        ) { Text(stringResource(R.string.cheat_find_online)) }
+                    }
                 }
             }
             if (advanced) {
@@ -412,19 +421,21 @@ internal fun GameCheatWorkspace(
                             if (checked) requestEnable(change) else change()
                         })
                     }
-                    Row {
-                        TextButton(enabled = !busy, onClick = { importLauncher.launch(arrayOf("*/*")) }) {
-                            Text(stringResource(if (ps2) R.string.cheat_ps2_import else R.string.cheat_import))
-                        }
-                        if (!ps2 && !dreamcast) {
-                            TextButton(
-                                enabled = !busy && library.entries.size < CheatLibrary.MAX_ENTRIES,
-                                onClick = { editingIndex = library.entries.size },
-                            ) { Text(stringResource(R.string.cheat_add)) }
+                    if (!gameCube) {
+                        Row {
+                            TextButton(enabled = !busy, onClick = { importLauncher.launch(arrayOf("*/*")) }) {
+                                Text(stringResource(if (ps2) R.string.cheat_ps2_import else R.string.cheat_import))
+                            }
+                            if (!ps2 && !dreamcast) {
+                                TextButton(
+                                    enabled = !busy && library.entries.size < CheatLibrary.MAX_ENTRIES,
+                                    onClick = { editingIndex = library.entries.size },
+                                ) { Text(stringResource(R.string.cheat_add)) }
+                            }
                         }
                     }
                     Row {
-                        if (!ps2 && !dreamcast && format != CheatFormat.PSP) {
+                        if (!gameCube && !ps2 && !dreamcast && format != CheatFormat.PSP) {
                             TextButton(
                                 enabled = visibleIndexes.isNotEmpty(),
                                 onClick = {
@@ -540,7 +551,7 @@ internal fun GameCheatWorkspace(
                                     },
                                 )
                             }
-                            if (advanced) {
+                            if (advanced && !gameCube) {
                                 Row {
                                     if (!ps2 && !dreamcast) {
                                         TextButton(onClick = { editingIndex = index }) {
@@ -569,7 +580,14 @@ internal fun GameCheatWorkspace(
             }
             item {
                 Text(
-                    text = stringResource(if (ps2) R.string.cheat_ps2_attribution else R.string.cheat_attribution),
+                    text =
+                        stringResource(
+                            when {
+                                gameCube -> R.string.cheat_gc_attribution
+                                ps2 -> R.string.cheat_ps2_attribution
+                                else -> R.string.cheat_attribution
+                            },
+                        ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

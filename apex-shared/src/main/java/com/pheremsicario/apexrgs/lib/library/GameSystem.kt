@@ -67,6 +67,10 @@ data class GameSystem(
                 defaultSettings =
                     listOf(
                         CoreVariable("dolphin_renderer", "Hardware"),
+                        // The frontend sets frame speed, including 1x when fast-forward is off.
+                        CoreVariable("dolphin_emulation_speed", "0.0"),
+                        CoreVariable("dolphin_cheats_enabled", "enabled"),
+                        CoreVariable("dolphin_cheats_import", "enabled"),
                         CoreVariable("dolphin_efb_scale", "1"),
                         CoreVariable("dolphin_cpu_core", "4"),
                         CoreVariable("dolphin_cpu_clock_rate", "1.00"),
@@ -1523,7 +1527,7 @@ data class GameSystem(
                             scanByUniqueExtension = false,
                             scanByPathAndSupportedExtensions = false,
                         ),
-                    fastForwardSupport = false,
+                    fastForwardSupport = true,
                 ),
                 GameSystem(
                     SystemID.DREAMCAST,

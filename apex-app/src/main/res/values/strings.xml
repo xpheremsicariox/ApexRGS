@@ -174,6 +174,10 @@
     <string name="cheat_search">Search cheats</string>
     <string name="cheat_favorites_only">Favorites only</string>
     <string name="cheat_find_online">Find online</string>
+    <string name="gc_memory_card_hint">Use the save option inside your game. Dolphin keeps GameCube memory cards between sessions. Save states are unavailable.</string>
+    <string name="cheat_gc_missing">Could not read the GameCube disc ID. Open the game and try Cheat codes in the Play menu.</string>
+    <string name="cheat_gc_empty">Dolphin has no supported built-in cheats for this disc revision (%1$s).</string>
+    <string name="cheat_gc_attribution">Built-in Dolphin Action Replay and Gecko codes. Save and resume to apply. Some effects last until you restart the game.</string>
     <string name="cheat_ps2_disc">Disc %1$d · CRC %2$s</string>
     <string name="cheat_ps2_hint">CRC %1$s · Save and reopen the game to apply changes.</string>
     <string name="cheat_ps2_missing">Launch this game once to identify its PS2 discs, then open Cheat codes.</string>

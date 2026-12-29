@@ -372,6 +372,11 @@ class GameViewModelRetroGameView(
                 currentState.gameData.discSerial?.let { id ->
                     CheatCodes(SharedPreferencesHelper.getSharedPreferences(appContext), game, id)
                 }
+        } else if (system.id == SystemID.GAMECUBE) {
+            cheats =
+                currentState.gameData.discSerial?.let { id ->
+                    CheatCodes(SharedPreferencesHelper.getSharedPreferences(appContext), game, gameCubeId = id)
+                }
         } else if (system.id != SystemID.PS2_DISC && CheatFormat.forSystem(game.systemId) != null) {
             cheats = CheatCodes(SharedPreferencesHelper.getSharedPreferences(appContext), game)
         }
@@ -744,7 +749,14 @@ class GameViewModelRetroGameView(
                 return@queueEvent
             }
             try {
-                LibretroDroid.resetCheat()
+                if (system.id == SystemID.GAMECUBE) {
+                    // Dolphin looks up each exact code. Avoid shutting down its patch engine on every toggle.
+                    appliedCodes.filterNot { it in codes }.forEachIndexed { index, code ->
+                        view.setCheat(index, false, code, useEmulationThread = false)
+                    }
+                } else {
+                    LibretroDroid.resetCheat()
+                }
                 codes.forEachIndexed { index, code ->
                     view.setCheat(index, true, code, useEmulationThread = false)
                 }

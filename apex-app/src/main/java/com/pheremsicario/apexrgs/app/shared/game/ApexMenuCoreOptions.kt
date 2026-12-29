@@ -337,10 +337,22 @@ object ApexMenuCoreOptions {
         options: List<ApexMenuCoreOption>,
         systemLabel: String,
     ): List<ApexMenuCoreOption> {
-        val withoutPadTypes = options.filter { !PcsxRearmedOptions.isPadTypeKey(it.key) }
+        val withoutPadTypes =
+            options.filter {
+                !PcsxRearmedOptions.isPadTypeKey(it.key) &&
+                    it.key != "dolphin_emulation_speed" &&
+                    it.key != "dolphin_cheats_enabled" && it.key != "dolphin_cheats_import"
+            }
         if ("wii" in systemLabel.lowercase()) return withoutPadTypes
         return withoutPadTypes.filter {
-            "wiimote" !in haystack(it) && "wii_remote" !in haystack(it)
+            val key = it.key
+            val wiiOnly =
+                key.startsWith("dolphin_") &&
+                    (
+                        "wii" in key || key.startsWith("dolphin_ir_") ||
+                            key == "dolphin_hotkey_sideways_toggle" || key == "dolphin_hotkey_upright_toggle"
+                    )
+            !wiiOnly && "wiimote" !in haystack(it) && "wii_remote" !in haystack(it)
         }
     }
 

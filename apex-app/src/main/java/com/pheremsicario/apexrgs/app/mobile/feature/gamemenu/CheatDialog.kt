@@ -31,8 +31,11 @@ import androidx.compose.ui.window.DialogProperties
 import com.pheremsicario.apexrgs.R
 import com.pheremsicario.apexrgs.app.mobile.feature.cheats.GameCheatWorkspace
 import com.pheremsicario.apexrgs.app.shared.game.CheatCodes
+import com.pheremsicario.apexrgs.app.shared.game.CheatEntry
+import com.pheremsicario.apexrgs.app.shared.game.DolphinCheats
 import com.pheremsicario.apexrgs.lib.core.Ps2Extras
 import com.pheremsicario.apexrgs.lib.game.PspDiscInspector
+import com.pheremsicario.apexrgs.lib.library.GameCubeRelease
 import com.pheremsicario.apexrgs.lib.library.Ps2CheatDiscInspector
 import com.pheremsicario.apexrgs.lib.library.db.entity.Game
 import com.pheremsicario.apexrgs.lib.preferences.SharedPreferencesHelper
@@ -55,7 +58,9 @@ internal fun CheatDialog(
                 modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth(0.95f).fillMaxHeight(0.92f),
                 shape = MaterialTheme.shapes.extraLarge,
             ) {
-                if (game.systemId == "ps2_disc") {
+                if (game.systemId == "gc") {
+                    GameCubeWorkspace(game, running, release, onSaved, dismiss)
+                } else if (game.systemId == "ps2_disc") {
                     Ps2Workspace(game, running, disc, dismiss)
                 } else if (game.systemId == "psp") {
                     PspWorkspace(game, running, release, onSaved, dismiss)
@@ -65,6 +70,66 @@ internal fun CheatDialog(
                     GameCheatWorkspace(game = game, store = store, onSaved = onSaved, dismiss = dismiss)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun GameCubeWorkspace(
+    game: Game,
+    running: Boolean,
+    release: String?,
+    onSaved: () -> Unit,
+    dismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    var loading by remember { mutableStateOf(true) }
+    var serial by remember { mutableStateOf<String?>(null) }
+    var catalog by remember { mutableStateOf(emptyList<CheatEntry>()) }
+    LaunchedEffect(release, running) {
+        val id =
+            if (running) {
+                release
+            } else {
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        val uri = Uri.parse(game.fileUri)
+                        val stream =
+                            if (uri.scheme == null) {
+                                File(game.fileUri).inputStream()
+                            } else {
+                                context.contentResolver.openInputStream(uri)
+                            }
+                        stream?.let { GameCubeRelease.identify(it) }
+                    }.getOrNull()
+                }
+            }
+        if (id != null) {
+            catalog =
+                withContext(Dispatchers.IO) {
+                    runCatching { DolphinCheats.catalog(id, context.assets.open("dolphin-sys.zip")) }
+                        .getOrDefault(emptyList())
+                }
+        }
+        serial = id
+        loading = false
+    }
+    val id = serial
+    if (id != null && catalog.isNotEmpty()) {
+        val store =
+            remember(id) {
+                CheatCodes(SharedPreferencesHelper.getSharedPreferences(context), game, gameCubeId = id)
+            }
+        GameCheatWorkspace(game = game, store = store, onSaved = onSaved, dismiss = dismiss, bundled = catalog)
+    } else {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(game.displayName(), style = MaterialTheme.typography.titleLarge)
+            when {
+                loading -> LinearProgressIndicator()
+                id == null -> Text(stringResource(R.string.cheat_gc_missing))
+                else -> Text(stringResource(R.string.cheat_gc_empty, id))
+            }
+            TextButton(onClick = dismiss) { Text(stringResource(android.R.string.ok)) }
         }
     }
 }

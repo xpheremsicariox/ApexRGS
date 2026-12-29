@@ -913,7 +913,13 @@ internal fun MenuEditTouchControls(
                 ) { confirmAction = "quickload" }
             } else {
                 Text(
-                    stringResource(R.string.apex_menu_no_states),
+                    stringResource(
+                        if (viewModel.menuSystemId == "gc") {
+                            R.string.gc_memory_card_hint
+                        } else {
+                            R.string.apex_menu_no_states
+                        },
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = ApexSecondaryText,
                 )

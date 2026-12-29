@@ -281,6 +281,6 @@ own save directory. Optional user-dumped regional IPL files may be placed in
 `saves/dolphin-emu/User/GC/USA/IPL.bin`, or the EUR/JAP
 region directory. No copyrighted IPL is bundled. Most games do not require an IPL.
 GameCube controls include a C-stick, Z, full L/R and separate half-press L/R.
-Save states and fast-forward are disabled for the initial compatibility pass;
-in-game memory card saves are supported by Dolphin. Android gameplay still
-requires testing, especially GPU compatibility and performance on low-end devices.
+Open **Play → Fast-forward** to select 2×, 3×, 4× or 8×. Actual speed depends on the game and device.
+Use **Play → Cheat codes** for built-in Action Replay and Gecko switches matched to the disc revision.
+Use in-game saves on Dolphin memory cards. GameCube save states are disabled.

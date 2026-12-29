@@ -62,7 +62,16 @@ class CoreVariablesManager(
             val raw = options[DOLPHIN_SCALE].orEmpty().trim()
             val scale = raw.removePrefix("x").takeWhile { it.isDigit() }.toIntOrNull()
             // Migrate old display-label values and reject invalid or excessively large render targets.
-            return convertMapToCoreVariables(options + (DOLPHIN_SCALE to (scale?.coerceIn(1, 3) ?: 1).toString()))
+            // Frontend-owned settings must win over stale per-core overrides.
+            return convertMapToCoreVariables(
+                options +
+                    mapOf(
+                        DOLPHIN_SCALE to (scale?.coerceIn(1, 3) ?: 1).toString(),
+                        "dolphin_emulation_speed" to "0.0",
+                        "dolphin_cheats_enabled" to "enabled",
+                        "dolphin_cheats_import" to "enabled",
+                    ),
+            )
         }
         return convertMapToCoreVariables(options)
     }

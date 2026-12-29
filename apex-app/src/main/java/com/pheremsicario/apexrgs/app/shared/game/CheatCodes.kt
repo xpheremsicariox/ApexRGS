@@ -17,6 +17,7 @@ enum class CheatFormat(val hint: String, private val pattern: Regex) {
         "Dreamcast • RetroArch .cht",
         Regex("1:[0-9A-F]{6}:[0-9A-F]{2}|2:[0-9A-F]{5}[02468ACE]:[0-9A-F]{4}|4:[0-9A-F]{5}[048C]:[0-9A-F]{8}"),
     ),
+    GAMECUBE("Action Replay / Gecko", Regex("(?i)[0-9a-f]{8} [0-9a-f]{8}")),
     PS2("PNACH", Ps2Extras.patchPattern),
     PSP("CWCheat — 0x00000000 0x00000000", Regex("0X[0-9A-F]{8} 0X[0-9A-F]{8}")),
     PSX("GameShark / Action Replay — 80012345 0001", Regex("[0-9A-F]{8} [0-9A-F]{4}")),
@@ -49,7 +50,7 @@ enum class CheatFormat(val hint: String, private val pattern: Regex) {
         maxCodes: Int = MAX_CODES,
     ): List<String>? {
         if (text.length > maxLength) return null
-        if (this == PS2) {
+        if (this == PS2 || this == GAMECUBE) {
             val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
             return lines.takeIf { it.size <= maxCodes && it.all(pattern::matches) }
         }
@@ -129,6 +130,7 @@ enum class CheatFormat(val hint: String, private val pattern: Regex) {
 
         fun forSystem(system: String) =
             when (system) {
+                "gc" -> GAMECUBE
                 "nes" -> NES
                 "snes" -> SNES
                 "gb", "gbc" -> GB
@@ -156,6 +158,7 @@ data class CheatEntry(
     companion object {
         const val SOURCE_MANUAL = "manual"
         const val SOURCE_LIBRETRO = "libretro"
+        const val SOURCE_DOLPHIN = "dolphin"
         const val SOURCE_PCSX2 = "pcsx2"
         const val SOURCE_IMPORT = "import"
     }
@@ -268,6 +271,7 @@ class CheatCodes(
     game: Game,
     val pspId: String? = null,
     val ps2Crc: String? = null,
+    val gameCubeId: String? = null,
 ) {
     private val key =
         when (game.systemId) {
@@ -275,6 +279,7 @@ class CheatCodes(
                 require(requireNotNull(ps2Crc).matches(Regex("[0-9A-F]{8}")))
                 "cheats_ps2_disc_$ps2Crc"
             }
+            "gc" -> "cheats_gc_${game.fileUri}_${requireNotNull(gameCubeId)}"
             "psp" -> "cheats_psp_${game.fileUri}_${requireNotNull(pspId)}"
             else -> "cheats_${game.systemId}_${game.fileUri}"
         }
