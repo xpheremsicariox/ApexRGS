@@ -19,7 +19,7 @@
   it does not provide a complete per-binary source/build manifest.
 - Added core-provenance.json for the emulator core IDs. Source links and
   license categories are reference leads, not claims of verified binary origin.
-  melonDS variant remains unconfirmed. Dolphin and its Sys assets remain unpinned.
+  Build 308 contains melonDS DS identification strings. See the current audit below.
 - The build records exact APK/native hashes, matching legacy binary hashes,
   submodule revisions, native patch hash, app and patched frontend source
   snapshots, and resolved Gradle runtime dependency tree. These snapshots are
@@ -35,6 +35,13 @@
 - Known non-commercial core references: Genesis Plus GX, Snes9x, FinalBurn Neo,
   MAME 2003-Plus. Review compatibility/permissions even for free distribution.
 
+## Build 308 follow-up
+
+- [Core source investigation](BUILD-308-SOURCES.md) records the exact release commit, archive hashes and candidate commits for 17 of the 22 cores. Five remain unresolved. The source verification flags stay open until the build inputs and licenses have been confirmed.
+- The next build verifies SHA-256 locks for the Dolphin binary and input Sys archive, checks every bundled license against the source tree, and includes libchdr in the archived sources.
+- PS2 filename data comes from separate repositories. Review those permissions independently from the libretro-database terms.
+- The private signing key lives outside source control. The public certificate fingerprint is in config/apexrgs-release.sha256.
+
 ## Release blockers
 
 1. Archive each distributed APK's exact app source revision, build scripts,
@@ -44,7 +51,7 @@
    mutable nightly is insufficient.
 2. Match each legacy core binary to exact source and license revision. The
    pinned LemuroidCores binary collection is not itself corresponding source.
-   Match Dolphin's nightly to its actual source and include all applicable
+   Confirm Dolphin's build inputs at the candidate commit and include applicable
    per-file and Sys asset notices.
 3. Audit current Gradle/native dependencies, metadata database, shaders,
    fonts, icons and artwork. Historical library notices are not exhaustive.

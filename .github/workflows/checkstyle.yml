@@ -84,13 +84,7 @@ jobs:
         unzip -t "$RUNNER_TEMP/ApexRGS.apk" assets/dolphin-sys.zip assets/dolphin-sys.sha256
 
     - name: Verify bundled attribution and license notices
-      run: |
-        unzip -t "$RUNNER_TEMP/ApexRGS.apk" \
-          assets/licenses/NOTICE.txt assets/licenses/ApexRGS-GPLv3.txt \
-          assets/licenses/LibretroDroid-GPLv3.txt \
-          assets/licenses/Dolphin-COPYING.txt assets/licenses/Flycast-GPLv2.txt assets/licenses/Genesis-Plus-GX.txt \
-          assets/licenses/Snes9x.txt assets/licenses/FinalBurn-Neo.txt \
-          assets/licenses/MAME-2003-Plus.txt assets/licenses/Legacy-dependency-notices.txt
+      run: python3 tools/verify-notices.py "$RUNNER_TEMP/ApexRGS.apk"
 
     - name: Audit native APK compatibility and record exact core hashes
       run: |

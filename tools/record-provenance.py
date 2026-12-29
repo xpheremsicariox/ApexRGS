@@ -57,7 +57,13 @@ def archive_sources(output):
                 tar.add(path, arcname="LibretroDroid/" + filename, recursive=False)
             elif not path.is_dir():
                 raise FileNotFoundError(path)
-    return {path.name: digest(path) for path in (app, native)}
+    chd = ROOT / "third_party/libchdr"
+    if not (chd / ".apex-revision").is_file():
+        raise ValueError("Prepare the CHD reader before recording its source")
+    scanner = output / "libchdr-source.tar.gz"
+    with tarfile.open(scanner, "w:gz") as tar:
+        tar.add(chd, arcname="libchdr")
+    return {path.name: digest(path) for path in (app, native, scanner)}
 
 
 def audit(apk, native_report, output, inventory):
@@ -84,6 +90,8 @@ def audit(apk, native_report, output, inventory):
             source = (ROOT / "apex-cores" / ("lemuroid_core_" + name) /
                       "src/main/jniLibs" / item["abi"] / Path(item["file"]).name)
             row["matches_pinned_collection"] = source.is_file() and digest(source) == item["sha256"]
+        if not row.get("matches_prepared_binary", row.get("matches_pinned_collection")):
+            raise ValueError("Packaged core differs from build input: " + item["file"])
         packaged.append(row)
     if not packaged:
         raise ValueError("No emulator cores found")
@@ -94,8 +102,9 @@ def audit(apk, native_report, output, inventory):
                   and not entry.filename.endswith(".dex")}
         suspicious = sorted(name for name in assets if Path(name).suffix.lower() in
                             {".iso", ".chd", ".cue", ".rom", ".bios", ".gba", ".nds", ".nes", ".sfc"})
+    blockers = release_blockers(inventory)
     return {
-        "status": "TEST_ONLY_NOT_CLEARED_FOR_RELEASE",
+        "status": "TEST_ONLY_NOT_CLEARED_FOR_RELEASE" if blockers else "INVENTORY_CHECKS_PASSED",
         "apk_sha256": report["apk_sha256"],
         "app_revision": git_revision(ROOT),
         "core_collection_revision": git_revision(ROOT / "apex-cores"),
@@ -107,8 +116,9 @@ def audit(apk, native_report, output, inventory):
         "cores": packaged,
         "assets": assets,
         "rom_like_asset_paths_for_manual_review": suspicious,
-        "release_blockers": release_blockers(inventory),
-        "warning": "Source snapshots cover app and patched frontend, NOT complete core corresponding source.",
+        "release_blockers": blockers,
+        "chd_revision": (ROOT / "third_party/libchdr/.apex-revision").read_text().strip(),
+        "warning": "Source snapshots cover app, patched frontend and CHD reader, NOT complete core corresponding source.",
     }
 
 
@@ -131,7 +141,7 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     report = audit(args.apk, args.native_report, args.output, inventory)
     (args.output / "build-provenance.json").write_text(json.dumps(report, indent=2) + "\n")
-    print("Recorded", len(report["cores"]), "ABI/core binaries; release remains blocked.")
+    print("Recorded", len(report["cores"]), "ABI/core binaries.", report["status"])
 
 
 if __name__ == "__main__":

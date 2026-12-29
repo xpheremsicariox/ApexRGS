@@ -17,6 +17,11 @@ project.properties
 .externalNativeBuild
 local.properties
 *.jks
+*.p12
+*.pfx
+*.key
+ApexRGS-signing-backup*.zip
+ApexRGS-keystore-password*.txt
 *.keystore
 !debug.keystore
 /third_party/libretrodroid/

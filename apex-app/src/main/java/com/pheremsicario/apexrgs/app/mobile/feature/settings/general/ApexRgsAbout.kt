@@ -36,11 +36,17 @@ private val notices =
         "ApexRGS / Lemuroid — GPLv3" to "ApexRGS-GPLv3.txt",
         "LibretroDroid — GPLv3" to "LibretroDroid-GPLv3.txt",
         "Oboe — Apache 2.0" to "Oboe-LICENSE.txt",
+        "Android libraries — Apache 2.0" to "Apache-2.0.txt",
+        "Cheat database — CC BY-SA 4.0" to "CC-BY-SA-4.0.txt",
+        "CHD scanner — libchdr" to "libchdr.txt",
+        "CHD scanner components" to "libchdr-components.txt",
+        "Flycast — GPLv2" to "Flycast-GPLv2.txt",
         "Dolphin — licensing overview" to "Dolphin-COPYING.txt",
         "Genesis Plus GX — reference license" to "Genesis-Plus-GX.txt",
         "Snes9x — reference license" to "Snes9x.txt",
         "FinalBurn Neo — reference license" to "FinalBurn-Neo.txt",
         "MAME 2003-Plus — reference license" to "MAME-2003-Plus.txt",
+        "Genesis Plus GX and FB Neo — build 308 references" to "Build-308-references.txt",
         "Inherited library notices" to "Legacy-dependency-notices.txt",
     )
 

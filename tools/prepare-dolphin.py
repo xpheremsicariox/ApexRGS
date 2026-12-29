@@ -2,6 +2,7 @@
 """Fetch official Android Dolphin + Flycast binaries; normalize Dolphin Sys assets."""
 import hashlib
 import io
+import os
 import pathlib
 import re
 import subprocess
@@ -11,6 +12,8 @@ import zipfile
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 CORE = "https://buildbot.libretro.com/nightly/android/latest/arm64-v8a/dolphin_libretro_android.so.zip"
 ASSETS = "https://buildbot.libretro.com/assets/system/Dolphin.zip"
+DOLPHIN_SHA256 = "1a95fddee8e7cd345a4d4378eda1c410754531d17bfccde616536dfd441d639a"
+SYS_SHA256 = "5b4cd9a5c3c6d6492bc044f69b3bc7bf14f8894233d7dc3755edc65503e93396"
 APP = ROOT / "apex-app/src/main"
 FLYCAST = "https://buildbot.libretro.com/nightly/android/latest/arm64-v8a/flycast_libretro_android.so.zip"
 # Hard hash lock, fail-closed: the buildbot "latest" nightly is
@@ -78,6 +81,25 @@ def main():
     prepare_flycast()
     core_path = APP / "jniLibs/arm64-v8a/libdolphin_libretro_android.so"
     core_path.parent.mkdir(parents=True, exist_ok=True)
+    if core_path.is_file() and hashlib.sha256(core_path.read_bytes()).hexdigest() == DOLPHIN_SHA256:
+        binary = core_path.read_bytes()
+    else:
+        binary = download_dolphin()
+    if hashlib.sha256(binary).hexdigest() != DOLPHIN_SHA256:
+        raise ValueError("Dolphin binary changed. Review the new source and notices before updating the lock.")
+    expected = os.environ.get("APEX_DOLPHIN_SHA256")
+    if expected and expected.lower() != DOLPHIN_SHA256:
+        raise ValueError("Dolphin binary differs from the requested release lock")
+    prepare_system_files()
+    core_path.write_bytes(binary)
+    symbols = subprocess.check_output(["readelf", "--dyn-syms", "--wide", str(core_path)], text=True)
+    for symbol in ("retro_init", "retro_load_game", "retro_run", "retro_set_environment"):
+        if not any(line.split()[-1:] == [symbol] and " UND " not in line for line in symbols.splitlines()):
+            raise ValueError("Missing exported symbol: " + symbol)
+    print("Dolphin ARM64 SHA256:", DOLPHIN_SHA256)
+
+
+def download_dolphin():
     with zipfile.ZipFile(io.BytesIO(download(CORE))) as archive:
         names = [name for name in archive.namelist()
                  if pathlib.PurePosixPath(name).name == "dolphin_libretro_android.so"]
@@ -89,25 +111,19 @@ def main():
         binary = archive.read(info)
     if binary[:5] != b"\x7fELF\x02" or binary[5] != 1 or binary[18:20] != b"\xb7\x00":
         raise ValueError("Dolphin binary is not little-endian AArch64 ELF")
-    core_path.write_bytes(binary)
-    symbols = subprocess.check_output(["readelf", "--dyn-syms", "--wide", str(core_path)], text=True)
-    for symbol in ("retro_init", "retro_load_game", "retro_run", "retro_set_environment"):
-        if not any(line.split()[-1:] == [symbol] and " UND " not in line for line in symbols.splitlines()):
-            raise ValueError("Missing exported symbol: " + symbol)
-    digest = hashlib.sha256(binary).hexdigest()
-    print("Dolphin ARM64 SHA256:", digest)
-    # Optional strict lock for release builds; debug nightlies remain explicitly mutable.
-    import os
-    expected = os.environ.get("APEX_DOLPHIN_SHA256")
-    if expected and digest != expected.lower():
-        raise ValueError("Dolphin binary changed from the requested release lock")
+    return binary
 
+
+def prepare_system_files():
+    source_data = download(ASSETS)
+    if hashlib.sha256(source_data).hexdigest() != SYS_SHA256:
+        raise ValueError("Dolphin Sys assets changed. Review the new archive before updating the lock.")
     assets = APP / "assets"
     assets.mkdir(parents=True, exist_ok=True)
     buffer = io.BytesIO()
     total = 0
     seen = set()
-    with zipfile.ZipFile(io.BytesIO(download(ASSETS))) as source:
+    with zipfile.ZipFile(io.BytesIO(source_data)) as source:
         with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as dest:
             for entry in source.infolist():
                 parts = pathlib.PurePosixPath(entry.filename).parts
@@ -123,7 +139,8 @@ def main():
                 total += entry.file_size
                 if total > 128 * 1024 * 1024:
                     raise ValueError("Dolphin Sys archive exceeds size limit")
-                dest.writestr(name, source.read(entry))
+                # Fixed metadata keeps system files reproducible across builds.
+                dest.writestr(zipfile.ZipInfo(name), source.read(entry), compress_type=zipfile.ZIP_DEFLATED)
     if not any(name.startswith("GameSettings/") for name in seen):
         raise ValueError("Dolphin Sys package missing GameSettings")
     data = buffer.getvalue()

@@ -58,9 +58,8 @@ unrelated dependency upgrades until regression tests are available.
   Keep these tested inputs instead of replacing every core with mutable nightlies.
 - Build #50 Dolphin binary SHA-256 was
   3a6b49762f841f73453d3d9bc1a9131ece29361502412abf02bb380013d3643f.
-  Debug downloads remain mutable. Release builds can set APEX_DOLPHIN_SHA256
-  to reject an unexpected binary. Record the actual APK library and asset hashes
-  in each build's native-compatibility report.
+  After build 308, tools/prepare-dolphin.py checks both the library and Sys
+  download against fixed SHA-256 values. Retain the native report for each APK.
 - Report all packaged ELF load-segment alignments and dependencies, including
   16 KiB readiness. Report-only for alignment until the legacy core set is
   rebuilt. It is not certification on a 16 KiB device. Android reference:
