@@ -19,8 +19,10 @@
 
 package com.pheremsicario.apexrgs.lib.library
 
+import android.net.Uri
 import com.pheremsicario.apexrgs.common.coroutines.batchWithSizeAndTime
 import com.pheremsicario.apexrgs.lib.bios.BiosManager
+import com.pheremsicario.apexrgs.lib.game.GameLoaderException
 import com.pheremsicario.apexrgs.lib.library.covers.CustomCoverManager
 import com.pheremsicario.apexrgs.lib.library.covers.LibretroArtwork
 import com.pheremsicario.apexrgs.lib.library.db.ApexDatabase
@@ -66,6 +68,7 @@ class ApexLibrary(
         val completedProviders = mutableListOf<StorageProvider>()
         val providerReports = mutableListOf<ProviderScanReport>()
         var identificationErrors = 0
+        val identificationIssues = mutableListOf<String>()
         val brokenManifests = mutableListOf<String>()
         val unsupportedDiscFiles = mutableListOf<String>()
 
@@ -108,6 +111,11 @@ class ApexLibrary(
                                 // so their entries count as present instead
                                 // of poisoning the whole provider scan.
                                 identificationErrors++
+                                if (identificationIssues.size < MAX_ISSUES) {
+                                    identificationIssues.add(
+                                        "Could not group disc files. Check CUE, GDI and M3U files.",
+                                    )
+                                }
                                 Timber.w(e, "Could not group disc files; scanning ungrouped")
                                 files.map { GroupedStorageFiles(it, emptyList()) }
                             }
@@ -119,6 +127,8 @@ class ApexLibrary(
                         scannedFileUris.addAll(batch.fileUris)
                         providerFiles += batch.fileUris.size
                         identificationErrors += batch.errors
+                        identificationIssues.addAll(batch.issues.take(MAX_ISSUES - identificationIssues.size))
+                        unsupportedDiscFiles.addAll(batch.discIssues)
                     }
             } catch (e: CancellationException) {
                 throw e
@@ -204,6 +214,7 @@ class ApexLibrary(
             keptReasons = keptReasons,
             providerReports = providerReports,
             identificationErrors = identificationErrors,
+            identificationIssues = identificationIssues.distinct(),
             brokenManifests = brokenManifests.distinct(),
             unsupportedDiscFiles = unsupportedDiscFiles.distinct(),
         )
@@ -243,6 +254,8 @@ class ApexLibrary(
         val gameIds: Collection<Int>,
         val fileUris: Collection<String>,
         val errors: Int = 0,
+        val discIssues: List<String> = emptyList(),
+        val issues: List<String> = emptyList(),
     )
 
     private suspend fun processBatch(
@@ -257,7 +270,10 @@ class ApexLibrary(
             }
         val files =
             batch
-                .filterNot { PlayStationFolders.isRetiredFolder(it.primaryFile.path) }
+                .filter { group ->
+                    val file = group.primaryFile
+                    !PlayStationFolders.isRetiredFolder(file.path) || Ps2DiscProbe.isCandidate(file.path)
+                }
                 .associateBy { it.primaryFile.uri.toString() }
         if (files.isEmpty()) return BatchResult(emptyList(), scannedUris)
         val games = apexdb.gameDao()
@@ -266,12 +282,72 @@ class ApexLibrary(
         val cubeCorrections = mutableMapOf<Int, Pair<String, String>>()
         val tracks = mutableListOf<DataFile>()
         val additions = mutableListOf<Pair<GroupedStorageFiles, Game>>()
+        val discIssues = mutableListOf<String>()
         var errors = 0
+        val issues = mutableListOf<String>()
+
+        fun reportIssue(
+            name: String,
+            reason: String,
+        ) {
+            errors++
+            if (issues.size < MAX_ISSUES) issues.add("$name — $reason")
+        }
+
         for ((uri, group) in files) {
             currentCoroutineContext().ensureActive()
             val file = group.primaryFile
-            val folder = PlayStationFolders.systemForFile(file.path)
             val extension = file.extension.lowercase()
+            if (Ps2DiscProbe.isCandidate(file.path)) {
+                // This path is exclusive. Rejected PS2 discs must never reach PS1, PSP or GameCube matching.
+                val indexed = known[uri]
+                if (indexed != null && indexed.systemId == SystemID.PS2_DISC.dbname) {
+                    group.dataFiles.mapTo(tracks) { convertIntoDataFile(indexed.id, it, startedAtMs) }
+                    continue
+                }
+                try {
+                    val disc =
+                        if (extension == "m3u") {
+                            val ordered =
+                                Ps2Playlist.order(
+                                    Ps2Playlist.names(provider.getInputStream(file.uri)),
+                                    group.dataFiles,
+                                    BaseStorageFile::name,
+                                )
+                            ordered.map { image ->
+                                Ps2Iso.inspect(provider.getInputStream(image.uri), image.extension.lowercase())
+                            }.first().copy(title = file.extensionlessName)
+                        } else if (extension == "7z") {
+                            storageProviderRegistry.get().ps2Archives.inspect(uri) { provider.getInputStream(file.uri) }
+                        } else {
+                            Ps2Disc.inspect(
+                                file,
+                                group.dataFiles,
+                                BaseStorageFile::name,
+                            ) { provider.getInputStream(it.uri) }.second
+                        }
+                    if (indexed != null) {
+                        corrections[indexed.id] = SystemID.PS2_DISC to (disc.title ?: file.extensionlessName)
+                        group.dataFiles.mapTo(tracks) { convertIntoDataFile(indexed.id, it, startedAtMs) }
+                        continue
+                    }
+                    val game = gameFromFolder(file, SystemID.PS2_DISC, startedAtMs)
+                    additions.add(group to game.copy(title = disc.title ?: game.title))
+                } catch (e: Ps2Iso.Invalid) {
+                    discIssues.add("${file.name} — ${e.message}")
+                } catch (e: GameLoaderException) {
+                    errors++
+                    discIssues.add("${file.name} — Free up space to extract the PS2 disc.")
+                } catch (e: IOException) {
+                    errors++
+                    discIssues.add("${file.name} — Cannot read PS2 disc. Use a local file.")
+                } catch (e: SecurityException) {
+                    errors++
+                    discIssues.add("${file.name} — Allow access to the PS2 folder.")
+                }
+                continue
+            }
+            val folder = PlayStationFolders.systemForFile(file.path)
             val inspectCube = extension in setOf("iso", "gcm", "rvz", "tgc", "zip")
             val cubeCandidate = inspectCube && (folder == null || folder.id == SystemID.GAMECUBE)
             val cubeName =
@@ -288,7 +364,7 @@ class ApexLibrary(
                         throw e
                     } catch (e: Exception) {
                         // One unreadable disc header must not poison the scan.
-                        errors++
+                        reportIssue(file.name, "Could not read disc header.")
                         Timber.w(e, "Cannot inspect GameCube disc header")
                         null
                     }
@@ -323,7 +399,12 @@ class ApexLibrary(
                     if (target == null) continue
                     gameFromFolder(file.copy(name = cubeName ?: file.name), target, startedAtMs)
                 } else {
-                    identifyGame(group, provider, metadata, startedAtMs, target) { errors++ }
+                    val before = errors
+                    val identified = identifyGame(group, provider, metadata, startedAtMs, target, ::reportIssue)
+                    if (identified == null && extension == "7z" && before == errors) {
+                        reportIssue(file.name, "Unrecognized 7z. For PS2, put one disc per archive in a PS2 folder.")
+                    }
+                    identified
                 }
             if (game != null) additions.add(group to game)
         }
@@ -362,7 +443,7 @@ class ApexLibrary(
                 if (pending.isNotEmpty()) dataFiles.insert(pending)
             }
         }
-        return BatchResult(ids, scannedUris, errors)
+        return BatchResult(ids, scannedUris, errors, discIssues, issues)
     }
 
     private fun gameFromFolder(
@@ -420,7 +501,7 @@ class ApexLibrary(
         metadata: GameMetadataProvider,
         startedAtMs: Long,
         folderSystem: SystemID?,
-        onError: () -> Unit = {},
+        onError: (String, String) -> Unit,
     ): Game? {
         val parsed = mutableListOf<StorageFile>()
         for (file in sortedFilesForScanning(group)) {
@@ -435,7 +516,13 @@ class ApexLibrary(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    onError()
+                    val reason =
+                        if (file.extension.equals("7z", true)) {
+                            "Cannot read 7z. For PS2, use a PS2 folder with one disc per archive."
+                        } else {
+                            "Could not read file. Check access and file integrity."
+                        }
+                    onError(file.name, reason)
                     Timber.w(e, "Skipping unreadable file")
                     null
                 } ?: continue
@@ -447,7 +534,7 @@ class ApexLibrary(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    onError()
+                    onError(file.name, "Could not look up game information.")
                     Timber.w(e, "Metadata lookup failed; skipping file")
                     null
                 }
@@ -470,7 +557,7 @@ class ApexLibrary(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                onError()
+                onError(file.name, "Could not check firmware.")
                 Timber.w(e, "BIOS check failed; continuing scan")
             }
         }
@@ -488,7 +575,7 @@ class ApexLibrary(
         gameMetadata: GameMetadata?,
         lastIndexedAt: Long,
     ): Game? {
-        if (gameMetadata == null) {
+        if (gameMetadata == null || gameMetadata.system == SystemID.PS2_DISC.dbname) {
             return null
         }
 
@@ -517,12 +604,17 @@ class ApexLibrary(
         game: Game,
         dataFiles: List<DataFile>,
     ): List<File> {
-        val provider = storageProviderRegistry.get()
-        return provider.getProvider(game).getGameRomFiles(game, dataFiles)
+        val registry = storageProviderRegistry.get()
+        val provider = registry.getProvider(game)
+        if (game.systemId == SystemID.PS2_DISC.dbname && game.fileName.endsWith(".7z", true)) {
+            return registry.ps2Archives.prepare(game.fileUri) { provider.getInputStream(Uri.parse(game.fileUri)) }
+        }
+        return provider.getGameRomFiles(game, dataFiles)
     }
 
     companion object {
         // We batch database updates to avoid unnecessary UI updates.
+        private const val MAX_ISSUES = 20
         const val MAX_BUFFER_SIZE = 200
         const val MAX_TIME = 5000
     }

@@ -3,6 +3,7 @@ package com.pheremsicario.apexrgs.app.shared.input
 import android.view.KeyEvent
 import androidx.compose.ui.geometry.Offset
 import com.pheremsicario.apexrgs.app.mobile.feature.game.COMBO_CONTROL_ID
+import com.pheremsicario.apexrgs.app.mobile.feature.game.EXTRA_COMBO_CONTROL_ID
 import com.pheremsicario.apexrgs.app.mobile.feature.game.touchComboButtons
 import com.pheremsicario.apexrgs.app.mobile.feature.game.touchLayoutControls
 import com.pheremsicario.apexrgs.touchinput.apex.ApexButtonStyle
@@ -27,6 +28,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.hypot
 
 class ApexControllerEngineTest {
     @Test
@@ -334,8 +336,100 @@ class ApexControllerEngineTest {
     }
 
     @Test
-    fun pspComboMovesResizesAndHidesIndependently() {
-        val id = TouchControllerID.PSP
+    fun ps2SticksMoveAndReleaseIndependently() {
+        val id = TouchControllerID.PS2_DISC
+        val controls = ApexSpecs.controls(id)
+        val engine = ApexInputEngine(controls)
+        val sticks =
+            listOf(
+                ApexGeometry(controls.single { it.motionSource == ApexMotionSource.LEFT_STICK }, 100f, 300f, 60f),
+                ApexGeometry(controls.single { it.motionSource == ApexMotionSource.RIGHT_STICK }, 600f, 300f, 60f),
+            )
+        assertTrue(controls.any { it.motionSource == ApexMotionSource.DPAD })
+        for ((stick, label) in sticks.zip(listOf("L3", "R3"))) {
+            val key = controls.single { it.label == label }.keyCode
+            assertEquals(if (label == "L3") KeyEvent.KEYCODE_BUTTON_THUMBL else KeyEvent.KEYCODE_BUTTON_THUMBR, key)
+            assertEquals(key, stick.control.stickPressKey)
+            assertEquals(label, touchComboButtons(id)[key])
+        }
+        engine.onDown(1L, 100f, 300f, sticks, emptySet())
+        engine.onDown(2L, 600f, 300f, sticks, emptySet())
+        val left = engine.onMove(1L, 150f, 300f, sticks, emptySet()).filterIsInstance<ApexEvent.Direction>().single()
+        val right = engine.onMove(2L, 600f, 250f, sticks, emptySet()).filterIsInstance<ApexEvent.Direction>().single()
+        assertTrue(left.source == ApexMotionSource.LEFT_STICK && left.x > 0f)
+        assertTrue(right.source == ApexMotionSource.RIGHT_STICK && right.y < 0f)
+        val release = engine.onUp(1L, 150f, 300f).filterIsInstance<ApexEvent.Direction>().single()
+        assertTrue(release.source == ApexMotionSource.LEFT_STICK && release.x == 0f)
+        assertTrue(sticks.last().control.id in engine.pressedControlIds())
+        engine.onUp(2L, 600f, 250f)
+        assertTrue(engine.pressedControlIds().isEmpty())
+    }
+
+    @Test
+    fun ps2StickRimsStayPlayableBesideButtonsAndDpad() {
+        val sizes = listOf(800f to 360f, 640f to 360f, 720f to 320f, 360f to 800f, 360f to 720f, 320f to 640f)
+        val settings = Settings(comboFirst = KeyEvent.KEYCODE_BUTTON_A, comboSecond = KeyEvent.KEYCODE_BUTTON_B)
+        val controls = touchLayoutControls(TouchControllerID.PS2_DISC, settings)
+        val engine = ApexInputEngine(controls)
+        for ((width, height) in sizes) {
+            for (style in ApexButtonStyle.entries) {
+                val layout =
+                    controls.map {
+                        val b = ApexLayoutMath.bounds(it, width, height, style = style)
+                        ApexGeometry(it, b.centerXDp, b.centerYDp, b.radiusDp, b.halfWidthDp, b.halfHeightDp)
+                    }
+                for (stick in layout.filter { it.control.kind == ApexControlKind.STICK }) {
+                    // Probe the edge nearest every competing hit target, including its touch padding.
+                    for (other in layout.filter { it != stick }) {
+                        val dx = other.centerX - stick.centerX
+                        val dy = other.centerY - stick.centerY
+                        val scale = stick.radiusPx / hypot(dx, dy)
+                        engine.onDown(1, stick.centerX + dx * scale, stick.centerY + dy * scale, layout, emptySet())
+                        assertEquals(
+                            "${stick.control.label} toward ${other.control.label} at ${width}x$height in $style",
+                            setOf(stick.control.id),
+                            engine.pressedControlIds(),
+                        )
+                        engine.onCancel(1)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun ps2StickTapIgnoresReturnSwipesAndHeldClicks() {
+        val controls = ApexSpecs.controls(TouchControllerID.PS2_DISC)
+        val engine = ApexInputEngine(controls)
+        for (stick in controls.filter { it.kind == ApexControlKind.STICK }) {
+            val key = requireNotNull(stick.stickPressKey)
+            val button = controls.single { it.keyCode == key }
+            val layout = listOf(ApexGeometry(stick, 100f, 100f, 50f), ApexGeometry(button, 250f, 100f, 21f))
+            val press = ApexEvent.Button(key, true)
+            val release = ApexEvent.Button(key, false)
+            engine.onDown(1, 100f, 100f, layout, emptySet(), 10)
+            engine.onMove(1, 145f, 100f, layout, emptySet())
+            engine.onMove(1, 100f, 100f, layout, emptySet())
+            assertTrue(engine.onUp(1, 100f, 100f, 110).isEmpty())
+
+            assertEquals(listOf(press), engine.onDown(2, 250f, 100f, layout, emptySet(), 120))
+            engine.onDown(1, 100f, 100f, layout, emptySet(), 130)
+            assertTrue(engine.onUp(1, 100f, 100f, 210).isEmpty())
+            assertEquals(listOf(release), engine.onCancel(2))
+
+            engine.onDown(1, 100f, 100f, layout, emptySet(), 220)
+            assertEquals(listOf(press, release), engine.onUp(1, 100f, 100f, 290))
+        }
+    }
+
+    @Test
+    fun playStationComboMovesResizesAndHidesIndependently() {
+        for (id in listOf(TouchControllerID.PSP, TouchControllerID.PS2_DISC)) {
+            checkPlayStationComboEdits(id)
+        }
+    }
+
+    private fun checkPlayStationComboEdits(id: TouchControllerID) {
         val settings = Settings(comboFirst = KeyEvent.KEYCODE_BUTTON_A, comboSecond = KeyEvent.KEYCODE_BUTTON_B)
         val controls = touchLayoutControls(id, settings)
         val combo = controls.single { it.id == COMBO_CONTROL_ID }
@@ -385,24 +479,74 @@ class ApexControllerEngineTest {
     }
 
     @Test
+    fun twoShortcutsCanShareAKeyAndKeepSeparateLayoutSettings() {
+        val a = KeyEvent.KEYCODE_BUTTON_A
+        val b = KeyEvent.KEYCODE_BUTTON_B
+        val x = KeyEvent.KEYCODE_BUTTON_X
+        val id = TouchControllerID.PSP
+        val settings = Settings(comboFirst = a, comboSecond = b, extraComboFirst = b, extraComboSecond = x)
+        val controls = touchLayoutControls(id, settings)
+        val first = controls.single { it.id == COMBO_CONTROL_ID }
+        val extra = controls.single { it.id == EXTRA_COMBO_CONTROL_ID }
+        assertEquals("× + △", extra.label)
+        val engine = ApexInputEngine(controls)
+        val layout = listOf(ApexGeometry(first, 80f, 90f, 36f), ApexGeometry(extra, 220f, 90f, 36f))
+        assertEquals(2, engine.onDown(1, 80f, 90f, layout, emptySet()).size)
+        assertEquals(listOf(ApexEvent.Button(x, true)), engine.onDown(2, 220f, 90f, layout, emptySet()))
+        assertEquals(listOf(ApexEvent.Button(a, false)), engine.onCancel(1))
+        assertEquals(setOf(ApexEvent.Button(b, false), ApexEvent.Button(x, false)), engine.onCancel(2).toSet())
+        val edited =
+            settings.withApexOffset(extra, TouchControlOffset(0.1f, 0.2f))
+                .withControlScale(extra.id, 1.2f).withControlHidden(extra.id, true).normalized()
+        assertEquals(0f to 0f, edited.apexOffset(first))
+        assertEquals(0.1f to 0.2f, edited.apexOffset(extra))
+        assertEquals(1f, edited.scaleFor(first.id), 0.001f)
+        assertEquals(1.2f, edited.scaleFor(extra.id), 0.001f)
+        assertTrue(edited.apexHidden(extra))
+        assertFalse(edited.apexHidden(first))
+        val onlyExtra = touchLayoutControls(id, settings.copy(comboFirst = null, numberedShortcuts = true))
+        assertEquals("2", onlyExtra.single { it.comboKeyCode != null }.label)
+        assertEquals(controls - first, touchLayoutControls(id, settings.withControlHidden("apex:btn:face-right", true)))
+    }
+
+    @Test
     fun shortcutStartsClearOfOtherControls() {
-        val sizes = listOf(800f to 360f, 640f to 360f, 360f to 800f, 320f to 640f)
+        val sizes =
+            listOf(
+                800f to 360f,
+                640f to 360f,
+                720f to 320f,
+                915f to 412f,
+                360f to 800f,
+                320f to 640f,
+                360f to 720f,
+                412f to 915f,
+            )
         for (id in TouchControllerID.entries) {
             val keys = touchComboButtons(id).keys.toList()
             if (keys.size < 2) continue
-            val settings = Settings(comboFirst = keys[0], comboSecond = keys[1])
+            val settings =
+                Settings(
+                    comboFirst = keys[0],
+                    comboSecond = keys[1],
+                    extraComboFirst = keys[1],
+                    extraComboSecond = keys.last(),
+                )
             val controls = touchLayoutControls(id, settings)
-            val combo = controls.single { it.id == COMBO_CONTROL_ID }
-            for ((width, height) in sizes) {
-                for (style in ApexButtonStyle.entries) {
-                    val a = ApexLayoutMath.bounds(combo, width, height, style = style)
-                    for (other in ApexSpecs.controls(id)) {
-                        val b = ApexLayoutMath.bounds(other, width, height, style = style)
-                        assertFalse(
-                            "$id shortcut overlaps ${other.label} at ${width}x$height in $style",
-                            a.leftDp < b.rightDp && a.rightDp > b.leftDp &&
-                                a.topDp < b.bottomDp && a.bottomDp > b.topDp,
-                        )
+            val shortcuts = controls.filter { it.comboKeyCode != null }
+            assertEquals(2, shortcuts.size)
+            for (combo in shortcuts) {
+                for ((width, height) in sizes) {
+                    for (style in ApexButtonStyle.entries) {
+                        val a = ApexLayoutMath.bounds(combo, width, height, style = style)
+                        for (other in controls.filterNot { it == combo }) {
+                            val b = ApexLayoutMath.bounds(other, width, height, style = style)
+                            assertFalse(
+                                "$id shortcut overlaps ${other.label} at ${width}x$height in $style",
+                                a.leftDp < b.rightDp && a.rightDp > b.leftDp &&
+                                    a.topDp < b.bottomDp && a.bottomDp > b.topDp,
+                            )
+                        }
                     }
                 }
             }
@@ -637,7 +781,17 @@ class ApexControllerEngineTest {
         // Button-vs-button drawn bounds may touch but never
         // substantially overlap, landscape or portrait. (Stick wells
         // and D-pad crosses are underlays drawn beneath buttons.)
-        val sizes = listOf(800f to 360f, 640f to 360f, 360f to 800f, 320f to 640f)
+        val sizes =
+            listOf(
+                800f to 360f,
+                640f to 360f,
+                720f to 320f,
+                915f to 412f,
+                360f to 800f,
+                320f to 640f,
+                360f to 720f,
+                412f to 915f,
+            )
         for (id in TouchControllerID.entries) {
             for ((width, height) in sizes) {
                 for (style in ApexButtonStyle.entries) {

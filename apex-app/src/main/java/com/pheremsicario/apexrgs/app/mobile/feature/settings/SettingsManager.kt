@@ -9,7 +9,9 @@ import com.pheremsicario.apexrgs.app.shared.settings.BatteryHeatGuard
 import com.pheremsicario.apexrgs.app.shared.settings.GameVideoSettings
 import com.pheremsicario.apexrgs.app.shared.settings.HDModeQuality
 import com.pheremsicario.apexrgs.app.shared.settings.PerformanceProfile
+import com.pheremsicario.apexrgs.app.shared.settings.Ps2Graphics
 import com.pheremsicario.apexrgs.common.math.Fraction
+import com.pheremsicario.apexrgs.lib.core.CoreVariablesManager
 import com.pheremsicario.apexrgs.lib.library.SystemID
 import com.pheremsicario.apexrgs.lib.storage.cache.CacheCleaner
 import dagger.Lazy
@@ -33,23 +35,50 @@ class SettingsManager(
     suspend fun gameVideoSettings(
         system: SystemID,
         gameId: String? = null,
+        lowRam: Boolean = false,
     ) = withContext(Dispatchers.IO) {
         val prefs = sharedPreferences
         val hdEnabled = prefs.getBoolean(getString(R.string.pref_key_hd_mode), false)
+        val ps2 = system == SystemID.PS2_DISC
+        val keys = if (ps2 && gameId != null) Ps2Graphics.Keys(gameId) else null
+        val gameProfile =
+            gameId?.let {
+                prefs.getString(keys?.profile ?: PerformanceProfile.gamePreferenceKey(system, it), null)
+            }
+        val systemProfile = prefs.getString(PerformanceProfile.preferenceKey(system), null)
+        val thermal = thermalStatus()
+        val powerSave = powerSaveMode()
+        val profile =
+            PerformanceProfile.resolveForGame(
+                gameProfile,
+                systemProfile,
+                prefs.getBoolean(getString(R.string.pref_key_performance_mode), false),
+                lowEndDefault = ps2 && lowRam,
+            )
+        val ps2Saver =
+            ps2 &&
+                (gameProfile == Ps2Graphics.BATTERY || powerSave || thermal >= BatteryHeatGuard.THERMAL_MODERATE)
         GameVideoSettings(
-            batterySaver = prefs.getBoolean(getString(R.string.pref_key_battery_saver), false),
-            profile =
-                BatteryHeatGuard.cap(
-                    PerformanceProfile.resolveForGame(
-                        gameId?.let {
-                            prefs.getString(PerformanceProfile.gamePreferenceKey(system, it), null)
-                        },
-                        prefs.getString(PerformanceProfile.preferenceKey(system), null),
-                        prefs.getBoolean(getString(R.string.pref_key_performance_mode), false),
-                    ),
-                    thermalStatus(),
-                    powerSaveMode(),
-                ),
+            batterySaver = ps2Saver || prefs.getBoolean(getString(R.string.pref_key_battery_saver), false),
+            profile = BatteryHeatGuard.cap(profile, thermal, powerSave),
+            ps2Graphics =
+                if (ps2) {
+                    val rendererKey =
+                        CoreVariablesManager.computeSharedPreferenceKey(
+                            Ps2Graphics.RENDERER,
+                            system.dbname,
+                        )
+                    Ps2Graphics(
+                        Ps2Graphics.rendererFor(
+                            keys?.let { prefs.getString(it.renderer, null) },
+                            prefs.getString(rendererKey, null),
+                        ),
+                        keys?.let { prefs.getString(it.scale, null) },
+                        keys?.let { prefs.getString(it.workers, null) },
+                    )
+                } else {
+                    null
+                },
             screenFilter = prefs.getString(getString(R.string.pref_key_shader_filter), "auto") ?: "auto",
             hdQuality =
                 if (hdEnabled) {

@@ -74,4 +74,10 @@
     <string name="game_system_title_3ds">Nintendo 3DS (Beta)</string>
 
     <string name="game_system_title_arcade">Arcade</string>
+    <string name="game_system_abbr_ps2_disc">PS2</string>
+    <string name="game_system_title_ps2_disc">PlayStation 2 (experimental)</string>
+    <string name="setting_armsx2_renderer">PS2 renderer (restart required)</string>
+    <string name="setting_armsx2_software">Software</string>
+    <string name="setting_armsx2_gl">OpenGL ES</string>
+    <string name="controller_ps2_disc">DualShock 2 (PS2)</string>
 </resources>

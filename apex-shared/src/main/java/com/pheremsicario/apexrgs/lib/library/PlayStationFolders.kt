@@ -7,10 +7,16 @@ internal object PlayStationFolders {
         extension: String,
     ): SystemID? = folder?.takeIf { extension.lowercase() in it.supportedExtensions }?.id
 
+    val ps2Names =
+        setOf(
+            "ps2", "playstation 2", "ps2 games", "playstation 2 games", "ps2 roms", "playstation 2 roms",
+            "sony - playstation 2", "sony playstation 2", "playstation 2 (ps2)",
+        )
+
     fun isRetiredFolder(path: String?): Boolean =
         path?.substringBeforeLast('/', "")?.split('/')?.any {
-            it.substringAfterLast(':').trim().lowercase() in
-                setOf("ps2", "playstation 2", "ps3", "playstation 3", "ps4", "playstation 4")
+            val name = it.substringAfterLast(':').trim().lowercase()
+            name in ps2Names || name in setOf("ps3", "playstation 3", "ps4", "playstation 4")
         } == true
 
     fun systemForFile(path: String?): GameSystem? {

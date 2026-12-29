@@ -17,7 +17,7 @@ class InterfaceTest {
     @Test
     fun customHomeLayoutRoundTrips() {
         val layout =
-            HomeLayout(compact = true)
+            HomeLayout(compact = true, showHeader = false, showFeatured = false)
                 .move(HomeSection.RECENT, -1)
                 .move(HomeSection.FAVORITES, 1)
                 .toggle(HomeSection.DISCOVER)
@@ -39,6 +39,7 @@ class InterfaceTest {
         assertEquals(HomeSection.values().toSet(), legacy.order.toSet())
         assertEquals(setOf(HomeSection.FAVORITES), legacy.hidden)
         assertFalse(legacy.compact)
+        assertTrue(legacy.showHeader && legacy.showFeatured)
     }
 
     @Test
@@ -66,7 +67,7 @@ class InterfaceTest {
         assertEquals(Accent.APEX, resolveAccent(""))
         assertEquals(Accent.APEX, resolveAccent("CORAL"))
         assertEquals(Accent.APEX, resolveAccent("UNKNOWN"))
-        assertEquals(Accent.MINT, resolveAccent("MINT"))
+        for (accent in Accent.entries) assertEquals(accent, resolveAccent(accent.name))
         assertEquals(Accent.SYSTEM, resolveAccent("SYSTEM"))
     }
 

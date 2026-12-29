@@ -14,7 +14,7 @@
 
 ## Release APK
 - [ ] versionCode/versionName bumped in apex-app/build.gradle.kts
-- [ ] App label shows ApexRGS (debug: ApexRGS Debug)
-- [ ] Signed with the release keystore (never commit a new keystore/password)
-- [ ] APK installs over the previous version without data loss
+- [ ] App label shows ApexRGS on both variants. Verify the release APK has no debuggable flag.
+- [ ] Sign offline with the release keystore using [the pack instructions](docs/RELEASE-PACK.md)
+- [ ] APK updates the previous release signed with the same key. Back up test installs separately.
 - [ ] Release notes list user-facing changes only

@@ -25,6 +25,11 @@ enum class ApexControlKind {
     STICK,
 }
 
+data class PortraitAnchor(
+    val x: Float,
+    val y: Float,
+)
+
 data class ApexControl(
     val id: String,
     val label: String,
@@ -42,6 +47,8 @@ data class ApexControl(
     val isMenu: Boolean = false,
     /** Optional second key held for the lifetime of a two-button shortcut press. */
     val comboKeyCode: Int? = null,
+    /** Screen fractions for controls that need a different arrangement in portrait. */
+    val portraitAnchor: PortraitAnchor? = null,
 ) {
     val isMapped: Boolean
         get() =
@@ -93,6 +100,7 @@ object ApexSpecs {
                 )
             TouchControllerID.PSX -> playStation(dualShock = false)
             TouchControllerID.PSX_DUALSHOCK -> playStation(dualShock = true)
+            TouchControllerID.PS2_DISC -> dualShock2()
             TouchControllerID.PSP -> psp()
             TouchControllerID.N64 -> n64()
             TouchControllerID.GAMECUBE -> gameCube()
@@ -283,6 +291,27 @@ object ApexSpecs {
             add(btn("lid", "LID", lidKey, 0.07f, 0.44f, size = 46f))
             addAll(selectStart())
             add(menu())
+        }
+
+    // Keep the same control IDs and mappings for saved layouts and shortcuts.
+    // In landscape the sticks sit inboard of the D-pad and face buttons.
+    // In portrait, stack the four center buttons between the stick wells.
+    private fun dualShock2(): List<ApexControl> =
+        playStation(dualShock = true).map { control ->
+            when (control.motionSource) {
+                ApexMotionSource.LEFT_STICK ->
+                    control.copy(anchorX = 0.23f, sizeDp = 100f, portraitAnchor = PortraitAnchor(0.155f, 0.925f))
+                ApexMotionSource.RIGHT_STICK ->
+                    control.copy(anchorX = 0.77f, sizeDp = 100f, portraitAnchor = PortraitAnchor(0.845f, 0.925f))
+                else ->
+                    when (control.keyCode) {
+                        KeyEvent.KEYCODE_BUTTON_THUMBL -> control.copy(portraitAnchor = PortraitAnchor(0.40f, 0.855f))
+                        KeyEvent.KEYCODE_BUTTON_THUMBR -> control.copy(portraitAnchor = PortraitAnchor(0.60f, 0.855f))
+                        KeyEvent.KEYCODE_BUTTON_SELECT -> control.copy(portraitAnchor = PortraitAnchor(0.40f, 0.95f))
+                        KeyEvent.KEYCODE_BUTTON_START -> control.copy(portraitAnchor = PortraitAnchor(0.60f, 0.95f))
+                        else -> control
+                    }
+            }
         }
 
     /**

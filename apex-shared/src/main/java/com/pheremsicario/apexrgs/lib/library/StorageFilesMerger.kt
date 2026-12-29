@@ -33,7 +33,7 @@ object StorageFilesMerger {
     data class MergeResult(
         val groups: List<GroupedStorageFiles>,
         val brokenManifests: List<BrokenManifest> = emptyList(),
-        /** Lone BIN/IMG/CCD/ECM in a PS1 folder, with the reason. */
+        /** Disc files skipped by the PlayStation scanners, with the reason. */
         val unsupportedDiscFiles: List<String> = emptyList(),
     )
 
@@ -48,7 +48,7 @@ object StorageFilesMerger {
         files: List<BaseStorageFile>,
     ): MergeResult {
         val grouped =
-            groupFiles(files, BaseStorageFile::name) { storageProvider.getInputStream(it.uri) }
+            groupFiles(files, BaseStorageFile::name, BaseStorageFile::path) { storageProvider.getInputStream(it.uri) }
         val groups = grouped.groups.map { GroupedStorageFiles(it.key, it.value) }
         val groupedFiles =
             grouped.groups.entries.flatMapTo(mutableSetOf()) { (primary, members) ->
@@ -78,18 +78,42 @@ object StorageFilesMerger {
                                 "with its .cue, or convert to .chd"
                     }
                 }
-        return MergeResult(groups, grouped.brokenManifests, unsupported)
+        val skippedPs2 =
+            grouped.groups.keys.mapNotNull { file ->
+                Ps2DiscProbe.skippedReason(file.path)?.let { "${file.name} — $it" }
+            }
+        return MergeResult(groups, grouped.brokenManifests, unsupported + skippedPs2)
     }
 
     internal fun <T> groupFiles(
         files: List<T>,
         nameOf: (T) -> String,
+        pathOf: (T) -> String? = { null },
         open: (T) -> InputStream?,
     ): GroupResult<T> {
         val groups = files.associateWithTo(linkedMapOf()) { emptyList<T>() }
         val broken = mutableListOf<BrokenManifest>()
         for (extension in listOf("cue", "gdi", "m3u")) {
-            val manifests = groups.keys.filter { nameOf(it).endsWith(".$extension", ignoreCase = true) }
+            // A PS2 playlist is an additional entry. Keep individual discs and CUE groups intact.
+            if (extension == "m3u") {
+                for (file in groups.keys.toList()) {
+                    if (!Ps2DiscProbe.inPs2Folder(pathOf(file)) || !nameOf(file).endsWith(".m3u", true)) continue
+                    try {
+                        val names = Ps2Playlist.names(open(file))
+                        val folder = pathOf(file)?.substringBeforeLast('/')
+                        val siblings = groups.keys.filter { pathOf(it)?.substringBeforeLast('/') == folder }
+                        groups[file] = Ps2Playlist.order(names, siblings, nameOf)
+                    } catch (e: Ps2Iso.Invalid) {
+                        groups.remove(file)
+                        broken.add(BrokenManifest(nameOf(file), listOf(e.message.orEmpty())))
+                    }
+                }
+            }
+            val manifests =
+                groups.keys.filter {
+                    nameOf(it).endsWith(".$extension", ignoreCase = true) &&
+                        (extension == "cue" || !Ps2DiscProbe.inPs2Folder(pathOf(it)))
+                }
             if (manifests.isEmpty()) continue
             // Referenced-file matching is case-insensitive and
             // basename-based: cue sheets written on Windows routinely

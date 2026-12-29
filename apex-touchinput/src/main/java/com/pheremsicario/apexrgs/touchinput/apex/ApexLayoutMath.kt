@@ -282,9 +282,16 @@ object ApexLayoutMath {
         val radius = control.sizeDp / 2f * sizeScale
         val halfWidth = if (isPill(control)) control.sizeDp * 0.625f * sizeScale else radius
         val halfHeight = if (isPill(control)) control.sizeDp * 0.275f * sizeScale else radius
-        val anchorX = if (portrait && !control.isMenu) portraitX(control.anchorX) else control.anchorX
+        val portraitAnchor = if (portrait) control.portraitAnchor else null
+        val anchorX =
+            when {
+                portraitAnchor != null -> portraitAnchor.x
+                portrait && !control.isMenu -> portraitX(control.anchorX)
+                else -> control.anchorX
+            }
         val anchorY =
             when {
+                portraitAnchor != null -> portraitAnchor.y
                 control.isMenu -> control.anchorY
                 // Bottom system-pill row (SELECT/START/L3/R3 at
                 // landscape y=0.93) pins near the portrait foot so

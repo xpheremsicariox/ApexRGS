@@ -1,0 +1,85 @@
+# Optional PlayStation 2 engine
+
+ApexRGS loads ARMSX2 inside its game process on ARM64 Android. The APK includes the disc scanner and controls. The engine is a separate install. PS1 and PSP need no changes.
+
+## Setup
+
+1. Open **Settings → PlayStation 2** on mobile, or tap **Manage PS2 engine and BIOS** in **BIOS and firmware**. Under **PS2 engine · ARMSX2**, tap **Install PS2 engine**. Wait for **Installed and verified**. The app downloads about 13 MB from Libretro and installs a 34 MB library in private storage.
+2. Tap **Import PS2 BIOS**. Choose a supported 4 MiB dump from your PS2 console. If you import several versions, pick a fallback. Region matching defaults to on. Turn it off to force the selected BIOS. No firmware comes with the engine.
+3. Put one uncompressed ISO in a folder named `PS2` or `PlayStation 2` under your games directory and rescan. Choose the game under **PlayStation 2 (experimental)**. Keep PS1 and PSP in separate folders.
+4. Start with OpenGL ES. If a game has graphics problems, switch the PS2 renderer to Software and restart the game. Both modes require a working graphics context. Software can be slow.
+5. Check the first playable scene, both sticks and L3/R3. Make a memory card save, close the game and reopen it to verify the save. Use **Play** in the pause menu for manual save slots, quick saves and fast-forward. Speed depends on the phone and game.
+
+**Remove engine and keep saves** removes the downloaded library. It leaves the BIOS, game files and ARMSX2 memory cards in place. Clearing Android app data or uninstalling ApexRGS can remove private saves.
+
+## Memory cards and save states
+
+Save from inside the game to use ARMSX2 memory cards. Close the game before using **Settings → PlayStation 2** to back up cards or import a card into an empty slot. The two standard slots use Mcd001.ps2 and Mcd002.ps2. Import accepts raw 8, 16, 32 or 64 MiB PS2 card images with spare page data. The game decides which slots it uses. Keep an external backup before updating the engine.
+
+Manual save states use the current engine format. Keep a normal memory card save as well. Quick saves last for the current session. ApexRGS leaves automatic restore off for PS2. Load a state with the same game, disc order and active disc.
+
+## Cheats and compatibility
+
+Open **Settings → Cheat Manager → PS2**, select the game and choose a disc if prompted. **Cheat codes** in the library or Play menu opens the same list. If the game needs to be unpacked or uses a playlist, launch it once first. ApexRGS looks up the boot executable CRC in its [catalog index](CHEAT-MANAGER.md#ps2). Coverage varies by revision. You can also merge a matching PNACH under **Options**.
+
+Back up your saves, select individual switches and tap **Save**. Close and reopen the game to apply changes, including turning cheats off. **Compatibility and patches** holds widescreen and deinterlacing settings and the compatibility rating for your device.
+
+## Disc swapping
+
+Put a UTF-8 M3U playlist beside 2–8 ISO, CSO, ZSO or CHD images in the PS2 folder. List one filename per line in disc order. Use plain filenames without paths. For example, a two-disc playlist can contain these lines.
+
+```text
+Adventure (Disc 1).iso
+Adventure (Disc 2).iso
+```
+
+Rescan, launch the **playlist** and use **Play → Swap disc** when prompted. Individual discs remain available separately. The BIOS follows the first disc at launch. Allow space for all images when Android needs to copy them.
+
+## Performance and graphics
+
+Open **Pause → Performance** or **Pause → Display**. The PS2 graphics card shows the renderer and internal scale used at launch. Settings on this card apply to the current game. Save in-game, close it and reopen it to apply changes. The **Battery saver · All systems** switch affects every console.
+
+| Preset | Internal resolution with Auto selected | Display output limit |
+| --- | --- | --- |
+| Auto | Follows PS2 settings, with Low-end as the fallback on low-RAM devices | Follows profile |
+| Battery saver | 1× | 480p |
+| Low-end | 1× | 540p |
+| Balanced | 1× | 720p |
+| Quality | 2× on OpenGL ES | Device resolution |
+
+Start with **Balanced**, **OpenGL ES** and **1×**. Try 2× when play is smooth. Higher scales up to 4× increase GPU load. For missing textures or broken effects, try **Software**. It runs at 1× and lets you choose up to four workers, subject to available CPU cores. Battery saver and Low-end limit it to one worker.
+
+On high-refresh displays ApexRGS requests a compatible 60 Hz mode at the current resolution. This leaves emulation speed unchanged. At launch, Android power saving or moderate heat activates the battery limits without overwriting saved choices. During play, Android 10 and later can temporarily lower display output to 480p as the phone heats up. Output returns to the session limit once the phone cools. The internal resolution stays fixed until the next launch.
+
+## DualShock 2 touch controls
+
+In landscape, both sticks sit inward from the D-pad and face buttons. In portrait, L3 and R3 sit between the sticks, above SELECT and START. Hold the separate L3 or R3 button to keep it pressed while moving a stick. You can also tap the center of a fixed stick for a quick click.
+
+Open the pause menu and choose **Edit Controls** to move, resize or hide individual controls, including the two-button shortcut. Saved offsets still apply to the new layout.
+
+## Discs
+
+The scanner checks SYSTEM.CNF, its BOOT2 path and the target executable. Check **Last scan report** for rejected images. A recognized disc can still fail to boot.
+
+- Use ISO with 2048-byte sectors, CSO/CISO v1, ZSO or a standalone CHD. ApexRGS checks the contents of `.ciso` files. It can also open a plain PS2 ISO or ZSO with this extension. If the scan report identifies a GameCube CISO, move it to the GameCube folder and rescan. Changing a filename cannot convert a game to a different console.
+- For CUE, keep the matching single binary data track beside the sheet. Accepted modes are MODE1/2048, MODE1/2352, MODE2/2352 and MODE2/2336 starting at 00:00:00.
+- Put each unencrypted `.7z` in a dedicated PS2 folder such as `PS2`, `PS2 Games` or `Sony - PlayStation 2`, then rescan. Each archive can contain one supported disc with up to 10 GiB of unpacked contents. Keep CUE and track in the same directory. Leave enough free storage for the unpacked disc. Some images require extraction during scanning. If the Android file provider only streams data, ApexRGS also needs temporary space for the archive.
+- Use M3U for the supported multi-disc formats listed above.
+- Use local, seekable storage. Extract ZIP files containing games first. The engine ZIP picker is only for the Libretro engine package.
+
+## Build and verification
+
+Run `python3 tools/prepare-chd.py` before Gradle for the read-only libchdr scanner. The APK build does not fetch ARMSX2. The GitHub Actions branch build checks that the APK contains no PS2 engine.
+
+The installer checks the exact entry name, size and SHA-256 before replacing the engine. The game process repeats the size and digest checks at launch. The [Libretro ARM64 nightly](https://buildbot.libretro.com/nightly/android/latest/arm64-v8a/armsx2_libretro_android.so.zip) can change. If the version check fails, use **Import verified ARMSX2 core ZIP** with a saved copy of the matching archive. Do not rename or substitute another core.
+
+| Item | Approved build |
+| --- | --- |
+| Native library | `armsx2_libretro_android.so` |
+| Bytes | 34247000 |
+| SHA-256 of library | `d2e69515fcac40a754863e872d4c8f123e9986b6c6d1a80e1a1c4c559cfd1cea` |
+| Source revision identified in the binary | [ARMSX2 643ee069](https://github.com/ARMSX2/ARMSX2/tree/643ee0696f80129df3e91bccddd76a2a1e63ba53) |
+| Engine data | `system/armsx2/pcsx2/` in app storage |
+| BIOS presented to ARMSX2 | `system/armsx2/pcsx2/bios/selected.bin` |
+
+See the [upstream libretro interface](https://github.com/ARMSX2/ARMSX2/blob/643ee0696f80129df3e91bccddd76a2a1e63ba53/pcsx2-libretro/Main.cpp) for the graphics and BIOS options. The revision string alone does not establish a reproducible build. Review source and license obligations before distributing any engine binaries.

@@ -40,6 +40,7 @@ import com.pheremsicario.apexrgs.lib.game.GameLoader
 import com.pheremsicario.apexrgs.lib.library.ExposedSetting
 import com.pheremsicario.apexrgs.lib.library.GameSystem
 import com.pheremsicario.apexrgs.lib.library.SystemCoreConfig
+import com.pheremsicario.apexrgs.lib.library.SystemID
 import com.pheremsicario.apexrgs.lib.library.db.entity.Game
 import com.pheremsicario.apexrgs.lib.saves.SavesManager
 import com.pheremsicario.apexrgs.lib.saves.StatesManager
@@ -117,7 +118,9 @@ abstract class BaseGameActivity : ImmersiveActivity() {
 
         val preferences = sharedPreferences.get()
         immediateTouch = preferences.getBoolean(getString(R.string.pref_key_immediate_touch), false)
-        if (preferences.getBoolean(getString(R.string.pref_key_prefer_60hz), false) ||
+        // Match the existing fixed-source hint on high-refresh phones without changing emulation speed.
+        if (system.id == SystemID.PS2_DISC ||
+            preferences.getBoolean(getString(R.string.pref_key_prefer_60hz), false) ||
             preferences.getBoolean(getString(R.string.pref_key_battery_saver), false)
         ) {
             requestGameRefreshRate()

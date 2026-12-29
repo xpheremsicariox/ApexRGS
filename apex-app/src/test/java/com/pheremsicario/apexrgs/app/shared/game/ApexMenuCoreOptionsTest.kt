@@ -31,13 +31,26 @@ class ApexMenuCoreOptionsTest {
         val options =
             dolphin +
                 option("dolphin_wiimote_ir_deadzone", "Wiimote IR > Wiimote IR Deadzone", "0") +
-                option("dolphin_wiimote_ir_offset", "Wiimote IR Offset", "0")
+                option("dolphin_wiimote_ir_offset", "Wiimote IR Offset", "0") +
+                option("dolphin_ir_mode", "IR mode") +
+                option("dolphin_wiispeak_enable", "Microphone") +
+                option("dolphin_alt_gc_ports_on_wii", "Alternate ports")
         val gameCube =
             ApexMenuCoreOptions.visibleOptions(options, "Nintendo GameCube").map { it.key }
         assertTrue(gameCube.none { "wiimote" in it })
         assertEquals(dolphin.size, gameCube.size)
         val wii = ApexMenuCoreOptions.visibleOptions(options, "Nintendo Wii").map { it.key }
         assertEquals(options.size, wii.size)
+    }
+
+    @Test
+    fun dolphinSpeedAndCheatsHaveOneControlEach() {
+        val options =
+            dolphin +
+                option("dolphin_emulation_speed", "Speed") +
+                option("dolphin_cheats_import", "Import cheats") +
+                option("dolphin_cheats_enabled", "Enable cheats")
+        assertEquals(dolphin, ApexMenuCoreOptions.visibleOptions(options, "GameCube"))
     }
 
     @Test

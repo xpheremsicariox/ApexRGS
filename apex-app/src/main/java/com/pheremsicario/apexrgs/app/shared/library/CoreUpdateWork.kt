@@ -55,7 +55,7 @@ class CoreUpdateWork(context: Context, workerParams: WorkerParameters) :
                     .map { GameSystem.findById(it) }
                     .map { coresSelection.getCoreConfigForSystem(it) }
                     .map { it.coreID }
-                    .filterNot { it.bundledInApp }
+                    .filterNot { it.bundledInApp || it.optionalInstall }
                     .toList()
 
             coreUpdater.downloadCores(applicationContext, cores)

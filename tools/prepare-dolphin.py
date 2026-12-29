@@ -16,10 +16,10 @@ FLYCAST = "https://buildbot.libretro.com/nightly/android/latest/arm64-v8a/flycas
 # Hard hash lock, fail-closed: the buildbot "latest" nightly is
 # mutable, so a silent binary/source change must go red until a
 # deliberate bump commit updates this constant (and provenance).
-# Verified 2026-12-25: zip 4913862 bytes, .so 17208920 bytes,
+# Verified 2026-12-28: zip 5967329 bytes, .so 19447456 bytes,
 # ELF AArch64, retro_* exports, 16K LOAD alignment.
-FLYCAST_SHA256 = "365c16471e0a8742358b442eaa9957615b468862c0cb5cd5abcc7bd1d38065a7"
-FLYCAST_SIZE = 17208920
+FLYCAST_SHA256 = "863d00229a521f9f78ea29791845c36ba1c47cbecebbcc6c149904fa81a2e0e8"
+FLYCAST_SIZE = 19447456
 
 
 def download(url):
@@ -31,9 +31,12 @@ def download(url):
     return data
 
 
-def prepare_flycast():
-    core_path = APP / "jniLibs/arm64-v8a/libflycast_libretro_android.so"
-    core_path.parent.mkdir(parents=True, exist_ok=True)
+def flycast_binary(core_path):
+    # Reuse only an exact match. CI and local builds share the same lock.
+    if core_path.is_file() and core_path.stat().st_size == FLYCAST_SIZE:
+        cached = core_path.read_bytes()
+        if hashlib.sha256(cached).hexdigest() == FLYCAST_SHA256:
+            return cached
     with zipfile.ZipFile(io.BytesIO(download(FLYCAST))) as archive:
         names = [name for name in archive.namelist()
                  if pathlib.PurePosixPath(name).name == "flycast_libretro_android.so"]
@@ -42,7 +45,13 @@ def prepare_flycast():
         info = archive.getinfo(names[0])
         if info.file_size != FLYCAST_SIZE:
             raise ValueError("Unexpected Flycast core size: %d" % info.file_size)
-        binary = archive.read(info)
+        return archive.read(info)
+
+
+def prepare_flycast():
+    core_path = APP / "jniLibs/arm64-v8a/libflycast_libretro_android.so"
+    core_path.parent.mkdir(parents=True, exist_ok=True)
+    binary = flycast_binary(core_path)
     if binary[:5] != b"\x7fELF\x02" or binary[5] != 1 or binary[18:20] != b"\xb7\x00":
         raise ValueError("Flycast binary is not little-endian AArch64 ELF")
     digest = hashlib.sha256(binary).hexdigest()

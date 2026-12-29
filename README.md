@@ -25,6 +25,7 @@ Development/test builds only pending the corresponding-source and component-lice
 - Sega Game Gear (GG) ([genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/))
 - Nintendo 64 (N64) ([mupen64plus](https://docs.libretro.com/library/mupen64plus/))
 - PlayStation 1 (PSX) ([PCSX-ReARMed](https://docs.libretro.com/library/pcsx_rearmed/))
+- PlayStation 2 ([optional ARMSX2 engine](docs/PS2.md) on ARM64)
 - PlayStation Portable (PSP) ([ppsspp](https://docs.libretro.com/library/ppsspp/))
 - FinalBurn Neo (Arcade) ([fbneo](https://github.com/libretro/FBNeo/))
 - Nintendo DS (NDS) ([desmume](https://docs.libretro.com/library/desmume/)/[MelonDS](https://docs.libretro.com/library/melonds/))
@@ -195,19 +196,21 @@ slots keep the standard compression setting.
 ### PlayStation setup
 
 Select a single ROMs directory in ApexRGS. Create the following subfolders in it
-and tap **Rescan**. Folder names are case insensitive. Keep each game uncompressed.
+and tap **Rescan**. Folder names are case insensitive. Start with uncompressed games for the first scan.
 ISO files can belong to several consoles, so the folder decides which one to use.
 
 | Folder | Game files | Opens in |
 | --- | --- | --- |
 | `PS1` or `PSX` | CUE with BIN tracks, CHD, PBP, ISO, M3U | Built-in PCSX ReARMed |
 | `PSP` | ISO, CSO, PBP | Built-in PPSSPP |
+| `PS2` or `PlayStation 2` | ISO, CSO, CISO, ZSO, CHD, single data track CUE/BIN, one disc per 7z, M3U disc sets | [Install ARMSX2 in Settings](docs/PS2.md) |
 
 - **PS1** works with the built-in BIOS replacement. For a console BIOS, open
   **Settings → BIOS and firmware → Import PS1 BIOS** on mobile and select a
   supported 512 KiB dump. The file is identified by its contents and survives
   library rescans. Supported versions are listed on that screen.
 - **PSP** uses built-in firmware support.
+- **PS2** uses the optional in-app ARMSX2 engine. Install it in **Settings → PlayStation 2** and import your PS2 BIOS. Use this dashboard to back up memory cards and manage region matching.
 
 Compatibility and performance depend on the device and game.
 [Core versions, sources and licenses](docs/core-provenance.json)
@@ -262,7 +265,7 @@ See [LibretroDroid source and GPL license](https://github.com/Swordfish90/Libret
 ### Nintendo GameCube (experimental)
 
 ApexRGS integrates the ARM64 Dolphin libretro core and its Sys files. CI runs
-`python3 tools/prepare-dolphin.py` before Gradle; do the same for local builds.
+`python3 tools/prepare-chd.py` and `python3 tools/prepare-dolphin.py` before Gradle. Run both scripts for local builds.
 The script downloads from the official Libretro buildbot and reports the SHA-256
 of the downloaded core. The current nightly is not pinned to a fixed version.
 Source: https://github.com/libretro/dolphin (GPL-2.0-or-later).
@@ -278,6 +281,6 @@ own save directory. Optional user-dumped regional IPL files may be placed in
 `saves/dolphin-emu/User/GC/USA/IPL.bin`, or the EUR/JAP
 region directory. No copyrighted IPL is bundled. Most games do not require an IPL.
 GameCube controls include a C-stick, Z, full L/R and separate half-press L/R.
-Save states and fast-forward are disabled for the initial compatibility pass;
-in-game memory card saves are supported by Dolphin. Android gameplay still
-requires testing, especially GPU compatibility and performance on low-end devices.
+Open **Play → Fast-forward** to select 2×, 3×, 4× or 8×. Actual speed depends on the game and device.
+Use **Play → Cheat codes** for built-in Action Replay and Gecko switches matched to the disc revision.
+Use in-game saves on Dolphin memory cards. GameCube save states are disabled.

@@ -4,6 +4,7 @@ import android.view.KeyEvent
 import com.pheremsicario.apexrgs.touchinput.apex.ApexControl
 import com.pheremsicario.apexrgs.touchinput.apex.ApexControlKind
 import com.pheremsicario.apexrgs.touchinput.apex.ApexSpecs
+import com.pheremsicario.apexrgs.touchinput.apex.PortraitAnchor
 import com.pheremsicario.apexrgs.touchinput.apex.apexHidden
 import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControllerID
 import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControllerSettingsManager.Settings
@@ -78,8 +79,8 @@ internal fun touchComboButtons(id: TouchControllerID): Map<Int, String> {
         TouchControllerID.GENESIS_6 -> sega + mapOf(l to "X", x to "Y", r to "Z", select to "Mode")
         TouchControllerID.GG, TouchControllerID.SMS -> mapOf(b to "1", a to "2", start to "Start")
         TouchControllerID.N64 -> mapOf(b to "A", y to "B", l2 to "Z", l to "L", r to "R", start to "Start")
-        TouchControllerID.PSX -> playStation + mapOf(l to "L1", r to "R1", l2 to "L2", r2 to "R2")
-        TouchControllerID.PSX_DUALSHOCK -> dualShock + stickButtons
+        TouchControllerID.PSX -> dualShock
+        TouchControllerID.PSX_DUALSHOCK, TouchControllerID.PS2_DISC -> dualShock + stickButtons
         TouchControllerID.GAMECUBE -> cube
         TouchControllerID.DREAMCAST -> dreamcast
         TouchControllerID.PSP -> playStation + mapOf(l to "L", r to "R")
@@ -88,6 +89,7 @@ internal fun touchComboButtons(id: TouchControllerID): Map<Int, String> {
 }
 
 internal const val COMBO_CONTROL_ID = "apex:combo"
+internal const val EXTRA_COMBO_CONTROL_ID = "apex:combo2"
 
 /** Play and Edit Controls must use the same buttons, ids and touch geometry. */
 internal fun touchLayoutControls(
@@ -95,27 +97,48 @@ internal fun touchLayoutControls(
     settings: Settings,
 ): List<ApexControl> {
     val controls = ApexSpecs.controls(id)
-    val first = settings.comboFirst ?: return controls
-    val second = settings.comboSecond ?: return controls
-    if (first == second) return controls
+    if (settings.comboFirst == null && settings.extraComboFirst == null) return controls
     val labels = touchComboButtons(id)
-    val firstLabel = labels[first] ?: return controls
-    val secondLabel = labels[second] ?: return controls
-    // A shortcut cannot activate a hidden button. Restoring it also restores the shortcut.
-    if (controls.any { (it.keyCode == first || it.keyCode == second) && settings.apexHidden(it) }) {
-        return controls
-    }
-    // The GameCube Z button and N64 C pad occupy the usual shortcut area.
     val center = id == TouchControllerID.GAMECUBE || id == TouchControllerID.N64
-    return controls +
-        ApexControl(
-            id = COMBO_CONTROL_ID,
-            label = "$firstLabel + $secondLabel",
+
+    fun shortcut(
+        first: Int?,
+        second: Int?,
+        extra: Boolean,
+    ): ApexControl? {
+        if (first == null || second == null || first == second) return null
+        val firstLabel = labels[first] ?: return null
+        val secondLabel = labels[second] ?: return null
+        // A shortcut cannot activate a hidden button. Restoring it also restores the shortcut.
+        if (controls.any { (it.keyCode == first || it.keyCode == second) && settings.apexHidden(it) }) return null
+        val number = if (extra) "2" else "1"
+        return ApexControl(
+            id = if (extra) EXTRA_COMBO_CONTROL_ID else COMBO_CONTROL_ID,
+            label = if (settings.numberedShortcuts) number else "$firstLabel + $secondLabel",
             kind = ApexControlKind.BUTTON,
             keyCode = first,
             comboKeyCode = second,
-            anchorX = if (center) 0.48f else 0.74f,
-            anchorY = 0.31f,
+            anchorX =
+                when {
+                    extra -> 0.36f
+                    center -> 0.48f
+                    else -> 0.74f
+                },
+            anchorY = if (extra) 0.16f else 0.31f,
+            portraitAnchor =
+                when {
+                    !extra -> null
+                    id == TouchControllerID.N64 -> PortraitAnchor(0.50f, 0.73f)
+                    id == TouchControllerID.NINTENDO_3DS -> PortraitAnchor(0.50f, 0.84f)
+                    else -> PortraitAnchor(0.48f, 0.58f)
+                },
             sizeDp = 72f,
+        )
+    }
+
+    return controls +
+        listOfNotNull(
+            shortcut(settings.comboFirst, settings.comboSecond, false),
+            shortcut(settings.extraComboFirst, settings.extraComboSecond, true),
         )
 }

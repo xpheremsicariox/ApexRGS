@@ -41,6 +41,7 @@ import com.pheremsicario.apexrgs.app.mobile.feature.settings.advanced.AdvancedSe
 import com.pheremsicario.apexrgs.app.mobile.feature.settings.advanced.AdvancedSettingsViewModel
 import com.pheremsicario.apexrgs.app.mobile.feature.settings.bios.BiosScreen
 import com.pheremsicario.apexrgs.app.mobile.feature.settings.bios.BiosSettingsViewModel
+import com.pheremsicario.apexrgs.app.mobile.feature.settings.bios.Ps2SettingsScreen
 import com.pheremsicario.apexrgs.app.mobile.feature.settings.coreselection.CoresSelectionScreen
 import com.pheremsicario.apexrgs.app.mobile.feature.settings.coreselection.CoresSelectionViewModel
 import com.pheremsicario.apexrgs.app.mobile.feature.settings.general.SettingsScreen
@@ -340,9 +341,19 @@ class MainActivity :
                             navController = navController,
                         )
                     }
+                    composable(MainRoute.SETTINGS_PS2) {
+                        Ps2SettingsScreen(
+                            modifier = Modifier.padding(padding),
+                            viewModel =
+                                viewModel(
+                                    factory = BiosSettingsViewModel.Factory(biosManager),
+                                ),
+                        )
+                    }
                     composable(MainRoute.SETTINGS_BIOS) {
                         BiosScreen(
                             modifier = Modifier.padding(padding),
+                            onOpenPs2 = { navController.navigateToRoute(MainRoute.SETTINGS_PS2) },
                             viewModel =
                                 viewModel(
                                     factory = BiosSettingsViewModel.Factory(biosManager),

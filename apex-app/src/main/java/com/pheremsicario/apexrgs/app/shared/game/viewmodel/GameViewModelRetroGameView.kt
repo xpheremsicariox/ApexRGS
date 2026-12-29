@@ -5,8 +5,10 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.RectF
 import android.os.Build
+import android.os.PowerManager
 import android.view.Surface
 import android.view.SurfaceHolder
+import android.view.View
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
@@ -20,6 +22,7 @@ import com.pheremsicario.apexrgs.app.shared.game.PspCheats
 import com.pheremsicario.apexrgs.app.shared.game.ShaderChooser
 import com.pheremsicario.apexrgs.app.shared.gamecrash.GameExitDiagnostics
 import com.pheremsicario.apexrgs.app.shared.rumble.RumbleManager
+import com.pheremsicario.apexrgs.app.shared.settings.BatteryHeatGuard
 import com.pheremsicario.apexrgs.app.shared.settings.GameVideoSettings
 import com.pheremsicario.apexrgs.app.shared.settings.GameViewport
 import com.pheremsicario.apexrgs.app.shared.settings.PerformanceProfile
@@ -33,6 +36,7 @@ import com.pheremsicario.apexrgs.lib.core.FlycastOptions
 import com.pheremsicario.apexrgs.lib.game.GameLoader
 import com.pheremsicario.apexrgs.lib.game.GameLoaderError
 import com.pheremsicario.apexrgs.lib.game.GameLoaderException
+import com.pheremsicario.apexrgs.lib.library.CoreID
 import com.pheremsicario.apexrgs.lib.library.GameSystem
 import com.pheremsicario.apexrgs.lib.library.SystemCoreConfig
 import com.pheremsicario.apexrgs.lib.library.SystemID
@@ -222,7 +226,7 @@ class GameViewModelRetroGameView(
         val lowRamDevice = activityManager.isLowRamDevice
         val video =
             settingsManager
-                .gameVideoSettings(system.id)
+                .gameVideoSettings(system.id, if (system.id == SystemID.PS2_DISC) gameKey else null, lowRamDevice)
                 .resolve(
                     lowRam = lowRamDevice,
                     glesVersion = appContext.getGLSLVersion(),
@@ -234,7 +238,11 @@ class GameViewModelRetroGameView(
                     }
                 }
         // Keep the same defaults when returning from the in-game options menu.
-        sessionCoreConfig = video.profile.configure(systemCoreConfig, batterySaver = video.batterySaver)
+        sessionCoreConfig = video.ps2Graphics?.let { graphics ->
+            val processors = Runtime.getRuntime().availableProcessors()
+            val options = graphics.variables(video.profile, video.batterySaver, processors)
+            systemCoreConfig.copy(defaultSettings = (options + systemCoreConfig.defaultSettings).distinctBy { it.key })
+        } ?: video.profile.configure(systemCoreConfig, batterySaver = video.batterySaver)
         alignment = settingsManager.viewportAlignment()
         gameSize = settingsManager.gameSize()
         // Crackle-prone sessions keep the stable audio buffer; see GameplaySmoothness.
@@ -270,6 +278,13 @@ class GameViewModelRetroGameView(
                 game,
                 requestLoadSave && autoSaveEnabled,
                 sessionCoreConfig,
+                ps2Codes = { crc ->
+                    CheatCodes(
+                        SharedPreferencesHelper.getSharedPreferences(applicationContext),
+                        game,
+                        ps2Crc = crc,
+                    ).active()
+                },
             )
 
         loadingStatesFlow
@@ -334,6 +349,11 @@ class GameViewModelRetroGameView(
         // re-pushing identical values via updateVariables() into a
         // core still starting up.
         lastAppliedVariables = currentState.gameData.coreVariables.toList()
+        currentState.gameData.ps2BootDiagnostic?.let { diagnostic ->
+            loadDiagnostic += " $diagnostic"
+            recordNativeStage(diagnostic)
+            sideEffects.showToast(diagnostic)
+        }
         recordNativeStage("Preparing ${sessionCoreConfig.coreID.coreName} view")
         GameExitDiagnostics.recordAction(
             appContext,
@@ -352,7 +372,12 @@ class GameViewModelRetroGameView(
                 currentState.gameData.discSerial?.let { id ->
                     CheatCodes(SharedPreferencesHelper.getSharedPreferences(appContext), game, id)
                 }
-        } else if (CheatFormat.forSystem(game.systemId) != null) {
+        } else if (system.id == SystemID.GAMECUBE) {
+            cheats =
+                currentState.gameData.discSerial?.let { id ->
+                    CheatCodes(SharedPreferencesHelper.getSharedPreferences(appContext), game, gameCubeId = id)
+                }
+        } else if (system.id != SystemID.PS2_DISC && CheatFormat.forSystem(game.systemId) != null) {
             cheats = CheatCodes(SharedPreferencesHelper.getSharedPreferences(appContext), game)
         }
         val result =
@@ -362,25 +387,35 @@ class GameViewModelRetroGameView(
                     isFocusableInTouchMode = false
                 }
 
-        if (currentState.video.maxSurfaceHeight != null) {
-            val video = currentState.video
+        val monitorHeat =
+            system.id == SystemID.PS2_DISC && !currentState.video.batterySaver &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+        if (currentState.video.maxSurfaceHeight != null || monitorHeat) {
+            var video = currentState.video
             // Dedupe: layout passes fire constantly (menu, OSD,
             // overlay); re-issuing setFixedSize for the same size
             // churns the EGL surface under a booting core.
             var appliedFixedSize: Pair<Int, Int>? = null
-            var appliedSizeFromLayout = false
-            result.addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
-                val size = video.fixedSurfaceSize(view.width, view.height)
+
+            fun updateSurfaceSize() {
+                if (result.width <= 0 || result.height <= 0) return
+                val size = video.fixedSurfaceSize(result.width, result.height)
                 if (size == null) {
-                    if (!appliedSizeFromLayout) {
-                        appliedSizeFromLayout = true
+                    if (appliedFixedSize != null) {
                         appliedFixedSize = null
                         result.holder.setSizeFromLayout()
                     }
                 } else if (size != appliedFixedSize) {
                     appliedFixedSize = size
-                    appliedSizeFromLayout = false
                     result.holder.setFixedSize(size.first, size.second)
+                }
+            }
+            result.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateSurfaceSize() }
+            if (monitorHeat && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                observePs2Heat(result) { reduced ->
+                    // Never reconfigure the engine or change audio timing mid-game.
+                    video = currentState.video.copy(batterySaver = reduced)
+                    updateSurfaceSize()
                 }
             }
         }
@@ -500,6 +535,35 @@ class GameViewModelRetroGameView(
             .getGLRetroEvents()
             .filterIsInstance<T>()
             .first()
+    }
+
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.Q)
+    private fun observePs2Heat(
+        view: View,
+        onChange: (Boolean) -> Unit,
+    ) {
+        val power = appContext.getSystemService(PowerManager::class.java) ?: return
+        view.addOnAttachStateChangeListener(
+            object : View.OnAttachStateChangeListener {
+                private var reduced = false
+                private val listener =
+                    PowerManager.OnThermalStatusChangedListener { status ->
+                        val next = BatteryHeatGuard.reduceSurface(status, reduced)
+                        if (view.isAttachedToWindow && reduced != next) {
+                            reduced = next
+                            onChange(next)
+                        }
+                    }
+
+                override fun onViewAttachedToWindow(v: View) {
+                    power.addThermalStatusListener(listener)
+                }
+
+                override fun onViewDetachedFromWindow(v: View) {
+                    power.removeThermalStatusListener(listener)
+                }
+            },
+        )
     }
 
     /**
@@ -644,6 +708,16 @@ class GameViewModelRetroGameView(
         }
     }
 
+    val ps2DiscInfo: String? get() = createdGameData?.ps2BootDiagnostic
+
+    val ps2ActiveGraphics: Pair<String, String>?
+        get() {
+            val variables = createdGameData?.coreVariables ?: return null
+            val renderer = variables.firstOrNull { it.key == "armsx2_renderer" } ?: return null
+            val scale = variables.firstOrNull { it.key == "armsx2_upscale" } ?: return null
+            return renderer.value to scale.value
+        }
+
     val discRelease: String?
         get() = createdGameData?.discSerial
 
@@ -675,7 +749,14 @@ class GameViewModelRetroGameView(
                 return@queueEvent
             }
             try {
-                LibretroDroid.resetCheat()
+                if (system.id == SystemID.GAMECUBE) {
+                    // Dolphin looks up each exact code. Avoid shutting down its patch engine on every toggle.
+                    appliedCodes.filterNot { it in codes }.forEachIndexed { index, code ->
+                        view.setCheat(index, false, code, useEmulationThread = false)
+                    }
+                } else {
+                    LibretroDroid.resetCheat()
+                }
                 codes.forEachIndexed { index, code ->
                     view.setCheat(index, true, code, useEmulationThread = false)
                 }
@@ -691,6 +772,8 @@ class GameViewModelRetroGameView(
     private suspend fun initializeCoreVariablesFlow() {
         try {
             waitRetroGameViewInitialized()
+            // ARMSX2 settings are a launch snapshot. Applying a renderer change live can lose the graphics context.
+            if (system.id == SystemID.PS2_DISC) return
             // Same game key as load: the PCSX pad-type override
             // must be reapplied here too, or a stale saved
             // cv_psx_*pad1type would revert the pad on resume.
@@ -809,8 +892,13 @@ class GameViewModelRetroGameView(
                     appContext.getString(com.pheremsicario.apexrgs.ext.R.string.game_loader_error_load_core)
                 }
                 is GameLoaderError.LoadGame -> {
-                    appContext.getString(R.string.game_loader_error_load_game)
+                    if (sessionCoreConfig.coreID == CoreID.ARMSX2) {
+                        appContext.getString(R.string.armsx2_load_error)
+                    } else {
+                        appContext.getString(R.string.game_loader_error_load_game)
+                    }
                 }
+                is GameLoaderError.Ps2Disc -> appContext.getString(R.string.apexps2_disc_error, gameError.reason)
                 is GameLoaderError.AutoState -> {
                     appContext.getString(R.string.game_loader_error_auto_state)
                 }

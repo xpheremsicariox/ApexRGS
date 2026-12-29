@@ -8,10 +8,16 @@ data class GameVideoSettings(
     val hdQuality: HDModeQuality?,
     val immersiveMode: Boolean,
     val batterySaver: Boolean = false,
+    val ps2Graphics: Ps2Graphics? = null,
 ) {
     // Reduce only the EGL buffer. Keep touch coordinates and the core's timing unchanged.
     val maxSurfaceHeight: Int?
-        get() = if (batterySaver) PerformanceProfile.SPEED.maxHeight else profile.maxHeight
+        get() =
+            when {
+                batterySaver && ps2Graphics != null -> 480
+                batterySaver -> PerformanceProfile.SPEED.maxHeight
+                else -> profile.maxHeight
+            }
 
     fun resolve(
         lowRam: Boolean,

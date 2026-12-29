@@ -27,6 +27,95 @@ class FirmwareImportTest {
         assertFalse(importKnownFirmware(system, listOf(bios), byteArrayOf(0).inputStream(), manual = true))
     }
 
+    private fun variant(
+        index: Int,
+        data: ByteArray,
+    ) = apexPs2Bios[index].copy(md5 = MessageDigest.getInstance("MD5").digest(data).toHexString())
+
+    @Test
+    fun regionMatchStagesWithoutChangingFallbackAndSkipsDamagedRoms() {
+        val system = folder.newFolder("region")
+        val data = ByteArray(MAX_FIRMWARE_BYTES)
+        val us = variant(0, data)
+        val europe = variant(2, data.copyOf().also { it[0] = 1 })
+        val catalog = listOf(us, europe)
+        val store = Ps2BiosStore(system, catalog)
+        assertTrue(importKnownFirmware(system, catalog, data.inputStream(), manual = true))
+        data[0] = 1
+        assertTrue(importKnownFirmware(system, catalog, data.inputStream(), manual = true))
+        val staged = File(store.prepareArmsx2("Europe")!!, "pcsx2/bios/selected.bin")
+        assertTrue(firmwareMatches(staged, europe))
+        assertEquals(us, store.active())
+        store.prepareArmsx2("Japan")
+        assertTrue(firmwareMatches(staged, us))
+        File(system, europe.libretroFileName).writeText("broken")
+        store.prepareArmsx2("Europe")
+        assertTrue(firmwareMatches(staged, us))
+    }
+
+    @Test
+    fun ps2ImportsCoexistAndSelectionSurvivesDuplicateImportsAndDeletion() {
+        assertTrue(apexPs2Bios.all { it.systemID == SystemID.PS2_DISC })
+        assertEquals(apexPs2Bios.size, apexPs2Bios.distinctBy { it.libretroFileName }.size)
+        assertEquals(apexPs2Bios.size, apexPs2Bios.distinctBy { it.md5 }.size)
+        val system = folder.newFolder("ps2")
+        val data = ByteArray(4 * 1024 * 1024)
+        assertFalse(importKnownFirmware(system, apexPs2Bios, data.inputStream(), manual = true))
+        val first = variant(0, data)
+        assertTrue(importKnownFirmware(system, listOf(first), data.inputStream(), manual = true))
+        data[0] = 1
+        val second = variant(1, data)
+        val catalog = listOf(first, second)
+        val store = Ps2BiosStore(system, catalog)
+        assertTrue(importKnownFirmware(system, catalog, data.inputStream(), manual = true))
+        assertEquals(first, store.active())
+        val staged = File(store.prepareArmsx2()!!, "pcsx2/bios/selected.bin")
+        assertTrue(firmwareMatches(staged, first))
+        assertTrue(store.select(second))
+        store.prepareArmsx2()
+        assertTrue(firmwareMatches(staged, second))
+        assertEquals(second, Ps2BiosStore(system, catalog).active())
+        assertFalse(importKnownFirmware(system, catalog, (data + 0.toByte()).inputStream(), manual = true))
+        data[0] = 0
+        assertTrue(importKnownFirmware(system, catalog, data.inputStream(), manual = true))
+        assertTrue(importKnownFirmware(system, catalog, data.inputStream(), manual = false))
+        assertEquals(second, store.active())
+        assertTrue(store.delete(second))
+        assertFalse(File(system, second.libretroFileName).exists())
+        assertFalse(File(system, ".${second.libretroFileName}.imported").exists())
+        assertEquals(first, store.active())
+        assertTrue(store.delete(first))
+        assertTrue(store.prepareArmsx2() == null)
+        assertFalse(staged.exists())
+        assertFalse(File(system, "apexps2.bin").exists())
+    }
+
+    @Test
+    fun ps2PreservesLegacyImportAndRejectsDamagedAlternatives() {
+        val system = folder.newFolder("legacy")
+        val data = ByteArray(MAX_FIRMWARE_BYTES)
+        File(system, "apexps2.bin").writeBytes(data)
+        File(system, ".apexps2.bin.imported").createNewFile()
+        val legacy = variant(0, data)
+        data[0] = 2
+        val newer = variant(1, data)
+        val catalog = listOf(legacy, newer)
+        val store = Ps2BiosStore(system, catalog)
+        assertTrue(importKnownFirmware(system, catalog, data.inputStream(), manual = true))
+        assertEquals(legacy, store.active())
+        assertTrue(store.select(newer))
+        assertTrue(File(system, ".${legacy.libretroFileName}.imported").isFile)
+        assertTrue(store.select(legacy))
+        data[1] = 1
+        File(system, newer.libretroFileName).writeBytes(data)
+        assertFalse(store.select(newer))
+        assertFalse(store.select(apexPs2Bios.last()))
+        assertTrue(store.delete(newer))
+        assertEquals(legacy, store.active())
+        assertTrue(store.delete(legacy))
+        assertFalse(File(system, ".apexps2.bin.imported").exists())
+    }
+
     @Test
     fun resolvesRegionalAliasesAndMultiRegionTitles() {
         val regions = mapOf("Europe" to "e", "Japan" to "j", "USA" to "u")

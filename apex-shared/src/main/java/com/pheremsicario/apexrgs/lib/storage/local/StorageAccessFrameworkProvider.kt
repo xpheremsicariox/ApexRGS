@@ -249,11 +249,13 @@ class StorageAccessFrameworkProvider(
         game: Game,
         dataFiles: List<DataFile>,
     ): List<File> {
-        val main = describeSource(game.fileUri, game.fileName, allowZip = dataFiles.isEmpty())
-
-        val sources = listOf(main) + dataFiles.map { describeSource(it.fileUri, it.fileName, allowZip = false) }
+        val source = describeSource(game.fileUri, game.fileName, allowZip = dataFiles.isEmpty())
         val cache = GameCache(File(context.cacheDir, SAF_CACHE_SUBFOLDER))
         val open = { uri: String -> getInputStream(Uri.parse(uri)) }
+        if (game.systemId == SystemID.PS2_DISC.dbname && source.name.endsWith(".ciso", true)) {
+            return cache.preparePs2Ciso(source) { open(source.uri) }
+        }
+        val sources = listOf(source) + dataFiles.map { describeSource(it.fileUri, it.fileName, allowZip = false) }
         return if (game.systemId == SystemID.DREAMCAST.dbname && dataFiles.isNotEmpty()) {
             cache.prepareDiscSet(sources, open = open)
         } else {

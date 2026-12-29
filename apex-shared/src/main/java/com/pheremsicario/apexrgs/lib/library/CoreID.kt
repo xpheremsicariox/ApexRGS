@@ -121,13 +121,22 @@ enum class CoreID(
         "Flycast",
         "libflycast_libretro_android.so",
     ),
+    ARMSX2(
+        "armsx2",
+        "ARMSX2",
+        "libarmsx2_libretro_android.so",
+    ),
     ;
 
     val bundledInApp: Boolean
         get() = this == DOLPHIN || this == FLYCAST
 
+    // The PS2 add-on has its own verified installer and never uses the generic updater.
+    val optionalInstall: Boolean get() = this == ARMSX2
+
+    // ARMSX2 writes its own memory cards.
     val managesOwnSaves: Boolean
-        get() = this == DOLPHIN || this == FLYCAST
+        get() = this == DOLPHIN || this == FLYCAST || this == ARMSX2
 
     companion object {
         fun getAssetManager(coreID: CoreID): AssetsManager {

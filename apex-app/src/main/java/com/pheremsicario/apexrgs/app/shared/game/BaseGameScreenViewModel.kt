@@ -39,6 +39,7 @@ import com.pheremsicario.apexrgs.app.shared.rumble.RumbleManager
 import com.pheremsicario.apexrgs.app.shared.settings.ControllerConfigsManager
 import com.pheremsicario.apexrgs.app.shared.settings.HapticFeedbackMode
 import com.pheremsicario.apexrgs.app.shared.settings.PerformanceProfile
+import com.pheremsicario.apexrgs.app.shared.settings.Ps2Graphics
 import com.pheremsicario.apexrgs.common.longAnimationDuration
 import com.pheremsicario.apexrgs.lib.controller.ControllerConfig
 import com.pheremsicario.apexrgs.lib.core.CoreVariablesManager
@@ -258,6 +259,16 @@ class BaseGameScreenViewModel(
                 systemCoreConfig.defaultSettings.associate { it.key to it.value },
             )
     val hasMultiDisk: Boolean get() = system.hasMultiDiskSupport
+    val ps2Keys = if (system.id == SystemID.PS2_DISC) Ps2Graphics.Keys("${game.systemId}|${game.fileUri}") else null
+    val ps2DefaultRenderer: String
+        get() =
+            Ps2Graphics.rendererFor(
+                null,
+                sharedPreferences.getString(
+                    CoreVariablesManager.computeSharedPreferenceKey(Ps2Graphics.RENDERER, system.id.dbname),
+                    null,
+                ),
+            )
     val menuPerformanceProfileKey: String get() = PerformanceProfile.preferenceKey(system.id)
 
     init {
@@ -522,7 +533,8 @@ class BaseGameScreenViewModel(
             val exposed =
                 systemCoreConfig.exposedSettings.map { it to false } +
                     systemCoreConfig.exposedAdvancedSettings.map { it to true }
-            if (exposed.isEmpty()) {
+            // PS2 uses its own per-game controls. Never expose raw BIOS or renderer options for live editing.
+            if (ps2Keys != null || exposed.isEmpty()) {
                 railCoreOptions.value = emptyList()
                 return@launch
             }
@@ -694,8 +706,15 @@ class BaseGameScreenViewModel(
     fun changeRailDisk(index: Int) {
         if (!system.hasMultiDiskSupport) return
         viewModelScope.launch(Dispatchers.IO) {
-            runCatching { retroGameView.retroGameView?.changeDisk(index) }
-            railDiskState.value = index to railDiskState.value.second
+            val view = retroGameView.retroGameView ?: return@launch
+            runCatching {
+                val count = view.getAvailableDisks()
+                if (index !in 0 until count) return@launch
+                view.changeDisk(index)
+                val actual = view.getCurrentDisk()
+                railDiskState.value = actual to count
+                check(actual == index)
+            }.onFailure { sideEffects.showToast("Disc change failed.") }
         }
     }
 

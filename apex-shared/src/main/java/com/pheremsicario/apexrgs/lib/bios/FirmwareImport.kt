@@ -1,6 +1,7 @@
 package com.pheremsicario.apexrgs.lib.bios
 
 import com.pheremsicario.apexrgs.common.kotlin.toHexString
+import com.pheremsicario.apexrgs.lib.library.SystemID
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -27,12 +28,29 @@ private fun firmwareHash(data: ByteArray) = MessageDigest.getInstance("MD5").dig
 internal fun firmwareMatches(
     file: File,
     bios: Bios,
-): Boolean {
-    if (!file.isFile) return false
+): Boolean = identifyFirmware(file, listOf(bios)) != null
+
+internal fun identifyFirmware(
+    file: File,
+    variants: List<Bios>,
+): Bios? {
+    if (!file.isFile) return null
     return runCatching {
-        val data = readFirmware(file.inputStream())
-        data != null && firmwareHash(data).equals(bios.md5, ignoreCase = true)
-    }.getOrDefault(false)
+        val digest = MessageDigest.getInstance("MD5")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(8192)
+            var size = 0
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                size += count
+                if (count == 0 || size > MAX_FIRMWARE_BYTES) return null
+                digest.update(buffer, 0, count)
+            }
+        }
+        val hash = digest.digest().toHexString()
+        variants.firstOrNull { it.md5.equals(hash, ignoreCase = true) }
+    }.getOrNull()
 }
 
 internal fun importKnownFirmware(
@@ -61,6 +79,7 @@ internal fun importKnownFirmware(
         }
         target.setLastModified(timestamp)
         if (manual) marker.createNewFile()
+        if (bios.systemID == SystemID.PS2_DISC && !Ps2BiosStore(system, catalog).activateIfEmpty(bios)) return false
     }
     return true
 }

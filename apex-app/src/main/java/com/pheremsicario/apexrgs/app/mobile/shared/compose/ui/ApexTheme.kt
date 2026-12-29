@@ -12,6 +12,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -125,14 +126,14 @@ fun AppTheme(
 }
 
 private fun apexColors(accent: Color): androidx.compose.material3.ColorScheme {
-    // Apex style: black dominant, red accents only, white text.
+    // Keep button labels legible on both bright and dark accent colors.
     val ink = Color(0xFF050505)
     val panel = Color(0xFF141414)
     val text = Color(0xFFFFFFFF)
     val tint = lerp(ink, accent, 0.10f)
     return DarkColorScheme.copy(
         primary = accent,
-        onPrimary = text,
+        onPrimary = if (accent.luminance() > 0.18f) ink else text,
         primaryContainer = tint,
         onPrimaryContainer = text,
         secondary = Color(0xFFB8B8B8),

@@ -132,14 +132,14 @@ private fun HomeScreen(
                 .padding(top = 4.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        ApexRgsBrand(Modifier.padding(horizontal = 16.dp))
+        if (layout.showHeader) ApexRgsBrand(Modifier.padding(horizontal = 16.dp))
         LibraryToolbar(
             count = systems.sumOf { it.count },
             busy = state.indexInProgress,
             onRescan = { LibraryIndexScheduler.scheduleLibrarySync(context) },
             onCustomize = { customizing = true },
         )
-        if (state.showNoGamesCard || featured != null) {
+        if (state.showNoGamesCard || (layout.showFeatured && featured != null)) {
             FeaturedGame(featured, state.indexInProgress, onGameClicked, onGameLongClick, onSetDirectoryClicked)
         }
         layout.order.filterNot { it in layout.hidden }.forEach { section ->
@@ -149,7 +149,8 @@ private fun HomeScreen(
                 } else {
                     val games =
                         when (section) {
-                            HomeSection.RECENT -> state.recentGames.drop(1)
+                            HomeSection.RECENT ->
+                                if (layout.showFeatured) state.recentGames.drop(1) else state.recentGames
                             HomeSection.FAVORITES -> state.favoritesGames
                             else -> state.discoveryGames
                         }

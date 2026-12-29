@@ -13,6 +13,8 @@ internal data class HomeLayout(
     val order: List<HomeSection> = HomeSection.values().toList(),
     val hidden: Set<HomeSection> = emptySet(),
     val compact: Boolean = false,
+    val showHeader: Boolean = true,
+    val showFeatured: Boolean = true,
 ) {
     fun move(
         section: HomeSection,
@@ -27,7 +29,8 @@ internal data class HomeLayout(
 
     fun toggle(section: HomeSection) = copy(hidden = if (section in hidden) hidden - section else hidden + section)
 
-    fun encode() = listOf(order.joinToString(), hidden.joinToString(), compact.toString()).joinToString("|")
+    fun encode() =
+        listOf(order.joinToString(), hidden.joinToString(), compact, showHeader, showFeatured).joinToString("|")
 
     companion object {
         fun decode(value: String): HomeLayout {
@@ -41,6 +44,8 @@ internal data class HomeLayout(
                 order = (sections(0) + all).distinct(),
                 hidden = sections(1).toSet(),
                 compact = parts.getOrNull(2) == "true",
+                showHeader = parts.getOrNull(3) != "false",
+                showFeatured = parts.getOrNull(4) != "false",
             )
         }
     }

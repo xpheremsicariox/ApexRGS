@@ -116,6 +116,7 @@ import com.pheremsicario.apexrgs.app.shared.game.BaseGameScreenViewModel
 import com.pheremsicario.apexrgs.app.shared.game.CheatFormat
 import com.pheremsicario.apexrgs.app.shared.game.GamePlayback
 import com.pheremsicario.apexrgs.app.shared.game.viewmodel.ApexRailTab
+import com.pheremsicario.apexrgs.app.shared.settings.Ps2Graphics
 import com.pheremsicario.apexrgs.app.utils.android.settings.booleanPreferenceState
 import com.pheremsicario.apexrgs.app.utils.android.settings.indexPreferenceState
 import com.pheremsicario.apexrgs.app.utils.android.settings.intPreferenceState
@@ -167,6 +168,7 @@ private fun controllerDisplayName(id: TouchControllerID): String =
         TouchControllerID.SNES -> "SNES pad"
         TouchControllerID.DESMUME, TouchControllerID.MELONDS -> "Nintendo DS pad"
         TouchControllerID.PSX -> "PlayStation pad"
+        TouchControllerID.PS2_DISC -> "DualShock 2 pad"
         TouchControllerID.PSX_DUALSHOCK -> "DualShock pad"
         TouchControllerID.PSP -> "PSP pad"
         TouchControllerID.N64 -> "Nintendo 64 pad"
@@ -335,10 +337,15 @@ internal fun MenuEditTouchControls(
     val physicalPads by viewModel.railPhysicalPads.collectAsState()
     val gpuRenderer by viewModel.railGpuRenderer.collectAsState()
     var showCheats by remember(viewModel.menuGame) { mutableStateOf(false) }
+    var showPs2Tools by remember(viewModel.menuGame) { mutableStateOf(false) }
+    if (showPs2Tools) {
+        Ps2GameTools(viewModel.menuGame, viewModel.retroGameView.ps2DiscInfo) { showPs2Tools = false }
+    }
     if (showCheats) {
         CheatDialog(
             game = viewModel.menuGame,
             running = true,
+            disc = diskState.first,
             release = viewModel.retroGameView.discRelease,
             onSaved = viewModel.retroGameView::refreshCheats,
         ) { showCheats = false }
@@ -347,6 +354,7 @@ internal fun MenuEditTouchControls(
     val ffSpeed by viewModel.fastForwardSpeed.collectAsState()
     val autoSaveEnabled by viewModel.railAutoSaveEnabled.collectAsState()
     val autoSaveDate by viewModel.railAutoSaveDate.collectAsState()
+    val ps2Keys = viewModel.ps2Keys
     val isPsx = viewModel.menuSystemId == "psx"
     val psxBiosStatus by viewModel.railPsxBiosStatus.collectAsState()
     val selectedPad by viewModel.railSelectedPad.collectAsState()
@@ -677,13 +685,23 @@ internal fun MenuEditTouchControls(
                 stringResource(R.string.apex_menu_resume),
                 stringResource(R.string.apex_menu_resume_hint),
             ) { viewModel.showEditControls(false) }
+            if (ps2Keys != null) {
+                ActionRow("Compatibility and patches", viewModel.retroGameView.ps2DiscInfo ?: headerTitle) {
+                    showPs2Tools = true
+                }
+            }
             if (CheatFormat.hasBrowser(viewModel.menuSystemId)) {
                 ActionRow(stringResource(R.string.game_cheats), viewModel.menuGame.displayName()) {
                     showCheats = true
                 }
             }
             SpeedRows()
-            if (viewModel.supportsQuickSave) {
+            if (ps2Keys != null) {
+                Text(
+                    "Use in-game memory cards or manual save slots. Load states on the same disc.",
+                    color = ApexSecondaryText,
+                )
+            } else if (viewModel.supportsQuickSave) {
                 SwitchRow(
                     stringResource(R.string.apex_menu_autosave_progress),
                     stringResource(R.string.apex_menu_autosave_hint),
@@ -895,7 +913,13 @@ internal fun MenuEditTouchControls(
                 ) { confirmAction = "quickload" }
             } else {
                 Text(
-                    stringResource(R.string.apex_menu_no_states),
+                    stringResource(
+                        if (viewModel.menuSystemId == "gc") {
+                            R.string.gc_memory_card_hint
+                        } else {
+                            R.string.apex_menu_no_states
+                        },
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = ApexSecondaryText,
                 )
@@ -1168,16 +1192,25 @@ internal fun MenuEditTouchControls(
     @Composable
     fun PerformanceSpeedCard() {
         MenuCard {
-            SpeedRows()
-            DisabledRow(
-                stringResource(R.string.apex_menu_fps_cap),
-                stringResource(R.string.apex_menu_fps_cap_hint),
-            )
-            if (!isPsx) {
+            if (ps2Keys != null) {
+                SwitchRow(
+                    stringResource(R.string.ps2_global_saver),
+                    stringResource(R.string.settings_description_battery_saver),
+                    checked = batterySaverState.value,
+                    toggleWholeRow = true,
+                ) { batterySaverState.value = it }
+            } else {
+                SpeedRows()
                 DisabledRow(
-                    stringResource(R.string.apex_menu_frame_skip),
-                    stringResource(R.string.apex_menu_frame_skip_hint),
+                    stringResource(R.string.apex_menu_fps_cap),
+                    stringResource(R.string.apex_menu_fps_cap_hint),
                 )
+                if (!isPsx) {
+                    DisabledRow(
+                        stringResource(R.string.apex_menu_frame_skip),
+                        stringResource(R.string.apex_menu_frame_skip_hint),
+                    )
+                }
             }
             SwitchRow(
                 stringResource(R.string.apex_menu_mute_audio),
@@ -1817,14 +1850,22 @@ internal fun MenuEditTouchControls(
                                     item(key = "play-saves") { PlaySavesCard() }
                                 }
                                 ApexRailTab.DISPLAY -> {
-                                    item(key = "display-renderer") { DisplayRendererCard() }
-                                    item(key = "display-gpu") { DisplayGpuCard() }
-                                    item(key = "display-core-title") {
-                                        SectionTitle(
-                                            stringResource(R.string.apex_menu_core_display),
-                                        )
+                                    item(key = "display-renderer") {
+                                        if (ps2Keys != null) {
+                                            Ps2GraphicsCard(viewModel, ps2Keys, batterySaverState.value)
+                                        } else {
+                                            DisplayRendererCard()
+                                        }
                                     }
-                                    if (displayOptions.isEmpty()) {
+                                    item(key = "display-gpu") { DisplayGpuCard() }
+                                    if (ps2Keys == null) {
+                                        item(key = "display-core-title") {
+                                            SectionTitle(
+                                                stringResource(R.string.apex_menu_core_display),
+                                            )
+                                        }
+                                    }
+                                    if (ps2Keys == null && displayOptions.isEmpty()) {
                                         item(key = "display-core-empty") {
                                             CoreOptionsEmptyOrLoading(empty = true)
                                         }
@@ -1835,7 +1876,7 @@ internal fun MenuEditTouchControls(
                                     ) { option -> CoreOptionCard(option) }
                                     item(key = "display-filter") { DisplayFilterCard() }
                                     item(key = "display-layout") { DisplayLayoutCard() }
-                                    item(key = "display-disabled") { DisplayDisabledCard() }
+                                    if (ps2Keys == null) item(key = "display-disabled") { DisplayDisabledCard() }
                                 }
                                 ApexRailTab.FIXES -> {
                                     val group = fixGroup
@@ -1877,19 +1918,25 @@ internal fun MenuEditTouchControls(
                                 }
                                 ApexRailTab.PERFORMANCE -> {
                                     item(key = "performance-tuning") {
-                                        PerformanceTuningCard()
+                                        if (ps2Keys != null) {
+                                            Ps2GraphicsCard(viewModel, ps2Keys, batterySaverState.value)
+                                        } else {
+                                            PerformanceTuningCard()
+                                        }
                                     }
                                     item(key = "performance-speed") {
                                         PerformanceSpeedCard()
                                     }
-                                    item(key = "performance-core-title") {
-                                        SectionTitle(
-                                            stringResource(
-                                                R.string.apex_menu_core_performance,
-                                            ),
-                                        )
+                                    if (ps2Keys == null) {
+                                        item(key = "performance-core-title") {
+                                            SectionTitle(
+                                                stringResource(
+                                                    R.string.apex_menu_core_performance,
+                                                ),
+                                            )
+                                        }
                                     }
-                                    if (performanceOptions.isEmpty()) {
+                                    if (ps2Keys == null && performanceOptions.isEmpty()) {
                                         item(key = "performance-core-empty") {
                                             CoreOptionsEmptyOrLoading(empty = true)
                                         }
@@ -2593,6 +2640,72 @@ private fun SwitchRow(
     }
 }
 
+@Composable
+private fun Ps2GraphicsCard(
+    viewModel: BaseGameScreenViewModel,
+    keys: Ps2Graphics.Keys,
+    globalSaver: Boolean,
+) {
+    val preset = indexPreferenceState(keys.profile, "inherit", Ps2Graphics.profiles)
+    val renderer = indexPreferenceState(keys.renderer, "inherit", Ps2Graphics.renderers)
+    val scale = indexPreferenceState(keys.scale, "auto", Ps2Graphics.scales)
+    val workers = indexPreferenceState(keys.workers, "auto", Ps2Graphics.threads)
+    val defaultRenderer = viewModel.ps2DefaultRenderer
+    val selected = Ps2Graphics.rendererFor(Ps2Graphics.renderers.getOrNull(renderer.value), defaultRenderer)
+    val limited = globalSaver || Ps2Graphics.profiles.getOrNull(preset.value) in listOf(Ps2Graphics.BATTERY, "speed")
+    val auto = stringResource(R.string.ps2_graphics_auto)
+    MenuCard(stringResource(R.string.ps2_graphics_title)) {
+        viewModel.retroGameView.ps2ActiveGraphics?.let { (active, multiplier) ->
+            Text(
+                stringResource(R.string.ps2_graphics_active, active, multiplier),
+                color = Color.White,
+                fontSize = 14.sp,
+            )
+        }
+        Text(stringResource(R.string.ps2_graphics_restart), color = ApexSecondaryText, fontSize = 13.sp)
+        ChipRow(
+            stringResource(R.string.ps2_graphics_preset),
+            stringResource(R.string.ps2_graphics_preset_hint),
+            listOf(
+                auto,
+                stringResource(R.string.ps2_graphics_saver),
+                stringResource(R.string.ps2_graphics_low),
+                stringResource(R.string.ps2_graphics_balanced),
+                stringResource(R.string.ps2_graphics_quality),
+            ),
+            preset.value.coerceAtLeast(0),
+        ) { preset.value = it }
+        ChipRow(
+            stringResource(R.string.ps2_graphics_renderer),
+            stringResource(R.string.ps2_graphics_renderer_hint),
+            listOf(
+                stringResource(R.string.ps2_graphics_default, defaultRenderer),
+                "OpenGL ES",
+                stringResource(R.string.apex_menu_renderer_software),
+            ),
+            renderer.value.coerceAtLeast(0),
+        ) { renderer.value = it }
+        if (selected == Ps2Graphics.SOFTWARE) {
+            ChipRow(
+                stringResource(R.string.ps2_graphics_workers),
+                stringResource(R.string.ps2_graphics_workers_hint),
+                listOf(auto, "1", "2", "3", "4"),
+                workers.value.coerceAtLeast(0),
+                enabled = !limited,
+            ) { workers.value = it }
+        } else {
+            ChipRow(
+                stringResource(R.string.ps2_graphics_scale),
+                stringResource(R.string.ps2_graphics_scale_hint),
+                listOf(auto, stringResource(R.string.ps2_graphics_native), "2×", "3×", "4×"),
+                scale.value.coerceAtLeast(0),
+                enabled = !limited,
+            ) { scale.value = it }
+        }
+        Text(stringResource(R.string.ps2_graphics_limited), color = ApexSecondaryText, fontSize = 12.sp)
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ChipRow(
@@ -3015,43 +3128,55 @@ private fun TouchComboSettings(
 ) {
     val buttons = touchComboButtons(controllerConfig.touchControllerID)
     if (buttons.size < 2) return
-    val enabled =
-        settings.comboFirst?.let(buttons::containsKey) == true &&
-            settings.comboSecond?.let(buttons::containsKey) == true &&
-            settings.comboFirst != settings.comboSecond
-    SwitchRow(
-        stringResource(R.string.touch_combo_enable),
-        checked = enabled,
-    ) {
-        onChange(
-            if (it) {
-                settings.copy(
-                    comboFirst = buttons.keys.first(),
-                    comboSecond = buttons.keys.elementAt(1),
-                ).withControlHidden(COMBO_CONTROL_ID, false)
+    val keys = buttons.keys.sortedBy { buttons[it] in listOf("Start", "Select") }
+    val pairs =
+        listOf(settings.comboFirst to settings.comboSecond, settings.extraComboFirst to settings.extraComboSecond)
+    pairs.forEachIndexed { index, (first, second) ->
+        val enabled = first in keys && second in keys && first != second
+        val controlId = if (index == 0) COMBO_CONTROL_ID else EXTRA_COMBO_CONTROL_ID
+
+        fun update(
+            a: Int?,
+            b: Int?,
+        ): Settings =
+            if (index == 0) {
+                settings.copy(comboFirst = a, comboSecond = b)
             } else {
-                settings.copy(comboFirst = null, comboSecond = null)
-            },
-        )
+                settings.copy(extraComboFirst = a, extraComboSecond = b)
+            }
+        SwitchRow(
+            stringResource(R.string.touch_combo_enable, index + 1),
+            checked = enabled,
+        ) { checked ->
+            if (checked) {
+                val other = pairs[1 - index]
+                val ordered = keys.sortedBy { it == other.first || it == other.second }
+                onChange(update(ordered[0], ordered[1]).withControlHidden(controlId, false))
+            } else {
+                onChange(update(null, null))
+            }
+        }
+        if (enabled) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(1f)) {
+                    ComboPicker(buttons, first, second) { onChange(update(it, second)) }
+                }
+                Box(Modifier.weight(1f)) {
+                    ComboPicker(buttons, second, first) { onChange(update(first, it)) }
+                }
+            }
+        }
     }
-    if (enabled) {
+    if (pairs.any { (first, second) -> first in keys && second in keys && first != second }) {
+        SwitchRow(
+            stringResource(R.string.touch_combo_numbers),
+            checked = settings.numberedShortcuts,
+        ) { onChange(settings.copy(numberedShortcuts = it)) }
         Text(
             stringResource(R.string.touch_combo_hint),
             style = MaterialTheme.typography.bodySmall,
             color = ApexSecondaryText,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.weight(1f)) {
-                ComboPicker(buttons, settings.comboFirst, settings.comboSecond) {
-                    onChange(settings.copy(comboFirst = it))
-                }
-            }
-            Box(Modifier.weight(1f)) {
-                ComboPicker(buttons, settings.comboSecond, settings.comboFirst) {
-                    onChange(settings.copy(comboSecond = it))
-                }
-            }
-        }
     }
 }
 

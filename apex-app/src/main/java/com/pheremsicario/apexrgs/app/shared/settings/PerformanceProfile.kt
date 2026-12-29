@@ -112,6 +112,7 @@ enum class PerformanceProfile(
         val systems =
             listOf(
                 SystemID.PSX,
+                SystemID.PS2_DISC,
                 SystemID.N64,
                 SystemID.PSP,
                 SystemID.NDS,
@@ -135,9 +136,12 @@ enum class PerformanceProfile(
             gameSaved: String?,
             systemSaved: String?,
             performanceMode: Boolean,
+            lowEndDefault: Boolean = false,
         ): PerformanceProfile {
             val game = entries.find { it.key == gameSaved }
-            return if (game != null && game != INHERIT) game else resolve(systemSaved, performanceMode)
+            if (game != null && game != INHERIT) return game
+            if (lowEndDefault && resolve(systemSaved, false) == INHERIT) return SPEED
+            return resolve(systemSaved, performanceMode)
         }
 
         fun resolve(

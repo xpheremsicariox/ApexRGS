@@ -35,7 +35,7 @@ class PerformanceProfileTest {
         assertEquals(balanced, PerformanceProfile.resolve("balanced", false))
         val keys = PerformanceProfile.systems.map(PerformanceProfile::preferenceKey)
         assertEquals(
-            setOf("psx", "n64", "psp", "nds", "3ds", "gc", "dreamcast")
+            setOf("psx", "ps2_disc", "n64", "psp", "nds", "3ds", "gc", "dreamcast")
                 .map { "performance_profile_$it" }.toSet(),
             keys.toSet(),
         )

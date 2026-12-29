@@ -3,7 +3,9 @@ package com.pheremsicario.apexrgs.lib.storage.local
 import com.pheremsicario.apexrgs.common.kotlin.toHexString
 import com.pheremsicario.apexrgs.lib.game.GameLoaderError
 import com.pheremsicario.apexrgs.lib.game.GameLoaderException
+import com.pheremsicario.apexrgs.lib.library.Ps2Image
 import com.pheremsicario.apexrgs.lib.library.StorageFilesMerger
+import java.io.DataInputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -22,6 +24,22 @@ internal data class RomSource(
 
 /** Keep each game's files together so playlists and cue sheets still resolve their relative tracks. */
 internal class GameCache(private val root: File) {
+    // Only change the app-owned cache name. Preserve the original file and library URI.
+    fun preparePs2Ciso(
+        source: RomSource,
+        open: () -> InputStream?,
+    ): List<File> {
+        val input = open() ?: throw IOException("Cannot open CISO")
+        return input.buffered().use { stream ->
+            stream.mark(4)
+            val signature = ByteArray(4)
+            DataInputStream(stream).readFully(signature)
+            stream.reset()
+            val name = source.name.substringBeforeLast('.') + "." + Ps2Image.cisoExtension(signature)
+            prepare(listOf(source.copy(name = name))) { stream }
+        }
+    }
+
     /** Flycast opens relative paths itself. Repair only staged manifests, never the player's originals. */
     fun prepareDiscSet(
         sources: List<RomSource>,

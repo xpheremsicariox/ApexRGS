@@ -29,6 +29,10 @@
         [
           "    bool useSharedContext = false;",
           "    bool useSharedContext = false;\n    bool forceSharedContext = false;"
+        ],
+        [
+          "    struct retro_disk_control_callback *retro_disk_control_callback = nullptr;",
+          "    struct retro_disk_control_callback extendedDiskCallbacks {};\n    struct retro_disk_control_callback *retro_disk_control_callback = nullptr;"
         ]
       ]
     },
@@ -58,6 +62,10 @@
         [
           "    useSharedContext = false;",
           "    useSharedContext = false;\n    forceSharedContext = false;"
+        ],
+        [
+          "        case RETRO_ENVIRONMENT_SET_DISK_CONTROL_INTERFACE: {",
+          "        case RETRO_ENVIRONMENT_SET_DISK_CONTROL_EXT_INTERFACE: {\n            if (!data) return false;\n            // The extended interface starts with the seven legacy callbacks.\n            const auto* ext = static_cast<const struct retro_disk_control_ext_callback*>(data);\n            if (!ext->get_num_images || !ext->get_image_index || !ext->set_image_index || !ext->set_eject_state)\n                return false;\n            extendedDiskCallbacks = {ext->set_eject_state, ext->get_eject_state, ext->get_image_index,\n                ext->set_image_index, ext->get_num_images, ext->replace_image_index, ext->add_image_index};\n            retro_disk_control_callback = &extendedDiskCallbacks;\n            return true;\n        }\n        case RETRO_ENVIRONMENT_SET_DISK_CONTROL_INTERFACE: {"
         ]
       ],
       "append": "\n\nvoid Environment::setForceSharedContext(bool value) {\n    forceSharedContext = value;\n}\n\nbool Environment::isUseSharedContext() const {\n    // Flycast never sends SET_HW_SHARED_CONTEXT; without a\n    // separate core context its GL state pollutes the frontend\n    // quad draw and CDI presents black. Force it per-core.\n    return useHWAcceleration && (useSharedContext || forceSharedContext);\n}\n"
@@ -305,6 +313,10 @@
         [
           "            core->retro_run();",
           "            core->retro_run();\n            if (isFlycastCore && gameLoaded && flycastCheats.enabled()) {\n                flycastCheats.update(core->retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM),\n                                     core->retro_get_memory_size(RETRO_MEMORY_SYSTEM_RAM));\n            }"
+        ],
+        [
+          "    core->retro_serialize(data, size);",
+          "    if (!size || !core->retro_serialize(data, size)) return std::pair(data, size_t(0));"
         ]
       ]
     },

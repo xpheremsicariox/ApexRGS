@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Divider
@@ -61,6 +62,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.pheremsicario.apexrgs.R
+import com.pheremsicario.apexrgs.app.mobile.feature.game.Ps2GameTools
 import com.pheremsicario.apexrgs.app.mobile.feature.gamemenu.CheatDialog
 import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexGameTexts
 import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexSmallGameImage
@@ -206,6 +208,15 @@ private fun ContextActionContent(
             )
         }
 
+        if (selectedGame.systemId == "ps2_disc") {
+            var ps2Tools by rememberSaveable(selectedGame) { mutableStateOf(false) }
+            ContextActionEntry(
+                label = "PS2 compatibility and patches",
+                icon = Icons.Default.Settings,
+                onClick = { ps2Tools = true },
+            )
+            if (ps2Tools) Ps2GameTools(selectedGame) { ps2Tools = false }
+        }
         if (CheatFormat.hasBrowser(selectedGame.systemId)) {
             var showCheats by rememberSaveable(selectedGame) { mutableStateOf(false) }
             ContextActionEntry(

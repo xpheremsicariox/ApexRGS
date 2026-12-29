@@ -115,6 +115,12 @@ private fun MiscSettings(
             onClick = { navController.navigateToRoute(MainRoute.SETTINGS_CORES_SELECTION) },
         )
         ApexSettingsMenuLink(
+            title = { Text(stringResource(R.string.ps2_dashboard_title)) },
+            subtitle = { Text(stringResource(R.string.ps2_dashboard_details)) },
+            enabled = !indexingInProgress,
+            onClick = { navController.navigateToRoute(MainRoute.SETTINGS_PS2) },
+        )
+        ApexSettingsMenuLink(
             title = { Text(text = stringResource(id = R.string.settings_title_display_bios_info)) },
             subtitle = {
                 Text(text = stringResource(id = R.string.settings_description_display_bios_info))

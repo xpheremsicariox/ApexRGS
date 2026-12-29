@@ -83,7 +83,7 @@ class CheatBrowserTest {
         assertEquals(CheatFormat.PSP, CheatFormat.forSystem("psp"))
         assertNull(CheatFormat.forSystem("ps2"))
         assertTrue(!CheatFormat.hasBrowser("ps2"))
-        assertNull(CheatFormat.forSystem("gc"))
+        assertEquals(CheatFormat.GAMECUBE, CheatFormat.forSystem("gc"))
         assertEquals("Sony - PlayStation", CheatMatcher.folderForSystem("psx"))
         assertEquals("Sega - Mega-CD - Sega CD", CheatMatcher.folderForSystem("scd"))
         assertEquals("Sony - PlayStation Portable", CheatMatcher.folderForSystem("psp"))

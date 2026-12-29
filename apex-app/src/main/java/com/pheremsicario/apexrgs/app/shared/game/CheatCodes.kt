@@ -2,6 +2,7 @@ package com.pheremsicario.apexrgs.app.shared.game
 
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import com.pheremsicario.apexrgs.lib.core.Ps2Extras
 import com.pheremsicario.apexrgs.lib.library.db.entity.Game
 import org.json.JSONArray
 import org.json.JSONObject
@@ -16,6 +17,8 @@ enum class CheatFormat(val hint: String, private val pattern: Regex) {
         "Dreamcast • RetroArch .cht",
         Regex("1:[0-9A-F]{6}:[0-9A-F]{2}|2:[0-9A-F]{5}[02468ACE]:[0-9A-F]{4}|4:[0-9A-F]{5}[048C]:[0-9A-F]{8}"),
     ),
+    GAMECUBE("Action Replay / Gecko", Regex("(?i)[0-9a-f]{8} [0-9a-f]{8}")),
+    PS2("PNACH", Ps2Extras.patchPattern),
     PSP("CWCheat — 0x00000000 0x00000000", Regex("0X[0-9A-F]{8} 0X[0-9A-F]{8}")),
     PSX("GameShark / Action Replay — 80012345 0001", Regex("[0-9A-F]{8} [0-9A-F]{4}")),
     GENESIS(
@@ -30,12 +33,27 @@ enum class CheatFormat(val hint: String, private val pattern: Regex) {
     NDS("Action Replay — 02012345 00000001", Regex("[0-9A-F]{8} [0-9A-F]{8}")),
     ;
 
+    // Keep existing PS2 packs usable at their original size limits.
+    val activeCharLimit get() = if (this == PS2) Ps2Extras.MAX_IMPORT else CheatLibrary.MAX_ACTIVE_CHARS
+    val enabledLimit get() = if (this == PS2) Ps2Extras.MAX_GROUPS else CheatLibrary.MAX_ENABLED
+
+    fun parseEntry(code: String): List<String>? =
+        if (this == PS2) {
+            parse(code, Ps2Extras.MAX_IMPORT, Int.MAX_VALUE)
+        } else {
+            parse(code, MAX_CATALOG_CODE_LENGTH, MAX_CATALOG_LINES)
+        }
+
     fun parse(
         text: String,
         maxLength: Int = MAX_LENGTH,
         maxCodes: Int = MAX_CODES,
     ): List<String>? {
         if (text.length > maxLength) return null
+        if (this == PS2 || this == GAMECUBE) {
+            val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
+            return lines.takeIf { it.size <= maxCodes && it.all(pattern::matches) }
+        }
         val codes =
             text.lines()
                 .map { it.trim().uppercase(Locale.ROOT).replace(Regex("[ \\t]+"), " ") }
@@ -91,7 +109,9 @@ enum class CheatFormat(val hint: String, private val pattern: Regex) {
 
     /** Converts stored lines into the single string handed to the core. */
     fun toCoreCode(lines: List<String>): String =
-        if (this == PSP) {
+        if (this == PS2) {
+            lines.joinToString("\n")
+        } else if (this == PSP) {
             lines.joinToString("+").replace("0X", "0x")
         } else if (this == GBA) {
             // mGBA catalog codes are plus-joined address/value tokens.
@@ -110,11 +130,13 @@ enum class CheatFormat(val hint: String, private val pattern: Regex) {
 
         fun forSystem(system: String) =
             when (system) {
+                "gc" -> GAMECUBE
                 "nes" -> NES
                 "snes" -> SNES
                 "gb", "gbc" -> GB
                 "gba" -> GBA
                 "dreamcast" -> DREAMCAST
+                "ps2_disc" -> PS2
                 "psp" -> PSP
                 "psx" -> PSX
                 "md", "scd" -> GENESIS
@@ -136,6 +158,8 @@ data class CheatEntry(
     companion object {
         const val SOURCE_MANUAL = "manual"
         const val SOURCE_LIBRETRO = "libretro"
+        const val SOURCE_DOLPHIN = "dolphin"
+        const val SOURCE_PCSX2 = "pcsx2"
         const val SOURCE_IMPORT = "import"
     }
 }
@@ -149,13 +173,13 @@ data class CheatLibrary(
         if (entries.any { it.name.isBlank() || it.name.length > MAX_NAME }) return false
         val parsed =
             entries.map {
-                format.parse(it.code, CheatFormat.MAX_CATALOG_CODE_LENGTH, CheatFormat.MAX_CATALOG_LINES)
+                format.parseEntry(it.code)
                     ?: return false
             }
         if (parsed.any { it.isEmpty() }) return false
         val active = entries.filter { it.enabled }
-        if (active.size > MAX_ENABLED) return false
-        return active.sumOf { it.code.length } <= MAX_ACTIVE_CHARS
+        if (active.size > format.enabledLimit) return false
+        return active.sumOf { it.code.length } <= format.activeCharLimit
     }
 
     fun active(format: CheatFormat): List<String> {
@@ -163,7 +187,7 @@ data class CheatLibrary(
         return entries.filter { it.enabled }.map { entry ->
             val lines =
                 checkNotNull(
-                    format.parse(entry.code, CheatFormat.MAX_CATALOG_CODE_LENGTH, CheatFormat.MAX_CATALOG_LINES),
+                    format.parseEntry(entry.code),
                 )
             format.toCoreCode(lines)
         }
@@ -183,8 +207,11 @@ data class CheatLibrary(
     }
 
     /** Enables the given entry indexes in order, up to the active-cheat cap. */
-    fun enableIndexes(indexes: Iterable<Int>): CheatLibrary {
-        var budget = MAX_ENABLED - entries.count { it.enabled }
+    fun enableIndexes(
+        indexes: Iterable<Int>,
+        limit: Int = MAX_ENABLED,
+    ): CheatLibrary {
+        var budget = limit - entries.count { it.enabled }
         if (budget <= 0) return this
         val wanted = indexes.toSet()
         val updated =
@@ -207,6 +234,24 @@ data class CheatLibrary(
         const val MAX_ENABLED = 32
         const val MAX_ACTIVE_CHARS = 16384
 
+        fun migratePs2(
+            pack: String,
+            selected: Set<String>,
+        ): CheatLibrary {
+            if (pack.isEmpty()) return CheatLibrary()
+            val groups = runCatching { Ps2Extras.parse(pack, mergeRepeatedNames = true) }.getOrDefault(emptyList())
+            val entries =
+                groups.map {
+                    CheatEntry(
+                        it.name,
+                        it.lines.joinToString("\n"),
+                        enabled = it.name in selected,
+                        source = CheatEntry.SOURCE_IMPORT,
+                    )
+                }
+            return CheatLibrary(entries.any { it.enabled }, entries)
+        }
+
         fun migrate(
             format: CheatFormat,
             text: String,
@@ -221,10 +266,23 @@ data class CheatLibrary(
     }
 }
 
-class CheatCodes(private val preferences: SharedPreferences, game: Game, val pspId: String? = null) {
+class CheatCodes(
+    private val preferences: SharedPreferences,
+    game: Game,
+    val pspId: String? = null,
+    val ps2Crc: String? = null,
+    val gameCubeId: String? = null,
+) {
     private val key =
-        "cheats_${game.systemId}_${game.fileUri}" +
-            if (game.systemId == "psp") "_${requireNotNull(pspId)}" else ""
+        when (game.systemId) {
+            "ps2_disc" -> {
+                require(requireNotNull(ps2Crc).matches(Regex("[0-9A-F]{8}")))
+                "cheats_ps2_disc_$ps2Crc"
+            }
+            "gc" -> "cheats_gc_${game.fileUri}_${requireNotNull(gameCubeId)}"
+            "psp" -> "cheats_psp_${game.fileUri}_${requireNotNull(pspId)}"
+            else -> "cheats_${game.systemId}_${game.fileUri}"
+        }
     private val enabledKey = "enabled_$key"
     private val libraryKey = "library_v2_$key"
     private val format = CheatFormat.forSystem(game.systemId)
@@ -233,6 +291,13 @@ class CheatCodes(private val preferences: SharedPreferences, game: Game, val psp
         val currentFormat = format ?: return CheatLibrary()
         val stored = preferences.getString(libraryKey, null)
         if (stored == null) {
+            if (currentFormat == CheatFormat.PS2) {
+                val crc = requireNotNull(ps2Crc)
+                return CheatLibrary.migratePs2(
+                    preferences.getString(Ps2Extras.codeKey(crc), null).orEmpty(),
+                    preferences.getStringSet(Ps2Extras.enabledKey(crc), emptySet()).orEmpty(),
+                )
+            }
             return CheatLibrary.migrate(
                 currentFormat,
                 preferences.getString(key, "").orEmpty(),
@@ -270,11 +335,7 @@ class CheatCodes(private val preferences: SharedPreferences, game: Game, val psp
         library.entries.forEach { entry ->
             val normalized =
                 checkNotNull(
-                    currentFormat.parse(
-                        entry.code,
-                        CheatFormat.MAX_CATALOG_CODE_LENGTH,
-                        CheatFormat.MAX_CATALOG_LINES,
-                    ),
+                    currentFormat.parseEntry(entry.code),
                 ).joinToString("\n")
             entries.put(
                 JSONObject()

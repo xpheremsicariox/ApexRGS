@@ -2,9 +2,12 @@ name: Checkstyle
 
 on:
   push:
-    branches: [ master ]
+    branches: [ master, feature/optional-ps2 ]
   pull_request:
     branches: [ master ]
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -34,7 +37,16 @@ jobs:
         sdkmanager "ndk;26.1.10909125" "cmake;3.22.1" "platforms;android-33" "platforms;android-35" "build-tools;34.0.0"
         python3 tools/prepare-libretrodroid.py
 
-    - name: Prepare GameCube core and system files
+    - name: Prepare the read-only CHD disc scanner
+      run: python3 tools/prepare-chd.py
+
+    - name: Cache pinned Flycast core
+      uses: actions/cache@v4
+      with:
+        path: apex-app/src/main/jniLibs/arm64-v8a/libflycast_libretro_android.so
+        key: flycast-arm64-${{ hashFiles('tools/prepare-dolphin.py') }}
+
+    - name: Prepare Dreamcast and GameCube cores and system files
       run: python3 tools/prepare-dolphin.py
 
     - name: Grant execute permission for gradlew
@@ -51,24 +63,29 @@ jobs:
 
     - name: Verify the debug APK with bundled cores
       run: |
-        cp apex-app/build/outputs/apk/freeBundle/debug/*.apk "$RUNNER_TEMP/ApexRGS-debug.apk"
+        cp apex-app/build/outputs/apk/freeBundle/debug/*.apk "$RUNNER_TEMP/ApexRGS.apk"
         apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
-        "$apksigner" verify --verbose "$RUNNER_TEMP/ApexRGS-debug.apk"
+        "$apksigner" verify --verbose "$RUNNER_TEMP/ApexRGS.apk"
 
     - name: Check bundled native cores in the signed APK
       run: |
         set -eo pipefail
         for core in pcsx_rearmed ppsspp dolphin flycast; do
           library="lib/arm64-v8a/lib${core}_libretro_android.so"
-          unzip -p "$RUNNER_TEMP/ApexRGS-debug.apk" "$library" > "$RUNNER_TEMP/$core.so"
+          unzip -p "$RUNNER_TEMP/ApexRGS.apk" "$library" > "$RUNNER_TEMP/$core.so"
           readelf -h "$RUNNER_TEMP/$core.so" | grep 'Machine:.*AArch64'
           readelf --dyn-syms --wide "$RUNNER_TEMP/$core.so" | grep -E ' retro_load_game$'
         done
-        unzip -t "$RUNNER_TEMP/ApexRGS-debug.apk" assets/dolphin-sys.zip assets/dolphin-sys.sha256
+        unzip -t "$RUNNER_TEMP/ApexRGS.apk" lib/arm64-v8a/libapexchd.so assets/licenses/libchdr.txt
+        if unzip -Z1 "$RUNNER_TEMP/ApexRGS.apk" | grep -E '/lib(armsx2|apexps2|pcsx2|play)_libretro_android\.so$'; then
+          echo "PS2 engines must stay outside the APK"
+          exit 1
+        fi
+        unzip -t "$RUNNER_TEMP/ApexRGS.apk" assets/dolphin-sys.zip assets/dolphin-sys.sha256
 
     - name: Verify bundled attribution and license notices
       run: |
-        unzip -t "$RUNNER_TEMP/ApexRGS-debug.apk" \
+        unzip -t "$RUNNER_TEMP/ApexRGS.apk" \
           assets/licenses/NOTICE.txt assets/licenses/ApexRGS-GPLv3.txt \
           assets/licenses/LibretroDroid-GPLv3.txt \
           assets/licenses/Dolphin-COPYING.txt assets/licenses/Flycast-GPLv2.txt assets/licenses/Genesis-Plus-GX.txt \
@@ -77,14 +94,14 @@ jobs:
 
     - name: Audit native APK compatibility and record exact core hashes
       run: |
-        python3 tools/audit-native.py "$RUNNER_TEMP/ApexRGS-debug.apk" \
+        python3 tools/audit-native.py "$RUNNER_TEMP/ApexRGS.apk" \
           --output "$RUNNER_TEMP/native-compatibility.json"
         echo "### Native compatibility audit completed" >> "$GITHUB_STEP_SUMMARY"
-        echo "Download ApexRGS-debug.apk to install. Diagnostic reports are for developers only." >> "$GITHUB_STEP_SUMMARY"
+        echo "Download ApexRGS.apk to install. Diagnostic reports are for developers only." >> "$GITHUB_STEP_SUMMARY"
 
     - name: Record build provenance and source snapshots
       run: |
-        python3 tools/record-provenance.py --apk "$RUNNER_TEMP/ApexRGS-debug.apk" \
+        python3 tools/record-provenance.py --apk "$RUNNER_TEMP/ApexRGS.apk" \
           --native-report "$RUNNER_TEMP/native-compatibility.json" \
           --output "$RUNNER_TEMP/build-provenance"
         ./gradlew :apex-app:dependencies --configuration freeBundleDebugRuntimeClasspath \
@@ -107,10 +124,24 @@ jobs:
         if-no-files-found: error
         retention-days: 7
 
-    - name: Upload ApexRGS debug APK
+    - name: Upload ApexRGS test APK
       uses: actions/upload-artifact@v7
       with:
-        path: ${{ runner.temp }}/ApexRGS-debug.apk
+        path: ${{ runner.temp }}/ApexRGS.apk
+        archive: false
+        if-no-files-found: error
+        retention-days: 7
+
+    - name: Pack the verified test APK with instructions and checksums
+      id: pack
+      run: |
+        bash tools/pack-apk.sh preview "$RUNNER_TEMP/ApexRGS.apk" "$RUNNER_TEMP/pack"
+        echo "archive=$(realpath "$RUNNER_TEMP"/pack/*.zip)" >> "$GITHUB_OUTPUT"
+
+    - name: Upload the test pack
+      uses: actions/upload-artifact@v7
+      with:
+        path: ${{ steps.pack.outputs.archive }}
         archive: false
         if-no-files-found: error
         retention-days: 7

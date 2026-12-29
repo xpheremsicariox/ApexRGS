@@ -17,6 +17,9 @@ class CoreVariablesManager(
         systemCoreConfig: SystemCoreConfig,
         gameKey: String? = null,
     ): List<CoreVariable> {
+        // ARMSX2 gets a validated session config, including its per-game renderer and staged BIOS.
+        // System-wide raw options must never override this snapshot.
+        if (systemCoreConfig.coreID == CoreID.ARMSX2) return systemCoreConfig.defaultSettings
         val defaultMap = convertCoreVariablesToMap(systemCoreConfig.defaultSettings)
         val custom = convertCoreVariablesToMap(retrieveCustomCoreVariables(systemID, systemCoreConfig))
         // PPSSPP uses the same number for a fixed skip and the automatic limit. A saved
@@ -59,7 +62,16 @@ class CoreVariablesManager(
             val raw = options[DOLPHIN_SCALE].orEmpty().trim()
             val scale = raw.removePrefix("x").takeWhile { it.isDigit() }.toIntOrNull()
             // Migrate old display-label values and reject invalid or excessively large render targets.
-            return convertMapToCoreVariables(options + (DOLPHIN_SCALE to (scale?.coerceIn(1, 3) ?: 1).toString()))
+            // Frontend-owned settings must win over stale per-core overrides.
+            return convertMapToCoreVariables(
+                options +
+                    mapOf(
+                        DOLPHIN_SCALE to (scale?.coerceIn(1, 3) ?: 1).toString(),
+                        "dolphin_emulation_speed" to "0.0",
+                        "dolphin_cheats_enabled" to "enabled",
+                        "dolphin_cheats_import" to "enabled",
+                    ),
+            )
         }
         return convertMapToCoreVariables(options)
     }
