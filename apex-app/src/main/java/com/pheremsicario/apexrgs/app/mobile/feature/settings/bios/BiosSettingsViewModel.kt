@@ -67,7 +67,7 @@ class BiosSettingsViewModel(private val biosManager: BiosManager) : ViewModel() 
                     }
                     R.string.ps2_engine_installed
                 } catch (_: Ps2Engine.WrongVersion) {
-                    R.string.ps2_engine_wrong_version
+                    if (uri == null) R.string.ps2_engine_download_changed else R.string.ps2_engine_wrong_version
                 }
             }
         }

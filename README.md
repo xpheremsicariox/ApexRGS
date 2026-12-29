@@ -98,9 +98,18 @@ strength respond to strong signals from either motor channel.
 
 ### Performance by console
 
-Open **Settings → Performance by console** on your phone or TV, choose a console,
-then close and reopen the game. **Use general settings** follows the Performance mode
-switch above. Choosing a preset overrides that switch for the selected console.
+On your phone, tap **Apply recommendations** on Home to set a starting profile
+for every system. ApexRGS checks RAM, CPU core count, OpenGL ES support and
+whether the app runs in 64-bit mode. The check runs locally. Only the recommended
+performance tier is saved. It does not benchmark games or scan your files.
+
+Open **Settings → Performance by console** to rescan, turn recommendations off
+or choose **Show all systems**. **Auto** uses the recommended profile.
+**Use general settings** follows the Performance mode switch when recommendations
+are off. Manual game and console profiles take priority. Battery and heat limits
+still apply. Close and reopen the game after a change.
+
+On TV, choose a console under **Settings → Performance by console**.
 Options you set in the in-game core menu take priority over preset defaults.
 
 | Preset | Display | Core defaults |
@@ -266,9 +275,12 @@ See [LibretroDroid source and GPL license](https://github.com/Swordfish90/Libret
 
 ApexRGS integrates the ARM64 Dolphin libretro core and its Sys files. CI runs
 `python3 tools/prepare-chd.py` and `python3 tools/prepare-dolphin.py` before Gradle. Run both scripts for local builds.
-The build checks the Dolphin binary and Sys archive against SHA-256 values
-from [build 308](docs/BUILD-308-SOURCES.md). If the nightly changes, review
-the new binary, source and notices before updating the hashes.
+On a cache miss the build restores Dolphin, Flycast and the normalized Dolphin Sys
+archive from the [versioned build 308 ZIP](https://github.com/xpheremsicariox/ApexRGS/releases/download/v1.19.0/ApexRGS-1.19.0-preview.zip).
+Keep that release asset available. For an offline build, set `APEX_BUILD_308_ZIP`
+to a local copy of the same ZIP. The script verifies both archives and checks
+the three files against pinned SHA-256 values even when cached. Review new
+binaries, sources and notices before updating the pins.
 Source: https://github.com/libretro/dolphin (GPL-2.0-or-later).
 
 Place your GameCube discs in a folder named `GameCube` or `gc`, and rescan.

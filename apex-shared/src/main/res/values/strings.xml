@@ -53,6 +53,9 @@
     <string name="setting_mgba_frameskip">Frameskip</string>
     <string name="setting_mgba_color_correction">Color correction</string>
     <string name="setting_mupen64plus_43screensize">Screen size 4:3</string>
+    <string name="setting_n64_renderer">N64 renderer (restart game)</string>
+    <string name="value_n64_hardware">Hardware (GLideN64)</string>
+    <string name="value_n64_software">Software (Angrylion, slower)</string>
     <string name="setting_mupen64plus_cpucore">Dynamic recompiler</string>
     <string name="setting_mupen64plus_BilinearMode">Bilinear mode</string>
     <string name="setting_mupen64plus_pak1">Player 1 Pak</string>

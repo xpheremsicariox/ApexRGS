@@ -40,11 +40,14 @@ jobs:
     - name: Prepare the read-only CHD disc scanner
       run: python3 tools/prepare-chd.py
 
-    - name: Cache pinned Flycast core
+    - name: Cache pinned Dreamcast and GameCube inputs
       uses: actions/cache@v4
       with:
-        path: apex-app/src/main/jniLibs/arm64-v8a/libflycast_libretro_android.so
-        key: flycast-arm64-${{ hashFiles('tools/prepare-dolphin.py') }}
+        path: |
+          apex-app/src/main/jniLibs/arm64-v8a/libflycast_libretro_android.so
+          apex-app/src/main/jniLibs/arm64-v8a/libdolphin_libretro_android.so
+          apex-app/src/main/assets/dolphin-sys.zip
+        key: cores-308-arm64-${{ hashFiles('tools/prepare-dolphin.py') }}
 
     - name: Prepare Dreamcast and GameCube cores and system files
       run: python3 tools/prepare-dolphin.py

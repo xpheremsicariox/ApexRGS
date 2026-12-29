@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -28,6 +29,7 @@ import com.pheremsicario.apexrgs.app.mobile.feature.main.navigateToRoute
 import com.pheremsicario.apexrgs.app.shared.library.LibraryIndexScheduler
 import com.pheremsicario.apexrgs.app.shared.library.LibraryMaintenanceManager
 import com.pheremsicario.apexrgs.app.shared.settings.PerformanceProfile
+import com.pheremsicario.apexrgs.app.shared.settings.PhoneTuning
 import com.pheremsicario.apexrgs.app.utils.android.settings.ApexCardSettingsGroup
 import com.pheremsicario.apexrgs.app.utils.android.settings.ApexSettingsList
 import com.pheremsicario.apexrgs.app.utils.android.settings.ApexSettingsMenuLink
@@ -172,12 +174,29 @@ private fun InputSettings(navController: NavController) {
 
 @Composable
 private fun PerformanceSettings() {
+    val selection = rememberPhoneSelection()
+    val active = PhoneTuning.fromKey(PhoneTuning.choices.getOrNull(selection.value))
+    var expanded by rememberSaveable { mutableStateOf(false) }
     val labels = PerformanceProfile.entries.map { stringResource(it.label) }
     val values = PerformanceProfile.entries.map { it.key }
     ApexCardSettingsGroup(
         title = { Text(stringResource(R.string.settings_category_performance)) },
     ) {
-        PerformanceProfile.systems.forEach { system ->
+        PhoneScanControls(selection)
+        val systems =
+            if (expanded) {
+                (PerformanceProfile.systems + GameSystem.all().map { it.id }).distinct()
+            } else {
+                PerformanceProfile.systems
+            }
+        systems.forEach { system ->
+            val choices =
+                if (active == null) {
+                    labels
+                } else {
+                    val preset = stringResource(active.profile(system).label)
+                    listOf(stringResource(R.string.phone_scan_auto, preset)) + labels.drop(1)
+                }
             ApexSettingsList(
                 state =
                     indexPreferenceState(
@@ -186,9 +205,11 @@ private fun PerformanceSettings() {
                         values,
                     ),
                 title = { Text(stringResource(GameSystem.findById(system.dbname).titleResId)) },
-                subtitle = { Text(stringResource(R.string.settings_description_profiles)) },
-                items = labels,
+                items = choices,
             )
+        }
+        TextButton(onClick = { expanded = !expanded }) {
+            Text(stringResource(if (expanded) R.string.phone_scan_less else R.string.phone_scan_all))
         }
     }
 }

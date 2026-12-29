@@ -115,6 +115,7 @@ class ApexInputEngine(
     }
 
     private val pointers = mutableMapOf<Long, Pointer>()
+    private val heldCButtons = mutableSetOf<N64CButton>()
     private var emittedKeys: Set<Int> = emptySet()
     private var emittedDirections: Map<Int, Pair<Float, Float>> = emptyMap()
     private var mirrorDirection: Pair<Float, Float> = 0f to 0f
@@ -158,7 +159,7 @@ class ApexInputEngine(
         val hit = hitTest(x, y, geometries, hiddenIds) ?: return emptyList()
         val control = hit.control
         // One pointer per stick/dpad; buttons may share a key (two Z buttons).
-        if (control.kind != ApexControlKind.BUTTON &&
+        if ((control.kind == ApexControlKind.DPAD || control.kind == ApexControlKind.STICK) &&
             pointers.values.any { it.control.id == control.id }
         ) {
             return emptyList()
@@ -278,6 +279,10 @@ class ApexInputEngine(
                 }
                 .minByOrNull { hypot(x - it.centerX, y - it.centerY) }
         if (button != null) return button
+        visible.firstOrNull {
+            it.control.kind == ApexControlKind.C_BUTTONS &&
+                N64CButton.hit((x - it.centerX) / it.radiusPx, (y - it.centerY) / it.radiusPx) != null
+        }?.let { return it }
         val dpad =
             visible
                 .filter { it.control.kind == ApexControlKind.DPAD }
@@ -304,8 +309,13 @@ class ApexInputEngine(
             }
         }
 
+    internal fun isCButtonPressed(button: N64CButton): Boolean = button in heldCButtons
+
+    private fun Pointer.cButton(): N64CButton? = N64CButton.hit((x - baseX) / radiusPx, (y - baseY) / radiusPx)
+
     private fun currentDirections(): Map<Int, Pair<Float, Float>> {
         val result = mutableMapOf<Int, Pair<Float, Float>>()
+        heldCButtons.clear()
         var physicalDpad: Pair<Float, Float>? = null
         var leftStick: Pair<Float, Float>? = null
         for (pointer in pointers.values) {
@@ -322,6 +332,14 @@ class ApexInputEngine(
                     pointer.dpadDirection = direction
                     result[source] = direction
                     if (source == ApexMotionSource.DPAD) physicalDpad = direction
+                }
+                ApexControlKind.C_BUTTONS -> {
+                    // Mupen reads C buttons on the right axes. Combine separate fingers,
+                    // never turn one off-center tap into a diagonal D-pad press.
+                    val button = pointer.cButton() ?: continue
+                    if (!heldCButtons.add(button)) continue
+                    val previous = result[source] ?: (0f to 0f)
+                    result[source] = (previous.first + button.dx) to (previous.second + button.dy)
                 }
                 ApexControlKind.STICK -> {
                     val raw = rawStickVector(pointer)

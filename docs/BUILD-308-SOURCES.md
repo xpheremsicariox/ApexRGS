@@ -37,12 +37,14 @@ The [release assets](https://github.com/xpheremsicariox/ApexRGS/releases/tag/v1.
 
 All 22 projects have pinned license references in [the inventory](core-provenance.json). The root Mupen64Plus-Next LICENSE contains GPLv2 text. Additional component terms still need review. The PPSSPP file includes a PSPSDK notice for binary distributions. Handy includes K. Wilkins’ notice, and Stella includes an Aaron Giles notice. These and the mGBA MPL 2.0 text are available in the updated About screen.
 
+[Build 312](https://github.com/xpheremsicariox/ApexRGS/actions/runs/52604549549) on merged commit `8ac7a2240c68f00067b3ef45fb380d881ba2c2ed` retained all 78 core hashes from build 308 and packaged 18 notice files. Its build report records SHA-256 `f9f3eb1d29ce4aa3c701dc8ceb3971c2343dac6a5c10f07869a91f5646d0a4aa` for the development APK. Its app, patched frontend and libchdr source archives matched their recorded checksums.
+
 ### Four cores without an identified commit
 
-The [collection update](https://github.com/Swordfish90/LemuroidCores/commit/1194b7dcc6208f8dd62b55b66753fde7838dbc91) dates to September 22, 2025. License links for these cores are comparison references only.
+The [collection update](https://github.com/Swordfish90/LemuroidCores/commit/1194b7dcc6208f8dd62b55b66753fde7838dbc91) has an author date of September 22, 2025 and a committer date of November 18, 2025. Neither date establishes when the binaries were built. License links for these cores are comparison references only.
 
 - Citra contains multiple hashes. No unique project revision was established.
-- DOSBox Pure reports `1.0-preview3` across all four ABIs. The [September source](https://github.com/schellingb/dosbox-pure/blob/78a2d8b7d1354ca60e3f0e39dae18be7c902ece9/dosbox_pure_ver.h) reports preview2. The [preview3 tag commit](https://github.com/schellingb/dosbox-pure/commit/d743cfd9342c083ef6d3cecfc08c9af28a1481c8) postdates the collection.
+- DOSBox Pure reports `1.0-preview3` across all four ABIs. The [September source](https://github.com/schellingb/dosbox-pure/blob/78a2d8b7d1354ca60e3f0e39dae18be7c902ece9/dosbox_pure_ver.h) reports preview2. The [preview3 tag commit](https://github.com/schellingb/dosbox-pure/commit/d743cfd9342c083ef6d3cecfc08c9af28a1481c8) is dated October 8, between the two collection dates. It remains a possible match. The version string alone cannot establish which commit was built.
 - Beetle Cygne contains `v0.9.35.1` on all four ABIs. The same version appears in [upstream code](https://github.com/libretro/beetle-wswan-libretro/blob/2aeb47d3a58bf0360c686f842d9bb5bd201306fe/libretro.c) without uniquely identifying the build.
 - melonDS DS contains `1.2.0` and `1.3.1` on all four ABIs. Version strings can belong to dependencies.
 

@@ -627,8 +627,8 @@ fun ApexController(
                     when {
                         geometry.control.isMenu -> 3
                         geometry.control.kind == ApexControlKind.BUTTON -> 2
-                        geometry.control.kind == ApexControlKind.DPAD -> 1
-                        else -> 0
+                        geometry.control.kind == ApexControlKind.STICK -> 0
+                        else -> 1
                     }
                 }
             for (geometry in drawOrder) {
@@ -881,6 +881,32 @@ fun ApexController(
                             )
                         }
                     }
+                    ApexControlKind.C_BUTTONS -> {
+                        val buttonRadius = radius * N64CButton.RADIUS
+                        val distance = radius * N64CButton.DISTANCE
+                        for (button in N64CButton.entries) {
+                            val active = engine.isCButtonPressed(button)
+                            val position = center + Offset(button.dx * distance, button.dy * distance)
+                            val fill =
+                                when {
+                                    selected -> EditSelectedFill
+                                    active -> if (ghost) GhostAccent else ApexRed
+                                    else -> Color(0xFFFFD447)
+                                }
+                            drawCircle(Color(0xFF302309).copy(alpha = bodyAlpha), buttonRadius, position)
+                            drawCircle(fill.copy(alpha = bodyAlpha), buttonRadius * 0.89f, position)
+                            drawLabel(
+                                labelCache,
+                                textMeasurer = textMeasurer,
+                                label = button.label,
+                                center = position,
+                                radius = buttonRadius,
+                                alpha = labelAlpha,
+                                color = if (active || selected) ApexWhite else Color(0xFF201903),
+                                maxWidthPx = buttonRadius * 1.55f,
+                            )
+                        }
+                    }
                     ApexControlKind.DPAD -> {
                         // Four SEPARATED direction arms/buttons with
                         // clear gaps and a visible center deadzone,
@@ -891,14 +917,10 @@ fun ApexController(
                         // hysteresis (ApexStickMath), so a diagonal
                         // still needs a deliberate corner press/slide.
                         val direction = engine.dpadDirection(control.id)
-                        val isCButtons = control.label == "C buttons"
                         val armFill =
                             when {
                                 selected -> EditSelectedFill
                                 ghost -> GhostFill
-                                isCButtons &&
-                                    skinMode == TouchControllerSettingsManager.SKIN_CONSOLE ->
-                                    Color(0xE6B8912A)
                                 apexSkin -> Color(0xE62C2C34)
                                 else -> Color(0xE61B1B20)
                             }
@@ -1039,15 +1061,7 @@ fun ApexController(
                                 center = armCenter,
                                 radius = armHalfWidth * 1.45f,
                                 alpha = labelAlpha,
-                                color =
-                                    when {
-                                        active -> ApexWhite
-                                        isCButtons &&
-                                            skinMode ==
-                                            TouchControllerSettingsManager.SKIN_CONSOLE ->
-                                            Color(0xFF1B1B20)
-                                        else -> ApexWhite
-                                    },
+                                color = ApexWhite,
                             )
                         }
                     }

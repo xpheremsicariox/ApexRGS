@@ -207,7 +207,7 @@
       "license_reference": "GPLv2+ and individual component licenses",
       "commercial_restriction": false,
       "status": "unverified",
-      "origin": "Android ARM64 nightly and Dolphin Sys input locked by SHA-256 in tools/prepare-dolphin.py",
+      "origin": "Build 308 ARM64 Dolphin and normalized Sys archive from the pinned v1.19.0 ZIP, originally from Libretro. SHA-256 locks in tools/prepare-dolphin.py.",
       "license_url": "https://github.com/libretro/dolphin/blob/d53ba41be239378f32b449d3afb28ce0bd1baf8b/COPYING"
     },
     "flycast": {
@@ -216,7 +216,7 @@
       "license_reference": "GPLv2 (reference)",
       "commercial_restriction": false,
       "status": "unverified",
-      "origin": "Libretro buildbot mutable nightly, hash-locked in tools/prepare-dolphin.py FLYCAST_SHA256 863d00229a521f9f78ea29791845c36ba1c47cbecebbcc6c149904fa81a2e0e8; exact source revision unprovable, deliberate bump commits only",
+      "origin": "Build 308 ARM64 Flycast from the pinned v1.19.0 ZIP, originally from Libretro. SHA-256 lock in tools/prepare-dolphin.py.",
       "license_url": "https://github.com/flyinghead/flycast/blob/fca27f0acddac84e997ecf4bfb2e6e12a8df8ecc/LICENSE"
     }
   }

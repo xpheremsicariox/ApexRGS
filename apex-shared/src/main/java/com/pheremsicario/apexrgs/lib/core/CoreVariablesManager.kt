@@ -56,6 +56,7 @@ class CoreVariablesManager(
                         resolveSelectedPadName(systemID, systemCoreConfig, gameKey),
                     )
                 CoreID.FLYCAST -> FlycastOptions.sanitize(merged, defaultMap)
+                CoreID.MUPEN64_PLUS_NEXT -> N64Options.forLaunch(merged)
                 else -> merged
             }
         if (systemCoreConfig.coreID == CoreID.DOLPHIN) {

@@ -17,6 +17,15 @@ class ApexMenuCoreOptionsTest {
         current = current,
     )
 
+    @Test
+    fun n64RendererIsInDisplayAndOnlyChangesAtStartup() {
+        val renderer = option("mupen64plus-rdp-plugin", "RDP Plugin", "gliden64")
+        assertTrue(ApexMenuCoreOptions.isDisplay(renderer))
+        assertTrue(ApexMenuCoreOptions.isRestartRequired(renderer))
+        assertTrue(ApexMenuCoreOptions.isRestartRequired(option("mupen64plus-rsp-plugin", "RSP Plugin")))
+        assertFalse(ApexMenuCoreOptions.isRestartRequired(option("mupen64plus-pak1", "Controller Pak")))
+    }
+
     private val dolphin =
         listOf(
             option("dolphin_efb_scale", "Internal resolution", "1"),

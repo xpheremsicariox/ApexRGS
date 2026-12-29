@@ -35,7 +35,22 @@
     <string name="settings_title_maximum_cache_usage">Cache size limit</string>
 
     <string name="settings_category_performance">Performance by console</string>
-    <string name="settings_description_profiles">Speed: lighter graphics for slower phones. Balanced: moderate display quality. Quality: sharper images, more work and possible heat. Reopen the game. Manual core options take priority.</string>
+    <string name="settings_description_profiles">Speed lowers graphics load. Quality favors sharper images. Performance mode, battery saver and heat can limit automatic profiles.</string>
+    <string name="phone_scan_title">Tune ApexRGS for this phone</string>
+    <string name="phone_scan_active">Phone recommendations on</string>
+    <string name="phone_scan_hardware">%1$.1f GiB RAM · %2$d CPU cores · OpenGL ES %3$d.%4$d</string>
+    <string name="phone_scan_summary">%1$d Speed · %2$d Balanced · %3$d Quality</string>
+    <string name="phone_scan_details">ApexRGS checks hardware on this phone only. Manual game and console profiles take priority. Changes apply the next time you open a game.</string>
+    <string name="phone_scan_apply">Apply recommendations for %1$d systems</string>
+    <string name="phone_scan_applied">Recommendations on. Manage them in Settings → Performance by console.</string>
+    <string name="phone_scan_reading">Checking phone hardware…</string>
+    <string name="phone_scan_failed">Could not read hardware details. Your settings are unchanged.</string>
+    <string name="phone_scan_later">Set up later in Settings</string>
+    <string name="phone_scan_disable">Turn off recommendations</string>
+    <string name="phone_scan_again">Scan phone again</string>
+    <string name="phone_scan_auto">Auto · %1$s</string>
+    <string name="phone_scan_all">Show all systems</string>
+    <string name="phone_scan_less">Show fewer systems</string>
     <string name="performance_profile_inherit">Use general settings</string>
     <string name="performance_profile_speed">Speed (up to 540p)</string>
     <string name="performance_profile_balanced">Balanced (up to 720p)</string>

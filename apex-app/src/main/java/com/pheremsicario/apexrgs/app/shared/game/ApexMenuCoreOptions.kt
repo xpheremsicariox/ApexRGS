@@ -1,6 +1,7 @@
 package com.pheremsicario.apexrgs.app.shared.game
 
 import com.pheremsicario.apexrgs.lib.core.FlycastOptions
+import com.pheremsicario.apexrgs.lib.core.N64Options
 import com.pheremsicario.apexrgs.lib.core.PcsxRearmedOptions
 
 /** One real libretro core option surfaced inline in the rail menu. */
@@ -231,6 +232,7 @@ object ApexMenuCoreOptions {
     fun isRestartRequired(option: ApexMenuCoreOption): Boolean =
         PcsxRearmedOptions.isRestartRequired(option.key) ||
             FlycastOptions.isRestartRequired(option.key) ||
+            N64Options.isRestartRequired(option.key) ||
             option.key in restartRequiredKeys ||
             matches(option, restartRequiredWords)
 
@@ -252,6 +254,7 @@ object ApexMenuCoreOptions {
     fun isDisplay(option: ApexMenuCoreOption): Boolean =
         option.key in
             setOf(
+                N64Options.RENDERER,
                 PcsxRearmedOptions.ENHANCEMENT,
                 PcsxRearmedOptions.ENHANCEMENT_NO_MAIN,
                 PcsxRearmedOptions.INTERLACE,
