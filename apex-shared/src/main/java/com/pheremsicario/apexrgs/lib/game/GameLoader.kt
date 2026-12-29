@@ -27,15 +27,18 @@ import com.pheremsicario.apexrgs.lib.bios.Ps2BiosStore
 import com.pheremsicario.apexrgs.lib.core.CoreVariable
 import com.pheremsicario.apexrgs.lib.core.CoreVariablesManager
 import com.pheremsicario.apexrgs.lib.core.Ps2Engine
+import com.pheremsicario.apexrgs.lib.core.Ps2Extras
 import com.pheremsicario.apexrgs.lib.library.ApexLibrary
 import com.pheremsicario.apexrgs.lib.library.CoreID
 import com.pheremsicario.apexrgs.lib.library.GameSystem
 import com.pheremsicario.apexrgs.lib.library.Ps2Disc
 import com.pheremsicario.apexrgs.lib.library.Ps2Iso
+import com.pheremsicario.apexrgs.lib.library.Ps2Playlist
 import com.pheremsicario.apexrgs.lib.library.SystemCoreConfig
 import com.pheremsicario.apexrgs.lib.library.db.ApexDatabase
 import com.pheremsicario.apexrgs.lib.library.db.entity.Game
 import com.pheremsicario.apexrgs.lib.migration.DesmumeMigrationHandler
+import com.pheremsicario.apexrgs.lib.preferences.SharedPreferencesHelper
 import com.pheremsicario.apexrgs.lib.saves.SaveState
 import com.pheremsicario.apexrgs.lib.saves.SavesCoherencyEngine
 import com.pheremsicario.apexrgs.lib.saves.SavesManager
@@ -98,20 +101,6 @@ class GameLoader(
                     } else {
                         null
                     }
-                val systemDirectory =
-                    if (armsx2) {
-                        try {
-                            Ps2BiosStore(directoriesManager.getSystemDirectory()).prepareArmsx2()
-                                ?: throw GameLoaderException(
-                                    GameLoaderError.Ps2Disc("Select a PS2 BIOS in Settings → BIOS and firmware."),
-                                )
-                        } catch (e: IOException) {
-                            throw GameLoaderException(GameLoaderError.Ps2Disc("Cannot stage the selected PS2 BIOS."), e)
-                        }
-                    } else {
-                        directoriesManager.getSystemDirectory()
-                    }
-
                 val coreLibrary =
                     runCatching {
                         optionalEngine?.absolutePath ?: findLibrary(appContext, systemCoreConfig.coreID)?.absolutePath
@@ -140,7 +129,7 @@ class GameLoader(
 
                 val quickSaveData =
                     prepareSave(GameLoaderError.AutoState) {
-                        if (systemCoreConfig.statesSupported &&
+                        if (!armsx2 && systemCoreConfig.statesSupported &&
                             loadSave &&
                             !savesCoherencyEngine.shouldDiscardAutoSaveState(
                                 game,
@@ -162,7 +151,12 @@ class GameLoader(
 
                 val ps2Boot =
                     try {
-                        if (armsx2) Ps2Disc.prepare(resolveFiles()) else null
+                        when {
+                            !armsx2 -> null
+                            game.fileName.endsWith(".m3u", true) ->
+                                Ps2Playlist.prepare(resolveFiles(), File(appContext.cacheDir, "ps2-session"))
+                            else -> Ps2Disc.prepare(resolveFiles())
+                        }
                     } catch (e: Ps2Iso.Invalid) {
                         throw GameLoaderException(GameLoaderError.Ps2Disc(e.message.orEmpty()), e)
                     } catch (e: IOException) {
@@ -171,6 +165,44 @@ class GameLoader(
                         throw GameLoaderException(GameLoaderError.Ps2Disc("Allow access to the PS2 folder."), e)
                     }
                 val gameFiles = ps2Boot?.let { listOf(it.file) } ?: resolveFiles()
+                val prefs = if (armsx2) SharedPreferencesHelper.getSharedPreferences(appContext) else null
+                val region = ps2Boot?.disc?.region?.takeIf { prefs?.getBoolean(Ps2Extras.AUTO_BIOS, true) == true }
+                val systemDirectory =
+                    if (armsx2) {
+                        try {
+                            Ps2BiosStore(directoriesManager.getSystemDirectory()).prepareArmsx2(region)
+                                ?: throw GameLoaderException(
+                                    GameLoaderError.Ps2Disc("Select a PS2 BIOS in Settings → BIOS and firmware."),
+                                )
+                        } catch (e: IOException) {
+                            throw GameLoaderException(GameLoaderError.Ps2Disc("Cannot stage the selected PS2 BIOS."), e)
+                        }
+                    } else {
+                        directoriesManager.getSystemDirectory()
+                    }
+
+                val releases = ps2Boot?.discs.orEmpty().map { requireNotNull(it.crc) }
+                val ps2Options =
+                    if (prefs != null) {
+                        prefs.edit().putString(Ps2Extras.releaseKey(game.fileUri), releases.joinToString(",")).apply()
+                        val cheats =
+                            releases.distinct().map { crc ->
+                                Ps2Extras.stage(
+                                    systemDirectory,
+                                    crc,
+                                    prefs.getString(Ps2Extras.codeKey(crc), null),
+                                    prefs.getStringSet(Ps2Extras.enabledKey(crc), emptySet()).orEmpty(),
+                                )
+                            }.any { it }
+                        val gameId = releases.first()
+                        listOf(CoreVariable("armsx2_cheats", if (cheats) "enabled" else "disabled")) +
+                            listOf(Ps2Extras.WIDESCREEN, Ps2Extras.DEINTERLACE).map { option ->
+                                val enabled = prefs.getBoolean("${option}_$gameId", false)
+                                CoreVariable(option, if (enabled) "enabled" else "disabled")
+                            }
+                    } else {
+                        emptyList()
+                    }
 
                 val coreVariables =
                     coreVariablesManager
@@ -181,7 +213,7 @@ class GameLoader(
                             // the per-game pad choice under, so the
                             // PCSX pad-type injection matches it.
                             gameKey = "${game.systemId}|${game.fileUri}",
-                        ).toTypedArray()
+                        ).plus(ps2Options).toTypedArray()
 
                 val pspId =
                     if (systemCoreConfig.coreID == CoreID.PPSSPP) {

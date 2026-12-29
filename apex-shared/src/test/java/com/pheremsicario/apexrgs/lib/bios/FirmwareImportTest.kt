@@ -33,6 +33,27 @@ class FirmwareImportTest {
     ) = apexPs2Bios[index].copy(md5 = MessageDigest.getInstance("MD5").digest(data).toHexString())
 
     @Test
+    fun regionMatchStagesWithoutChangingFallbackAndSkipsDamagedRoms() {
+        val system = folder.newFolder("region")
+        val data = ByteArray(MAX_FIRMWARE_BYTES)
+        val us = variant(0, data)
+        val europe = variant(2, data.copyOf().also { it[0] = 1 })
+        val catalog = listOf(us, europe)
+        val store = Ps2BiosStore(system, catalog)
+        assertTrue(importKnownFirmware(system, catalog, data.inputStream(), manual = true))
+        data[0] = 1
+        assertTrue(importKnownFirmware(system, catalog, data.inputStream(), manual = true))
+        val staged = File(store.prepareArmsx2("Europe")!!, "pcsx2/bios/selected.bin")
+        assertTrue(firmwareMatches(staged, europe))
+        assertEquals(us, store.active())
+        store.prepareArmsx2("Japan")
+        assertTrue(firmwareMatches(staged, us))
+        File(system, europe.libretroFileName).writeText("broken")
+        store.prepareArmsx2("Europe")
+        assertTrue(firmwareMatches(staged, us))
+    }
+
+    @Test
     fun ps2ImportsCoexistAndSelectionSurvivesDuplicateImportsAndDeletion() {
         assertTrue(apexPs2Bios.all { it.systemID == SystemID.PS2_DISC })
         assertEquals(apexPs2Bios.size, apexPs2Bios.distinctBy { it.libretroFileName }.size)

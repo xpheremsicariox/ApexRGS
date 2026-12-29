@@ -16,12 +16,13 @@ internal class Ps2Iso private constructor(private val image: Ps2Image) {
         val serial: String?,
         val region: String?,
         val executableSize: Int,
+        val crc: String? = null,
     ) {
         val diagnostic: String
             get() = listOfNotNull("PS2 ISO", serial, region, "BOOT2 ELF ($executableSize bytes)").joinToString(" · ")
     }
 
-    data class Boot(val disc: Disc, val file: File)
+    data class Boot(val disc: Disc, val file: File, val discs: List<Disc> = listOf(disc))
 
     private data class Entry(val offset: Long, val size: Int)
 
@@ -78,7 +79,7 @@ internal class Ps2Iso private constructor(private val image: Ps2Image) {
         throw Invalid(if (name == "SYSTEM.CNF") "Missing SYSTEM.CNF" else "BOOT2 target missing")
     }
 
-    private fun resolve(): Disc {
+    private fun resolve(checksum: Boolean = false): Disc {
         val volume = read(16L * SECTOR, SECTOR)
         if (volume.get(0).toInt() != 1 || String(volume.array(), 1, 5, Charsets.US_ASCII) != "CD001" ||
             volume.get(6).toInt() != 1 || volume.getShort(128).toInt() != SECTOR ||
@@ -123,7 +124,20 @@ internal class Ps2Iso private constructor(private val image: Ps2Image) {
                     it.uppercase().filter { c -> c.isLetterOrDigit() } !in genericLabels && serialFrom(it) == null
             }?.replace('_', ' ')
         val serial = serialFrom(name)
-        return Disc(title, serial, regionOf(serial), elf.size)
+        return Disc(title, serial, regionOf(serial), elf.size, if (checksum) executableCrc(elf) else null)
+    }
+
+    // Match ElfObject::GetCRC, which XORs complete little-endian words, only at launch.
+    private fun executableCrc(elf: Entry): String {
+        var offset = 0
+        var crc = 0
+        while (offset < elf.size) {
+            val count = minOf(256 * 1024, elf.size - offset)
+            val words = read(elf.offset + offset, count).asIntBuffer()
+            while (words.hasRemaining()) crc = crc xor words.get()
+            offset += count
+        }
+        return crc.toUInt().toString(16).uppercase().padStart(8, '0')
     }
 
     companion object {
@@ -141,6 +155,7 @@ internal class Ps2Iso private constructor(private val image: Ps2Image) {
                 "SLUS", "SCUS" -> "North America"
                 "SLES", "SCES" -> "Europe"
                 "SLPS", "SLPM", "SCPS" -> "Japan"
+                "SCCS", "SLCS" -> "China"
                 "SLKA", "SCKA" -> "Korea"
                 "SCAJ", "SLAJ" -> "Asia"
                 else -> null
@@ -151,12 +166,13 @@ internal class Ps2Iso private constructor(private val image: Ps2Image) {
         fun inspect(
             input: InputStream?,
             extension: String = "iso",
+            checksum: Boolean = false,
         ): Disc =
             input.use {
                 if (it !is FileInputStream || it.channel.position() != 0L || it.channel.size() <= 0L) {
                     throw Invalid("Use a seekable local PS2 image")
                 }
-                Ps2Image.inspect(it, extension, ::inspect)
+                Ps2Image.inspect(it, extension) { image -> Ps2Iso(image).resolve(checksum) }
             }
     }
 }

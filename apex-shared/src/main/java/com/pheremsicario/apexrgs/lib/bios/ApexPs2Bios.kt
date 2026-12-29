@@ -33,17 +33,34 @@ internal class Ps2BiosStore(
     fun active(): Bios? = identifyFirmware(activeFile, catalog)
 
     // ARMSX2 discovers firmware before game load. Expose one verified copy in a core-private system root.
-    fun prepareArmsx2(): File? {
+    fun prepareArmsx2(region: String? = null): File? {
         val root = File(system, "armsx2")
         val directory = File(root, "pcsx2/bios")
         val target = File(directory, "selected.bin")
-        val selected = active()
+        val fallback = active()
+        val prefix =
+            when (region) {
+                "North America" -> "ps2-us-"
+                "Europe" -> "ps2-eu-"
+                "Japan", "Korea", "Asia" -> "ps2-jp-"
+                "China" -> "ps2-cn."
+                else -> null
+            }
+        val selected =
+            if (prefix == null || fallback?.libretroFileName?.startsWith(prefix) == true) {
+                fallback
+            } else {
+                catalog.lastOrNull {
+                    it.libretroFileName.startsWith(prefix) && firmwareMatches(File(system, it.libretroFileName), it)
+                } ?: fallback
+            }
         if (selected == null) {
             if (target.isFile && !target.delete()) throw IOException("Cannot clear PS2 firmware")
             return null
         }
         if (!directory.mkdirs() && !directory.isDirectory) throw IOException("Cannot create BIOS directory")
-        if (!firmwareMatches(target, selected) && !copyVerified(activeFile, target, selected)) return null
+        val source = if (selected == fallback) activeFile else File(system, selected.libretroFileName)
+        if (!firmwareMatches(target, selected) && !copyVerified(source, target, selected)) return null
         return root
     }
 

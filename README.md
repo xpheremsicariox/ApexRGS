@@ -203,14 +203,14 @@ ISO files can belong to several consoles, so the folder decides which one to use
 | --- | --- | --- |
 | `PS1` or `PSX` | CUE with BIN tracks, CHD, PBP, ISO, M3U | Built-in PCSX ReARMed |
 | `PSP` | ISO, CSO, PBP | Built-in PPSSPP |
-| `PS2` or `PlayStation 2` | ISO, CSO, CISO, ZSO, CHD, single data track CUE/BIN, one disc per 7z | [Install ARMSX2 in Settings](docs/PS2.md) |
+| `PS2` or `PlayStation 2` | ISO, CSO, CISO, ZSO, CHD, single data track CUE/BIN, one disc per 7z, M3U disc sets | [Install ARMSX2 in Settings](docs/PS2.md) |
 
 - **PS1** works with the built-in BIOS replacement. For a console BIOS, open
   **Settings → BIOS and firmware → Import PS1 BIOS** on mobile and select a
   supported 512 KiB dump. The file is identified by its contents and survives
   library rescans. Supported versions are listed on that screen.
 - **PSP** uses built-in firmware support.
-- **PS2** uses the optional in-app ARMSX2 engine. Install it in **Settings → BIOS and firmware** and import your PS2 BIOS.
+- **PS2** uses the optional in-app ARMSX2 engine. Install it in **Settings → PlayStation 2** and import your PS2 BIOS. Use this dashboard to back up memory cards and manage region matching.
 
 Compatibility and performance depend on the device and game.
 [Core versions, sources and licenses](docs/core-provenance.json)

@@ -6,6 +6,8 @@ import com.pheremsicario.apexrgs.R
 import com.pheremsicario.apexrgs.app.mobile.feature.settings.SettingsManager
 import com.pheremsicario.apexrgs.common.graphics.GraphicsUtils
 import com.pheremsicario.apexrgs.common.graphics.takeScreenshot
+import com.pheremsicario.apexrgs.lib.core.Ps2Extras
+import com.pheremsicario.apexrgs.lib.library.CoreID
 import com.pheremsicario.apexrgs.lib.library.GameSystem
 import com.pheremsicario.apexrgs.lib.library.SystemCoreConfig
 import com.pheremsicario.apexrgs.lib.library.db.entity.Game
@@ -164,7 +166,7 @@ class GameViewModelSaves(
         val data = retroGameView.serializeState(useEmulationThread)
         check(data.isNotEmpty()) { "Core returned an empty save state" }
         return SaveState(
-            data,
+            if (systemCoreConfig.coreID == CoreID.ARMSX2) Ps2Extras.compactState(data) else data,
             SaveState.Metadata(currentDisk, systemCoreConfig.statesVersion),
         )
     }
@@ -196,6 +198,13 @@ class GameViewModelSaves(
             throw IncompatibleStateException()
         }
 
+        // ARMSX2 schedules a disc change asynchronously. Never restore into the previous disc.
+        if (systemCoreConfig.coreID == CoreID.ARMSX2 &&
+            retroGameView.getCurrentDisk() != saveState.metadata.diskIndex
+        ) {
+            sideEffects.showToast("Switch to disc ${saveState.metadata.diskIndex + 1} before loading this state.")
+            return false
+        }
         if (system.hasMultiDiskSupport &&
             retroGameView.getAvailableDisks() > 1 &&
             retroGameView.getCurrentDisk() != saveState.metadata.diskIndex

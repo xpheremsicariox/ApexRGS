@@ -94,8 +94,21 @@ object StorageFilesMerger {
         val groups = files.associateWithTo(linkedMapOf()) { emptyList<T>() }
         val broken = mutableListOf<BrokenManifest>()
         for (extension in listOf("cue", "gdi", "m3u")) {
-            // ARMSX2 launches individual discs. An unsupported playlist must not consume
-            // the ISOs or CUE groups before the PS2 scanner can verify their BOOT2 files.
+            // A PS2 playlist is an additional entry. Keep individual discs and CUE groups intact.
+            if (extension == "m3u") {
+                for (file in groups.keys.toList()) {
+                    if (!Ps2DiscProbe.inPs2Folder(pathOf(file)) || !nameOf(file).endsWith(".m3u", true)) continue
+                    try {
+                        val names = Ps2Playlist.names(open(file))
+                        val folder = pathOf(file)?.substringBeforeLast('/')
+                        val siblings = groups.keys.filter { pathOf(it)?.substringBeforeLast('/') == folder }
+                        groups[file] = Ps2Playlist.order(names, siblings, nameOf)
+                    } catch (e: Ps2Iso.Invalid) {
+                        groups.remove(file)
+                        broken.add(BrokenManifest(nameOf(file), listOf(e.message.orEmpty())))
+                    }
+                }
+            }
             val manifests =
                 groups.keys.filter {
                     nameOf(it).endsWith(".$extension", ignoreCase = true) &&

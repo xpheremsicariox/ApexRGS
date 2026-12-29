@@ -80,6 +80,12 @@ enum class MainRoute(
         parent = SETTINGS,
         showBottomNavigation = false,
     ),
+    SETTINGS_PS2(
+        route = "settings/ps2",
+        titleId = R.string.ps2_dashboard_title,
+        parent = SETTINGS,
+        showBottomNavigation = false,
+    ),
     SETTINGS_BIOS(
         route = "settings/bios",
         titleId = R.string.settings_title_display_bios_info,

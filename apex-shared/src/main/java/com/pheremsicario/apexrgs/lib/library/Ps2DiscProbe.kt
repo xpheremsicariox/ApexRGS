@@ -12,7 +12,7 @@ internal object Ps2DiscProbe {
     private const val MAX_SIZE = 64L * 1024 * 1024
 
     val discExtensions = listOf("iso", "ciso", "cso", "zso", "chd", "cue")
-    val extensions = discExtensions + "7z"
+    val extensions = discExtensions + listOf("7z", "m3u")
 
     // Only explicit PS2 paths qualify. Never probe a PS1 or PSP folder,
     // even if it contains a PS2 subfolder or a renamed executable.

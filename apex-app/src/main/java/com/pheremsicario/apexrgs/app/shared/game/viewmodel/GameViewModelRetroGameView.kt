@@ -696,6 +696,8 @@ class GameViewModelRetroGameView(
         }
     }
 
+    val ps2DiscInfo: String? get() = createdGameData?.ps2BootDiagnostic
+
     val ps2ActiveGraphics: Pair<String, String>?
         get() {
             val variables = createdGameData?.coreVariables ?: return null

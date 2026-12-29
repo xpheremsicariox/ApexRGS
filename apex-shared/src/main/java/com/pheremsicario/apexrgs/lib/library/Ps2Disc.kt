@@ -47,18 +47,19 @@ internal object Ps2Disc {
         primary: T,
         tracks: List<T>,
         name: (T) -> String,
+        checksum: Boolean = false,
         open: (T) -> InputStream?,
     ): Pair<T, Ps2Iso.Disc> {
         val ext = name(primary).substringAfterLast('.').lowercase()
         if (ext !in Ps2DiscProbe.discExtensions) throw Ps2Iso.Invalid("Unsupported disc type")
-        if (ext != "cue") return primary to Ps2Iso.inspect(open(primary), ext)
+        if (ext != "cue") return primary to Ps2Iso.inspect(open(primary), ext, checksum)
         val data = tracks.singleOrNull() ?: throw Ps2Iso.Invalid("Keep the matching BIN beside the CUE")
         val mode = dataMode(open(primary), name(data))
-        return data to Ps2Iso.inspect(open(data), mode)
+        return data to Ps2Iso.inspect(open(data), mode, checksum)
     }
 
     fun prepare(files: List<File>): Ps2Iso.Boot {
-        val (disc, info) = inspect(files.first(), files.drop(1), { it.name }) { it.inputStream() }
+        val (disc, info) = inspect(files.first(), files.drop(1), { it.name }, checksum = true) { it.inputStream() }
         return Ps2Iso.Boot(info, disc)
     }
 }

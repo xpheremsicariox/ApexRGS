@@ -43,6 +43,7 @@ import com.pheremsicario.apexrgs.lib.library.SystemID
 fun BiosScreen(
     modifier: Modifier = Modifier,
     viewModel: BiosSettingsViewModel,
+    ps2Only: Boolean = false,
 ) {
     val context = LocalContext.current.applicationContext
     ComposableLifecycle { _, event ->
@@ -60,7 +61,9 @@ fun BiosScreen(
             state.detected.filter { it.systemID == SystemID.PSX },
             state.detected.filter { it.systemID == SystemID.PS2_DISC },
             state.activePs2,
+            ps2Only,
         )
+        if (ps2Only) return@ApexSettingsPage
         if (state.detected.isNotEmpty()) {
             DetectedEntries(state.detected, viewModel)
         }
@@ -76,6 +79,7 @@ private fun PlayStationSetup(
     ps1: List<Bios>,
     ps2: List<Bios>,
     activePs2: Bios?,
+    ps2Only: Boolean,
 ) {
     val context = LocalContext.current.applicationContext
     val firmwarePicker =
@@ -89,7 +93,8 @@ private fun PlayStationSetup(
         }
     val progress by viewModel.progress.collectAsState()
     val message by viewModel.message.collectAsState()
-    ApexCardSettingsGroup(title = { Text(stringResource(R.string.firmware_title)) }) {
+    val title = if (ps2Only) R.string.ps2_dashboard_title else R.string.firmware_title
+    ApexCardSettingsGroup(title = { Text(stringResource(title)) }) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -101,15 +106,19 @@ private fun PlayStationSetup(
                 }
             }
             message?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.primary) }
-            Text(stringResource(R.string.firmware_ps1), style = MaterialTheme.typography.titleMedium)
-            Text(
-                if (ps1.isEmpty()) {
-                    stringResource(R.string.firmware_ps1_default)
-                } else {
-                    stringResource(R.string.firmware_ps1_detected, ps1.joinToString { it.libretroFileName })
-                },
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            if (ps2Only) {
+                Ps2Dashboard(engineInstalled, ps2.size)
+            } else {
+                Text(stringResource(R.string.firmware_ps1), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    if (ps1.isEmpty()) {
+                        stringResource(R.string.firmware_ps1_default)
+                    } else {
+                        stringResource(R.string.firmware_ps1_detected, ps1.joinToString { it.libretroFileName })
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
             Text(stringResource(R.string.ps2_engine), style = MaterialTheme.typography.titleMedium)
             when {
                 !viewModel.supported -> Text(stringResource(R.string.ps2_engine_arm64))
@@ -169,6 +178,7 @@ private fun PlayStationSetup(
             ) {
                 Text(stringResource(R.string.firmware_pick_any))
             }
+            if (ps2Only) return@Column
             Text(stringResource(R.string.firmware_builtin), style = MaterialTheme.typography.bodyMedium)
             Text(stringResource(R.string.firmware_catalog_hint), style = MaterialTheme.typography.bodyMedium)
         }

@@ -6,7 +6,7 @@
     <string name="firmware_pick_ps1">Import PS1 BIOS</string>
     <string name="firmware_ps2">PS2 BIOS</string>
     <string name="firmware_ps2_default">ARMSX2 requires a BIOS. Import one or more supported 4 MiB dumps from your consoles.</string>
-    <string name="firmware_ps2_detected">Installed PS2 versions · %1$d. Choose one for the next launch.</string>
+    <string name="firmware_ps2_detected">Installed PS2 versions · %1$d. Choose a default for discs without a regional match.</string>
     <string name="firmware_ps2_selected">PS2 BIOS selected.</string>
     <string name="firmware_partial">Some files could not be imported. Check the detected list for the versions saved.</string>
     <string name="firmware_builtin">PSP uses built-in system support. No firmware download is needed.</string>

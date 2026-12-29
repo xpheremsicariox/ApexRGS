@@ -4,13 +4,36 @@ ApexRGS loads ARMSX2 inside its game process on ARM64 Android. The APK includes 
 
 ## Setup
 
-1. Open **Settings → BIOS and firmware** on mobile. Under **PS2 engine · ARMSX2**, tap **Install PS2 engine**. Wait for **Installed and verified**. The app downloads about 13 MB from Libretro and installs a 34 MB library in private storage.
-2. Tap **Import BIOS or firmware files**. Choose a supported 4 MiB dump from your PS2 console. If you import several versions, select the one you want. No firmware comes with the engine.
+1. Open **Settings → PlayStation 2** on mobile. Under **PS2 engine · ARMSX2**, tap **Install PS2 engine**. Wait for **Installed and verified**. The app downloads about 13 MB from Libretro and installs a 34 MB library in private storage.
+2. Tap **Import BIOS or firmware files**. Choose a supported 4 MiB dump from your PS2 console. If you import several versions, pick a fallback. Region matching defaults to on. Turn it off to force the selected BIOS. No firmware comes with the engine.
 3. Put one uncompressed ISO in a folder named `PS2` or `PlayStation 2` under your games directory and rescan. Choose the game under **PlayStation 2 (experimental)**. Keep PS1 and PSP in separate folders.
 4. Start with OpenGL ES. If a game has graphics problems, switch the PS2 renderer to Software and restart the game. Both modes require a working graphics context. Software can be slow.
-5. Check the first playable scene, both sticks and L3/R3. Make a memory card save, close the game and reopen it to verify the save. Save states and fast-forward are disabled.
+5. Check the first playable scene, both sticks and L3/R3. Make a memory card save, close the game and reopen it to verify the save. Use **Play** in the pause menu for manual save slots, quick saves and fast-forward. Speed depends on the phone and game.
 
 **Remove engine and keep saves** removes the downloaded library. It leaves the BIOS, game files and ARMSX2 memory cards in place. Clearing Android app data or uninstalling ApexRGS can remove private saves.
+
+## Memory cards and save states
+
+Save from inside the game to use ARMSX2 memory cards. Close the game before using **Settings → PlayStation 2** to back up cards or import a card into an empty slot. The two standard slots use Mcd001.ps2 and Mcd002.ps2. Import accepts raw 8, 16, 32 or 64 MiB PS2 card images with spare page data. The game decides which slots it uses. Keep an external backup before updating the engine.
+
+Manual save states use the current engine format. Keep a normal memory card save as well. Quick saves last for the current session. ApexRGS leaves automatic restore off for PS2. Load a state with the same game, disc order and active disc.
+
+## Cheats and compatibility
+
+Launch the game once so ApexRGS can identify the boot executable. Open **Play → Cheats and compatibility** or the game’s **⋮** menu. Import a matching text PNACH up to 256 KiB. Use the displayed CRC to choose the right revision. Each named section becomes a switch. Ungrouped lines share one switch. Importing a new list replaces that revision’s prior list and turns its switches off.
+
+ApexRGS accepts standard EE and IOP patch lines. No commercial cheat database is included. Save in-game, close the game and reopen it after changing switches. Widescreen and deinterlacing switches depend on available engine patches. Compatibility labels are your own ratings for the device. Choose **Playable**, **Issues** or **Does not boot** to update the library.
+
+## Disc swapping
+
+Put a UTF-8 M3U playlist beside 2–8 ISO, CSO, ZSO or CHD images in the PS2 folder. List one filename per line in disc order. Use plain filenames without paths. For example, a two-disc playlist can contain these lines.
+
+```text
+Adventure (Disc 1).iso
+Adventure (Disc 2).iso
+```
+
+Rescan, launch the **playlist** and use **Play → Swap disc** when prompted. Individual discs remain available separately. The BIOS follows the first disc at launch. Allow space for all images when Android needs to copy them.
 
 ## Performance and graphics
 
@@ -41,7 +64,7 @@ The scanner checks SYSTEM.CNF, its BOOT2 path and the target executable. Check *
 - Use ISO with 2048-byte sectors, CSO/CISO v1, ZSO or a standalone CHD.
 - For CUE, keep the matching single binary data track beside the sheet. Accepted modes are MODE1/2048, MODE1/2352, MODE2/2352 and MODE2/2336 starting at 00:00:00.
 - An unencrypted 7z archive can contain one supported disc with up to 10 GiB of unpacked contents. Keep CUE and track in the same directory. Leave enough free storage for the unpacked disc. Some images require extraction during scanning.
-- Keep each disc of a multi-disc game in the PS2 folder. ApexRGS scans each disc separately even if an M3U playlist is present. Launch each disc from the library.
+- Use M3U for the supported multi-disc formats listed above.
 - Use local, seekable storage. Extract ZIP files containing games first. The engine ZIP picker is only for the Libretro engine package.
 
 ## Build and verification

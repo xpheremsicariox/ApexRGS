@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.pheremsicario.apexrgs.R
+import com.pheremsicario.apexrgs.app.mobile.feature.game.Ps2GameTools
 import com.pheremsicario.apexrgs.app.mobile.feature.gamemenu.CheatDialog
 import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexGameTexts
 import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexSmallGameImage
@@ -206,7 +207,15 @@ private fun ContextActionContent(
             )
         }
 
-        if (CheatFormat.hasBrowser(selectedGame.systemId)) {
+        if (selectedGame.systemId == "ps2_disc") {
+            var ps2Tools by rememberSaveable(selectedGame) { mutableStateOf(false) }
+            ContextActionEntry(
+                label = "PS2 cheats and compatibility",
+                icon = Icons.Default.Code,
+                onClick = { ps2Tools = true },
+            )
+            if (ps2Tools) Ps2GameTools(selectedGame) { ps2Tools = false }
+        } else if (CheatFormat.hasBrowser(selectedGame.systemId)) {
             var showCheats by rememberSaveable(selectedGame) { mutableStateOf(false) }
             ContextActionEntry(
                 label = stringResource(R.string.game_cheats),

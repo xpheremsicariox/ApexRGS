@@ -706,8 +706,15 @@ class BaseGameScreenViewModel(
     fun changeRailDisk(index: Int) {
         if (!system.hasMultiDiskSupport) return
         viewModelScope.launch(Dispatchers.IO) {
-            runCatching { retroGameView.retroGameView?.changeDisk(index) }
-            railDiskState.value = index to railDiskState.value.second
+            val view = retroGameView.retroGameView ?: return@launch
+            runCatching {
+                val count = view.getAvailableDisks()
+                if (index !in 0 until count) return@launch
+                view.changeDisk(index)
+                val actual = view.getCurrentDisk()
+                railDiskState.value = actual to count
+                check(actual == index)
+            }.onFailure { sideEffects.showToast("Disc change failed.") }
         }
     }
 

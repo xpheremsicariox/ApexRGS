@@ -340,6 +340,16 @@ class MainActivity :
                             navController = navController,
                         )
                     }
+                    composable(MainRoute.SETTINGS_PS2) {
+                        BiosScreen(
+                            modifier = Modifier.padding(padding),
+                            ps2Only = true,
+                            viewModel =
+                                viewModel(
+                                    factory = BiosSettingsViewModel.Factory(biosManager),
+                                ),
+                        )
+                    }
                     composable(MainRoute.SETTINGS_BIOS) {
                         BiosScreen(
                             modifier = Modifier.padding(padding),

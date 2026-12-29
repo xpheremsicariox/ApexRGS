@@ -288,7 +288,17 @@ class ApexLibrary(
                 }
                 try {
                     val disc =
-                        if (extension == "7z") {
+                        if (extension == "m3u") {
+                            val ordered =
+                                Ps2Playlist.order(
+                                    Ps2Playlist.names(provider.getInputStream(file.uri)),
+                                    group.dataFiles,
+                                    BaseStorageFile::name,
+                                )
+                            ordered.map { image ->
+                                Ps2Iso.inspect(provider.getInputStream(image.uri), image.extension.lowercase())
+                            }.first().copy(title = file.extensionlessName)
+                        } else if (extension == "7z") {
                             storageProviderRegistry.get().ps2Archives.inspect(uri) { provider.getInputStream(file.uri) }
                         } else {
                             Ps2Disc.inspect(
