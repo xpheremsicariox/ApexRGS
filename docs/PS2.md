@@ -20,9 +20,9 @@ Manual save states use the current engine format. Keep a normal memory card save
 
 ## Cheats and compatibility
 
-Launch the game once so ApexRGS can identify the boot executable. Open **Play → Cheats and compatibility** or the game’s **⋮** menu. Import a matching text PNACH up to 256 KiB. Use the displayed CRC to choose the right revision. Each named section becomes a switch. Ungrouped lines share one switch. Importing a new list replaces that revision’s prior list and turns its switches off.
+Open **Settings → Cheat Manager → PS2**, select the game and choose a disc if prompted. **Cheat codes** in the library or Play menu opens the same list. If the game needs to be unpacked or uses a playlist, launch it once first. ApexRGS looks up the boot executable CRC in its [catalog index](CHEAT-MANAGER.md#ps2). Coverage varies by revision. You can also merge a matching PNACH under **Options**.
 
-ApexRGS accepts standard EE and IOP patch lines. No commercial cheat database is included. Save in-game, close the game and reopen it after changing switches. Widescreen and deinterlacing switches depend on available engine patches. Compatibility labels are your own ratings for the device. Choose **Playable**, **Issues** or **Does not boot** to update the library.
+Back up your saves, select individual switches and tap **Save**. Close and reopen the game to apply changes, including turning cheats off. **Compatibility and patches** holds widescreen and deinterlacing settings and the compatibility rating for your device.
 
 ## Disc swapping
 

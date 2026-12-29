@@ -278,6 +278,13 @@ class GameViewModelRetroGameView(
                 game,
                 requestLoadSave && autoSaveEnabled,
                 sessionCoreConfig,
+                ps2Codes = { crc ->
+                    CheatCodes(
+                        SharedPreferencesHelper.getSharedPreferences(applicationContext),
+                        game,
+                        ps2Crc = crc,
+                    ).active()
+                },
             )
 
         loadingStatesFlow
@@ -365,7 +372,7 @@ class GameViewModelRetroGameView(
                 currentState.gameData.discSerial?.let { id ->
                     CheatCodes(SharedPreferencesHelper.getSharedPreferences(appContext), game, id)
                 }
-        } else if (CheatFormat.forSystem(game.systemId) != null) {
+        } else if (system.id != SystemID.PS2_DISC && CheatFormat.forSystem(game.systemId) != null) {
             cheats = CheatCodes(SharedPreferencesHelper.getSharedPreferences(appContext), game)
         }
         val result =

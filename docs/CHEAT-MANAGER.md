@@ -8,7 +8,15 @@ ApexRGS ships compressed filename lists from the libretro-database cheat catalog
 
 Catalog support covers Dreamcast, PSP, PS1, NES, SNES, Game Boy, Game Boy Color, GBA, Nintendo 64, Nintendo DS, Mega Drive, Sega CD, Master System and Game Gear. Catalog coverage varies by release. Check the region and version before enabling anything. A filename match cannot guarantee correct codes. Incorrect codes can crash a game or damage saves.
 
-New entries start off. Search and star favorites in the list. Options contains the master switch, import, manual editing, Enable shown and Disable all. Catalogs support 1,000 named entries per game, up to 32 enabled and 16,384 active code characters. Unrecognized formats and placeholders are skipped. Rebuild the filename lists using tools/index-cheats.py with the recursive GitHub tree for the revision in CheatBrowser.kt.
+New entries start off. Search and star favorites in the list. Options contains the master switch, import, manual editing, Enable shown and Disable all. Libraries hold up to 1,000 named entries. The default limits are 32 enabled cheats and 16,384 active code characters. Unrecognized formats and placeholders are skipped. Rebuild the filename lists using tools/index-cheats.py with the recursive GitHub tree for the revision in CheatBrowser.kt.
+
+## PS2
+
+Choose PS2, a game and, for a playlist, a disc. Launch once if the disc cannot be identified directly. The app matches the BOOT2 executable CRC, even if you rename the file. Choose a set when several match. New cheats start off. Save the switches and reopen the game to apply changes. The PS2 engine reads the selected patches at startup. Search, favorites, the master switch and Disable all work here too. Manual entry and bulk enabling are disabled for PS2.
+
+**Options → Import PNACH** merges a matching file up to 256 KiB. Use standard EE or IOP patch lines and one named section per switch. PS2 allows up to 256 enabled groups and 262,144 active code characters. Check the CRC before importing. The previous PS2 switches carry over for the same executable.
+
+The PS2 index uses filenames from [xs1l3n7x](https://github.com/xs1l3n7x/pcsx2_cheats_collection) and [complicatiion](https://github.com/complicatiion/pcsx2_europe_cheats_collection). Only the matched file is fetched from raw.githubusercontent.com. To regenerate the index, pass the two recursive GitHub tree JSON files to `tools/index-ps2-cheats.py` in that order at the pinned revisions.
 
 ## PSP using PPSSPP
 

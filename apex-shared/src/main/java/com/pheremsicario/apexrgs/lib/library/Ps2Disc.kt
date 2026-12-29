@@ -63,3 +63,11 @@ internal object Ps2Disc {
         return Ps2Iso.Boot(info, disc)
     }
 }
+
+/** Reads the same BOOT2 executable identifier as the launch path. Consumes the input. */
+object Ps2CheatDiscInspector {
+    fun identify(
+        input: InputStream,
+        extension: String,
+    ): String? = Ps2Iso.inspect(input, extension, checksum = true).crc
+}

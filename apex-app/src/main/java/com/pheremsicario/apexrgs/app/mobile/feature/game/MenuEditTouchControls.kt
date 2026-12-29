@@ -337,12 +337,15 @@ internal fun MenuEditTouchControls(
     val physicalPads by viewModel.railPhysicalPads.collectAsState()
     val gpuRenderer by viewModel.railGpuRenderer.collectAsState()
     var showCheats by remember(viewModel.menuGame) { mutableStateOf(false) }
-    if (showCheats && viewModel.ps2Keys != null) {
-        Ps2GameTools(viewModel.menuGame, diskState.first, viewModel.retroGameView.ps2DiscInfo) { showCheats = false }
-    } else if (showCheats) {
+    var showPs2Tools by remember(viewModel.menuGame) { mutableStateOf(false) }
+    if (showPs2Tools) {
+        Ps2GameTools(viewModel.menuGame, viewModel.retroGameView.ps2DiscInfo) { showPs2Tools = false }
+    }
+    if (showCheats) {
         CheatDialog(
             game = viewModel.menuGame,
             running = true,
+            disc = diskState.first,
             release = viewModel.retroGameView.discRelease,
             onSaved = viewModel.retroGameView::refreshCheats,
         ) { showCheats = false }
@@ -683,10 +686,11 @@ internal fun MenuEditTouchControls(
                 stringResource(R.string.apex_menu_resume_hint),
             ) { viewModel.showEditControls(false) }
             if (ps2Keys != null) {
-                ActionRow("Cheats and compatibility", viewModel.retroGameView.ps2DiscInfo ?: headerTitle) {
-                    showCheats = true
+                ActionRow("Compatibility and patches", viewModel.retroGameView.ps2DiscInfo ?: headerTitle) {
+                    showPs2Tools = true
                 }
-            } else if (CheatFormat.hasBrowser(viewModel.menuSystemId)) {
+            }
+            if (CheatFormat.hasBrowser(viewModel.menuSystemId)) {
                 ActionRow(stringResource(R.string.game_cheats), viewModel.menuGame.displayName()) {
                     showCheats = true
                 }

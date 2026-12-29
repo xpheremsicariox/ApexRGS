@@ -1,5 +1,6 @@
 package com.pheremsicario.apexrgs.app.shared.game
 
+import com.pheremsicario.apexrgs.lib.core.Ps2Extras
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.InputStream
@@ -10,7 +11,7 @@ import java.util.concurrent.TimeUnit
  * Cheat Browser support: parsing libretro `.cht` catalog files and matching a
  * game to its file in the official libretro-database repository.
  *
- * Online catalog data comes from https://github.com/libretro/libretro-database
+ * Non-PS2 catalog data comes from https://github.com/libretro/libretro-database
  * (`cht/` tree), licensed CC BY-SA 4.0. Files are fetched on demand for the
  * matched game only; only the filename indexes are packaged with the app.
  */
@@ -23,6 +24,14 @@ object CheatCatalogParser {
         source: String,
     ): List<CheatEntry> {
         if (text.length > MAX_FILE_CHARS) return emptyList()
+        if (format == CheatFormat.PS2) {
+            // Never split a multi-line conditional or accept a partially parsed patch group.
+            return runCatching {
+                Ps2Extras.parse(text.removePrefix("\uFEFF")).map { group ->
+                    CheatEntry(group.name, group.lines.joinToString("\n"), source = source)
+                }
+            }.getOrDefault(emptyList())
+        }
         if (format == CheatFormat.DREAMCAST) return dreamcast(text, source)
         val names = mutableMapOf<Int, String>()
         val codes = mutableMapOf<Int, String>()
@@ -153,6 +162,17 @@ object CheatCatalogParser {
 }
 
 object CheatMatcher {
+    // Pinned alongside tools/index-ps2-cheats.py. Never guess PS2 patches from a title.
+    private const val PS2_MAIN = "xs1l3n7x/pcsx2_cheats_collection/6cb57b55939f47dd91a157bfb6cdc7fd157a780c"
+    private const val PS2_EU = "complicatiion/pcsx2_europe_cheats_collection/9886a7a771e38d7ba65cf5826544ddc846d78b55"
+    private const val EUROPE = " (Europe)"
+    private val ps2Name = Regex("(?:[A-Z]{4}-[0-9]{5}_)?([A-F0-9]{8})")
+
+    fun ps2Matches(
+        names: List<String>,
+        crc: String,
+    ): List<String> = names.filter { ps2Name.matchEntire(it.removeSuffix(EUROPE))?.groupValues?.get(1) == crc }
+
     private val folders =
         mapOf(
             "nes" to "Nintendo - Nintendo Entertainment System",
@@ -222,6 +242,12 @@ object CheatMatcher {
         systemId: String,
         name: String,
     ): String? {
+        if (systemId == "ps2_disc") {
+            val stem = name.removeSuffix(EUROPE)
+            if (!ps2Name.matches(stem)) return null
+            val source = if (name.endsWith(EUROPE)) PS2_EU else PS2_MAIN
+            return "https://raw.githubusercontent.com/$source/cheats/$stem.pnach"
+        }
         val folder = folderForSystem(systemId) ?: return null
         return "$BASE_URL${encodeSegment(folder)}/${encodeSegment("$name.cht")}"
     }
@@ -336,7 +362,7 @@ class CheatFetcher(
             response.use {
                 if (!it.isSuccessful) return@use
                 val text = it.body?.byteStream()?.let(CheatCatalogParser::read) ?: return@use
-                if (text.contains("cheat0_") || text.contains("cheats =")) {
+                if (url.endsWith(".pnach") || text.contains("cheat0_") || text.contains("cheats =")) {
                     return Result(url.substringAfterLast('/'), text)
                 }
             }

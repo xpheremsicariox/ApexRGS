@@ -77,6 +77,7 @@ class GameLoader(
         game: Game,
         loadSave: Boolean,
         systemCoreConfig: SystemCoreConfig,
+        ps2Codes: (String) -> List<String>,
     ): Flow<LoadingState> =
         flow {
             try {
@@ -187,12 +188,7 @@ class GameLoader(
                         prefs.edit().putString(Ps2Extras.releaseKey(game.fileUri), releases.joinToString(",")).apply()
                         val cheats =
                             releases.distinct().map { crc ->
-                                Ps2Extras.stage(
-                                    systemDirectory,
-                                    crc,
-                                    prefs.getString(Ps2Extras.codeKey(crc), null),
-                                    prefs.getStringSet(Ps2Extras.enabledKey(crc), emptySet()).orEmpty(),
-                                )
+                                Ps2Extras.stage(systemDirectory, crc, ps2Codes(crc))
                             }.any { it }
                         val gameId = releases.first()
                         listOf(CoreVariable("armsx2_cheats", if (cheats) "enabled" else "disabled")) +

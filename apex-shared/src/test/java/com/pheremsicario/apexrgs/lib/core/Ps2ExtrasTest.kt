@@ -19,13 +19,17 @@ class Ps2ExtrasTest {
         try {
             val file = File(root, "pcsx2/cheats/11223344_ApexRGS.pnach")
             assertEquals(listOf("A", "B"), Ps2Extras.parse(text).map { it.name })
-            assertTrue(Ps2Extras.stage(root, "11223344", text, setOf("B")))
+            assertTrue(Ps2Extras.stage(root, "11223344", listOf(two)))
+            assertEquals(two, file.readText().trim())
+            assertThrows(IllegalArgumentException::class.java) {
+                Ps2Extras.stage(root, "11223344", listOf("$one\n[unselected]"))
+            }
             assertEquals(two, file.readText().trim())
             val other = File(file.parentFile, "11223344.pnach").apply { writeText("untouched") }
-            assertFalse(Ps2Extras.stage(root, "11223344", text, emptySet()))
+            assertFalse(Ps2Extras.stage(root, "11223344", emptyList()))
             assertFalse(file.exists())
             assertEquals("untouched", other.readText())
-            assertThrows(IllegalArgumentException::class.java) { Ps2Extras.stage(root, "../tmp", text, setOf("A")) }
+            assertThrows(IllegalArgumentException::class.java) { Ps2Extras.stage(root, "../tmp", listOf(one)) }
             assertThrows(IllegalArgumentException::class.java) { Ps2Extras.parse("$text\npatch=bad") }
         } finally {
             root.deleteRecursively()

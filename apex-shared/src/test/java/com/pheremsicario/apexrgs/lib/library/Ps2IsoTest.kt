@@ -68,6 +68,7 @@ class Ps2IsoTest {
             assertNull(info.region)
             val boot = Ps2Disc.prepare(listOf(file))
             assertEquals(info.copy(crc = "3D2284C8"), boot.disc)
+            assertEquals(boot.disc.crc, Ps2CheatDiscInspector.identify(file.inputStream(), "iso"))
             assertEquals(file, boot.file)
             assertTrue(file.readBytes().contentEquals(original))
             assertEquals(1, file.parentFile!!.list()!!.size)

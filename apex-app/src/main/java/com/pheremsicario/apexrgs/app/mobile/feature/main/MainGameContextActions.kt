@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Divider
@@ -210,12 +211,13 @@ private fun ContextActionContent(
         if (selectedGame.systemId == "ps2_disc") {
             var ps2Tools by rememberSaveable(selectedGame) { mutableStateOf(false) }
             ContextActionEntry(
-                label = "PS2 cheats and compatibility",
-                icon = Icons.Default.Code,
+                label = "PS2 compatibility and patches",
+                icon = Icons.Default.Settings,
                 onClick = { ps2Tools = true },
             )
             if (ps2Tools) Ps2GameTools(selectedGame) { ps2Tools = false }
-        } else if (CheatFormat.hasBrowser(selectedGame.systemId)) {
+        }
+        if (CheatFormat.hasBrowser(selectedGame.systemId)) {
             var showCheats by rememberSaveable(selectedGame) { mutableStateOf(false) }
             ContextActionEntry(
                 label = stringResource(R.string.game_cheats),
