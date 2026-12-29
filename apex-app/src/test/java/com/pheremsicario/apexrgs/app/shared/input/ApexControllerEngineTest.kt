@@ -3,6 +3,7 @@ package com.pheremsicario.apexrgs.app.shared.input
 import android.view.KeyEvent
 import androidx.compose.ui.geometry.Offset
 import com.pheremsicario.apexrgs.app.mobile.feature.game.COMBO_CONTROL_ID
+import com.pheremsicario.apexrgs.app.mobile.feature.game.EXTRA_COMBO_CONTROL_ID
 import com.pheremsicario.apexrgs.app.mobile.feature.game.touchComboButtons
 import com.pheremsicario.apexrgs.app.mobile.feature.game.touchLayoutControls
 import com.pheremsicario.apexrgs.touchinput.apex.ApexButtonStyle
@@ -478,24 +479,74 @@ class ApexControllerEngineTest {
     }
 
     @Test
+    fun twoShortcutsCanShareAKeyAndKeepSeparateLayoutSettings() {
+        val a = KeyEvent.KEYCODE_BUTTON_A
+        val b = KeyEvent.KEYCODE_BUTTON_B
+        val x = KeyEvent.KEYCODE_BUTTON_X
+        val id = TouchControllerID.PSP
+        val settings = Settings(comboFirst = a, comboSecond = b, extraComboFirst = b, extraComboSecond = x)
+        val controls = touchLayoutControls(id, settings)
+        val first = controls.single { it.id == COMBO_CONTROL_ID }
+        val extra = controls.single { it.id == EXTRA_COMBO_CONTROL_ID }
+        assertEquals("× + △", extra.label)
+        val engine = ApexInputEngine(controls)
+        val layout = listOf(ApexGeometry(first, 80f, 90f, 36f), ApexGeometry(extra, 220f, 90f, 36f))
+        assertEquals(2, engine.onDown(1, 80f, 90f, layout, emptySet()).size)
+        assertEquals(listOf(ApexEvent.Button(x, true)), engine.onDown(2, 220f, 90f, layout, emptySet()))
+        assertEquals(listOf(ApexEvent.Button(a, false)), engine.onCancel(1))
+        assertEquals(setOf(ApexEvent.Button(b, false), ApexEvent.Button(x, false)), engine.onCancel(2).toSet())
+        val edited =
+            settings.withApexOffset(extra, TouchControlOffset(0.1f, 0.2f))
+                .withControlScale(extra.id, 1.2f).withControlHidden(extra.id, true).normalized()
+        assertEquals(0f to 0f, edited.apexOffset(first))
+        assertEquals(0.1f to 0.2f, edited.apexOffset(extra))
+        assertEquals(1f, edited.scaleFor(first.id), 0.001f)
+        assertEquals(1.2f, edited.scaleFor(extra.id), 0.001f)
+        assertTrue(edited.apexHidden(extra))
+        assertFalse(edited.apexHidden(first))
+        val onlyExtra = touchLayoutControls(id, settings.copy(comboFirst = null, numberedShortcuts = true))
+        assertEquals("2", onlyExtra.single { it.comboKeyCode != null }.label)
+        assertEquals(controls - first, touchLayoutControls(id, settings.withControlHidden("apex:btn:face-right", true)))
+    }
+
+    @Test
     fun shortcutStartsClearOfOtherControls() {
-        val sizes = listOf(800f to 360f, 640f to 360f, 360f to 800f, 320f to 640f)
+        val sizes =
+            listOf(
+                800f to 360f,
+                640f to 360f,
+                720f to 320f,
+                915f to 412f,
+                360f to 800f,
+                320f to 640f,
+                360f to 720f,
+                412f to 915f,
+            )
         for (id in TouchControllerID.entries) {
             val keys = touchComboButtons(id).keys.toList()
             if (keys.size < 2) continue
-            val settings = Settings(comboFirst = keys[0], comboSecond = keys[1])
+            val settings =
+                Settings(
+                    comboFirst = keys[0],
+                    comboSecond = keys[1],
+                    extraComboFirst = keys[1],
+                    extraComboSecond = keys.last(),
+                )
             val controls = touchLayoutControls(id, settings)
-            val combo = controls.single { it.id == COMBO_CONTROL_ID }
-            for ((width, height) in sizes) {
-                for (style in ApexButtonStyle.entries) {
-                    val a = ApexLayoutMath.bounds(combo, width, height, style = style)
-                    for (other in ApexSpecs.controls(id)) {
-                        val b = ApexLayoutMath.bounds(other, width, height, style = style)
-                        assertFalse(
-                            "$id shortcut overlaps ${other.label} at ${width}x$height in $style",
-                            a.leftDp < b.rightDp && a.rightDp > b.leftDp &&
-                                a.topDp < b.bottomDp && a.bottomDp > b.topDp,
-                        )
+            val shortcuts = controls.filter { it.comboKeyCode != null }
+            assertEquals(2, shortcuts.size)
+            for (combo in shortcuts) {
+                for ((width, height) in sizes) {
+                    for (style in ApexButtonStyle.entries) {
+                        val a = ApexLayoutMath.bounds(combo, width, height, style = style)
+                        for (other in controls.filterNot { it == combo }) {
+                            val b = ApexLayoutMath.bounds(other, width, height, style = style)
+                            assertFalse(
+                                "$id shortcut overlaps ${other.label} at ${width}x$height in $style",
+                                a.leftDp < b.rightDp && a.rightDp > b.leftDp &&
+                                    a.topDp < b.bottomDp && a.bottomDp > b.topDp,
+                            )
+                        }
                     }
                 }
             }
@@ -730,7 +781,17 @@ class ApexControllerEngineTest {
         // Button-vs-button drawn bounds may touch but never
         // substantially overlap, landscape or portrait. (Stick wells
         // and D-pad crosses are underlays drawn beneath buttons.)
-        val sizes = listOf(800f to 360f, 640f to 360f, 360f to 800f, 320f to 640f)
+        val sizes =
+            listOf(
+                800f to 360f,
+                640f to 360f,
+                720f to 320f,
+                915f to 412f,
+                360f to 800f,
+                320f to 640f,
+                360f to 720f,
+                412f to 915f,
+            )
         for (id in TouchControllerID.entries) {
             for ((width, height) in sizes) {
                 for (style in ApexButtonStyle.entries) {

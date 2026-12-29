@@ -6,6 +6,10 @@
     <string name="accent_sky">Sky</string>
     <string name="accent_iris">Iris</string>
     <string name="accent_coral">Coral</string>
+    <string name="interface_header">Show ApexRGS header</string>
+    <string name="interface_featured">Show featured game</string>
+    <string name="accent_amber">Amber</string>
+    <string name="accent_lime">Lime</string>
     <string name="accent_system">System</string>
     <string name="interface_compact">Compact covers</string>
     <string name="interface_sections">Home sections</string>

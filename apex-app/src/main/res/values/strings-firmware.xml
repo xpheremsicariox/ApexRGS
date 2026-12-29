@@ -32,8 +32,9 @@
     <string name="firmware_invalid_any">Unknown or invalid firmware. Use a verified dump from your own console.</string>
     <string name="firmware_catalog_hint">Imports are identified by checksum, not filename. Optional firmware may require a core setting.</string>
     <string name="touch_opacity">Control opacity</string>
-    <string name="touch_combo_enable">Two-button shortcut</string>
-    <string name="touch_combo_hint">Choose two buttons. Drag the shortcut in Edit Controls to move it. Hold it during play to press both buttons.</string>
+    <string name="touch_combo_enable">Two-button shortcut %1$d</string>
+    <string name="touch_combo_numbers">Use numbers for shortcut labels</string>
+    <string name="touch_combo_hint">Hold a shortcut to press both buttons. Move, resize or hide each shortcut in Edit Controls. Hiding a linked button also hides its shortcut.</string>
     <string name="dreamcast_boot_diagnostic">Dreamcast startup: video %1$d, audio %2$d, pixel check %3$d. If the screen stays black, report these values.</string>
     <string name="ps2_ready">Ready to launch</string>
     <string name="ps2_engine">PS2 engine · ARMSX2</string>

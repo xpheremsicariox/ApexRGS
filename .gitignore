@@ -16,7 +16,9 @@ project.properties
 .gradle
 .externalNativeBuild
 local.properties
-release.jks
+*.jks
+*.keystore
+!debug.keystore
 /third_party/libretrodroid/
 /third_party/.libretrodroid-*/
 /apex-app/src/main/jniLibs/arm64-v8a/libdolphin_libretro_android.so

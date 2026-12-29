@@ -3128,43 +3128,55 @@ private fun TouchComboSettings(
 ) {
     val buttons = touchComboButtons(controllerConfig.touchControllerID)
     if (buttons.size < 2) return
-    val enabled =
-        settings.comboFirst?.let(buttons::containsKey) == true &&
-            settings.comboSecond?.let(buttons::containsKey) == true &&
-            settings.comboFirst != settings.comboSecond
-    SwitchRow(
-        stringResource(R.string.touch_combo_enable),
-        checked = enabled,
-    ) {
-        onChange(
-            if (it) {
-                settings.copy(
-                    comboFirst = buttons.keys.first(),
-                    comboSecond = buttons.keys.elementAt(1),
-                ).withControlHidden(COMBO_CONTROL_ID, false)
+    val keys = buttons.keys.sortedBy { buttons[it] in listOf("Start", "Select") }
+    val pairs =
+        listOf(settings.comboFirst to settings.comboSecond, settings.extraComboFirst to settings.extraComboSecond)
+    pairs.forEachIndexed { index, (first, second) ->
+        val enabled = first in keys && second in keys && first != second
+        val controlId = if (index == 0) COMBO_CONTROL_ID else EXTRA_COMBO_CONTROL_ID
+
+        fun update(
+            a: Int?,
+            b: Int?,
+        ): Settings =
+            if (index == 0) {
+                settings.copy(comboFirst = a, comboSecond = b)
             } else {
-                settings.copy(comboFirst = null, comboSecond = null)
-            },
-        )
+                settings.copy(extraComboFirst = a, extraComboSecond = b)
+            }
+        SwitchRow(
+            stringResource(R.string.touch_combo_enable, index + 1),
+            checked = enabled,
+        ) { checked ->
+            if (checked) {
+                val other = pairs[1 - index]
+                val ordered = keys.sortedBy { it == other.first || it == other.second }
+                onChange(update(ordered[0], ordered[1]).withControlHidden(controlId, false))
+            } else {
+                onChange(update(null, null))
+            }
+        }
+        if (enabled) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(1f)) {
+                    ComboPicker(buttons, first, second) { onChange(update(it, second)) }
+                }
+                Box(Modifier.weight(1f)) {
+                    ComboPicker(buttons, second, first) { onChange(update(first, it)) }
+                }
+            }
+        }
     }
-    if (enabled) {
+    if (pairs.any { (first, second) -> first in keys && second in keys && first != second }) {
+        SwitchRow(
+            stringResource(R.string.touch_combo_numbers),
+            checked = settings.numberedShortcuts,
+        ) { onChange(settings.copy(numberedShortcuts = it)) }
         Text(
             stringResource(R.string.touch_combo_hint),
             style = MaterialTheme.typography.bodySmall,
             color = ApexSecondaryText,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.weight(1f)) {
-                ComboPicker(buttons, settings.comboFirst, settings.comboSecond) {
-                    onChange(settings.copy(comboFirst = it))
-                }
-            }
-            Box(Modifier.weight(1f)) {
-                ComboPicker(buttons, settings.comboSecond, settings.comboFirst) {
-                    onChange(settings.copy(comboSecond = it))
-                }
-            }
-        }
     }
 }
 

@@ -17,7 +17,9 @@ internal enum class Accent(val label: Int, val color: Color) {
     MINT(R.string.accent_mint, Color(0xFF60E8C0)),
     SKY(R.string.accent_sky, Color(0xFF82CAFF)),
     IRIS(R.string.accent_iris, Color(0xFFBBA6FF)),
-    CORAL(R.string.accent_coral, Color(0xFFFF7185)),
+    SUNSET(R.string.accent_coral, Color(0xFFFF7185)),
+    AMBER(R.string.accent_amber, Color(0xFFFFBC52)),
+    LIME(R.string.accent_lime, Color(0xFFC3F574)),
     SYSTEM(R.string.accent_system, Color.Unspecified),
 }
 
@@ -67,7 +69,7 @@ internal fun rememberInterfacePreference(
 internal fun resolveAccent(selected: String): Accent =
     when (selected) {
         // Coral was the old pink default; Apex black/red replaces it.
-        Accent.CORAL.name -> Accent.APEX
+        "CORAL" -> Accent.APEX
         else -> Accent.values().firstOrNull { it.name == selected } ?: Accent.APEX
     }
 

@@ -18,8 +18,8 @@ android {
     }
 
     defaultConfig {
-        versionCode = 253
-        versionName = "1.18.0" // Always remember to update Cores Tag!
+        versionCode = 254
+        versionName = "1.19.0"
         applicationId = "com.swordfish.lemuroid"
     }
     flavorDimensions += listOf("opensource", "cores")
@@ -99,26 +99,18 @@ android {
         maybeCreate("debug").apply {
             storeFile = file("$rootDir/debug.keystore")
         }
-
-        maybeCreate("release").apply {
-            storeFile = file("$rootDir/release.jks")
-            keyAlias = "lemuroid"
-            storePassword = "lemuroid"
-            keyPassword = "lemuroid"
-        }
     }
 
     buildTypes {
         getByName("release") {
             isMinifyEnabled = true
-            signingConfig = signingConfigs["release"]
+            // Keep production keys outside Gradle. Sign the unsigned APK with tools/pack-apk.sh.
             proguardFiles(getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro")
             resValue("string", "apex_name", "ApexRGS")
         }
         getByName("debug") {
             applicationIdSuffix = ".debug"
-            versionNameSuffix = "-DEBUG"
-            resValue("string", "apex_name", "ApexRGS Debug")
+            resValue("string", "apex_name", "ApexRGS")
         }
     }
 
