@@ -1,4 +1,4 @@
-name: Attach verified 1.19.0 Android preview
+name: Attach verified 1.19.0 frontend sources and notices
 on:
   push:
     branches: [release/attach-1190-preview]
@@ -26,25 +26,30 @@ jobs:
           test "$(gh api "repos/$repo/commits/v1.19.0" --jq .sha)" = "$sha"
           gh api "repos/$repo/releases/tags/v1.19.0" | jq -e '
             .id == 502806241 and .draft == false and .target_commitish == "e7b6075381b732276965945c5ebfd0d7cee21dc4"'
-          gh api "repos/$repo/actions/artifacts/18168491219" | jq -e --arg sha "$sha" '
+          gh api "repos/$repo/actions/artifacts/18167489246" | jq -e --arg sha "$sha" '
             .workflow_run.id == 52574726127 and .workflow_run.head_sha == $sha and
-            .expired == false and .name == "ApexRGS-1.19.0-preview.zip"'
-          gh api "repos/$repo/actions/artifacts/18168491219/zip" > ApexRGS-1.19.0-preview.zip
-
-      - name: Verify both downloads against the published SHA-256 values
+            .expired == false and .name == "ApexRGS-build-provenance"'
+          gh api "repos/$repo/actions/artifacts/18167489246/zip" > ApexRGS-1.19.0-frontend-sources.zip
+          echo '538c6c1674c6fdf52a1e82a550d1682ed811c76cf29b97822aa22d098827b987  ApexRGS-1.19.0-frontend-sources.zip' | sha256sum -c -
+          unzip -p ApexRGS-1.19.0-frontend-sources.zip build-provenance.json | jq -e --arg sha "$sha" '
+            .app_revision == $sha and .apk_sha256 == "b38f5ab8c9dc7a6daddbfa7b05cb84a09c921213d195cc5ba674f0fd909422dc"'
+      - name: Verify scanner archive and collect notices from the merged audit
         run: |
           set -euo pipefail
-          echo '3f69e15756b2d3272423f6790ee098fc80a6572568fb1caf81b0611ba1538c9a  ApexRGS-1.19.0-preview.zip' | sha256sum -c -
-          unzip -p ApexRGS-1.19.0-preview.zip ApexRGS.apk > ApexRGS.apk
-          echo 'b38f5ab8c9dc7a6daddbfa7b05cb84a09c921213d195cc5ba674f0fd909422dc  ApexRGS.apk' | sha256sum -c -
-          sha256sum ApexRGS.apk ApexRGS-1.19.0-preview.zip > SHA256SUMS.txt
+          curl --retry 2 -fsSL https://codeload.github.com/rtissera/libchdr/tar.gz/72db197125ab29f1ef3bec4066884ec0e10851c8 -o libchdr-72db1971.tar.gz
+          echo 'e4978b4701cba7e429789c8db51af32c8b0032f85f51c140def49556eafd867d  libchdr-72db1971.tar.gz' | sha256sum -c -
+          prefix=ApexRGS-819f5d9bb1eba44bd5187c8a632acbf7aab8939c
+          curl --retry 2 -fsSL https://codeload.github.com/xpheremsicariox/ApexRGS/tar.gz/819f5d9bb1eba44bd5187c8a632acbf7aab8939c -o audit.tar.gz
+          tar -xzf audit.tar.gz --strip-components=1 "$prefix/apex-app/src/main/assets/licenses" "$prefix/docs/BUILD-308-SOURCES.md" "$prefix/docs/LICENSE-COMPLIANCE.md" "$prefix/NOTICE.md" "$prefix/COPYING"
+          zip -qj ApexRGS-1.19.0-notices.zip apex-app/src/main/assets/licenses/*.txt docs/*.md NOTICE.md COPYING
+          unzip -tq ApexRGS-1.19.0-notices.zip
 
-      - name: Attach only missing preview files and verify GitHub digests
+      - name: Attach only missing source and notice archives and verify GitHub digests
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          for file in ApexRGS.apk ApexRGS-1.19.0-preview.zip SHA256SUMS.txt; do
+          for file in ApexRGS-1.19.0-frontend-sources.zip libchdr-72db1971.tar.gz ApexRGS-1.19.0-notices.zip; do
             api="repos/$GITHUB_REPOSITORY/releases/502806241/assets"
             if ! gh api "$api" | jq -e --arg name "$file" 'any(.[]; .name == $name)' >/dev/null; then
               gh release upload v1.19.0 --repo "$GITHUB_REPOSITORY" "$file"
