@@ -296,6 +296,63 @@ class ApexControllerEngineTest {
     }
 
     @Test
+    fun n64HasOneDpadAndFourDistinctCButtonTargets() {
+        val id = TouchControllerID.N64
+        val controls = ApexSpecs.controls(id)
+        assertEquals(ApexMotionSource.DPAD, controls.single { it.kind == ApexControlKind.DPAD }.motionSource)
+        val cluster = controls.single { it.kind == ApexControlKind.C_BUTTONS }
+        assertEquals("apex:cbuttons", cluster.id)
+        assertEquals("cross:cbuttons", cluster.legacyId)
+        val engine = ApexInputEngine(controls)
+        for ((width, height) in listOf(800f to 360f, 360f to 800f, 640f to 320f, 320f to 640f)) {
+            for (style in ApexButtonStyle.entries) {
+                val layout =
+                    controls.map {
+                        val bounds = ApexLayoutMath.bounds(it, width, height, style = style)
+                        ApexGeometry(it, bounds.centerXDp, bounds.centerYDp, bounds.radiusDp)
+                    }
+                val c = layout.single { it.control == cluster }
+                for ((dx, dy) in listOf(0f to -1f, 0f to 1f, -1f to 0f, 1f to 0f)) {
+                    val x = c.centerX + dx * c.radiusPx * 0.62f
+                    val y = c.centerY + dy * c.radiusPx * 0.62f
+                    assertEquals(
+                        "$width x $height $style C($dx,$dy)",
+                        listOf(ApexEvent.Direction(ApexMotionSource.RIGHT_DPAD, dx, dy)),
+                        engine.onDown(1L, x, y, layout, emptySet()),
+                    )
+                    assertEquals(
+                        listOf(ApexEvent.Direction(ApexMotionSource.RIGHT_DPAD, 0f, 0f)),
+                        engine.onUp(1L, x, y),
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun n64CButtonsCombineIndependentTouchesAndReleaseWithoutMovingTheDpad() {
+        val id = TouchControllerID.N64
+        val engine = ApexInputEngine(ApexSpecs.controls(id), allowDiagonals = false)
+        val c = geometry(id, "apex:cbuttons", 400f, 100f, radius = 50f)
+        val layout = listOf(c, geometry(id, "apex:dpad", 100f, 100f))
+        val source = ApexMotionSource.RIGHT_DPAD
+        assertTrue(engine.onDown(1L, 400f, 100f, layout, emptySet()).isEmpty())
+        assertFalse(engine.ownsPointer(1L))
+        assertTrue(engine.onDown(1L, 431f, 100f, layout, setOf(c.control.id)).isEmpty())
+        assertEquals(
+            listOf(ApexEvent.Direction(ApexMotionSource.DPAD, -1f, 0f)),
+            engine.onDown(1L, 60f, 100f, layout, emptySet()),
+        )
+        assertEquals(listOf(ApexEvent.Direction(source, 1f, 0f)), engine.onDown(2L, 431f, 100f, layout, emptySet()))
+        assertEquals(listOf(ApexEvent.Direction(source, 1f, -1f)), engine.onDown(3L, 400f, 69f, layout, emptySet()))
+        assertEquals(listOf(ApexEvent.Direction(source, 0f, -1f)), engine.onCancel(2L))
+        assertEquals(listOf(ApexEvent.Direction(source, 0f, 1f)), engine.onMove(3L, 400f, 131f, layout, emptySet()))
+        assertEquals(listOf(ApexEvent.Direction(source, 0f, 0f)), engine.onUp(3L, 400f, 131f))
+        assertEquals(-1f to 0f, engine.dpadDirection("apex:dpad"))
+        assertEquals(listOf(ApexEvent.Direction(ApexMotionSource.DPAD, 0f, 0f)), engine.releaseAll())
+    }
+
+    @Test
     fun dpadSlidesThroughDirectionsWithoutLifting() {
         val id = TouchControllerID.SNES
         val engine = ApexInputEngine(ApexSpecs.controls(id))

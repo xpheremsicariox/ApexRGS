@@ -22,6 +22,7 @@ import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControllerID
 enum class ApexControlKind {
     BUTTON,
     DPAD,
+    C_BUTTONS,
     STICK,
 }
 
@@ -54,7 +55,7 @@ data class ApexControl(
         get() =
             when (kind) {
                 ApexControlKind.BUTTON -> keyCode != null
-                ApexControlKind.DPAD, ApexControlKind.STICK -> motionSource != null
+                ApexControlKind.DPAD, ApexControlKind.C_BUTTONS, ApexControlKind.STICK -> motionSource != null
             }
 }
 
@@ -159,18 +160,16 @@ object ApexSpecs {
         y: Float = 0.70f,
         size: Float = 128f,
         source: Int = ApexMotionSource.DPAD,
-        slug: String = "dpad",
         label: String = "D-pad",
-        legacyId: String? = "cross:dpad",
     ) = ApexControl(
-        id = "apex:$slug",
+        id = "apex:dpad",
         label = label,
         kind = ApexControlKind.DPAD,
         motionSource = source,
         anchorX = x,
         anchorY = y,
         sizeDp = size,
-        legacyId = legacyId,
+        legacyId = "cross:dpad",
     )
 
     private fun stick(
@@ -412,13 +411,14 @@ object ApexSpecs {
             add(stick("analog", "Analog stick", ApexMotionSource.LEFT_STICK, 0.11f, 0.75f, size = 120f))
             add(dpad(y = 0.40f, size = 112f))
             add(
-                dpad(
-                    x = 0.885f,
-                    y = 0.36f,
-                    size = 108f,
-                    source = ApexMotionSource.RIGHT_DPAD,
-                    slug = "cbuttons",
+                ApexControl(
+                    id = "apex:cbuttons",
                     label = "C buttons",
+                    kind = ApexControlKind.C_BUTTONS,
+                    motionSource = ApexMotionSource.RIGHT_DPAD,
+                    anchorX = 0.885f,
+                    anchorY = 0.36f,
+                    sizeDp = 108f,
                     legacyId = "cross:cbuttons",
                 ),
             )

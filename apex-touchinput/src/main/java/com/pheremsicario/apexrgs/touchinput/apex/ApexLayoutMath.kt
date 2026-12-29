@@ -1,5 +1,6 @@
 package com.pheremsicario.apexrgs.touchinput.apex
 
+import kotlin.math.hypot
 import kotlin.math.min
 
 /**
@@ -272,7 +273,7 @@ object ApexLayoutMath {
         // (WonderSwan Y-pad vs D-pad arm) and fit already caps 0.92.
         val styleScale =
             when (control.kind) {
-                ApexControlKind.DPAD ->
+                ApexControlKind.DPAD, ApexControlKind.C_BUTTONS ->
                     style.dpadFootprintScale * if (portrait) 0.94f else 1f
                 ApexControlKind.STICK -> style.stickScale
                 ApexControlKind.BUTTON -> if (control.isMenu) 1f else style.buttonScale
@@ -319,5 +320,28 @@ object ApexLayoutMath {
                         .coerceAtLeast(halfHeight + EDGE_MARGIN_DP),
                 )
         return ApexControlBounds(control, centerX, centerY, radius, halfWidth, halfHeight)
+    }
+}
+
+/** One movable N64 cluster. Drawing and hit testing use the same normalized centers. */
+internal enum class N64CButton(
+    val label: String,
+    val dx: Float,
+    val dy: Float,
+) {
+    UP("C▲", 0f, -1f),
+    DOWN("C▼", 0f, 1f),
+    LEFT("C◀", -1f, 0f),
+    RIGHT("C▶", 1f, 0f),
+    ;
+
+    companion object {
+        const val DISTANCE = 0.62f
+        const val RADIUS = 0.38f
+
+        fun hit(
+            x: Float,
+            y: Float,
+        ): N64CButton? = entries.firstOrNull { hypot(x - it.dx * DISTANCE, y - it.dy * DISTANCE) <= RADIUS + 0.05f }
     }
 }
