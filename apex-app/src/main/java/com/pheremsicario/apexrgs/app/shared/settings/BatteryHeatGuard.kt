@@ -10,6 +10,12 @@ object BatteryHeatGuard {
     const val THERMAL_MODERATE = 2
     const val THERMAL_SEVERE = 3
 
+    // Keep the lighter surface through LIGHT to avoid bouncing at the MODERATE boundary.
+    fun reduceSurface(
+        status: Int,
+        wasReduced: Boolean,
+    ): Boolean = status >= THERMAL_MODERATE || (wasReduced && status > 0)
+
     fun cap(
         profile: PerformanceProfile,
         thermalStatus: Int,

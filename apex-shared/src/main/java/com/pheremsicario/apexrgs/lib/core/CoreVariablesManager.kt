@@ -17,6 +17,9 @@ class CoreVariablesManager(
         systemCoreConfig: SystemCoreConfig,
         gameKey: String? = null,
     ): List<CoreVariable> {
+        // ARMSX2 gets a validated session config, including its per-game renderer and staged BIOS.
+        // System-wide raw options must never override this snapshot.
+        if (systemCoreConfig.coreID == CoreID.ARMSX2) return systemCoreConfig.defaultSettings
         val defaultMap = convertCoreVariablesToMap(systemCoreConfig.defaultSettings)
         val custom = convertCoreVariablesToMap(retrieveCustomCoreVariables(systemID, systemCoreConfig))
         // PPSSPP uses the same number for a fixed skip and the automatic limit. A saved
@@ -52,10 +55,6 @@ class CoreVariablesManager(
                         PcsxRearmedOptions.sanitize(merged, defaultMap),
                         resolveSelectedPadName(systemID, systemCoreConfig, gameKey),
                     )
-                CoreID.ARMSX2 -> {
-                    val renderer = if (merged["armsx2_renderer"] == "Software") "Software" else "OpenGL"
-                    defaults + ("armsx2_renderer" to renderer)
-                }
                 CoreID.FLYCAST -> FlycastOptions.sanitize(merged, defaultMap)
                 else -> merged
             }

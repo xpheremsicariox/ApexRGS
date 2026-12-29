@@ -1,0 +1,22 @@
+<resources>
+    <string name="ps2_graphics_title">PS2 graphics · This game</string>
+    <string name="ps2_graphics_restart">Save in-game, then close and reopen this game to apply changes.</string>
+    <string name="ps2_graphics_active">Running now · %1$s · %2$s</string>
+    <string name="ps2_graphics_preset">Performance preset</string>
+    <string name="ps2_graphics_preset_hint">Auto follows PS2 settings. Battery saver limits output to 480p and Low-end to 540p. Both use native resolution. Quality defaults to 2× on OpenGL.</string>
+    <string name="ps2_graphics_auto">Auto</string>
+    <string name="ps2_global_saver">Battery saver · All systems</string>
+    <string name="ps2_graphics_saver">Battery saver</string>
+    <string name="ps2_graphics_low">Low-end</string>
+    <string name="ps2_graphics_balanced">Balanced</string>
+    <string name="ps2_graphics_quality">Quality</string>
+    <string name="ps2_graphics_renderer">Renderer</string>
+    <string name="ps2_graphics_renderer_hint">Start with OpenGL ES. Try Software if a game has missing or broken graphics.</string>
+    <string name="ps2_graphics_default">PS2 default (%1$s)</string>
+    <string name="ps2_graphics_scale">Internal resolution</string>
+    <string name="ps2_graphics_scale_hint">Higher scales use more GPU power. Start at 1× if the game stutters or audio crackles.</string>
+    <string name="ps2_graphics_native">1× native</string>
+    <string name="ps2_graphics_workers">Software rendering threads</string>
+    <string name="ps2_graphics_workers_hint">Software runs at 1×. Auto uses up to two workers. ApexRGS reserves CPU time for gameplay and audio.</string>
+    <string name="ps2_graphics_limited">Battery saver, Low-end and heat protection limit graphics to 1× and one software worker. Your selections stay saved.</string>
+</resources>

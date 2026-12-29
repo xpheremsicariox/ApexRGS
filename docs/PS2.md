@@ -12,6 +12,22 @@ ApexRGS loads ARMSX2 inside its game process on ARM64 Android. The APK includes 
 
 **Remove engine and keep saves** removes the downloaded library. It leaves the BIOS, game files and ARMSX2 memory cards in place. Clearing Android app data or uninstalling ApexRGS can remove private saves.
 
+## Performance and graphics
+
+Open **Pause → Performance** or **Pause → Display**. The PS2 graphics card shows the renderer and internal scale used at launch. Settings on this card apply to the current game. Save in-game, close it and reopen it to apply changes. The **Battery saver · All systems** switch affects every console.
+
+| Preset | Internal resolution with Auto selected | Display output limit |
+| --- | --- | --- |
+| Auto | Follows PS2 settings, with Low-end as the fallback on low-RAM devices | Follows profile |
+| Battery saver | 1× | 480p |
+| Low-end | 1× | 540p |
+| Balanced | 1× | 720p |
+| Quality | 2× on OpenGL ES | Device resolution |
+
+Start with **Balanced**, **OpenGL ES** and **1×**. Try 2× when play is smooth. Higher scales up to 4× increase GPU load. For missing textures or broken effects, try **Software**. It runs at 1× and lets you choose up to four workers, subject to available CPU cores. Battery saver and Low-end limit it to one worker.
+
+On high-refresh displays ApexRGS requests a compatible 60 Hz mode at the current resolution. This leaves emulation speed unchanged. At launch, Android power saving or moderate heat activates the battery limits without overwriting saved choices. During play, Android 10 and later can temporarily lower display output to 480p as the phone heats up. Output returns to the session limit once the phone cools. The internal resolution stays fixed until the next launch.
+
 ## DualShock 2 touch controls
 
 In landscape, both sticks sit inward from the D-pad and face buttons. In portrait, L3 and R3 sit between the sticks, above SELECT and START. Hold the separate L3 or R3 button to keep it pressed while moving a stick. You can also tap the center of a fixed stick for a quick click.
