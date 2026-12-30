@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Restore the exact Dolphin, Dolphin Sys and Flycast inputs shipped in build 308."""
+"""Restore the exact Dolphin, Dolphin Sys and Flycast inputs shared by builds 308 and 318."""
 import hashlib
 import os
 import pathlib
@@ -11,10 +11,11 @@ import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 APP = ROOT / "apex-app/src/main"
-PACK_URL = ("https://github.com/xpheremsicariox/ApexRGS/releases/download/"
-            "v1.19.0/ApexRGS-1.19.0-preview.zip")
-PACK_SHA256 = "3f69e15756b2d3272423f6790ee098fc80a6572568fb1caf81b0611ba1538c9a"
-APK_SHA256 = "b38f5ab8c9dc7a6daddbfa7b05cb84a09c921213d195cc5ba674f0fd909422dc"
+APK_URL = "https://github.com/xpheremsicariox/ApexRGS/releases/download/v1.19.0-build.318/ApexRGS.apk"
+APK_SHA256 = "3d2f4865247c6c5203f028d9cae28d0846881664465fd1accb11f243c9bf13e0"
+# The old ZIP is optional for developers who kept an offline copy.
+LEGACY_PACK_SHA256 = "3f69e15756b2d3272423f6790ee098fc80a6572568fb1caf81b0611ba1538c9a"
+LEGACY_APK_SHA256 = "b38f5ab8c9dc7a6daddbfa7b05cb84a09c921213d195cc5ba674f0fd909422dc"
 DOLPHIN_SHA256 = "1a95fddee8e7cd345a4d4378eda1c410754531d17bfccde616536dfd441d639a"
 FLYCAST_SHA256 = "863d00229a521f9f78ea29791845c36ba1c47cbecebbcc6c149904fa81a2e0e8"
 # This is the normalized Sys ZIP inside the APK, not Libretro's source archive.
@@ -40,25 +41,29 @@ def verified_copy(source, dest, size, expected):
     while remaining:
         chunk = source.read(min(1024 * 1024, remaining))
         if not chunk:
-            raise ValueError("Incomplete build 308 archive")
+            raise ValueError("Incomplete core input archive")
         digest.update(chunk)
         dest.write(chunk)
         remaining -= len(chunk)
     if source.read(1) or digest.hexdigest() != expected:
-        raise ValueError("Unexpected build 308 archive size or SHA-256")
+        raise ValueError("Unexpected core input archive size or SHA-256")
     dest.seek(0)
 
 
 def restore_inputs():
-    # The versioned ZIP remains distinct from the public instant-install APK.
-    # Never run the old APK or extract its application code, keys or other files.
-    with tempfile.TemporaryFile() as pack, tempfile.TemporaryFile() as apk:
-        local = os.environ.get("APEX_BUILD_308_ZIP")
-        print("Restoring verified cores from", local or PACK_URL, flush=True)
-        with (open(local, "rb") if local else urllib.request.urlopen(PACK_URL, timeout=90)) as source:
-            verified_copy(source, pack, 241595858, PACK_SHA256)
-        with zipfile.ZipFile(pack) as archive, archive.open("ApexRGS.apk") as source:
-            verified_copy(source, apk, 241554278, APK_SHA256)
+    # Read only the three pinned inputs. Never execute the APK or copy application code.
+    local = os.environ.get("APEX_BUILD_318_APK")
+    legacy = os.environ.get("APEX_BUILD_308_ZIP")
+    with tempfile.TemporaryFile() as apk:
+        if legacy and not local:
+            with tempfile.TemporaryFile() as pack, open(legacy, "rb") as source:
+                verified_copy(source, pack, 241595858, LEGACY_PACK_SHA256)
+                with zipfile.ZipFile(pack) as archive, archive.open("ApexRGS.apk") as entry:
+                    verified_copy(entry, apk, 241554278, LEGACY_APK_SHA256)
+        else:
+            print("Restoring verified core inputs from", local or APK_URL, flush=True)
+            with (open(local, "rb") if local else urllib.request.urlopen(APK_URL, timeout=120)) as source:
+                verified_copy(source, apk, 241637951, APK_SHA256)
         with zipfile.ZipFile(apk) as archive:
             return {name: archive.read(name) for name in INPUTS}
 
@@ -97,7 +102,7 @@ def main():
         for name, (size, digest) in INPUTS.items():
             data = inputs[name]
             if len(data) != size or hashlib.sha256(data).hexdigest() != digest:
-                raise ValueError("Build 308 input differs from lock: " + name)
+                raise ValueError("Core input differs from lock: " + name)
         for name, data in inputs.items():
             path = output_path(name)
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -109,7 +114,7 @@ def main():
         if not any(name.startswith("GameSettings/") for name in archive.namelist()):
             raise ValueError("Dolphin Sys package missing GameSettings")
     output_path("assets/dolphin-sys.sha256").write_text(SYS_SHA256 + "\n")
-    print("Verified build 308 Flycast, Dolphin and Dolphin Sys files.")
+    print("Verified pinned Flycast, Dolphin and Dolphin Sys files.")
 
 
 if __name__ == "__main__":

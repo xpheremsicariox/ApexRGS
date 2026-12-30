@@ -1,5 +1,5 @@
 name: Prepare unsigned Android candidate
-run-name: ApexRGS 1.19.1 · PR 60 build 337 + PS2 fixes · signing input only
+run-name: ApexRGS signing input only · ${{ github.ref_name }} · ${{ github.sha }}
 on:
   push:
     branches: [release/prepare-production]
@@ -35,20 +35,8 @@ jobs:
           sdkmanager "ndk;26.1.10909125" "cmake;3.22.1" "platforms;android-33" "platforms;android-35" "build-tools;34.0.0"
           python3 tools/prepare-libretrodroid.py
           python3 tools/prepare-chd.py
-      - name: Restore only the three pinned emulator inputs from build 318
-        run: |
-          set -euo pipefail
-          curl -fsSL --retry 3 https://github.com/xpheremsicariox/ApexRGS/releases/download/v1.19.0-build.318/ApexRGS.apk -o "$RUNNER_TEMP/inputs.apk"
-          echo "3d2f4865247c6c5203f028d9cae28d0846881664465fd1accb11f243c9bf13e0  $RUNNER_TEMP/inputs.apk" | sha256sum -c -
-          cd apex-app/src/main
-          mkdir -p jniLibs/arm64-v8a assets
-          for core in dolphin flycast; do
-            path="arm64-v8a/lib${core}_libretro_android.so"
-            unzip -p "$RUNNER_TEMP/inputs.apk" "lib/$path" > "jniLibs/$path"
-          done
-          unzip -p "$RUNNER_TEMP/inputs.apk" assets/dolphin-sys.zip > assets/dolphin-sys.zip
-          cd ../../..
-          python3 tools/prepare-dolphin.py
+      - name: Restore the pinned Dolphin, Flycast and system files
+        run: python3 tools/prepare-dolphin.py
       - name: Compile non-debuggable APK without signing credentials
         run: |
           chmod +x gradlew
@@ -71,7 +59,7 @@ jobs:
           echo "Unsigned internal candidate only. Distribution review is separate." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:
-          name: ApexRGS-1.19.1-signing-input-only
+          name: ApexRGS-signing-input-only-${{ github.sha }}
           path: ${{ runner.temp }}/candidate/
           if-no-files-found: error
           retention-days: 1
