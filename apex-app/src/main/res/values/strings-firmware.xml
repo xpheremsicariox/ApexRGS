@@ -54,4 +54,12 @@
     <string name="firmware_required_files">Needs your own: %1$s</string>
     <string name="firmware_required_folder">Built-in folder %1$s is created by ApexRGS — you do not make folders. ROMs go in %2$s, created on scan when your ROM folder allows writing.</string>
     <string name="firmware_required_import">Import %1$s BIOS</string>
+    <string name="rom_folders_title">ROM folders — every system</string>
+    <string name="rom_folders_hint">ApexRGS creates each system folder itself — you do not make folders. Tap Add ROMs on a system and pick your own game files; they are copied into that system folder and the library rescans. If your granted ROM folder is read-only, imports go to the app ROM folder instead.</string>
+    <string name="rom_folder_destination">%1$s · accepts %2$s</string>
+    <string name="rom_add">Add %1$s ROMs</string>
+    <string name="rom_import_done">Added %1$d ROM file(s) to %2$s/ — rescanning library.</string>
+    <string name="rom_import_partial">Added %1$d ROM file(s). Rejected (wrong type for this system): %2$s. This system accepts %3$s</string>
+    <string name="rom_import_rejected">Nothing added — wrong type for this system: %1$s. This system accepts %2$s</string>
+    <string name="rom_import_failed">Could not add ROMs. Check file access and free space, then try again.</string>
 </resources>
