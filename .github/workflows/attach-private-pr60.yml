@@ -67,9 +67,17 @@ jobs:
           Path('ApexRGS-1.19.0-PR60-signed.apk').write_bytes(result)
           PY
           echo "$expected  $apk" | sha256sum -c -
-          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+          signer="$ANDROID_HOME/build-tools/34.0.0/apksigner"
+          if [[ ! -x "$signer" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;34.0.0'
+          fi
           echo "signer=$signer" >> "$GITHUB_ENV"
-          "$signer" verify --print-certs "$apk" > identity
+          "$signer" verify --verbose --print-certs "$apk" | tee identity | grep -v '^WARNING:'
+          for scheme in 1 2 3; do
+            grep -Eq "^Verified using v$scheme scheme .*: true$" identity
+          done
           grep -Fx 'Signer #1 certificate SHA-256 digest: 910085bc27cfedd8b816697a54a89ad4d25c199c08e0d266e9d1b543af03d082' identity
       - name: Upload only to the draft and independently verify its download
         env:
@@ -87,4 +95,4 @@ jobs:
           gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > download.apk
           cmp "$apk" download.apk
           echo "$expected  download.apk" | sha256sum -c -
-          "$signer" verify --verbose --print-certs download.apk
+          "$signer" verify --verbose --print-certs download.apk | grep -v '^WARNING:'
