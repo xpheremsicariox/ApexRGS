@@ -224,8 +224,14 @@ ISO files can belong to several consoles, so the folder decides which one to use
 ### Per-system folders and BIOS
 
 Every system has its own ROM folder inside your ROMs directory
-(`nes/`, `snes/`, `lynx/`, `segacd/`, `gamecube/`, ...). Folder names
-are case insensitive; for shared formats the folder decides the system.
+(`nes/`, `snes/`, `lynx/`, `segacd/`, `gamecube/`, ...), built into
+the app like PS2: open **Settings → BIOS and firmware → ROM folders**,
+find the system, and tap **Add ROMs**. ApexRGS creates the folder
+itself, copies your picked game files into it (wrong-system file
+types are rejected with the accepted list), and rescans. If your
+granted ROM folder is read-only, imports go to the app ROM folder
+instead and the screen says so. Folder names are case insensitive;
+for shared formats the folder decides the system.
 
 Only systems that cannot boot without BIOS get BIOS setup, built into
 the app like PS2: open **Settings → BIOS and firmware**, find the
@@ -246,6 +252,11 @@ If a required BIOS is missing, the game does not launch and ApexRGS
 points to the system's Import button in Settings instead of exiting. Systems with
 built-in HLE or optional BIOS (PS1, Game Boy family, Master System,
 Game Gear, Genesis, Nintendo DS, Dreamcast) need no BIOS folder.
+No other system needs keys or firmware files to boot: PSP and
+Dreamcast use built-in support, Nintendo DS/3DS firmware and keys
+are optional extras, not launch gates, so they get no setup section.
+ROM and BIOS files are always your own; none are bundled or
+downloaded.
 
 Compatibility and performance depend on the device and game.
 [Core versions, sources and licenses](docs/core-provenance.json)
