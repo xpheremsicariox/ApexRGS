@@ -59,10 +59,6 @@ class CheatBrowserTest {
             CheatFormat.GBA.normalizeCatalogCode("B4336FA9+4DFEFB79"),
         )
         assertEquals(
-            listOf("02012345 00000001", "D2000000 00000000"),
-            CheatFormat.NDS.normalizeCatalogCode("02012345+00000001+D2000000+00000000"),
-        )
-        assertEquals(
             listOf("8004FC80 0000", "8004FC81 0000"),
             CheatFormat.N64.normalizeCatalogCode("8004FC80 0000;8004FC81 0000"),
         )
@@ -79,7 +75,7 @@ class CheatBrowserTest {
         assertEquals(CheatFormat.SMS, CheatFormat.forSystem("gg"))
         assertEquals(CheatFormat.GENESIS, CheatFormat.forSystem("scd"))
         assertEquals(CheatFormat.N64, CheatFormat.forSystem("n64"))
-        assertEquals(CheatFormat.NDS, CheatFormat.forSystem("nds"))
+        assertNull(CheatFormat.forSystem("nds"))
         assertEquals(CheatFormat.PSP, CheatFormat.forSystem("psp"))
         assertNull(CheatFormat.forSystem("ps2"))
         assertTrue(!CheatFormat.hasBrowser("ps2"))

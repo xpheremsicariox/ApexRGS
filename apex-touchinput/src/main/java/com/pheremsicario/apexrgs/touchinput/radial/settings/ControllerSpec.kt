@@ -16,10 +16,6 @@ object ControllerSpec {
         mapOf(
             TouchControllerID.GB to setOf("D-pad", "A", "B", "Select", "Start"),
             TouchControllerID.NES to setOf("D-pad", "A", "B", "Select", "Start"),
-            TouchControllerID.DESMUME to
-                setOf("D-pad", "A", "B", "X", "Y", "L", "R", "Select", "Start", "Microphone", "Close lid"),
-            TouchControllerID.MELONDS to
-                setOf("D-pad", "A", "B", "X", "Y", "L", "R", "Select", "Start", "Microphone", "Close lid"),
             TouchControllerID.PSX to digitalPlayStation,
             TouchControllerID.PS2_DISC to dualAnalogPlayStation,
             TouchControllerID.PSX_DUALSHOCK to dualAnalogPlayStation,
@@ -90,23 +86,6 @@ object ControllerSpec {
                 setOf("X pad", "Y1", "Y2", "Y3", "Y4", "A", "B", "Start", "Rotate"),
             TouchControllerID.WS_PORTRAIT to
                 setOf("X pad", "X1", "X2", "X3", "X4", "A", "B", "Start", "Rotate"),
-            TouchControllerID.NINTENDO_3DS to
-                setOf(
-                    "D-pad",
-                    "Circle Pad",
-                    "C-stick",
-                    "A",
-                    "B",
-                    "X",
-                    "Y",
-                    "L",
-                    "R",
-                    "ZL",
-                    "ZR",
-                    "Select",
-                    "Start",
-                    "Home",
-                ),
             TouchControllerID.GAMECUBE to
                 setOf(
                     "Control stick",

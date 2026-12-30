@@ -34,12 +34,6 @@ class ControllerSpecTest {
     }
 
     @Test
-    fun nintendo3dsHasNew3dsControls() {
-        val controls = ControllerSpec.controls.getValue(TouchControllerID.NINTENDO_3DS)
-        assertTrue(controls.containsAll(setOf("Circle Pad", "C-stick", "ZL", "ZR", "Home")))
-    }
-
-    @Test
     fun wonderSwanPadsMatchOrientation() {
         assertEquals(
             setOf("X pad", "Y1", "Y2", "Y3", "Y4", "A", "B", "Start", "Rotate"),
@@ -60,13 +54,12 @@ class ControllerSpecTest {
     }
 
     @Test
-    fun dualShockLayoutsHaveStickClicksButPspAnd3dsSticksDoNot() {
+    fun dualShockLayoutsHaveStickClicksButPspDoesNot() {
         assertTrue(
             ControllerSpec.controls
                 .getValue(TouchControllerID.PSX_DUALSHOCK)
                 .containsAll(setOf("L3", "R3")),
         )
         assertFalse(ControllerSpec.controls.getValue(TouchControllerID.PSP).contains("L3"))
-        assertFalse(ControllerSpec.controls.getValue(TouchControllerID.NINTENDO_3DS).contains("L3"))
     }
 }

@@ -352,7 +352,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
 
         // Apex Controller Engine: one overlay for every system. Controls
         // sit at the screen edges; touches that miss every control are not
-        // consumed, so the game view (DS/3DS touch) stays reachable.
+        // consumed by the overlay.
         val layoutControls =
             if (currentControllerConfig != null && touchControllerSettings != null) {
                 val id = currentControllerConfig.touchControllerID

@@ -68,7 +68,6 @@ enum class PerformanceProfile(
                     CoreVariable("ppsspp_internal_resolution", "480x272"),
                     CoreVariable("ppsspp_texture_anisotropic_filtering", "disabled"),
                 )
-            CoreID.CITRA -> listOf(CoreVariable("citra_resolution_factor", "1x (Native)"))
             CoreID.DOLPHIN ->
                 listOf(
                     CoreVariable("dolphin_efb_scale", "1"),
@@ -85,7 +84,6 @@ enum class PerformanceProfile(
             CoreID.FLYCAST ->
                 FlycastOptions.profileDefaults(FlycastOptions.Profile.SPEED)
             CoreID.PPSSPP -> lightGraphics(core) + CoreVariable("ppsspp_frame_duplication", "disabled")
-            CoreID.DESMUME -> listOf(CoreVariable("desmume_frameskip", "2"))
             CoreID.DOLPHIN ->
                 lightGraphics(core) +
                     listOf(
@@ -103,8 +101,6 @@ enum class PerformanceProfile(
                 FlycastOptions.profileDefaults(FlycastOptions.Profile.QUALITY)
             CoreID.MUPEN64_PLUS_NEXT -> listOf(CoreVariable("mupen64plus-43screensize", "640x480"))
             CoreID.PPSSPP -> listOf(CoreVariable("ppsspp_internal_resolution", "960x544"))
-            CoreID.DESMUME -> listOf(CoreVariable("desmume_frameskip", "0"))
-            CoreID.CITRA -> listOf(CoreVariable("citra_resolution_factor", "2x"))
             CoreID.DOLPHIN -> listOf(CoreVariable("dolphin_efb_scale", "2"))
             else -> emptyList()
         }
@@ -116,8 +112,6 @@ enum class PerformanceProfile(
                 SystemID.PS2_DISC,
                 SystemID.N64,
                 SystemID.PSP,
-                SystemID.NDS,
-                SystemID.NINTENDO_3DS,
                 SystemID.GAMECUBE,
                 SystemID.DREAMCAST,
             )

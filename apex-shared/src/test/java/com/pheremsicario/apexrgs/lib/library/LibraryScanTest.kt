@@ -91,7 +91,7 @@ class LibraryScanTest {
 
     @Test
     fun cartridgeFilesSkipTheExtraSerialRead() {
-        for (name in listOf("game.nes", "game.GBA", "game.sfc", "readme.txt")) {
+        for (name in listOf("game.nes", "game.GBA", "game.sfc", "readme.txt", "game.3DS", "game.nds")) {
             val result = SerialScanner.extractInfo(name) { error("Unexpected serial scan") }
             assertEquals(SerialScanner.DiskInfo(null, null), result)
         }
@@ -99,7 +99,7 @@ class LibraryScanTest {
 
     @Test
     fun discFormatsOpenAndCloseOneStream() {
-        for (name in listOf("game.ISO", "game.bin", "game.pbp", "game.3DS")) {
+        for (name in listOf("game.ISO", "game.bin", "game.pbp")) {
             var opened = 0
             var closed = 0
             SerialScanner.extractInfo(name) {

@@ -12,7 +12,8 @@ import kotlinx.coroutines.launch
 
 class InputBindingUpdater(private val inputDeviceManager: InputDeviceManager, intent: Intent) {
     val extras = parseExtras(intent)
-    private val system = intent.getStringExtra(REQUEST_SYSTEM)?.let { SystemID.valueOf(it) }
+    private val requestedSystem = intent.getStringExtra(REQUEST_SYSTEM)
+    private val system = SystemID.entries.firstOrNull { it.name == requestedSystem }
 
     fun getTitle(context: Context): String {
         val keyName = InputKey(extras.retroKey).displayName()
@@ -30,6 +31,11 @@ class InputBindingUpdater(private val inputDeviceManager: InputDeviceManager, in
         scope: CoroutineScope,
         onSaved: () -> Unit,
     ): Boolean {
+        // Never turn an obsolete system binding into a global binding.
+        if (requestedSystem != null && system == null) {
+            onSaved()
+            return true
+        }
         val device = event.device ?: return false
         if (device.id != extras.device.id) return false
         if (InputKey(event.keyCode) !in device.getInputClass().getInputKeys()) return false

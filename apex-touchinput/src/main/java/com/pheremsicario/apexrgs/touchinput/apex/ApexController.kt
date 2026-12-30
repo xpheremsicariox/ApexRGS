@@ -177,17 +177,6 @@ private fun consoleSkin(
             } else {
                 SkinGrey
             }
-        TouchControllerID.DESMUME,
-        TouchControllerID.MELONDS,
-        TouchControllerID.NINTENDO_3DS,
-        ->
-            when (label) {
-                "A" -> PadSkin(Color(0xE62A2A30), Color(0xFFE5484D))
-                "B" -> PadSkin(Color(0xE62A2A30), Color(0xFFE9B93C))
-                "X" -> PadSkin(Color(0xE62A2A30), Color(0xFF5B8DEF))
-                "Y" -> PadSkin(Color(0xE62A2A30), Color(0xFF4CC38A))
-                else -> SkinGrey
-            }
         TouchControllerID.N64 ->
             when (label) {
                 "A" -> PadSkin(Color(0xE62E5FDB), ApexWhite)
@@ -318,8 +307,6 @@ private fun knobColor(
         skinMode == TouchControllerSettingsManager.SKIN_APEX -> Color(0xFF2A2A32)
         controllerId == TouchControllerID.GAMECUBE && control.label == "C-stick" ->
             Color(0xFFE9B93C)
-        controllerId == TouchControllerID.NINTENDO_3DS && control.label == "Circle Pad" ->
-            Color(0xFFC9CCD1)
         controllerId == TouchControllerID.N64 -> Color(0xFF8A8F98)
         controllerId == TouchControllerID.PSP -> Color(0xFF2A2A30)
         else -> Color(0xFF17171C)
@@ -349,8 +336,7 @@ private fun isFloatingStick(
  * Apex Controller Engine renderer + touch handling for every system.
  * Individual black/red controls, no cluster discs. Play and edit use the
  * exact same geometry; edit mode drags controls instead of sending input.
- * Touches that miss every control are not consumed, so DS/3DS touchscreen
- * areas stay reachable.
+ * Touches that miss every control are not consumed.
  */
 @Composable
 fun ApexController(
@@ -587,9 +573,6 @@ fun ApexController(
                                         change.consume()
                                     } else if (engine.ownsPointer(pointerId) && change.pressed) {
                                         // Holding a control: keep its moves.
-                                        // A second finger that missed every
-                                        // control stays unconsumed so DS/3DS
-                                        // touchscreen taps still land.
                                         change.consume()
                                     }
                                     tick++

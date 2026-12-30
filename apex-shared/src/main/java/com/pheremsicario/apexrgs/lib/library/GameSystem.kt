@@ -41,7 +41,6 @@ data class GameSystem(
     val supportedExtensions: List<String> = uniqueExtensions,
     val hasMultiDiskSupport: Boolean = false,
     val fastForwardSupport: Boolean = true,
-    val hasTouchScreen: Boolean = false,
 ) {
     val managesOwnSaves: Boolean
         get() = systemCoreConfigs.all { it.coreID.managesOwnSaves }
@@ -1208,107 +1207,6 @@ data class GameSystem(
                         ),
                 ),
                 GameSystem(
-                    SystemID.NDS,
-                    "Nintendo - Nintendo DS",
-                    R.string.game_system_title_nds,
-                    R.string.game_system_abbr_nds,
-                    listOf(
-                        SystemCoreConfig(
-                            CoreID.DESMUME,
-                            exposedSettings =
-                                listOf(
-                                    ExposedSetting(
-                                        "desmume_screens_layout",
-                                        R.string.setting_desmume_screens_layout,
-                                        arrayListOf(
-                                            ExposedSetting.Value(
-                                                "top/bottom",
-                                                R.string.value_desmume_screens_layout_topbottom,
-                                            ),
-                                            ExposedSetting.Value(
-                                                "left/right",
-                                                R.string.value_desmume_screens_layout_leftright,
-                                            ),
-                                        ),
-                                    ),
-                                    ExposedSetting(
-                                        "desmume_frameskip",
-                                        R.string.setting_desmume_frameskip,
-                                    ),
-                                ),
-                            defaultSettings =
-                                listOf(
-                                    CoreVariable("desmume_pointer_type", "touch"),
-                                    CoreVariable("desmume_frameskip", "1"),
-                                ),
-                            controllerConfigs =
-                                hashMapOf(
-                                    0 to arrayListOf(ControllerConfigs.DESMUME),
-                                ),
-                            skipDuplicateFrames = false,
-                        ),
-                        SystemCoreConfig(
-                            CoreID.MELONDS,
-                            exposedSettings =
-                                listOf(
-                                    ExposedSetting(
-                                        "melonds_screen_layout1",
-                                        R.string.setting_melonds_screen_layout,
-                                        arrayListOf(
-                                            ExposedSetting.Value(
-                                                "top-bottom",
-                                                R.string.value_melonds_screen_layout_topbottom,
-                                            ),
-                                            ExposedSetting.Value(
-                                                "left-right",
-                                                R.string.value_melonds_screen_layout_leftright,
-                                            ),
-                                        ),
-                                    ),
-                                    ExposedSetting(
-                                        "melonds_mic_input",
-                                        R.string.setting_melonds_mic_input,
-                                        arrayListOf(
-                                            ExposedSetting.Value(
-                                                "microphone",
-                                                R.string.value_melonds_mic_input_microphone,
-                                            ),
-                                            ExposedSetting.Value(
-                                                "blow",
-                                                R.string.value_melonds_mic_input_blow,
-                                            ),
-                                        ),
-                                    ),
-                                ),
-                            exposedAdvancedSettings =
-                                listOf(
-                                    ExposedSetting(
-                                        "melonds_threaded_renderer",
-                                        R.string.setting_melonds_threaded_renderer,
-                                    ),
-                                    ExposedSetting(
-                                        "melonds_jit_enable",
-                                        R.string.setting_melonds_jit_enable,
-                                    ),
-                                ),
-                            defaultSettings =
-                                listOf(
-                                    CoreVariable("melonds_number_of_screen_layouts", "1"),
-                                    CoreVariable("melonds_touch_mode", "Touch"),
-                                    CoreVariable("melonds_threaded_renderer", "enabled"),
-                                ),
-                            controllerConfigs =
-                                hashMapOf(
-                                    0 to arrayListOf(ControllerConfigs.MELONDS),
-                                ),
-                            statesVersion = 2,
-                            supportsMicrophone = true,
-                        ),
-                    ),
-                    uniqueExtensions = listOf("nds"),
-                    hasTouchScreen = true,
-                ),
-                GameSystem(
                     SystemID.ATARI7800,
                     "Atari - 7800",
                     R.string.game_system_title_atari7800,
@@ -1564,62 +1462,6 @@ data class GameSystem(
                     // disc 1 only, honestly, until phone proof.
                     hasMultiDiskSupport = false,
                     fastForwardSupport = true,
-                ),
-                GameSystem(
-                    SystemID.NINTENDO_3DS,
-                    "Nintendo - Nintendo 3DS",
-                    R.string.game_system_title_3ds,
-                    R.string.game_system_abbr_3ds,
-                    listOf(
-                        SystemCoreConfig(
-                            CoreID.CITRA,
-                            controllerConfigs =
-                                hashMapOf(
-                                    0 to arrayListOf(ControllerConfigs.NINTENDO_3DS),
-                                ),
-                            defaultSettings =
-                                listOf(
-                                    CoreVariable("citra_use_acc_mul", "disabled"),
-                                    CoreVariable("citra_touch_touchscreen", "enabled"),
-                                    CoreVariable("citra_mouse_touchscreen", "disabled"),
-                                    CoreVariable("citra_render_touchscreen", "disabled"),
-                                    CoreVariable("citra_use_hw_shader_cache", "disabled"),
-                                ),
-                            exposedSettings =
-                                listOf(
-                                    ExposedSetting(
-                                        "citra_layout_option",
-                                        R.string.setting_citra_layout_option,
-                                        arrayListOf(
-                                            ExposedSetting.Value(
-                                                "Default Top-Bottom Screen",
-                                                R.string.value_citra_layout_option_topbottom,
-                                            ),
-                                            ExposedSetting.Value(
-                                                "Side by Side",
-                                                R.string.value_citra_layout_option_sidebyside,
-                                            ),
-                                        ),
-                                    ),
-                                    ExposedSetting(
-                                        "citra_resolution_factor",
-                                        R.string.setting_citra_resolution_factor,
-                                    ),
-                                    ExposedSetting(
-                                        "citra_use_acc_mul",
-                                        R.string.setting_citra_use_acc_mul,
-                                    ),
-                                    ExposedSetting(
-                                        "citra_use_acc_geo_shaders",
-                                        R.string.setting_citra_use_acc_geo_shaders,
-                                    ),
-                                ),
-                            statesSupported = false,
-                            supportedOnlyArchitectures = setOf("arm64-v8a"),
-                        ),
-                    ),
-                    uniqueExtensions = listOf("3ds"),
-                    hasTouchScreen = true,
                 ),
             )
 

@@ -70,7 +70,7 @@ import java.util.zip.GZIPInputStream
 private val SUPPORTED_SYSTEM_IDS =
     listOf(
         "psp", "psx", "ps2_disc", "dreamcast",
-        "nes", "snes", "gb", "gbc", "gba", "gc", "md", "scd", "sms", "gg", "n64", "nds",
+        "nes", "snes", "gb", "gbc", "gba", "gc", "md", "scd", "sms", "gg", "n64",
     )
 
 @Composable

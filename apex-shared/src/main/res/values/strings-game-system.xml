@@ -32,7 +32,6 @@
     <string name="game_system_abbr_psx">PS1</string>
     <string name="game_system_abbr_ps3">PS3</string>
     <string name="game_system_title_ps3">PlayStation 3 · RPCS3</string>
-    <string name="game_system_abbr_nds">NDS</string>
     <string name="game_system_abbr_sms">SMS</string>
     <string name="game_system_abbr_psp">PSP</string>
     <string name="game_system_abbr_arcade_fbneo">FBNeo</string>
@@ -45,7 +44,6 @@
     <string name="game_system_abbr_ws">WS</string>
     <string name="game_system_abbr_wsc">WSC</string>
     <string name="game_system_abbr_dos">DOS</string>
-    <string name="game_system_abbr_3ds">3DS</string>
 
     <string name="game_system_title_nes">Nintendo</string>
     <string name="game_system_title_atari2600">Atari 2600</string>
@@ -58,7 +56,6 @@
     <string name="game_system_title_gba">Game Boy Advance</string>
     <string name="game_system_title_n64">Nintendo 64</string>
     <string name="game_system_title_psx">PlayStation</string>
-    <string name="game_system_title_nds">Nintendo DS</string>
     <string name="game_system_title_sms">Sega Master System</string>
     <string name="game_system_title_psp">PlayStation Portable</string>
     <string name="game_system_title_arcade_fbneo">FBNeo</string>
@@ -71,7 +68,6 @@
     <string name="game_system_title_ws">WonderSwan</string>
     <string name="game_system_title_wsc">WonderSwan Color</string>
     <string name="game_system_title_dos">DOS (Beta)</string>
-    <string name="game_system_title_3ds">Nintendo 3DS (Beta)</string>
 
     <string name="game_system_title_arcade">Arcade</string>
     <string name="game_system_abbr_ps2_disc">PS2</string>

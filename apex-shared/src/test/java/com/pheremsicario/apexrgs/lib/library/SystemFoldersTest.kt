@@ -63,13 +63,36 @@ class SystemFoldersTest {
         assertEquals(SystemID.WS, detect("/ROMs/ws/Game.ws"))
         assertEquals(SystemID.WSC, detect("/ROMs/wsc/Game.wsc"))
         assertEquals(SystemID.DOS, detect("/ROMs/dos/Game.dosz"))
-        assertEquals(SystemID.NINTENDO_3DS, detect("/ROMs/3ds/Game.3ds"))
-        assertEquals(SystemID.NDS, detect("/ROMs/nds/Game.nds"))
         assertEquals(SystemID.FBNEO, detect("/ROMs/arcade/Game.zip"))
         // Nearest folder wins; partial names never match.
         assertEquals(SystemID.LYNX, detect("/ROMs/nes/lynx/Game.lnx"))
         assertNull(detect("/ROMs/lynx backups/Game.lnx"))
         assertNull(detect("/ROMs/Game.lnx"))
+    }
+
+    @Test
+    fun retiredHandheldsCannotBeSelectedOrScanned() {
+        for (id in listOf("nds", "dsi", "2ds", "3ds")) {
+            assertNull(GameSystem.findByIdOrNull(id))
+            assertNull(GameSystem.findByUniqueFileExtension(id))
+            assertNull(SystemFolders.systemForPath("/ROMs/$id/Game.zip"))
+        }
+        for (ext in listOf("NDS", "dsi", "3DS", "3dsx", "2ds", "cia", "cci", "cxi", "srl")) {
+            assertTrue(SystemFolders.isRetiredHandheldImage("folder/Game.$ext"))
+        }
+        for (ext in listOf("nes", "fds", "sfc", "gb", "gbc", "gba", "z64", "gcm", "rvz")) {
+            assertFalse(SystemFolders.isRetiredHandheldImage("Game.$ext"))
+        }
+    }
+
+    @Test
+    fun everyRemainingConsoleHasOneEngineAndNintendoSystemsArePreserved() {
+        for (system in GameSystem.all()) {
+            assertEquals(system.id.name, 1, system.systemCoreConfigs.size)
+        }
+        for (id in listOf("nes", "snes", "gb", "gbc", "gba", "n64", "gc")) {
+            assertEquals(id, GameSystem.findById(id).id.dbname)
+        }
     }
 
     @Test

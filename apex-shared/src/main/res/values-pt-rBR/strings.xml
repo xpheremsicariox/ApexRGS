@@ -48,19 +48,9 @@
     <string name="setting_ppsspp_texture_filtering">Filtragem da textura</string>
     <string name="setting_fbneo_frameskip">Frameskip</string>
     <string name="setting_fbneo_cpu_speed_adjust">Velocidade da CPU</string>
-    <string name="setting_desmume_screens_layout">Layout das telas</string>
-    <string name="setting_desmume_frameskip">Frameskip</string>
-    <string name="setting_melonds_screen_layout">Layout de tela</string>
-    <string name="setting_melonds_threaded_renderer">Renderizador de thread</string>
-    <string name="setting_melonds_jit_enable">Recompilador dinâmico</string>
-    <string name="setting_melonds_mic_input">Modo microfone</string>
     <string name="setting_wswan_rotate_display">Orientação</string>
     <string name="setting_wswan_mono_palette">Colorização</string>
     <string name="setting_handy_rot">Rotação da tela</string>
-    <string name="setting_citra_layout_option">Layout das telas</string>
-    <string name="setting_citra_resolution_factor">Escala da resolução</string>
-    <string name="setting_citra_use_acc_mul">Multiplicação precisa das sombras</string>
-    <string name="setting_citra_use_acc_geo_shaders">Geometria precisa das sombras</string>
     <!-- Core settings values. Duplicated here to ease the translation process. -->
     <string name="value_gambatte_mix_frames_disabled">Desabilitado</string>
     <string name="value_gambatte_mix_frames_mix">Simples</string>
@@ -100,16 +90,6 @@
     <string name="value_mupen64plus_mupen64plus_pak1_none">Nenhum</string>
     <string name="value_mupen64plus_mupen64plus_pak2_none">Nenhum</string>
     <string name="value_mupen64plus_mupen64plus_pak2_rumble">Vibração</string>
-    <string name="value_melonds_screen_layout_topbottom">Superior - Inferior</string>
-    <string name="value_melonds_screen_layout_leftright">Esquerda - Direita</string>
-    <string name="value_melonds_screen_layout_hybridtop">Topo híbrido</string>
-    <string name="value_melonds_screen_layout_hybridbottom">Híbrido Inferior</string>
-    <string name="value_melonds_mic_input_microphone">Microfone físico</string>
-    <string name="value_melonds_mic_input_blow">Simular sons de sopro</string>
-    <string name="value_citra_layout_option_topbottom">Superior — inferior</string>
-    <string name="value_citra_layout_option_sidebyside">Esquerda — direita</string>
-    <string name="value_desmume_screens_layout_topbottom">Superior — inferior</string>
-    <string name="value_desmume_screens_layout_leftright">Esquerda — direita</string>
     <string name="value_ppsspp_cpu_core_jit">JIT</string>
     <string name="value_ppsspp_cpu_core_irjit">IR JIT</string>
     <string name="value_ppsspp_cpu_core_interpreter">Interpretador</string>

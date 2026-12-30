@@ -39,7 +39,6 @@ fun usePlayDynamicFeatures(): Boolean {
 
 if (usePlayDynamicFeatures()) {
     include(
-        ":lemuroid_core_desmume",
         ":lemuroid_core_dosbox_pure",
         ":lemuroid_core_fbneo",
         ":lemuroid_core_fceumm",
@@ -50,20 +49,16 @@ if (usePlayDynamicFeatures()) {
         ":lemuroid_core_mednafen_ngp",
         ":lemuroid_core_mednafen_pce_fast",
         ":lemuroid_core_mednafen_wswan",
-        ":lemuroid_core_melonds",
         ":lemuroid_core_mgba",
         ":lemuroid_core_mupen64plus_next_gles3",
         ":lemuroid_core_pcsx_rearmed",
         ":lemuroid_core_ppsspp",
         ":lemuroid_core_prosystem",
         ":lemuroid_core_snes9x",
-        ":lemuroid_core_stella",
-        ":lemuroid_core_citra"
+        ":lemuroid_core_stella"
     )
 
     project(":lemuroid_core_gambatte").projectDir = File("apex-cores/lemuroid_core_gambatte")
-    project(":lemuroid_core_desmume").projectDir = File("apex-cores/lemuroid_core_desmume")
-    project(":lemuroid_core_melonds").projectDir = File("apex-cores/lemuroid_core_melonds")
     project(":lemuroid_core_fbneo").projectDir = File("apex-cores/lemuroid_core_fbneo")
     project(":lemuroid_core_fceumm").projectDir = File("apex-cores/lemuroid_core_fceumm")
     project(":lemuroid_core_genesis_plus_gx").projectDir = File("apex-cores/lemuroid_core_genesis_plus_gx")
@@ -80,5 +75,4 @@ if (usePlayDynamicFeatures()) {
     project(":lemuroid_core_mednafen_ngp").projectDir = File("apex-cores/lemuroid_core_mednafen_ngp")
     project(":lemuroid_core_mednafen_wswan").projectDir = File("apex-cores/lemuroid_core_mednafen_wswan")
     project(":lemuroid_core_dosbox_pure").projectDir = File("apex-cores/lemuroid_core_dosbox_pure")
-    project(":lemuroid_core_citra").projectDir = File("apex-cores/lemuroid_core_citra")
 }

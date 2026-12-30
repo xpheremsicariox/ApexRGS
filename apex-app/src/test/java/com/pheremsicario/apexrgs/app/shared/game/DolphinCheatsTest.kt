@@ -57,9 +57,9 @@ class DolphinCheatsTest {
 
     @Test
     fun nintendoBrowserAvailabilityMatchesCoreSupport() {
-        for (system in listOf("gc", "nes", "snes", "gb", "gbc", "gba", "n64", "nds")) {
+        for (system in listOf("gc", "nes", "snes", "gb", "gbc", "gba", "n64")) {
             assertTrue(system, CheatFormat.hasBrowser(system))
         }
-        assertTrue(!CheatFormat.hasBrowser("3ds"))
+        for (id in listOf("nds", "dsi", "2ds", "3ds")) assertTrue(!CheatFormat.hasBrowser(id))
     }
 }

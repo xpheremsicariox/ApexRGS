@@ -18,12 +18,10 @@
     <string name="controller_gba">Game Boy Advance controls</string>
     <string name="controller_n64">Nintendo 64 controller</string>
     <string name="controller_psp">PSP controls</string>
-    <string name="controller_ds">Nintendo DS controls</string>
     <string name="controller_lynx">Atari Lynx controls</string>
     <string name="controller_atari7800">Atari 7800 ProLine joystick</string>
     <string name="controller_pce">PC Engine pad</string>
     <string name="controller_ngp">Neo Geo Pocket controls</string>
-    <string name="controller_3ds">Nintendo 3DS controls</string>
     <string name="controller_dualshock">DualShock (PS1)</string>
     <string name="controller_standard">PlayStation controller (standard)</string>
     <string name="controller_landscape">WonderSwan (landscape)</string>
@@ -81,19 +79,9 @@
     <string name="setting_ppsspp_texture_filtering">Texture filtering</string>
     <string name="setting_fbneo_frameskip">Frameskip</string>
     <string name="setting_fbneo_cpu_speed_adjust">CPU speed</string>
-    <string name="setting_desmume_screens_layout">Screens layout</string>
-    <string name="setting_desmume_frameskip">Frameskip</string>
-    <string name="setting_melonds_screen_layout">Screens layout</string>
-    <string name="setting_melonds_threaded_renderer">Threaded renderer</string>
-    <string name="setting_melonds_jit_enable">Dynamic recompiler</string>
-    <string name="setting_melonds_mic_input">Microphone mode</string>
     <string name="setting_wswan_rotate_display">Orientation</string>
     <string name="setting_wswan_mono_palette">Colorization</string>
     <string name="setting_handy_rot">Display rotation</string>
-    <string name="setting_citra_layout_option">Screens layout</string>
-    <string name="setting_citra_resolution_factor">Resolution scaling</string>
-    <string name="setting_citra_use_acc_mul">Accurate shaders multiplication</string>
-    <string name="setting_citra_use_acc_geo_shaders">Accurate geometry shaders</string>
 
     <!-- Core settings values. Duplicated here to ease the translation process. -->
     <string name="value_gambatte_mix_frames_disabled">Disabled</string>
@@ -145,18 +133,8 @@
     <string name="value_mupen64plus_mupen64plus_pak2_none">None</string>
     <string name="value_mupen64plus_mupen64plus_pak2_rumble">Rumble</string>
 
-    <string name="value_melonds_screen_layout_topbottom">Top - Bottom</string>
-    <string name="value_melonds_screen_layout_leftright">Left - Right</string>
-    <string name="value_melonds_screen_layout_hybridtop">Hybrid Top</string>
-    <string name="value_melonds_screen_layout_hybridbottom">Hybrid Bottom</string>
-    <string name="value_melonds_mic_input_microphone">Real microphone</string>
-    <string name="value_melonds_mic_input_blow">Simulate blow sounds</string>
 
-    <string name="value_citra_layout_option_topbottom">Top - Bottom</string>
-    <string name="value_citra_layout_option_sidebyside">Left - Right</string>
 
-    <string name="value_desmume_screens_layout_topbottom">Top - Bottom</string>
-    <string name="value_desmume_screens_layout_leftright">Left - Right</string>
 
     <string name="value_ppsspp_cpu_core_jit">JIT</string>
     <string name="value_ppsspp_cpu_core_irjit">IR JIT</string>

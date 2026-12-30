@@ -28,7 +28,6 @@ android {
         println("Building Google Play version. Bundling dynamic features.")
         dynamicFeatures.addAll(
             setOf(
-                ":lemuroid_core_desmume",
                 ":lemuroid_core_dosbox_pure",
                 ":lemuroid_core_fbneo",
                 ":lemuroid_core_fceumm",
@@ -39,7 +38,6 @@ android {
                 ":lemuroid_core_mednafen_ngp",
                 ":lemuroid_core_mednafen_pce_fast",
                 ":lemuroid_core_mednafen_wswan",
-                ":lemuroid_core_melonds",
                 ":lemuroid_core_mgba",
                 ":lemuroid_core_mupen64plus_next_gles3",
                 ":lemuroid_core_pcsx_rearmed",
@@ -47,7 +45,6 @@ android {
                 ":lemuroid_core_prosystem",
                 ":lemuroid_core_snes9x",
                 ":lemuroid_core_stella",
-                ":lemuroid_core_citra",
             ),
         )
     }
@@ -79,13 +76,13 @@ android {
         jniLibs {
             // Stripping created some issues with some libretro cores such as ppsspp
             keepDebugSymbols += setOf("*/*/*_libretro_android.so")
-            // Upstream ApexCores ships empty placeholders for these unsupported ABIs.
-            // Do not package them as native libraries; retain all real emulator binaries.
+            // The upstream collection also contains retired handheld engines.
             excludes +=
                 setOf(
-                    "**/armeabi-v7a/libcitra_libretro_android.so",
-                    "**/x86/libcitra_libretro_android.so",
-                    "**/x86_64/libcitra_libretro_android.so",
+                    "**/libcitra_libretro_android.so",
+                    "**/libdesmume_libretro_android.so",
+                    "**/libmelonds_libretro_android.so",
+                    // Empty placeholder for this unsupported ABI.
                     "**/x86_64/libppsspp_libretro_android.so",
                 )
             useLegacyPackaging = true

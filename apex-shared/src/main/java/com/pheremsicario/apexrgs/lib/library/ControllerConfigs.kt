@@ -156,23 +156,6 @@ object ControllerConfigs {
             mergeDPADAndLeftStickEvents = true,
         )
 
-    val DESMUME =
-        ControllerConfig(
-            "default",
-            R.string.controller_ds,
-            TouchControllerID.DESMUME,
-            allowTouchOverlay = false,
-        )
-
-    val MELONDS =
-        ControllerConfig(
-            "default",
-            R.string.controller_ds,
-            TouchControllerID.MELONDS,
-            mergeDPADAndLeftStickEvents = true,
-            allowTouchOverlay = false,
-        )
-
     val LYNX =
         ControllerConfig(
             "default",
@@ -227,13 +210,5 @@ object ControllerConfigs {
             R.string.controller_portrait,
             TouchControllerID.WS_PORTRAIT,
             mergeDPADAndLeftStickEvents = true,
-        )
-
-    val NINTENDO_3DS =
-        ControllerConfig(
-            "default",
-            R.string.controller_3ds,
-            TouchControllerID.NINTENDO_3DS,
-            allowTouchOverlay = false,
         )
 }

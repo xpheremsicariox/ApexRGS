@@ -17,5 +17,4 @@ data class SystemCoreConfig(
     val statesVersion: Int = 0,
     val skipDuplicateFrames: Boolean = true,
     val supportedOnlyArchitectures: Set<String>? = null,
-    val supportsMicrophone: Boolean = false,
 ) : Serializable

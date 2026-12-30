@@ -89,16 +89,6 @@ object ApexSpecs {
             TouchControllerID.NES -> twoButton()
             TouchControllerID.GBA -> twoButton(shoulders = true)
             TouchControllerID.SNES -> diamond("A", "B", "X", "Y", shoulders = true)
-            TouchControllerID.DESMUME ->
-                ds(
-                    micKey = KeyEvent.KEYCODE_BUTTON_THUMBL,
-                    lidKey = KeyEvent.KEYCODE_BUTTON_L2,
-                )
-            TouchControllerID.MELONDS ->
-                ds(
-                    micKey = KeyEvent.KEYCODE_BUTTON_L2,
-                    lidKey = KeyEvent.KEYCODE_BUTTON_THUMBL,
-                )
             TouchControllerID.PSX -> playStation(dualShock = false)
             TouchControllerID.PSX_DUALSHOCK -> playStation(dualShock = true)
             TouchControllerID.PS2_DISC -> dualShock2()
@@ -106,7 +96,6 @@ object ApexSpecs {
             TouchControllerID.N64 -> n64()
             TouchControllerID.GAMECUBE -> gameCube()
             TouchControllerID.DREAMCAST -> dreamcast()
-            TouchControllerID.NINTENDO_3DS -> nintendo3ds()
             TouchControllerID.GENESIS_3 -> genesis(six = false)
             TouchControllerID.GENESIS_6 -> genesis(six = true)
             TouchControllerID.SMS -> sms(startLabel = "PAUSE")
@@ -274,20 +263,6 @@ object ApexSpecs {
             add(dpad())
             addAll(faceDiamond(right, bottom, top, left))
             if (shoulders) addAll(shoulders())
-            addAll(selectStart())
-            add(menu())
-        }
-
-    private fun ds(
-        micKey: Int,
-        lidKey: Int,
-    ): List<ApexControl> =
-        buildList {
-            add(dpad())
-            addAll(faceDiamond("A", "B", "X", "Y", centerY = 0.66f, spacingDp = 56f, size = 54f))
-            addAll(shoulders())
-            add(btn("mic", "MIC", micKey, 0.07f, 0.30f, size = 46f))
-            add(btn("lid", "LID", lidKey, 0.07f, 0.44f, size = 46f))
             addAll(selectStart())
             add(menu())
         }
@@ -487,22 +462,6 @@ object ApexSpecs {
             add(btn("l", "L", KeyEvent.KEYCODE_BUTTON_L2, 0.07f, 0.13f, size = 56f))
             add(btn("r", "R", KeyEvent.KEYCODE_BUTTON_R2, 0.93f, 0.13f, size = 56f))
             add(btn("start", "START", KeyEvent.KEYCODE_BUTTON_START, 0.50f, 0.93f, size = 50f))
-            add(menu())
-        }
-
-    private fun nintendo3ds(): List<ApexControl> =
-        buildList {
-            add(stick("circle", "Circle Pad", ApexMotionSource.LEFT_STICK, 0.11f, 0.72f, size = 112f))
-            add(dpad(y = 0.38f, size = 108f))
-            addAll(faceDiamond("A", "B", "X", "Y", centerY = 0.52f, spacingDp = 56f, size = 54f))
-            add(stick("c", "C-stick", ApexMotionSource.RIGHT_STICK, 0.885f, 0.86f, size = 88f))
-            add(btn("l", "L", KeyEvent.KEYCODE_BUTTON_L1, 0.06f, 0.13f, size = 54f))
-            add(btn("zl", "ZL", KeyEvent.KEYCODE_BUTTON_L2, 0.165f, 0.13f, size = 54f))
-            add(btn("r", "R", KeyEvent.KEYCODE_BUTTON_R1, 0.94f, 0.13f, size = 54f))
-            add(btn("zr", "ZR", KeyEvent.KEYCODE_BUTTON_R2, 0.835f, 0.13f, size = 54f))
-            add(btn("home", "HOME", KeyEvent.KEYCODE_BUTTON_THUMBL, 0.50f, 0.93f, size = 46f))
-            add(btn("select", "SELECT", KeyEvent.KEYCODE_BUTTON_SELECT, 0.36f, 0.93f, size = 46f))
-            add(btn("start", "START", KeyEvent.KEYCODE_BUTTON_START, 0.64f, 0.93f, size = 46f))
             add(menu())
         }
 

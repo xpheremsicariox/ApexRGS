@@ -28,13 +28,11 @@ Development/test builds only pending the corresponding-source and component-lice
 - PlayStation 2 ([optional ARMSX2 engine](docs/PS2.md) on ARM64)
 - PlayStation Portable (PSP) ([ppsspp](https://docs.libretro.com/library/ppsspp/))
 - FinalBurn Neo (Arcade) ([fbneo](https://github.com/libretro/FBNeo/))
-- Nintendo DS (NDS) ([desmume](https://docs.libretro.com/library/desmume/)/[MelonDS](https://docs.libretro.com/library/melonds/))
 - NEC PC Engine (PCE) ([beetle_pce_fast](https://docs.libretro.com/library/beetle_pce_fast/))
 - Neo Geo Pocket (NGP) ([mednafen_ngp](https://docs.libretro.com/library/beetle_neopop/))
 - Neo Geo Pocket Color (NGC) ([mednafen_ngp](https://docs.libretro.com/library/beetle_neopop/))
 - WonderSwan (WS) ([beetle_cygne](https://docs.libretro.com/library/beetle_cygne/))
 - WonderSwan Color (WSC) ([beetle_cygne](https://docs.libretro.com/library/beetle_cygne/))
-- Nintendo 3DS (3DS) ([citra](https://docs.libretro.com/library/citra/))
 
 ### Features:
 - Android TV support
@@ -123,10 +121,6 @@ Options you set in the in-game core menu take priority over preset defaults.
   Speed also lets the core skip up to one frame when it falls behind. If you
   set either frame-skip option in the game menu, your settings take priority
   over that automatic preset. Quality uses 960 × 544.
-- **Nintendo DS** keeps melonDS’s threaded rendering settings. With the older DeSmuME
-  core, Speed skips two frames per rendered frame and Quality skips none.
-- **Nintendo 3DS** uses native resolution in Speed and 2× in Quality. Citra still
-  requires a compatible 64-bit ARM device.
 
 Speed can make images softer or motion less smooth. The smaller surface reduces the
 work of drawing the final image. CPU-heavy games can still run slowly. If audio crackles,
@@ -247,10 +241,8 @@ ApexRGS can also read existing BIOS folders during a scan.
 If a required BIOS is missing, the game does not launch and ApexRGS
 points to the system's Import button in Settings instead of exiting. Systems with
 built-in HLE or optional BIOS (PS1, Game Boy family, Master System,
-Game Gear, Genesis, Nintendo DS, Dreamcast) need no BIOS folder.
-No other system needs keys or firmware files to boot: PSP and
-Dreamcast use built-in support, Nintendo DS/3DS firmware and keys
-are optional extras, not launch gates, so they get no setup section.
+Game Gear, Genesis, Dreamcast) need no BIOS folder.
+PSP and Dreamcast use built-in support.
 ROM and BIOS files are always your own; none are bundled or
 downloaded.
 

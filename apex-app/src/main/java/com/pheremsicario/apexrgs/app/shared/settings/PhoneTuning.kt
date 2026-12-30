@@ -41,9 +41,9 @@ enum class PhoneTuning(val key: String) {
     fun profile(system: SystemID): PerformanceProfile =
         when (system) {
             // CPU count and GLES support alone cannot establish sustained 2x performance.
-            SystemID.PS2_DISC, SystemID.GAMECUBE, SystemID.NINTENDO_3DS ->
+            SystemID.PS2_DISC, SystemID.GAMECUBE ->
                 if (this == HIGH) PerformanceProfile.BALANCED else PerformanceProfile.SPEED
-            SystemID.PSP, SystemID.DREAMCAST, SystemID.N64, SystemID.PSX, SystemID.NDS ->
+            SystemID.PSP, SystemID.DREAMCAST, SystemID.N64, SystemID.PSX ->
                 when (this) {
                     LIGHT -> PerformanceProfile.SPEED
                     STANDARD -> PerformanceProfile.BALANCED

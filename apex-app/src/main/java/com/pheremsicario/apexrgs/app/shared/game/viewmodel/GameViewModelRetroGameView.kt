@@ -2,14 +2,12 @@ package com.pheremsicario.apexrgs.app.shared.game.viewmodel
 
 import android.app.ActivityManager
 import android.content.Context
-import android.content.pm.PackageManager
 import android.graphics.RectF
 import android.os.Build
 import android.os.PowerManager
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.View
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -265,14 +263,6 @@ class GameViewModelRetroGameView(
             "source=${game.fileUri.substringBefore(':', "unknown")}"
         recordNativeStage("Loading $loadDiagnostic")
 
-        val hasMicrophonePermission =
-            ContextCompat.checkSelfPermission(
-                applicationContext,
-                android.Manifest.permission.RECORD_AUDIO,
-            ) == PackageManager.PERMISSION_GRANTED
-
-        val enableMicrophone = systemCoreConfig.supportsMicrophone && hasMicrophonePermission
-
         val loadingStatesFlow =
             gameLoader.load(
                 applicationContext,
@@ -312,7 +302,6 @@ class GameViewModelRetroGameView(
                                 alignment,
                                 lowLatencyAudio,
                                 sessionRumbleEnabled,
-                                enableMicrophone,
                             )
                         GameState.Loaded(
                             gameData = loadingState.gameData,
@@ -423,9 +412,7 @@ class GameViewModelRetroGameView(
 
         requestFixedFrameRate(result)
 
-        if (!system.hasTouchScreen) {
-            result.disableTouchEvents()
-        }
+        result.disableTouchEvents()
 
         recordNativeStage("Initializing ${sessionCoreConfig.coreID.coreName} native core")
         lifecycle.lifecycle.addObserver(result)
@@ -639,7 +626,6 @@ class GameViewModelRetroGameView(
         alignment: String,
         lowLatencyAudio: Boolean,
         requestRumble: Boolean,
-        requestMicrophone: Boolean,
     ): GLRetroViewData =
         GLRetroViewData(appContext).apply {
             coreFilePath = gameData.coreLibrary
@@ -668,7 +654,7 @@ class GameViewModelRetroGameView(
             preferLowLatencyAudio = lowLatencyAudio
             rumbleEventsEnabled = requestRumble
             skipDuplicateFrames = systemCoreConfig.skipDuplicateFrames
-            enableMicrophone = requestMicrophone
+            enableMicrophone = false
             immersiveMode = buildImmersiveModeConfiguration(video.immersiveMode)
         }
 

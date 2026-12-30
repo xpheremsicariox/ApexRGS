@@ -81,9 +81,6 @@
     <string name="settings_gamepad_title_reset_bindings">Reset bindings</string>
     <string name="settings_gamepad_title_game_menu">Menu</string>
 
-    <string name="settings_title_open_cores_selection">Emulator Engines</string>
-    <string name="settings_description_open_cores_selection">Select which core is associated to a system</string>
-    <string name="settings_core_selection_ds_info">DeSmuME is deprecated and will be removed in one of the next updates. Save your progress inside the game, then switch to melonDS. In-game saves will load automatically in melonDS, but save states can only be used with the core that created them.</string>
 
     <string name="settings_title_display_bios_info">BIOS and firmware</string>
     <string name="settings_description_display_bios_info">Check PlayStation firmware and supported BIOS files</string>
@@ -145,17 +142,11 @@
     <string name="home_notification_message">Notifications are optional. Enable them to return to a running game or track background tasks.</string>
     <string name="home_notification_action">Enable</string>
 
-    <string name="home_microphone_title">Enable microphone</string>
-    <string name="home_microphone_message">Nintendo DS games can use the microphone to provide some functionalities.</string>
-    <string name="home_microphone_action">Enable</string>
 
     <string name="home_empty_title">Select ROMs directory</string>
     <string name="home_empty_message">ApexRGS needs to scan a directory containing ROM files.\nThis might take up to a few minutes.</string>
     <string name="home_empty_action">Select Directory</string>
 
-    <string name="home_notification_desmume_deprecated_title">DeSmuME is being retired</string>
-    <string name="home_notification_desmume_deprecated_message">Save in-game, then switch to melonDS to keep your progress. Save states won\’t transfer and will remain usable only in DeSmuME.</string>
-    <string name="home_notification_desmume_deprecated_action">Switch to melonDS</string>
 
     <string name="export_save">Export in-game save</string>
     <string name="import_save">Import in-game save</string>
@@ -614,12 +605,7 @@
     <string name="core_help_pak">Selects a virtual Nintendo 64 controller accessory, such as a memory or rumble pak. Choose the accessory the game needs.</string>
     <string name="core_help_auto_skip">Automatically skips drawing frames when the emulator falls behind. May help maintain game speed but can make motion uneven.</string>
     <string name="core_help_texture_scale">Makes textures look smoother or more detailed. Higher settings use more memory and processing; use the lowest value for speed.</string>
-    <string name="core_help_layout">Changes where the two handheld screens appear. Choose the arrangement that is easiest to see and touch.</string>
-    <string name="core_help_mic">Selects the virtual microphone input for games that use sound. Real microphone input may need Android permission.</string>
-    <string name="core_help_threaded">Uses a separate thread for graphics work. Can improve speed; turn off if a game has graphics or timing problems.</string>
     <string name="core_help_rotate">Rotates the emulated display to match games designed for a different screen orientation.</string>
-    <string name="core_help_citra_mul">Uses more accurate multiplication. Can fix calculation or rendering errors but may reduce speed.</string>
-    <string name="core_help_citra_geo">Uses more accurate geometry shaders for drawing 3D shapes. May fix missing or distorted objects, with a performance cost.</string>
     <string name="core_help_unknown">This option is provided by the emulator core. Keep the default unless a game requires a change. Reopen the game if changes do not take effect.</string>
     <string name="settings_help_display_filter">Changes the final image style. CRT imitates an old TV, LCD imitates a handheld screen, and Smooth softens pixels. Simple filters are usually lighter. Auto chooses for your device.</string>
     <string name="settings_help_alignment">Moves the game picture within the available screen space without changing the original console resolution.</string>

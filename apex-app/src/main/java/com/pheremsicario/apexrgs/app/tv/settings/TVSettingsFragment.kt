@@ -44,9 +44,6 @@ class TVSettingsFragment : LeanbackPreferenceFragmentCompat() {
     lateinit var inputDeviceManager: InputDeviceManager
 
     @Inject
-    lateinit var coresSelectionPreferences: CoresSelectionPreferences
-
-    @Inject
     lateinit var saveSyncManager: SaveSyncManager
 
     lateinit var saveSyncPreferences: SaveSyncPreferences
@@ -108,10 +105,6 @@ class TVSettingsFragment : LeanbackPreferenceFragmentCompat() {
             addPerformanceProfiles(it)
         }
 
-        getCoresSelectionScreen()?.let {
-            coresSelectionPreferences.addCoresSelectionPreferences(it)
-        }
-
         getBiosInfoPreferenceScreen()?.let {
             biosPreferences.addBiosPreferences(it)
         }
@@ -158,10 +151,6 @@ class TVSettingsFragment : LeanbackPreferenceFragmentCompat() {
 
     private fun getSaveSyncScreen(): PreferenceScreen? {
         return findPreference(resources.getString(R.string.pref_key_open_save_sync_settings))
-    }
-
-    private fun getCoresSelectionScreen(): PreferenceScreen? {
-        return findPreference(resources.getString(R.string.pref_key_open_cores_selection))
     }
 
     private fun getBiosInfoPreferenceScreen(): PreferenceScreen? {

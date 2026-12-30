@@ -300,6 +300,7 @@ class ApexLibrary(
         for ((uri, group) in files) {
             currentCoroutineContext().ensureActive()
             val file = group.primaryFile
+            if (SystemFolders.isRetiredHandheldImage(file.name)) continue
             val extension = file.extension.lowercase()
             if (SystemFolders.isBiosPath(file.path)) {
                 // Firmware never enters disc detection or game metadata matching.
@@ -544,7 +545,7 @@ class ApexLibrary(
                     null
                 } ?: continue
             // A recognized unsupported disc must not fall back to a folder or title match.
-            if (storageFile.unsupported) return null
+            if (storageFile.unsupported || SystemFolders.isRetiredHandheldImage(storageFile.name)) return null
             val gameMetadata =
                 try {
                     metadata.retrieveMetadata(storageFile)

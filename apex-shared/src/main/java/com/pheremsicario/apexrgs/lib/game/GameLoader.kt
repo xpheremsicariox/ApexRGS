@@ -38,7 +38,6 @@ import com.pheremsicario.apexrgs.lib.library.Ps2Playlist
 import com.pheremsicario.apexrgs.lib.library.SystemCoreConfig
 import com.pheremsicario.apexrgs.lib.library.db.ApexDatabase
 import com.pheremsicario.apexrgs.lib.library.db.entity.Game
-import com.pheremsicario.apexrgs.lib.migration.DesmumeMigrationHandler
 import com.pheremsicario.apexrgs.lib.preferences.SharedPreferencesHelper
 import com.pheremsicario.apexrgs.lib.saves.SaveState
 import com.pheremsicario.apexrgs.lib.saves.SavesCoherencyEngine
@@ -61,7 +60,6 @@ class GameLoader(
     private val savesCoherencyEngine: SavesCoherencyEngine,
     private val directoriesManager: DirectoriesManager,
     private val biosManager: BiosManager,
-    private val desmumeMigrationHandler: DesmumeMigrationHandler,
 ) {
     sealed class LoadingState {
         object LoadingCore : LoadingState()
@@ -121,13 +119,9 @@ class GameLoader(
                     if (systemCoreConfig.coreID.managesOwnSaves) {
                         SavesManager.SaveRam(null, false)
                     } else {
-                        prepareSave(GameLoaderError.Saves) { savesManager.getSaveRAM(game, systemCoreConfig) }
+                        prepareSave(GameLoaderError.Saves) { savesManager.getSaveRAM(game) }
                     }
-                val saveRAM =
-                    prepareSave(GameLoaderError.Saves) {
-                        desmumeMigrationHandler.resolveSaveData(game, systemCoreConfig.coreID, storedSave.data)
-                    }
-                val saveRAMData = saveRAM.data
+                val saveRAMData = storedSave.data
 
                 val quickSaveData =
                     prepareSave(GameLoaderError.AutoState) {
@@ -136,7 +130,6 @@ class GameLoader(
                             !savesCoherencyEngine.shouldDiscardAutoSaveState(
                                 game,
                                 systemCoreConfig.coreID,
-                                saveRAM.timestampOverride,
                             )
                         ) {
                             statesManager.getAutoSave(game, systemCoreConfig.coreID, systemCoreConfig.statesVersion)

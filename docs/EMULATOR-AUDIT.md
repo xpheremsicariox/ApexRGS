@@ -92,6 +92,6 @@ unrelated dependency upgrades until regression tests are available.
 - Verify required license assets are in the APK and rename the artifact to
   ApexRGS-debug.apk. This does not establish full licensing compliance.
 - Device test matrix: library scan/relaunch; NES/SNES/GB/GBA/Genesis; PS1/PSP;
-  N64/DS/3DS; GameCube; save/reload; pause,
+  N64; GameCube; save/reload; pause,
   background/resume, rotation, screen lock, external controllers and cheats.
   Benchmark game speed, audio, memory and heat before changing more defaults.

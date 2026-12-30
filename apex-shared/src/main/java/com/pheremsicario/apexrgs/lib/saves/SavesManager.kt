@@ -1,9 +1,7 @@
 package com.pheremsicario.apexrgs.lib.saves
 
 import com.pheremsicario.apexrgs.common.kotlin.runCatchingWithRetry
-import com.pheremsicario.apexrgs.lib.library.SystemCoreConfig
 import com.pheremsicario.apexrgs.lib.library.db.entity.Game
-import com.pheremsicario.apexrgs.lib.saves.migrators.getSavesMigrator
 import com.pheremsicario.apexrgs.lib.storage.DirectoriesManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -13,19 +11,11 @@ import java.io.InputStream
 class SavesManager(private val directoriesManager: DirectoriesManager) {
     data class SaveRam(val data: ByteArray?, val recovered: Boolean)
 
-    suspend fun getSaveRAM(
-        game: Game,
-        systemCoreConfig: SystemCoreConfig,
-    ): SaveRam =
+    suspend fun getSaveRAM(game: Game): SaveRam =
         withContext(Dispatchers.IO) {
             runCatchingWithRetry(FILE_ACCESS_RETRIES) {
                 val saved = getSaveFile(game).read()
-                if (saved != null) {
-                    SaveRam(saved.data, saved.recovered)
-                } else {
-                    val migrator = systemCoreConfig.getSavesMigrator()
-                    SaveRam(migrator?.loadPreviousSaveForGame(game, directoriesManager), false)
-                }
+                SaveRam(saved?.data, saved?.recovered ?: false)
             }.getOrThrow()
         }
 

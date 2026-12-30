@@ -13,7 +13,7 @@ package com.pheremsicario.apexrgs.lib.library
  *   without it: Lynx (`bios/lynx/lynxboot.img`), Sega CD
  *   (`bios/segacd/bios_CD_U.bin`) and PS2 (existing setup). Systems
  *   with HLE or merely optional BIOS (PS1, GBA, GB/GBC, SMS, GG,
- *   Genesis, NDS, Dreamcast) get no BIOS folder and no gate.
+ *   Genesis, Dreamcast) get no BIOS folder and no gate.
  *   Files under `bios/` never index as games.
  *
  * Folder names are case-insensitive and exact-segment matches only,
@@ -33,7 +33,6 @@ object SystemFolders {
             SystemID.PC_ENGINE -> "pce"
             SystemID.ATARI2600 -> "atari2600"
             SystemID.ATARI7800 -> "atari7800"
-            SystemID.NINTENDO_3DS -> "3ds"
             else -> system.dbname
         }
 
@@ -65,9 +64,6 @@ object SystemFolders {
             "sg1000" to SystemID.SMS,
             "psp" to SystemID.PSP,
             "playstation portable" to SystemID.PSP,
-            "nds" to SystemID.NDS,
-            "ds" to SystemID.NDS,
-            "nintendo ds" to SystemID.NDS,
             "gg" to SystemID.GG,
             "game gear" to SystemID.GG,
             "atari2600" to SystemID.ATARI2600,
@@ -106,8 +102,6 @@ object SystemFolders {
             "wsc" to SystemID.WSC,
             "wonderswan color" to SystemID.WSC,
             "dos" to SystemID.DOS,
-            "3ds" to SystemID.NINTENDO_3DS,
-            "nintendo 3ds" to SystemID.NINTENDO_3DS,
             "gamecube" to SystemID.GAMECUBE,
             "game cube" to SystemID.GAMECUBE,
             "gc" to SystemID.GAMECUBE,
@@ -132,6 +126,12 @@ object SystemFolders {
             ?.split('/')
             ?.map { it.substringAfterLast(':').trim().lowercase() }
             .orEmpty()
+
+    // Ignore retired handheld images even when they are inside a ZIP or another console folder.
+    private val retiredHandheldExtensions = setOf("nds", "dsi", "srl", "3ds", "3dsx", "2ds", "cia", "cci", "cxi")
+
+    fun isRetiredHandheldImage(name: String): Boolean =
+        name.substringAfterLast('.', "").lowercase() in retiredHandheldExtensions
 
     /** True when the file sits under a `bios/` folder. */
     fun isBiosPath(path: String?): Boolean = "bios" in segments(path)

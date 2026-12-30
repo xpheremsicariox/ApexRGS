@@ -81,12 +81,6 @@ class ApexControllerEngineTest {
         val nub = psp.single { it.motionSource == ApexMotionSource.LEFT_STICK }
         assertEquals(null, nub.stickPressKey)
 
-        val ds3 = ApexSpecs.controls(TouchControllerID.NINTENDO_3DS)
-        assertTrue(ds3.any { it.label == "ZL" && it.keyCode == KeyEvent.KEYCODE_BUTTON_L2 })
-        assertTrue(ds3.any { it.label == "ZR" && it.keyCode == KeyEvent.KEYCODE_BUTTON_R2 })
-        assertTrue(ds3.any { it.label == "HOME" })
-        assertTrue(ds3.any { it.motionSource == ApexMotionSource.RIGHT_STICK })
-
         val cube = ApexSpecs.controls(TouchControllerID.GAMECUBE)
         assertTrue(cube.any { it.label == "Z" && it.keyCode == KeyEvent.KEYCODE_BUTTON_R1 })
         assertTrue(cube.any { it.label == "L soft" })
@@ -720,11 +714,11 @@ class ApexControllerEngineTest {
 
     @Test
     fun missedPointerIsNotOwnedAndCancelReleases() {
-        val id = TouchControllerID.DESMUME
+        val id = TouchControllerID.SNES
         val controls = ApexSpecs.controls(id)
         val engine = ApexInputEngine(controls)
         val geometries = listOf(geometry(id, "apex:dpad", 100f, 300f))
-        // A finger missing every control (DS touchscreen tap) is not
+        // A finger missing every control is not
         // owned, so the renderer leaves it unconsumed.
         engine.onDown(7L, 500f, 120f, geometries, emptySet())
         assertFalse(engine.ownsPointer(7L))
@@ -1004,7 +998,6 @@ class ApexControllerEngineTest {
         listOf(
             TouchControllerID.PSX_DUALSHOCK,
             TouchControllerID.GAMECUBE,
-            TouchControllerID.NINTENDO_3DS,
             TouchControllerID.DOS,
         )
         ) {

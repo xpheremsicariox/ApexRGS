@@ -42,9 +42,6 @@ import com.pheremsicario.apexrgs.app.mobile.feature.settings.advanced.AdvancedSe
 import com.pheremsicario.apexrgs.app.mobile.feature.settings.bios.BiosScreen
 import com.pheremsicario.apexrgs.app.mobile.feature.settings.bios.BiosSettingsViewModel
 import com.pheremsicario.apexrgs.app.mobile.feature.settings.bios.Ps2SettingsScreen
-import com.pheremsicario.apexrgs.app.mobile.feature.settings.coreselection.CoresSelectionViewModel
-import com.pheremsicario.apexrgs.app.mobile.feature.settings.coreselection.EnginePickerDialog
-import com.pheremsicario.apexrgs.app.mobile.feature.settings.coreselection.EngineSettingsRows
 import com.pheremsicario.apexrgs.app.mobile.feature.settings.general.SettingsScreen
 import com.pheremsicario.apexrgs.app.mobile.feature.settings.general.SettingsViewModel
 import com.pheremsicario.apexrgs.app.mobile.feature.settings.inputdevices.InputDevicesSettingsScreen
@@ -67,7 +64,6 @@ import com.pheremsicario.apexrgs.common.coroutines.safeLaunch
 import com.pheremsicario.apexrgs.ext.feature.review.ReviewManager
 import com.pheremsicario.apexrgs.lib.android.ApexComponentActivity
 import com.pheremsicario.apexrgs.lib.bios.BiosManager
-import com.pheremsicario.apexrgs.lib.core.CoresSelection
 import com.pheremsicario.apexrgs.lib.injection.PerActivity
 import com.pheremsicario.apexrgs.lib.library.MetaSystemID
 import com.pheremsicario.apexrgs.lib.library.SystemID
@@ -106,9 +102,6 @@ class MainActivity :
 
     @Inject
     lateinit var biosManager: BiosManager
-
-    @Inject
-    lateinit var coresSelection: CoresSelection
 
     @Inject
     lateinit var settingsInteractor: SettingsInteractor
@@ -166,15 +159,6 @@ class MainActivity :
                 mainViewModel.changeRoute(currentRoute)
             }
 
-            val engineModel =
-                viewModel<CoresSelectionViewModel>(
-                    factory = CoresSelectionViewModel.Factory(applicationContext, coresSelection),
-                )
-            val enginePicker = rememberSaveable { mutableStateOf<SystemID?>(null) }
-            enginePicker.value?.let { system ->
-                EnginePickerDialog(engineModel, system) { enginePicker.value = null }
-            }
-
             val selectedGameState =
                 rememberSaveable {
                     mutableStateOf<Game?>(null)
@@ -227,7 +211,6 @@ class MainActivity :
                                         HomeViewModel.Factory(
                                             applicationContext,
                                             apexDb,
-                                            coresSelection,
                                         ),
                                 ),
                             onGameClick = onGameClick,
@@ -235,7 +218,6 @@ class MainActivity :
                             systemsViewModel =
                                 viewModel(factory = MetaSystemsViewModel.Factory(apexDb, applicationContext)),
                             onOpenSystem = { navController.navigate("systems/${it.name}") },
-                            onOpenCoreSelection = { enginePicker.value = SystemID.NDS },
                         )
                     }
                     composable(MainRoute.LIBRARY) {
@@ -297,6 +279,14 @@ class MainActivity :
                     }
                     composable(MainRoute.SYSTEM_GAMES) { entry ->
                         val metaSystemId = entry.arguments?.getString("metaSystemId")
+                        val system = MetaSystemID.entries.firstOrNull { it.name == metaSystemId }
+                        if (system == null) {
+                            // Android may restore a console page that was removed in an update.
+                            LaunchedEffect(Unit) {
+                                if (!navController.popBackStack()) navController.navigateToRoute(MainRoute.HOME)
+                            }
+                            return@composable
+                        }
                         GamesScreen(
                             modifier = Modifier.padding(padding),
                             viewModel =
@@ -304,7 +294,7 @@ class MainActivity :
                                     factory =
                                         GamesViewModel.Factory(
                                             apexDb,
-                                            MetaSystemID.valueOf(metaSystemId!!),
+                                            system,
                                         ),
                                 ),
                             onGameClick = onGameClick,
@@ -315,9 +305,6 @@ class MainActivity :
                     composable(MainRoute.SETTINGS) {
                         SettingsScreen(
                             modifier = Modifier.padding(padding),
-                            engineSettings = {
-                                EngineSettingsRows(engineModel) { enginePicker.value = it }
-                            },
                             viewModel =
                                 viewModel(
                                     factory =

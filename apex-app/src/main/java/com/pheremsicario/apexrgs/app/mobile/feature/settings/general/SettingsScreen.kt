@@ -44,7 +44,6 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel,
     navController: NavController,
-    engineSettings: @Composable () -> Unit,
 ) {
     val state =
         viewModel.uiState
@@ -72,7 +71,6 @@ fun SettingsScreen(
         GeneralSettings()
         InputSettings(navController = navController)
         MiscSettings(
-            engineSettings = engineSettings,
             indexingInProgress = indexingInProgress,
             isSaveSyncSupported = state.isSaveSyncSupported,
             navController = navController,
@@ -83,7 +81,6 @@ fun SettingsScreen(
 
 @Composable
 private fun MiscSettings(
-    engineSettings: @Composable () -> Unit,
     indexingInProgress: Boolean,
     isSaveSyncSupported: Boolean,
     navController: NavController,
@@ -107,7 +104,6 @@ private fun MiscSettings(
             },
             onClick = { navController.navigateToRoute(MainRoute.CHEATS) },
         )
-        engineSettings()
         ApexSettingsMenuLink(
             title = { Text(stringResource(R.string.ps2_dashboard_title)) },
             subtitle = { Text(stringResource(R.string.ps2_dashboard_details)) },
