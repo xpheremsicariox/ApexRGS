@@ -1,4 +1,4 @@
-name: Attach signed ApexRGS 1.19.1 with PS2 fixes to its private draft
+name: Add verified Android ZIP to the private ApexRGS 1.19.1 draft
 on:
   push:
     branches: [release/attach-private-pr60]
@@ -10,89 +10,50 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      actions: read
       contents: write
     env:
       apk: ApexRGS-1.19.1-PR60-PS2.apk
       expected: c57d44384e7ebf058513a4f5f9608c0787cb361088d5930dcc09c940019be2a8
       target: 0870b31956917424268325b1a5b009df8f0e6a3f
       draft: repos/xpheremsicariox/ApexRGS/releases/504176564
+      archive: ApexRGS-1.19.1-Android.zip
+      ziphash: 1d0375c9cd21c4f0ce5c80fa2b596146aa22f3926a37c42e4f54a5f830ad7721
     steps:
-      - name: Verify the exact source run and unpublished destination
+      - name: Verify signed draft asset and wrap the APK without rebuilding
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api "$draft" > draft.json
-          jq -e --arg sha "$target" '.draft and .id==504176564 and (.tag_name=="untagged-2102f00acbc1b1e34a94" or .tag_name=="v1.19.1-pr60-ps2") and .target_commitish==$sha' draft.json
-          jq -jr '.body | split("<!-- offline-delta:")[1] | split(" -->")[0]' draft.json > payload
-          echo "165bb189ebaeb2334bb504ca1294e88b7a18cd1266997b543a5ee3d32f285bbe  payload" | sha256sum -c -
-          api="repos/$GITHUB_REPOSITORY/actions"
-          gh api "$api/artifacts/18256645614" | jq -e --arg sha "$target" '
-            .expired==false and .workflow_run.id==52785064083 and .workflow_run.head_sha==$sha'
-          gh api "$api/artifacts/18256645614/zip" > unsigned.zip
-          echo "3ab4c0d8321f64524a7fbd56c2f7a5c54c7abb99225e2287dafb2bb134a6d1eb  unsigned.zip" | sha256sum -c -
-          unzip -p unsigned.zip ApexRGS-unsigned.apk > ApexRGS-unsigned.apk
-      - name: Recover the exact offline-signed bytes and verify the production certificate
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import base64, hashlib, io, json, pathlib, zipfile, zlib
-          from pathlib import Path
-          def digest(data):
-              return base64.b64encode(hashlib.sha256(data).digest())
-          decode = base64.b64decode
-          meta = json.loads(zlib.decompress(decode(Path('payload').read_text())))
-          a, b, c, d = map(decode, meta['blocks'])
-          src = Path('ApexRGS-unsigned.apk').read_bytes()
-          assert hashlib.sha256(src).hexdigest() == '0166ccc7e11feb2432c6f71f629ea255c6c44b92b3cc71888c666617d6dfd9e6'
-          # Reuse the existing APK data, ZIP directory and file digests to unpack the offline signing delta.
-          sep = b'\r\n\r\n'
-          mf = [decode(meta['mf'])]
-          sf = [decode(meta['sf'])]
-          with zipfile.ZipFile(io.BytesIO(src)) as apk:
-              for i, name in enumerate(sorted(apk.namelist()), 1):
-                  if str(i) in meta['overrides']:
-                      left, right = map(decode, meta['overrides'][str(i)])
-                  else:
-                      prefix = b'Name: ' + name.encode() + b'\r\nSHA-256-Digest: '
-                      left = prefix + digest(apk.read(name))
-                      right = prefix + digest(left + sep)
-                  mf.append(left)
-                  sf.append(right)
-          def deflate(lines):
-              return zlib.compress(sep.join(lines) + sep, 9)[2:-4]
-          result = src[:202917320] + a + deflate(sf) + b + deflate(mf) + c + src[202917320:-22] + d
-          assert hashlib.sha256(result).hexdigest() == 'c57d44384e7ebf058513a4f5f9608c0787cb361088d5930dcc09c940019be2a8'
-          Path('ApexRGS-1.19.1-PR60-PS2.apk').write_bytes(result)
-          PY
+          gh api "$draft" | jq -e --arg sha "$target" --arg name "$apk" --arg hash "sha256:$expected" '
+            .draft and .id==504176564 and .target_commitish==$sha and
+            any(.assets[]; .id==972651653 and .name==$name and .digest==$hash and .state=="uploaded")'
+          gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/972651653" > "$apk"
           echo "$expected  $apk" | sha256sum -c -
-          export JAVA_HOME="$JAVA_HOME_17_X64"
-          echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
-          signer="$ANDROID_HOME/build-tools/34.0.0/apksigner"
-          if [[ ! -x "$signer" ]]; then
-            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;34.0.0'
-          fi
-          echo "signer=$signer" >> "$GITHUB_ENV"
-          "$signer" verify --verbose --print-certs "$apk" | tee identity | grep -v '^WARNING:'
-          for scheme in 1 2 3; do
-            grep -Eq "^Verified using v$scheme scheme .*: true$" identity
-          done
-          grep -Fx 'Signer #1 certificate SHA-256 digest: 910085bc27cfedd8b816697a54a89ad4d25c199c08e0d266e9d1b543af03d082' identity
-      - name: Upload only to the draft and independently verify its download
+          touch -d '2026-12-30 16:05:20 UTC' "$apk"
+          chmod 600 "$apk"
+          TZ=UTC python3 - <<'PY'
+          import os, zipfile
+          name = os.environ['apk']
+          with zipfile.ZipFile(os.environ['archive'], 'w', zipfile.ZIP_STORED) as z:
+              z.write(name, name)
+          PY
+          echo "$ziphash  $archive" | sha256sum -c -
+      - name: Attach to unpublished draft and verify the downloaded copy
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api "$draft" | jq -e --arg sha "$target" '.draft and .id==504176564 and (.tag_name=="untagged-2102f00acbc1b1e34a94" or .tag_name=="v1.19.1-pr60-ps2") and .target_commitish==$sha'
-          if ! gh api "$draft/assets" | jq -e --arg name "$apk" 'any(.[]; .name==$name)' >/dev/null; then
-            curl --fail-with-body --silent --show-error -X POST \
-              -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/vnd.android.package-archive" \
-              --data-binary "@$apk" "https://uploads.github.com/$draft/assets?name=$apk" > receipt.json
-            jq -e --arg hash "sha256:$expected" '.state=="uploaded" and .digest==$hash' receipt.json
+          gh api "$draft" > state.json
+          jq -e --arg sha "$target" '.draft and .id==504176564 and .target_commitish==$sha' state.json
+          if ! jq -e --arg name "$archive" 'any(.assets[]; .name==$name)' state.json >/dev/null; then
+            curl --fail --silent --show-error -X POST -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Content-Type: application/zip" --data-binary "@$archive" \
+              "https://uploads.github.com/$draft/assets?name=$archive" > receipt.json
           fi
-          asset=$(gh api "$draft/assets" | jq -er --arg name "$apk" --arg hash "sha256:$expected" '.[]|select(.name==$name and .state=="uploaded" and .digest==$hash)|.id')
-          gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > download.apk
-          cmp "$apk" download.apk
-          echo "$expected  download.apk" | sha256sum -c -
-          "$signer" verify --verbose --print-certs download.apk | grep -v '^WARNING:'
+          asset=$(gh api "$draft/assets" | jq -er --arg name "$archive" --arg hash "sha256:$ziphash" '
+            .[]|select(.name==$name and .state=="uploaded" and .digest==$hash)|.id')
+          gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > download.zip
+          cmp "$archive" download.zip
+          test "$(unzip -Z1 download.zip)" = "$apk"
+          unzip -p download.zip "$apk" | cmp "$apk" -
+          echo 'Downloaded ZIP contains only the exact signed APK.'
