@@ -390,6 +390,15 @@ class BaseGameScreenViewModel(
         touchControls.openRailMenu(ApexRailTab.PLAY)
     }
 
+    /**
+     * Mobile only: physical gamepad MENU/pause opens the same
+     * navy rail menu as touch, never the old Quick actions
+     * dialog. TV never calls this and keeps its dialog menu.
+     */
+    fun setGamepadMenuOpensRail() {
+        inputs.onMenuShortcut = { openRailMenu() }
+    }
+
     fun isEditControlShown(): Flow<Boolean> = touchControls.isEditControlsShown()
 
     fun railMenuInitialTab(): Flow<ApexRailTab> = touchControls.railMenuInitialTab()
@@ -868,8 +877,8 @@ class BaseGameScreenViewModel(
     /**
      * Old game-menu dialog, demoted to core-options surface only
      * (upscale/texture/filter, core options, swap disc from rail rows)
-     * plus the physical-gamepad/TV menu shortcut. Touch ≡ and quick
-     * actions open the rail menu instead.
+     * plus the TV menu shortcut. Touch ≡, quick actions and the
+     * physical gamepad MENU button open the rail menu instead.
      */
     fun openCoreOptionsMenu() = sideEffects.showMenu(tilt, inputs)
 
