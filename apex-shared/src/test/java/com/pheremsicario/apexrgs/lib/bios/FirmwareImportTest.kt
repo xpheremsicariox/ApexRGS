@@ -27,6 +27,32 @@ class FirmwareImportTest {
         assertFalse(importKnownFirmware(system, listOf(bios), byteArrayOf(0).inputStream(), manual = true))
     }
 
+    @Test
+    fun perSystemImportMirrorsIntoAppManagedBiosFolder() {
+        val bytes = byteArrayOf(4, 5, 6)
+        val hash = MessageDigest.getInstance("MD5").digest(bytes).toHexString()
+        val bios = Bios("lynxboot.img", hash, "Lynx Boot Image", SystemID.LYNX)
+        val system = folder.newFolder("system2")
+        val mirror = File(system, "bios/lynx")
+        assertTrue(
+            importKnownFirmware(
+                system,
+                listOf(bios),
+                bytes.inputStream(),
+                manual = true,
+                mirrorDirectory = mirror,
+            ),
+        )
+        // Core reads system/lynxboot.img; settings shows bios/lynx/.
+        assertTrue(firmwareMatches(File(system, "lynxboot.img"), bios))
+        assertTrue(firmwareMatches(File(mirror, "lynxboot.img"), bios))
+        // Wrong-system catalog rejects the same file.
+        val sega = Bios("bios_CD_U.bin", hash, "Sega CD U", SystemID.SEGACD)
+        assertFalse(
+            importKnownFirmware(system, listOf(sega), byteArrayOf(9).inputStream(), manual = true),
+        )
+    }
+
     private fun variant(
         index: Int,
         data: ByteArray,

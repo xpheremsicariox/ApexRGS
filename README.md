@@ -221,6 +221,43 @@ ISO files can belong to several consoles, so the folder decides which one to use
 - **PSP** uses built-in firmware support.
 - **PS2** uses the optional in-app ARMSX2 engine. Install it in **Settings → PlayStation 2** and import your PS2 BIOS. Use this dashboard to back up memory cards and manage region matching.
 
+### Per-system folders and BIOS
+
+Every system has its own ROM folder inside your ROMs directory
+(`nes/`, `snes/`, `lynx/`, `segacd/`, `gamecube/`, ...), built into
+the app like PS2: open **Settings → BIOS and firmware → ROM folders**,
+find the system, and tap **Add ROMs**. ApexRGS creates the folder
+itself, copies your picked game files into it (wrong-system file
+types are rejected with the accepted list), and rescans. If your
+granted ROM folder is read-only, imports go to the app ROM folder
+instead and the screen says so. Folder names are case insensitive;
+for shared formats the folder decides the system.
+
+Only systems that cannot boot without BIOS get BIOS setup, built into
+the app like PS2: open **Settings → BIOS and firmware**, find the
+system's section (Atari Lynx, Sega CD, PlayStation 2), and tap
+**Import**. ApexRGS creates its own `system/bios/<system>/` folder and
+copies your file there — you never make folders by hand. The ROM
+folders below are also created on scan when your ROM folder allows
+writing. Dropping a BIOS in `bios/<system>/` inside the ROMs directory
+and rescanning still works as a bonus:
+
+| ROMs folder | BIOS folder | BIOS file | Why |
+| --- | --- | --- | --- |
+| `lynx/` | `bios/lynx/` | `lynxboot.img` | Handy cannot boot Lynx games without the boot ROM |
+| `segacd/` | `bios/segacd/` | `bios_CD_U.bin` / `bios_CD_E.bin` / `bios_CD_J.bin` | Genesis Plus GX needs the matching-region Sega CD BIOS |
+| `ps2/` | `bios/ps2/` | your PS2 BIOS | ARMSX2 setup, see PlayStation setup above |
+
+If a required BIOS is missing, the game does not launch and ApexRGS
+points to the system's Import button in Settings instead of exiting. Systems with
+built-in HLE or optional BIOS (PS1, Game Boy family, Master System,
+Game Gear, Genesis, Nintendo DS, Dreamcast) need no BIOS folder.
+No other system needs keys or firmware files to boot: PSP and
+Dreamcast use built-in support, Nintendo DS/3DS firmware and keys
+are optional extras, not launch gates, so they get no setup section.
+ROM and BIOS files are always your own; none are bundled or
+downloaded.
+
 Compatibility and performance depend on the device and game.
 [Core versions, sources and licenses](docs/core-provenance.json)
 

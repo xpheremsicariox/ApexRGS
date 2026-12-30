@@ -1,4 +1,5 @@
 name: Prepare unsigned Android candidate
+run-name: Unsigned Android candidate · build 337 source (PR 60)
 on:
   push:
     branches: [release/prepare-production]
@@ -17,6 +18,9 @@ jobs:
         with:
           submodules: recursive
           persist-credentials: false
+      - name: Record input source trees for offline comparison
+        run: |
+          git rev-parse HEAD HEAD:apex-app HEAD:apex-shared HEAD:apex-cores > "$RUNNER_TEMP/trees.txt"
       - uses: actions/setup-java@v4
         with:
           java-version: '17'
@@ -54,6 +58,7 @@ jobs:
           set -euo pipefail
           out="$RUNNER_TEMP/candidate"
           mkdir -p "$out"
+          cp "$RUNNER_TEMP/trees.txt" "$out/"
           cp apex-app/build/outputs/apk/freeBundle/release/*-unsigned.apk "$out/ApexRGS-unsigned.apk"
           apk="$out/ApexRGS-unsigned.apk"
           "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$apk" > "$out/badging.txt"

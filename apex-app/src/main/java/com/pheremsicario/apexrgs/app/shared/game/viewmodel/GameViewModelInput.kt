@@ -67,6 +67,29 @@ class GameViewModelInput(
     /** Physical-pad analog motion events sent this session (diagnostics). */
     val physicalAnalogEvents = MutableStateFlow(0L)
 
+    // Diagnostics counter is batched: writing a StateFlow on every
+    // analog motion event (up to 2 per event, main thread) wakes
+    // collectors/recomposition during gameplay for a number only
+    // read in the menu. Publish at most 4x/second.
+    private var analogEventCount = 0L
+    private var analogCountPublishedAtMs = 0L
+
+    private fun recordPhysicalAnalogEvent() {
+        analogEventCount += 1
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - analogCountPublishedAtMs >= 250L) {
+            analogCountPublishedAtMs = now
+            physicalAnalogEvents.value = analogEventCount
+        }
+    }
+
+    /**
+     * Mobile sets this so the physical MENU shortcut opens the
+     * same navy rail menu as touch. Null (TV) keeps the old
+     * game-menu dialog, which is TV's only menu surface.
+     */
+    var onMenuShortcut: (() -> Unit)? = null
+
     /** Pad types offered on port 1 (DualShock/Standard for PSX). */
     fun availablePadOptions(): List<ControllerConfig> = systemCoreConfig.controllerConfigs[0].orEmpty()
 
@@ -158,7 +181,7 @@ class GameViewModelInput(
             },
             shortcut = {
                 when (it) {
-                    GameShortcutType.MENU -> sideEffects.showMenu(tilt, this)
+                    GameShortcutType.MENU -> onMenuShortcut?.invoke() ?: sideEffects.showMenu(tilt, this)
                     GameShortcutType.QUICK_LOAD -> sideEffects.loadQuickSave()
                     GameShortcutType.QUICK_SAVE -> sideEffects.saveQuickSave()
                     GameShortcutType.TOGGLE_FAST_FORWARD -> sideEffects.toggleFastForward()
@@ -200,14 +223,14 @@ class GameViewModelInput(
             view.sendMotionEvent(MOTION_SOURCE_DPAD, hatX, hatY, port)
         }
         if (motion.left.update(leftX, leftY)) {
-            physicalAnalogEvents.value += 1
+            recordPhysicalAnalogEvent()
             view.sendMotionEvent(MOTION_SOURCE_ANALOG_LEFT, leftX, leftY, port)
         }
 
         val rightX = event.getAxisValue(MotionEvent.AXIS_Z)
         val rightY = event.getAxisValue(MotionEvent.AXIS_RZ)
         if (motion.right.update(rightX, rightY)) {
-            physicalAnalogEvents.value += 1
+            recordPhysicalAnalogEvent()
             view.sendMotionEvent(MOTION_SOURCE_ANALOG_RIGHT, rightX, rightY, port)
         }
         return true

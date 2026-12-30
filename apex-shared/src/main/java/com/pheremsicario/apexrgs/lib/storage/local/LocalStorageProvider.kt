@@ -25,6 +25,7 @@ import androidx.core.net.toUri
 import androidx.leanback.preference.LeanbackPreferenceFragment
 import com.pheremsicario.apexrgs.lib.R
 import com.pheremsicario.apexrgs.lib.library.EntryPresence
+import com.pheremsicario.apexrgs.lib.library.SystemFolders
 import com.pheremsicario.apexrgs.lib.library.SystemID
 import com.pheremsicario.apexrgs.lib.library.classifyFileProbe
 import com.pheremsicario.apexrgs.lib.library.db.entity.DataFile
@@ -81,7 +82,12 @@ class LocalStorageProvider(
         return classifyFileProbe(file.exists(), parentReadable)
     }
 
-    override fun listBaseStorageFiles(): Flow<List<BaseStorageFile>> = walkDirectory(scanRoot())
+    override fun listBaseStorageFiles(): Flow<List<BaseStorageFile>> {
+        // App creates per-system ROM folders itself where writable;
+        // the user only drops ROMs in, never makes folders by hand.
+        SystemFolders.ensureRomFolders(scanRoot())
+        return walkDirectory(scanRoot())
+    }
 
     override fun getStorageFile(baseStorageFile: BaseStorageFile): StorageFile? {
         return DocumentFileParser.parseDocumentFile(context, baseStorageFile)
