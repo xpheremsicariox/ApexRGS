@@ -24,7 +24,7 @@ jobs:
         run: |
           set -euo pipefail
           gh api "$draft" > draft.json
-          jq -e --arg sha "$target" '.draft and .tag_name=="v1.19.0-pr60-signed" and .target_commitish==$sha' draft.json
+          jq -e --arg sha "$target" '.draft and .id==503784071 and (.tag_name=="untagged-de88533615d6e5dec785" or .tag_name=="v1.19.0-pr60-signed") and .target_commitish==$sha' draft.json
           jq -jr '.body | split("<!-- offline-delta:")[1] | split(" -->")[0]' draft.json > payload
           echo "39b5608e89bb92e2c52dde1f80e70e3cd437aea6a0671be012fdbeba27d22cda  payload" | sha256sum -c -
           api="repos/$GITHUB_REPOSITORY/actions"
@@ -76,9 +76,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api "$draft" | jq -e --arg sha "$target" '.draft and .tag_name=="v1.19.0-pr60-signed" and .target_commitish==$sha'
+          gh api "$draft" | jq -e --arg sha "$target" '.draft and .id==503784071 and (.tag_name=="untagged-de88533615d6e5dec785" or .tag_name=="v1.19.0-pr60-signed") and .target_commitish==$sha'
           if ! gh api "$draft/assets" | jq -e --arg name "$apk" 'any(.[]; .name==$name)' >/dev/null; then
-            gh release upload v1.19.0-pr60-signed "$apk" -R "$GITHUB_REPOSITORY"
+            curl --fail-with-body --silent --show-error -X POST \
+              -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/vnd.android.package-archive" \
+              --data-binary "@$apk" "https://uploads.github.com/$draft/assets?name=$apk" > receipt.json
+            jq -e --arg hash "sha256:$expected" '.state=="uploaded" and .digest==$hash' receipt.json
           fi
           asset=$(gh api "$draft/assets" | jq -er --arg name "$apk" --arg hash "sha256:$expected" '.[]|select(.name==$name and .state=="uploaded" and .digest==$hash)|.id')
           gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > download.apk
