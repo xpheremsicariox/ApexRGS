@@ -42,8 +42,9 @@ import com.pheremsicario.apexrgs.app.mobile.feature.settings.advanced.AdvancedSe
 import com.pheremsicario.apexrgs.app.mobile.feature.settings.bios.BiosScreen
 import com.pheremsicario.apexrgs.app.mobile.feature.settings.bios.BiosSettingsViewModel
 import com.pheremsicario.apexrgs.app.mobile.feature.settings.bios.Ps2SettingsScreen
-import com.pheremsicario.apexrgs.app.mobile.feature.settings.coreselection.CoresSelectionScreen
 import com.pheremsicario.apexrgs.app.mobile.feature.settings.coreselection.CoresSelectionViewModel
+import com.pheremsicario.apexrgs.app.mobile.feature.settings.coreselection.EnginePickerDialog
+import com.pheremsicario.apexrgs.app.mobile.feature.settings.coreselection.EngineSettingsRows
 import com.pheremsicario.apexrgs.app.mobile.feature.settings.general.SettingsScreen
 import com.pheremsicario.apexrgs.app.mobile.feature.settings.general.SettingsViewModel
 import com.pheremsicario.apexrgs.app.mobile.feature.settings.inputdevices.InputDevicesSettingsScreen
@@ -165,6 +166,15 @@ class MainActivity :
                 mainViewModel.changeRoute(currentRoute)
             }
 
+            val engineModel =
+                viewModel<CoresSelectionViewModel>(
+                    factory = CoresSelectionViewModel.Factory(applicationContext, coresSelection),
+                )
+            val enginePicker = rememberSaveable { mutableStateOf<SystemID?>(null) }
+            enginePicker.value?.let { system ->
+                EnginePickerDialog(engineModel, system) { enginePicker.value = null }
+            }
+
             val selectedGameState =
                 rememberSaveable {
                     mutableStateOf<Game?>(null)
@@ -225,7 +235,7 @@ class MainActivity :
                             systemsViewModel =
                                 viewModel(factory = MetaSystemsViewModel.Factory(apexDb, applicationContext)),
                             onOpenSystem = { navController.navigate("systems/${it.name}") },
-                            onOpenCoreSelection = { navController.navigateToRoute(MainRoute.SETTINGS_CORES_SELECTION) },
+                            onOpenCoreSelection = { enginePicker.value = SystemID.NDS },
                         )
                     }
                     composable(MainRoute.LIBRARY) {
@@ -305,6 +315,9 @@ class MainActivity :
                     composable(MainRoute.SETTINGS) {
                         SettingsScreen(
                             modifier = Modifier.padding(padding),
+                            engineSettings = {
+                                EngineSettingsRows(engineModel) { enginePicker.value = it }
+                            },
                             viewModel =
                                 viewModel(
                                     factory =
@@ -357,19 +370,6 @@ class MainActivity :
                             viewModel =
                                 viewModel(
                                     factory = BiosSettingsViewModel.Factory(biosManager),
-                                ),
-                        )
-                    }
-                    composable(MainRoute.SETTINGS_CORES_SELECTION) {
-                        CoresSelectionScreen(
-                            modifier = Modifier.padding(padding),
-                            viewModel =
-                                viewModel(
-                                    factory =
-                                        CoresSelectionViewModel.Factory(
-                                            applicationContext,
-                                            coresSelection,
-                                        ),
                                 ),
                         )
                     }
