@@ -223,24 +223,20 @@ ISO files can belong to several consoles, so the folder decides which one to use
 
 ### Per-system folders and BIOS
 
-Every system has its own ROM folder inside your ROMs directory
-(`nes/`, `snes/`, `lynx/`, `segacd/`, `gamecube/`, ...), built into
-the app like PS2: open **Settings → BIOS and firmware → ROM folders**,
-find the system, and tap **Add ROMs**. ApexRGS creates the folder
-itself, copies your picked game files into it (wrong-system file
-types are rejected with the accepted list), and rescans. If your
-granted ROM folder is read-only, imports go to the app ROM folder
-instead and the screen says so. Folder names are case insensitive;
-for shared formats the folder decides the system.
+ApexRGS scans the folder you select, including existing XGames folders,
+without creating, renaming or deleting files or folders there. Rescan to
+play games already in that folder. Existing folders from earlier versions
+are left in place. System folder names are case insensitive.
 
-Only systems that cannot boot without BIOS get BIOS setup, built into
-the app like PS2: open **Settings → BIOS and firmware**, find the
-system's section (Atari Lynx, Sega CD, PlayStation 2), and tap
-**Import**. ApexRGS creates its own `system/bios/<system>/` folder and
-copies your file there — you never make folders by hand. The ROM
-folders below are also created on scan when your ROM folder allows
-writing. Dropping a BIOS in `bios/<system>/` inside the ROMs directory
-and rescanning still works as a bonus:
+To copy games into ApexRGS, open **Settings → BIOS and firmware → Add ROMs by system**.
+Select a system and pick your files. ApexRGS creates the matching folder
+in its own storage (for example, `roms/psp/`) and rescans. Keep your
+originals because uninstalling the app removes imported copies.
+
+Manage **PS2 BIOS** in **Settings → PlayStation 2**. The BIOS and firmware
+page links to that same dashboard and has separate import controls for
+Atari Lynx and Sega CD. Imported firmware stays in app storage.
+ApexRGS can also read existing BIOS folders during a scan.
 
 | ROMs folder | BIOS folder | BIOS file | Why |
 | --- | --- | --- | --- |

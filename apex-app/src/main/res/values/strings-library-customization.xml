@@ -9,7 +9,7 @@
     <string name="library_delete_files_heading">Files to delete from your phone:</string>
     <string name="library_delete_shared_heading">Kept on your phone because another game uses them:</string>
     <string name="library_delete_saves_kept">Save files, save states and memory cards are kept.</string>
-    <string name="library_delete_read_only">ApexRGS only has read access to your ROM folder, so it cannot delete these files yet. Reselect the same ROM folder in Settings to allow deleting, or remove the game from the library only.</string>
+    <string name="library_delete_read_only">Selected ROM folders are read-only. You can remove this entry from the library or use your file manager to delete the original files. A rescan can bring the entry back if the files are still there.</string>
     <string name="library_remove_only">Remove from library only (files stay on phone)</string>
     <string name="library_removed_only">Removed %1$s from the library. Its files stay on your phone. Save files are kept.</string>
     <string name="library_delete_failed">Could not delete the game file. Check storage access or rescan.</string>
@@ -24,7 +24,7 @@
     <string name="library_delete_reason_name_mismatch">file name no longer matches the library</string>
     <string name="library_delete_reason_not_file">not a regular file</string>
     <string name="library_delete_reason_no_access">storage refused the delete</string>
-    <string name="library_delete_reason_no_write">no write access to the ROM folder; reselect it in Settings</string>
+    <string name="library_delete_reason_no_write">no write access to this file</string>
     <string name="library_cleanup_title">Library cleanup</string>
     <string name="library_cleanup_removed">Removed %1$d missing game(s) from the library because their files are gone from your phone: %2$s</string>
     <string name="library_cleanup_orphan_linked">These linked disc files are still on your phone and were not deleted: %1$s</string>

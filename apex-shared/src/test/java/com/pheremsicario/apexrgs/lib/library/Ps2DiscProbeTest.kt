@@ -10,6 +10,13 @@ import java.nio.ByteOrder
 
 class Ps2DiscProbeTest {
     @Test
+    fun biosFoldersNeverTriggerDiscProbesOrMissingCueWarnings() {
+        assertNull(Ps2DiscProbe.skippedReason("primary:XGames/BIOS/PS2/scph39001.bin"))
+        assertNull(Ps2DiscProbe.skippedReason("/PS2/bios/firmware.img"))
+        assertFalse(Ps2DiscProbe.isCandidate("primary:XGames/bios/ps2/Game.iso"))
+    }
+
+    @Test
     fun onlyReportsUnsupportedDiscFilesInDedicatedPs2Folders() {
         for (name in listOf("Disc.BIN", "Disc.img", "Disc.zip", "Disc.RAR", "Disc.7Z.001")) {
             assertTrue(Ps2DiscProbe.skippedReason("primary:PS2/USA/$name") != null)

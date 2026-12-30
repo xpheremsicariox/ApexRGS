@@ -43,24 +43,50 @@ class RomImportTest {
     }
 
     @Test
+    fun importsOnlyCreateTheRequestedAppFolderAndProtectExternalFiles() {
+        val root = Files.createTempDirectory("roms").toFile()
+        try {
+            val app = File(root, "app/roms")
+            val game = File(root, "XGames/PSP/Game.iso")
+            game.parentFile.mkdirs()
+            game.writeText("original")
+            val psp = GameSystem.findById("psp")
+            assertNull(RomImport.copyToAppRoms(psp, app, "Wrong.nes") { error("Must not open") })
+            assertFalse(app.exists())
+            val imported = RomImport.copyToAppRoms(psp, app, game.name) { game.inputStream() }
+            assertEquals(File(app, "psp/Game.iso"), imported)
+            assertEquals("original", imported?.readText())
+            assertEquals("original", game.readText())
+            assertEquals(listOf("PSP"), File(root, "XGames").list()?.toList())
+            assertEquals(listOf("psp"), app.list()?.toList())
+            assertTrue(RomImport.ownsFile(app, requireNotNull(imported)))
+            assertFalse(RomImport.ownsFile(app, game))
+            assertFalse(RomImport.ownsFile(app, File(app, "../roms-other/Game.iso")))
+            assertFalse(RomImport.ownsFile(app, File(app, "../../XGames/PSP/Game.iso")))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun copyIntoWritesCollisionFreeAndRejectsWrongType() {
         val root = Files.createTempDirectory("rom-import").toFile()
         try {
             val lynx = GameSystem.findById("lynx")
             val dir = File(root, "lynx")
             val first =
-                RomImport.copyInto(lynx, dir, "../Game.lnx") {
+                RomImport.copyToAppRoms(lynx, root, "../Game.lnx") {
                     ByteArrayInputStream(byteArrayOf(1, 2, 3))
                 }
             assertEquals("Game.lnx", first?.name)
             assertEquals(3L, first?.length())
             val second =
-                RomImport.copyInto(lynx, dir, "Game.lnx") {
+                RomImport.copyToAppRoms(lynx, root, "Game.lnx") {
                     ByteArrayInputStream(byteArrayOf(4))
                 }
             assertEquals("Game (2).lnx", second?.name)
             assertNull(
-                RomImport.copyInto(lynx, dir, "Game.nes") {
+                RomImport.copyToAppRoms(lynx, root, "Game.nes") {
                     ByteArrayInputStream(byteArrayOf(5))
                 },
             )

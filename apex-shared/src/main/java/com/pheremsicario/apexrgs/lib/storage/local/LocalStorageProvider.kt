@@ -25,7 +25,6 @@ import androidx.core.net.toUri
 import androidx.leanback.preference.LeanbackPreferenceFragment
 import com.pheremsicario.apexrgs.lib.R
 import com.pheremsicario.apexrgs.lib.library.EntryPresence
-import com.pheremsicario.apexrgs.lib.library.SystemFolders
 import com.pheremsicario.apexrgs.lib.library.SystemID
 import com.pheremsicario.apexrgs.lib.library.classifyFileProbe
 import com.pheremsicario.apexrgs.lib.library.db.entity.DataFile
@@ -64,11 +63,13 @@ class LocalStorageProvider(
     override var lastListingError: String? = null
         private set
 
-    private fun scanRoot(): File = getExternalFolder() ?: directoriesManager.getInternalRomsDirectory()
+    // A legacy TV folder must not hide games imported into app storage.
+    private fun scanRoots(): List<File> =
+        listOfNotNull(directoriesManager.getInternalRomsDirectory(), getExternalFolder())
 
     override fun ownsUri(uri: String): Boolean {
         val path = runCatching { Uri.parse(uri).path }.getOrNull() ?: return false
-        return isPathUnderRoot(path, scanRoot().path)
+        return scanRoots().any { isPathUnderRoot(path, it.path) }
     }
 
     override fun probeUri(uri: String): EntryPresence {
@@ -82,12 +83,7 @@ class LocalStorageProvider(
         return classifyFileProbe(file.exists(), parentReadable)
     }
 
-    override fun listBaseStorageFiles(): Flow<List<BaseStorageFile>> {
-        // App creates per-system ROM folders itself where writable;
-        // the user only drops ROMs in, never makes folders by hand.
-        SystemFolders.ensureRomFolders(scanRoot())
-        return walkDirectory(scanRoot())
-    }
+    override fun listBaseStorageFiles(): Flow<List<BaseStorageFile>> = walkDirectories(scanRoots())
 
     override fun getStorageFile(baseStorageFile: BaseStorageFile): StorageFile? {
         return DocumentFileParser.parseDocumentFile(context, baseStorageFile)
@@ -99,14 +95,13 @@ class LocalStorageProvider(
         return preferenceManager.getString(prefString, null)?.let { File(it) }
     }
 
-    private fun walkDirectory(rootDirectory: File): Flow<List<BaseStorageFile>> =
+    private fun walkDirectories(roots: List<File>): Flow<List<BaseStorageFile>> =
         flow {
             lastListingComplete = true
             lastListingError = null
             val directories = ArrayDeque<File>()
-            directories.addLast(rootDirectory)
+            directories.addAll(roots)
             val visited = mutableSetOf<String>()
-            var isRoot = true
 
             while (directories.isNotEmpty()) {
                 val directory = directories.removeFirst()
@@ -118,10 +113,9 @@ class LocalStorageProvider(
                     // entries from it are kept and reported, not removed.
                     lastListingComplete = false
                     lastListingError = "Could not list folder: ${directory.name}"
-                    if (isRoot) throw IOException("Could not list ROM folder")
+                    if (roots.size == 1 && directory == roots.first()) throw IOException("Could not list ROM folder")
                     continue
                 }
-                isRoot = false
                 val groups = files.filterNot { it.name.startsWith(".") }.groupBy { it.isDirectory }
 
                 val newDirectories = groups[true] ?: listOf()

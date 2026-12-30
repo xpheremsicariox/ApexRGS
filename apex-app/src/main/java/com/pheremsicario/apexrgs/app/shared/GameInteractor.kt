@@ -16,10 +16,12 @@ import com.pheremsicario.apexrgs.lib.library.DeletedFileState
 import com.pheremsicario.apexrgs.lib.library.DeletionCandidate
 import com.pheremsicario.apexrgs.lib.library.GameDeleteOutcome
 import com.pheremsicario.apexrgs.lib.library.GameDeletePlan
+import com.pheremsicario.apexrgs.lib.library.RomImport
 import com.pheremsicario.apexrgs.lib.library.covers.CustomCoverManager
 import com.pheremsicario.apexrgs.lib.library.db.ApexDatabase
 import com.pheremsicario.apexrgs.lib.library.db.entity.Game
 import com.pheremsicario.apexrgs.lib.library.planGameDeletion
+import com.pheremsicario.apexrgs.lib.storage.DirectoriesManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
@@ -136,11 +138,12 @@ class GameInteractor(
                     linked = linkedCandidates,
                     sharedUris = shared,
                 )
+            val appRoms = DirectoriesManager(context).getInternalRomsDirectory()
             plan.copy(
                 needsWritePermission =
                     plan.filesToDelete.any { candidate ->
-                        Uri.parse(candidate.uri).scheme == "content" &&
-                            !hasWritePermission(context, Uri.parse(candidate.uri))
+                        val uri = Uri.parse(candidate.uri)
+                        uri.scheme != "file" || uri.path?.let { RomImport.ownsFile(appRoms, File(it)) } != true
                     },
             )
         }
@@ -178,6 +181,9 @@ class GameInteractor(
                         val plan =
                             loadDeletePlan(current)
                                 ?: return@withContext context.getString(R.string.library_delete_failed)
+                        if (plan.needsWritePermission) {
+                            return@withContext context.getString(R.string.library_delete_read_only)
+                        }
                         val states = mutableMapOf<String, DeletedFileState>()
                         val failures = mutableListOf<String>()
                         for (candidate in plan.files) {
@@ -289,26 +295,6 @@ class GameInteractor(
                                 context.getString(R.string.library_delete_reason_no_access)
                     }
                 }
-                "content" -> {
-                    if (!DocumentsContract.isDocumentUri(context, uri)) {
-                        return DeletedFileState.FAILED to
-                            context.getString(R.string.library_delete_reason_bad_path)
-                    }
-                    val name = documentDisplayName(context, uri)
-                    when {
-                        name == null -> DeletedFileState.ALREADY_ABSENT to ""
-                        name != candidate.name ->
-                            DeletedFileState.FAILED to
-                                context.getString(R.string.library_delete_reason_name_mismatch)
-                        DocumentsContract.deleteDocument(context.contentResolver, uri) ->
-                            DeletedFileState.DELETED to ""
-                        documentDisplayName(context, uri) == null ->
-                            DeletedFileState.ALREADY_ABSENT to ""
-                        else ->
-                            DeletedFileState.FAILED to
-                                context.getString(R.string.library_delete_reason_no_access)
-                    }
-                }
                 else ->
                     DeletedFileState.FAILED to
                         context.getString(R.string.library_delete_reason_bad_path)
@@ -319,19 +305,6 @@ class GameInteractor(
             DeletedFileState.FAILED to context.getString(R.string.library_delete_reason_no_access)
         }
     }
-
-    private fun documentDisplayName(
-        context: Context,
-        uri: Uri,
-    ): String? =
-        context.contentResolver
-            .query(
-                uri,
-                arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
-                null,
-                null,
-                null,
-            )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
 
     private fun fileSize(
         context: Context,
@@ -360,20 +333,6 @@ class GameInteractor(
             }
         } catch (_: Exception) {
             null
-        }
-    }
-
-    private fun hasWritePermission(
-        context: Context,
-        uri: Uri,
-    ): Boolean {
-        val documentId = runCatching { DocumentsContract.getDocumentId(uri) }.getOrNull() ?: return false
-        return context.contentResolver.persistedUriPermissions.any { permission ->
-            permission.isWritePermission &&
-                permission.uri.authority == uri.authority &&
-                runCatching { DocumentsContract.getTreeDocumentId(permission.uri) }
-                    .getOrNull()
-                    ?.let { treeId -> documentId == treeId || documentId.startsWith("$treeId/") } == true
         }
     }
 

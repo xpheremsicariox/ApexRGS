@@ -38,6 +38,7 @@ import com.pheremsicario.apexrgs.app.utils.android.settings.ApexSettingsPage
 import com.pheremsicario.apexrgs.lib.bios.Bios
 import com.pheremsicario.apexrgs.lib.bios.BiosManager
 import com.pheremsicario.apexrgs.lib.library.GameSystem
+import com.pheremsicario.apexrgs.lib.library.SystemFolders
 import com.pheremsicario.apexrgs.lib.library.SystemID
 
 @Composable
@@ -67,20 +68,15 @@ fun BiosScreen(
                 Text(stringResource(R.string.firmware_open_ps2))
             }
         }
-        // Built-in per-system BIOS setup like PS2, only for systems
-        // that cannot boot without BIOS: Lynx, Sega CD, PS2. The app
-        // creates each system/bios/<system>/ folder itself; the user
-        // only picks their own BIOS file here.
-        viewModel.requiredSections().forEach { section ->
-            RequiredBiosSectionCard(section, state, viewModel, onOpenPs2)
+        // PS2 has its own dashboard. Other required systems have dedicated cards.
+        viewModel.requiredSections().filterNot { it.systemID == SystemID.PS2_DISC }.forEach { section ->
+            RequiredBiosSectionCard(section, state, viewModel)
         }
         RomFoldersGroup(viewModel)
-        if (state.detected.isNotEmpty()) {
-            DetectedEntries(state.detected, viewModel)
-        }
-        if (state.notDetected.isNotEmpty()) {
-            SupportedEntries(state.notDetected)
-        }
+        val detected = state.detected.filterNot { it.systemID in SystemFolders.BIOS_REQUIRED_SYSTEMS }
+        val supported = state.notDetected.filterNot { it.systemID in SystemFolders.BIOS_REQUIRED_SYSTEMS }
+        if (detected.isNotEmpty()) DetectedEntries(detected, viewModel)
+        if (supported.isNotEmpty()) SupportedEntries(supported)
     }
 }
 
@@ -102,12 +98,6 @@ private fun RomFoldersGroup(viewModel: BiosSettingsViewModel) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(stringResource(R.string.rom_folders_hint), style = MaterialTheme.typography.bodyMedium)
-            progress?.let {
-                LinearProgressIndicator(progress = it / 100f, modifier = Modifier.fillMaxWidth())
-                TextButton(onClick = viewModel::cancel) {
-                    Text(stringResource(R.string.firmware_cancel, it))
-                }
-            }
             romMessage?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
             sections.forEach { section ->
                 val systemTitle =
@@ -116,7 +106,7 @@ private fun RomFoldersGroup(viewModel: BiosSettingsViewModel) {
                 Text(
                     stringResource(
                         R.string.rom_folder_destination,
-                        section.destination,
+                        section.folderName,
                         section.extensions,
                     ),
                     style = MaterialTheme.typography.bodySmall,
@@ -149,11 +139,14 @@ fun Ps2SettingsScreen(
         }
     FirmwarePage(modifier, viewModel) { state ->
         val ps2 = state.detected.filter { it.systemID == SystemID.PS2_DISC }
-        FirmwareGroup(viewModel, stringResource(R.string.ps2_dashboard_title)) { enabled, pickFiles ->
+        FirmwareGroup(
+            viewModel,
+            stringResource(R.string.ps2_engine),
+            importer = { ctx, uris -> viewModel.importFirmwareForSystem(ctx, SystemID.PS2_DISC, uris) },
+        ) { enabled, pickFiles ->
             if (engineInstalled == true && state.activePs2 != null) {
                 Text(stringResource(R.string.ps2_ready), color = MaterialTheme.colorScheme.primary)
             }
-            Text(stringResource(R.string.ps2_engine), style = MaterialTheme.typography.titleMedium)
             when {
                 !viewModel.supported -> Text(stringResource(R.string.ps2_engine_arm64))
                 engineInstalled == null -> LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -187,21 +180,24 @@ fun Ps2SettingsScreen(
             Column(Modifier.selectableGroup()) {
                 ps2.forEach { bios ->
                     val selected = state.activePs2 == bios
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .selectable(
-                                    selected = selected,
-                                    enabled = enabled,
-                                    role = Role.RadioButton,
-                                    onClick = { if (!selected) viewModel.selectPs2Bios(context, bios) },
-                                ).padding(vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        RadioButton(selected = selected, onClick = null, enabled = enabled)
-                        Text(bios.description)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            modifier =
+                                Modifier
+                                    .weight(1f)
+                                    .selectable(
+                                        selected = selected,
+                                        enabled = enabled,
+                                        role = Role.RadioButton,
+                                        onClick = { if (!selected) viewModel.selectPs2Bios(context, bios) },
+                                    ).padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            RadioButton(selected = selected, onClick = null, enabled = enabled)
+                            Text(bios.description)
+                        }
+                        DeleteBiosButton(bios, viewModel, enabled)
                     }
                 }
             }
@@ -224,12 +220,26 @@ private fun FirmwarePage(
         if (event == Lifecycle.Event.ON_RESUME) viewModel.refresh(context)
     }
     val info by viewModel.uiState.collectAsState()
+    val progress by viewModel.progress.collectAsState()
+    val message by viewModel.message.collectAsState()
+    progress?.let { value ->
+        AlertDialog(
+            onDismissRequest = {},
+            text = { LinearProgressIndicator(progress = value / 100f, modifier = Modifier.fillMaxWidth()) },
+            confirmButton = {
+                TextButton(onClick = viewModel::cancel) {
+                    Text(stringResource(R.string.firmware_cancel, value))
+                }
+            },
+        )
+    }
     ApexSettingsPage(modifier = modifier.fillMaxSize()) {
         val state = info
         if (state == null) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             return@ApexSettingsPage
         }
+        message?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.primary) }
         content(state)
     }
 }
@@ -247,19 +257,11 @@ private fun FirmwareGroup(
             if (importer != null) importer(context, uris) else viewModel.importFirmware(context, uris)
         }
     val progress by viewModel.progress.collectAsState()
-    val message by viewModel.message.collectAsState()
     ApexCardSettingsGroup(title = { Text(title) }) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            progress?.let {
-                LinearProgressIndicator(progress = it / 100f, modifier = Modifier.fillMaxWidth())
-                TextButton(onClick = viewModel::cancel) {
-                    Text(stringResource(R.string.firmware_cancel, it))
-                }
-            }
-            message?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.primary) }
             content(progress == null) { firmwarePicker.launch(arrayOf("*/*")) }
         }
     }
@@ -270,9 +272,7 @@ private fun RequiredBiosSectionCard(
     section: BiosManager.RequiredBiosSection,
     state: BiosManager.BiosInfo,
     viewModel: BiosSettingsViewModel,
-    onOpenPs2: () -> Unit,
 ) {
-    val context = LocalContext.current.applicationContext
     val detected = state.detected.filter { it.systemID == section.systemID }
     val systemTitle = stringResource(GameSystem.findById(section.systemID.dbname).titleResId)
     FirmwareGroup(
@@ -302,7 +302,7 @@ private fun RequiredBiosSectionCard(
             style = MaterialTheme.typography.bodyMedium,
         )
         Text(
-            stringResource(R.string.firmware_required_folder, section.folderPath, section.romFolder),
+            stringResource(R.string.firmware_required_folder, section.folderPath),
             style = MaterialTheme.typography.bodyMedium,
         )
         detected.forEach { bios ->
@@ -314,19 +314,11 @@ private fun RequiredBiosSectionCard(
                     Text(bios.description, style = MaterialTheme.typography.bodyMedium)
                     Text(bios.libretroFileName, style = MaterialTheme.typography.bodySmall)
                 }
-                TextButton(enabled = enabled, onClick = { viewModel.deleteBios(context, bios) }) {
-                    Text(stringResource(R.string.firmware_delete), color = MaterialTheme.colorScheme.error)
-                }
+                DeleteBiosButton(bios, viewModel, enabled)
             }
         }
-        if (section.systemID == SystemID.PS2_DISC) {
-            OutlinedButton(enabled = enabled, onClick = onOpenPs2, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.firmware_open_ps2))
-            }
-        } else {
-            OutlinedButton(enabled = enabled, onClick = pickFiles, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.firmware_required_import, systemTitle))
-            }
+        OutlinedButton(enabled = enabled, onClick = pickFiles, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.firmware_required_import, systemTitle))
         }
     }
 }
@@ -336,9 +328,7 @@ private fun DetectedEntries(
     detected: List<Bios>,
     viewModel: BiosSettingsViewModel,
 ) {
-    val context = LocalContext.current.applicationContext
     val progress by viewModel.progress.collectAsState()
-    var pendingDelete by remember { mutableStateOf<Bios?>(null) }
     ApexCardSettingsGroup(
         title = { Text(text = stringResource(id = R.string.settings_bios_category_detected)) },
     ) {
@@ -356,26 +346,34 @@ private fun DetectedEntries(
                     Column(modifier = Modifier.weight(1f)) {
                         BiosEntry(bios, true)
                     }
-                    TextButton(
-                        enabled = progress == null,
-                        onClick = { pendingDelete = bios },
-                    ) {
-                        Text(stringResource(R.string.firmware_delete), color = MaterialTheme.colorScheme.error)
-                    }
+                    DeleteBiosButton(bios, viewModel, progress == null)
                 }
             }
         }
     }
-    pendingDelete?.let { bios ->
+}
+
+@Composable
+private fun DeleteBiosButton(
+    bios: Bios,
+    viewModel: BiosSettingsViewModel,
+    enabled: Boolean,
+) {
+    val context = LocalContext.current.applicationContext
+    var confirming by remember(bios) { mutableStateOf(false) }
+    TextButton(enabled = enabled, onClick = { confirming = true }) {
+        Text(stringResource(R.string.firmware_delete), color = MaterialTheme.colorScheme.error)
+    }
+    if (confirming) {
         AlertDialog(
-            onDismissRequest = { pendingDelete = null },
+            onDismissRequest = { confirming = false },
             title = { Text(stringResource(R.string.firmware_delete_title)) },
             text = { Text(stringResource(R.string.firmware_delete_confirm, bios.libretroFileName)) },
             confirmButton = {
                 TextButton(
-                    enabled = progress == null,
+                    enabled = enabled,
                     onClick = {
-                        pendingDelete = null
+                        confirming = false
                         viewModel.deleteBios(context, bios)
                     },
                 ) {
@@ -383,7 +381,7 @@ private fun DetectedEntries(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) {
+                TextButton(onClick = { confirming = false }) {
                     Text(stringResource(android.R.string.cancel))
                 }
             },

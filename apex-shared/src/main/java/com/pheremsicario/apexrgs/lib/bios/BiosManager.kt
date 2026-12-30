@@ -54,7 +54,6 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
             RequiredBiosSection(
                 systemID = systemID,
                 folderPath = "system/bios/${SystemFolders.folderName(systemID)}/",
-                romFolder = "${SystemFolders.folderName(systemID)}/",
                 requiredFileNames =
                     SUPPORTED_BIOS.filter { it.systemID == systemID }
                         .map { it.libretroFileName }.distinct(),
@@ -86,7 +85,6 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
     data class RequiredBiosSection(
         val systemID: SystemID,
         val folderPath: String,
-        val romFolder: String,
         val requiredFileNames: List<String>,
     )
 

@@ -21,38 +21,6 @@ package com.pheremsicario.apexrgs.lib.library
  * user-supplied; nothing here bundles or downloads firmware.
  */
 object SystemFolders {
-    /**
-     * ROM folders the app creates itself in the ROM root on
-     * scan/setup: one per system, because every system needs ROMs.
-     * BIOS folders stay required-only (see [BIOS_REQUIRED_SYSTEMS]).
-     */
-    val AUTO_ROM_FOLDERS: List<String> =
-        SystemID.entries.map { folderName(it) }.distinct()
-
-    /** bios/<system>/ folders: only systems that cannot boot without BIOS. */
-    val AUTO_BIOS_FOLDERS: List<String>
-        get() = BIOS_REQUIRED_SYSTEMS.map { folderName(it) }
-
-    /**
-     * Create the per-system ROM folders (and required-only
-     * bios/<system>/) in a writable ROM root so the user only
-     * drops files in. Returns false when the root is not writable;
-     * callers must not claim the folders exist then.
-     */
-    fun ensureRomFolders(root: java.io.File): Boolean {
-        if (!root.isDirectory || !root.canWrite()) return false
-        var ok = true
-        for (name in AUTO_ROM_FOLDERS) {
-            val dir = java.io.File(root, name)
-            if (!dir.isDirectory && !dir.mkdirs()) ok = false
-        }
-        for (name in AUTO_BIOS_FOLDERS) {
-            val bios = java.io.File(root, "bios/$name")
-            if (!bios.isDirectory && !bios.mkdirs()) ok = false
-        }
-        return ok
-    }
-
     /** Canonical folder name shown to users for each system. */
     fun folderName(system: SystemID): String =
         when (system) {

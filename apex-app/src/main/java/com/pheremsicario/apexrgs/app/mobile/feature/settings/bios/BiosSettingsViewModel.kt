@@ -5,7 +5,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Process
 import android.provider.OpenableColumns
-import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -19,7 +18,7 @@ import com.pheremsicario.apexrgs.lib.library.GameSystem
 import com.pheremsicario.apexrgs.lib.library.RomImport
 import com.pheremsicario.apexrgs.lib.library.SystemFolders
 import com.pheremsicario.apexrgs.lib.library.SystemID
-import com.pheremsicario.apexrgs.lib.preferences.SharedPreferencesHelper
+import com.pheremsicario.apexrgs.lib.storage.DirectoriesManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -29,7 +28,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
-import java.io.File
 import javax.inject.Inject
 
 class BiosSettingsViewModel(
@@ -59,8 +57,6 @@ class BiosSettingsViewModel(
         val systemID: SystemID,
         val folderName: String,
         val extensions: String,
-        val destination: String,
-        val writable: Boolean,
     )
 
     val supported = Process.is64Bit() && Build.SUPPORTED_64_BIT_ABIS.firstOrNull() == "arm64-v8a"
@@ -117,7 +113,7 @@ class BiosSettingsViewModel(
         refreshJob =
             viewModelScope.launch {
                 info.value = biosManager.getBiosInfoAsync()
-                romInfo.value = withContext(Dispatchers.IO) { buildRomSections(context) }
+                romInfo.value = withContext(Dispatchers.IO) { buildRomSections() }
                 installed.value = supported &&
                     withContext(Dispatchers.IO) {
                         runCatching { Ps2Engine(context.noBackupFilesDir).verifiedFile() != null }.getOrDefault(false)
@@ -187,43 +183,8 @@ class BiosSettingsViewModel(
         }
     }
 
-    /**
-     * In-app per-system ROM setup for every system (all need ROMs),
-     * like the PS2/BIOS sections: app creates each system's folder
-     * in the chosen ROM root where writable; a read-only SAF grant
-     * falls back to the app ROM folder and says so, never claims
-     * the granted folder was written.
-     */
-    private fun safRoot(context: Context): DocumentFile? {
-        val pref = context.getString(com.pheremsicario.apexrgs.lib.R.string.pref_key_extenral_folder)
-
-        @Suppress("DEPRECATION")
-        val uri =
-            SharedPreferencesHelper.getLegacySharedPreferences(context).getString(pref, null)
-                ?: return null
-        return runCatching { DocumentFile.fromTreeUri(context, Uri.parse(uri)) }.getOrNull()
-    }
-
-    private fun internalRoms(context: Context): File =
-        File(context.getExternalFilesDir(null), "roms").apply { mkdirs() }
-
-    private fun buildRomSections(context: Context): List<RomSection> {
-        val saf = safRoot(context)
-        val safWritable = saf?.canWrite() == true
-        if (safWritable && saf != null) {
-            for (name in SystemFolders.AUTO_ROM_FOLDERS) {
-                if (saf.findFile(name) == null) saf.createDirectory(name)
-            }
-        } else {
-            SystemFolders.ensureRomFolders(internalRoms(context))
-        }
-        val rootLabel =
-            when {
-                safWritable -> saf?.name ?: "ROM folder"
-                saf != null -> "app ROM folder (granted folder is read-only)"
-                else -> "app ROM folder"
-            }
-        return GameSystem.all().map { system ->
+    private fun buildRomSections(): List<RomSection> =
+        GameSystem.all().map { system ->
             RomSection(
                 systemID = system.id,
                 folderName = SystemFolders.folderName(system.id),
@@ -232,11 +193,8 @@ class BiosSettingsViewModel(
                         .allowedExtensions(system)
                         .sorted()
                         .joinToString(" ") { ".$it" },
-                destination = "$rootLabel/${SystemFolders.folderName(system.id)}/",
-                writable = true,
             )
         }
-    }
 
     fun importRomsForSystem(
         context: Context,
@@ -246,6 +204,7 @@ class BiosSettingsViewModel(
         if (uris.isEmpty() || worker != null) return
         val system = GameSystem.findById(systemID.dbname)
         refreshJob?.cancel()
+        result.value = null
         romResult.value = null
         percent.value = 0
         worker =
@@ -254,27 +213,13 @@ class BiosSettingsViewModel(
                 val rejected = mutableListOf<String>()
                 try {
                     withContext(Dispatchers.IO) {
-                        val saf = safRoot(context)
-                        val folderName = SystemFolders.folderName(systemID)
-                        val safDir =
-                            if (saf?.canWrite() == true) {
-                                saf.findFile(folderName) ?: saf.createDirectory(folderName)
-                            } else {
-                                null
-                            }
+                        val appRoms = DirectoriesManager(context).getInternalRomsDirectory()
                         uris.forEachIndexed { index, uri ->
                             val name = displayName(context, uri) ?: "game"
                             val ok =
-                                when {
-                                    !RomImport.isAllowed(system, name) -> false
-                                    safDir != null -> copyToSaf(context, safDir, name, uri)
-                                    else ->
-                                        RomImport.copyInto(
-                                            system,
-                                            File(internalRoms(context), folderName),
-                                            name,
-                                        ) { context.contentResolver.openInputStream(uri) } != null
-                                }
+                                RomImport.copyToAppRoms(system, appRoms, name) {
+                                    context.contentResolver.openInputStream(uri)
+                                } != null
                             if (ok) accepted++ else rejected += name
                             percent.value = (index + 1) * 100 / uris.size
                         }
@@ -327,29 +272,6 @@ class BiosSettingsViewModel(
             ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
             ?: uri.lastPathSegment
 
-    private fun copyToSaf(
-        context: Context,
-        directory: DocumentFile,
-        name: String,
-        uri: Uri,
-    ): Boolean {
-        val safeName = RomImport.safeFileName(name)
-        var candidate = safeName
-        var index = 2
-        while (directory.findFile(candidate) != null) {
-            val stem = safeName.substringBeforeLast('.', safeName)
-            val extension = safeName.substringAfterLast('.', "")
-            candidate = if (extension.isEmpty()) "$stem ($index)" else "$stem ($index).$extension"
-            index++
-        }
-        val target =
-            directory.createFile("application/octet-stream", candidate) ?: return false
-        val input = context.contentResolver.openInputStream(uri) ?: return false
-        val output = context.contentResolver.openOutputStream(target.uri) ?: return false
-        input.use { source -> output.use { sink -> source.copyTo(sink) } }
-        return true
-    }
-
     fun selectPs2Bios(
         context: Context,
         bios: Bios,
@@ -384,6 +306,7 @@ class BiosSettingsViewModel(
     ) {
         if (worker != null) return
         refreshJob?.cancel()
+        romResult.value = null
         result.value = null
         percent.value = 0
         worker =

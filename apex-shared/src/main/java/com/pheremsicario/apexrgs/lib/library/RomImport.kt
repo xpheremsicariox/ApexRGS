@@ -52,18 +52,19 @@ object RomImport {
             .ifEmpty { "game" }
 
     /**
-     * Copy [open] into [directory] under a collision-free name.
+     * Copy [open] into the system subfolder of [appRoms] under a collision-free name.
      * Returns the written file, or null when the extension does not
      * belong to [system] (nothing is written then).
      */
-    fun copyInto(
+    fun copyToAppRoms(
         system: GameSystem,
-        directory: File,
+        appRoms: File,
         fileName: String,
         open: () -> InputStream?,
     ): File? {
         val safeName = safeFileName(fileName)
         if (!isAllowed(system, safeName)) return null
+        val directory = File(appRoms, SystemFolders.folderName(system.id))
         if (!directory.mkdirs() && !directory.isDirectory) return null
         val target = collisionFree(directory, safeName)
         val input = open() ?: return null
@@ -73,7 +74,18 @@ object RomImport {
         return target
     }
 
-    fun collisionFree(
+    /** Only files in app storage may be removed, even with a legacy write grant. */
+    fun ownsFile(
+        appRoms: File,
+        file: File,
+    ): Boolean =
+        runCatching {
+            val root = appRoms.canonicalFile
+            val target = file.canonicalFile
+            target != root && target.startsWith(root)
+        }.getOrDefault(false)
+
+    private fun collisionFree(
         directory: File,
         fileName: String,
     ): File {

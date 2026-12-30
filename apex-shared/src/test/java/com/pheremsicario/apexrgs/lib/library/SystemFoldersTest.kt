@@ -94,30 +94,17 @@ class SystemFoldersTest {
     }
 
     @Test
-    fun appCreatesPerSystemRomAndBiosFoldersItself() {
-        val root =
-            java.nio.file.Files
-                .createTempDirectory("roms")
-                .toFile()
+    fun resolvingExistingFoldersDoesNotPopulateTheSelectedTree() {
+        val root = java.nio.file.Files.createTempDirectory("XGames").toFile()
         try {
-            assertTrue(SystemFolders.ensureRomFolders(root))
-            // ROM folder for every system; BIOS folders required-only.
-            assertEquals(
-                SystemID.entries.size,
-                SystemFolders.AUTO_ROM_FOLDERS.size,
-            )
-            for (system in SystemID.entries) {
-                val name = SystemFolders.folderName(system)
-                assertTrue(name, java.io.File(root, name).isDirectory)
-                assertEquals(
-                    name,
-                    system in SystemFolders.BIOS_REQUIRED_SYSTEMS,
-                    java.io.File(root, "bios/$name").isDirectory,
-                )
+            val psp = root.resolve("PSP").apply { mkdir() }
+            val game = psp.resolve("Game.iso").apply { writeText("existing game") }
+            repeat(2) {
+                assertEquals(SystemID.PSP, detect(game.path))
+                assertEquals(SystemID.PS2_DISC, SystemFolders.biosSystemForPath(root.resolve("BIOS/PS2/a.bin").path))
             }
-            // Idempotent on rescan.
-            assertTrue(SystemFolders.ensureRomFolders(root))
-            assertFalse(SystemFolders.ensureRomFolders(java.io.File(root, "missing")))
+            assertEquals(listOf("PSP"), root.list()?.toList())
+            assertEquals("existing game", game.readText())
         } finally {
             root.deleteRecursively()
         }

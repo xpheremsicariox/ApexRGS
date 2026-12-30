@@ -22,6 +22,7 @@ package com.pheremsicario.apexrgs.lib.library
 import android.net.Uri
 import com.pheremsicario.apexrgs.common.coroutines.batchWithSizeAndTime
 import com.pheremsicario.apexrgs.lib.bios.BiosManager
+import com.pheremsicario.apexrgs.lib.bios.MAX_FIRMWARE_BYTES
 import com.pheremsicario.apexrgs.lib.game.GameLoaderException
 import com.pheremsicario.apexrgs.lib.library.covers.CustomCoverManager
 import com.pheremsicario.apexrgs.lib.library.covers.LibretroArtwork
@@ -272,7 +273,9 @@ class ApexLibrary(
             batch
                 .filter { group ->
                     val file = group.primaryFile
-                    !PlayStationFolders.isRetiredFolder(file.path) || Ps2DiscProbe.isCandidate(file.path)
+                    !PlayStationFolders.isRetiredFolder(file.path) ||
+                        Ps2DiscProbe.isCandidate(file.path) ||
+                        SystemFolders.isBiosPath(file.path)
                 }
                 .associateBy { it.primaryFile.uri.toString() }
         if (files.isEmpty()) return BatchResult(emptyList(), scannedUris)
@@ -298,6 +301,20 @@ class ApexLibrary(
             currentCoroutineContext().ensureActive()
             val file = group.primaryFile
             val extension = file.extension.lowercase()
+            if (SystemFolders.isBiosPath(file.path)) {
+                // Firmware never enters disc detection or game metadata matching.
+                if (file.size <= MAX_FIRMWARE_BYTES) {
+                    try {
+                        provider.getStorageFile(file)?.let { importScannedBios(it, provider, startedAtMs) }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        reportIssue(file.name, "Could not check firmware.")
+                        Timber.w(e, "BIOS check failed; continuing scan")
+                    }
+                }
+                continue
+            }
             if (Ps2DiscProbe.isCandidate(file.path)) {
                 // This path is exclusive. Rejected PS2 discs must never reach PS1, PSP or GameCube matching.
                 val indexed = known[uri]
@@ -551,9 +568,7 @@ class ApexLibrary(
         // Reuse the parsed checksum. Only open a stream when a matching BIOS needs copying.
         for (file in parsed) {
             try {
-                biosManager.tryAddBiosAfter(file, startedAtMs) {
-                    provider.getInputStream(file.uri) ?: throw IOException("Cannot read BIOS")
-                }
+                importScannedBios(file, provider, startedAtMs)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -562,6 +577,16 @@ class ApexLibrary(
             }
         }
         return folderSystem?.let { gameFromFolder(group.primaryFile, it, startedAtMs) }
+    }
+
+    private fun importScannedBios(
+        file: StorageFile,
+        provider: StorageProvider,
+        startedAtMs: Long,
+    ) {
+        biosManager.tryAddBiosAfter(file, startedAtMs) {
+            provider.getInputStream(file.uri) ?: throw IOException("Cannot read BIOS")
+        }
     }
 
     private fun sortedFilesForScanning(groupedStorageFile: GroupedStorageFiles): List<BaseStorageFile> =
