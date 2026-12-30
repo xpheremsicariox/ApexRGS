@@ -96,18 +96,18 @@ Enable **Rumble** for games and cores that support it. **Device rumble** uses th
 phone when no enabled gamepad is connected. Controllers with fixed vibration
 strength respond to strong signals from either motor channel.
 
-### Performance by console
+### Optimize a game
 
-On your phone, tap **Apply recommendations** on Home to set a starting profile
-for every system. ApexRGS checks RAM, CPU core count, OpenGL ES support and
-whether the app runs in 64-bit mode. The check runs locally. Only the recommended
-performance tier is saved. It does not benchmark games or scan your files.
+On your phone, open a game and choose **Play → Optimize this game** in the
+in-game menu. ApexRGS checks RAM, CPU cores, OpenGL ES support and 64-bit
+support locally. It recommends a profile for that system. With the FPS
+display on, the Play menu also uses five seconds of recent game speed
+when available. Fast-forward samples are excluded.
 
-Open **Settings → Performance by console** to rescan, turn recommendations off
-or choose **Show all systems**. **Auto** uses the recommended profile.
-**Use general settings** follows the Performance mode switch when recommendations
-are off. Manual game and console profiles take priority. Battery and heat limits
-still apply. Close and reopen the game after a change.
+Keep the recommendation or pick a different profile, then tap **Save for
+this game**. Close and reopen the game to apply it. **Use general settings**
+restores the previous console or phone defaults for that game. Battery saver
+and heat limits still apply.
 
 On TV, choose a console under **Settings → Performance by console**.
 Options you set in the in-game core menu take priority over preset defaults.

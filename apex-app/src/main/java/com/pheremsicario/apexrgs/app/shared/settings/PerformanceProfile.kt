@@ -1,6 +1,7 @@
 package com.pheremsicario.apexrgs.app.shared.settings
 
 import com.pheremsicario.apexrgs.R
+import com.pheremsicario.apexrgs.lib.controller.ControllerTypePrefs
 import com.pheremsicario.apexrgs.lib.core.CoreVariable
 import com.pheremsicario.apexrgs.lib.core.FlycastOptions
 import com.pheremsicario.apexrgs.lib.core.PcsxRearmedOptions
@@ -122,6 +123,12 @@ enum class PerformanceProfile(
             )
 
         fun preferenceKey(system: SystemID) = "performance_profile_${system.dbname}"
+
+        // Match the existing PS2 profile keys. Preserve case and punctuation in the file identity.
+        fun forGameKey(
+            system: SystemID,
+            gameKey: String,
+        ): String = gamePreferenceKey(system, ControllerTypePrefs.hashKey(gameKey))
 
         fun gamePreferenceKey(
             system: SystemID,

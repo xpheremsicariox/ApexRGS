@@ -34,7 +34,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import com.pheremsicario.apexrgs.R
-import com.pheremsicario.apexrgs.app.mobile.feature.settings.general.PhoneSetupCard
 import com.pheremsicario.apexrgs.app.mobile.feature.systems.MetaSystemsViewModel
 import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexGameCard
 import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexRgsBrand
@@ -140,7 +139,6 @@ private fun HomeScreen(
             onRescan = { LibraryIndexScheduler.scheduleLibrarySync(context) },
             onCustomize = { customizing = true },
         )
-        PhoneSetupCard()
         if (state.showNoGamesCard || (layout.showFeatured && featured != null)) {
             FeaturedGame(featured, state.indexInProgress, onGameClicked, onGameLongClick, onSetDirectoryClicked)
         }

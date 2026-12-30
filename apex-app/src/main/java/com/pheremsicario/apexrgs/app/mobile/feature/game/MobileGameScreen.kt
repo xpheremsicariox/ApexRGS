@@ -51,6 +51,7 @@ import com.pheremsicario.apexrgs.app.shared.game.BaseGameScreenViewModel
 import com.pheremsicario.apexrgs.app.shared.game.viewmodel.ApexRailTab
 import com.pheremsicario.apexrgs.app.shared.gamecrash.GameExitDiagnostics
 import com.pheremsicario.apexrgs.app.shared.settings.GameLayoutMode
+import com.pheremsicario.apexrgs.app.shared.settings.GameSpeedWindow
 import com.pheremsicario.apexrgs.app.shared.settings.HapticFeedbackMode
 import com.pheremsicario.apexrgs.app.utils.android.settings.booleanPreferenceState
 import com.pheremsicario.apexrgs.app.utils.android.settings.indexPreferenceState
@@ -408,6 +409,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 .collectAsState(true)
                 .value
 
+        val speeds = remember(viewModel) { GameSpeedWindow() }
         if (!isLoading) {
             if (!editControlsMode) {
                 GameQuickActions(viewModel, Modifier.align(Alignment.TopCenter))
@@ -454,7 +456,9 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                                     start = if (isLandscape) 150.dp else 12.dp,
                                 )
                     }
-                FpsSpeedOsd(osdModifier, osdColor)
+                FpsSpeedOsd(osdModifier, osdColor) { speed ->
+                    speeds.record(speed, viewModel.fastForward.value)
+                }
             }
         }
 
@@ -476,6 +480,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 onSnapChange = onSnapChange,
                 onUpdate = updateTouchSettings,
                 onReset = resetTouchControls,
+                recentSpeed = if (showFpsOsd.value) speeds.median() else null,
                 showFpsOsd = showFpsOsd.value,
                 onShowFpsOsdChange = onShowFpsOsdChange,
                 osdColorIndex = osdColorState.value,
@@ -513,6 +518,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
 private fun FpsSpeedOsd(
     modifier: Modifier = Modifier,
     color: Color = Color(0xFF69F0AE),
+    onSpeed: (Int?) -> Unit,
 ) {
     val context = LocalContext.current
     val osd = remember { mutableStateOf<Triple<Int, Int, Int?>?>(null) }
@@ -520,6 +526,7 @@ private fun FpsSpeedOsd(
     LaunchedEffect(lifecycle, context) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             osd.value = null
+            onSpeed(null)
             var lastFrames = LibretroDroid.getEmulatedFrames()
             var lastTime = SystemClock.elapsedRealtime()
             var battery: Int? = null
@@ -547,6 +554,7 @@ private fun FpsSpeedOsd(
                     nextBatteryRead = now + 60_000
                 }
                 osd.value = if (fps > 0) Triple(fps, (fps * 100f / target).roundToInt(), battery) else null
+                onSpeed(osd.value?.second)
                 lastTime = now
                 lastFrames = frames
             }

@@ -227,7 +227,7 @@ class GameViewModelRetroGameView(
         val lowRamDevice = activityManager.isLowRamDevice
         val video =
             settingsManager
-                .gameVideoSettings(system.id, if (system.id == SystemID.PS2_DISC) gameKey else null, lowRamDevice)
+                .gameVideoSettings(system.id, gameKey, lowRamDevice)
                 .resolve(
                     lowRam = lowRamDevice,
                     glesVersion = appContext.getGLSLVersion(),

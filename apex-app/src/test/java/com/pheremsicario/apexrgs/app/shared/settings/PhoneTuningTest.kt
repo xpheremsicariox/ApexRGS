@@ -10,6 +10,46 @@ class PhoneTuningTest {
     private val phone = PhoneHardware(8192, 8, 0x30002, lowRam = false, is64Bit = true)
 
     @Test
+    fun everySystemUsesItsOwnGameKeyAndPreservesExistingPs2Choices() {
+        for (system in SystemID.entries) {
+            val key = PerformanceProfile.forGameKey(system, "disc|file:///Game 1.iso")
+            assertNotEquals(PerformanceProfile.preferenceKey(system), key)
+            assertNotEquals(key, PerformanceProfile.forGameKey(system, "disc|file:///Game-1.iso"))
+            assertNotEquals(key, PerformanceProfile.forGameKey(system, "disc|file:///game 1.iso"))
+        }
+        val disc = "ps2_disc|content://games/PS2/Disc.iso"
+        assertEquals(Ps2Graphics.Keys(disc).profile, PerformanceProfile.forGameKey(SystemID.PS2_DISC, disc))
+    }
+
+    @Test
+    fun speedWindowIgnoresShortStallsAndResetsOnFastForward() {
+        val window = GameSpeedWindow()
+        listOf(99, 100, 50, 100).forEach { window.record(it, false) }
+        assertNull(window.median())
+        window.record(100, false)
+        assertEquals(100, window.median())
+        assertEquals(PerformanceProfile.QUALITY, phone.forGame(SystemID.PSP, window.median()))
+        repeat(3) { window.record(90, false) }
+        assertEquals(PerformanceProfile.BALANCED, phone.forGame(SystemID.PSP, window.median()))
+        window.record(100, true)
+        assertNull(window.median())
+        repeat(5) { window.record(75, false) }
+        assertEquals(PerformanceProfile.SPEED, phone.forGame(SystemID.PSP, window.median()))
+        window.record(null, false)
+        assertNull(window.median())
+    }
+
+    @Test
+    fun speedCanOnlyReduceTheHardwareRecommendation() {
+        for (system in SystemID.entries) {
+            assertEquals(PhoneTuning.HIGH.profile(system), phone.forGame(system, null))
+            assertEquals(PhoneTuning.HIGH.profile(system), phone.forGame(system, 95))
+            assertEquals(PerformanceProfile.SPEED, phone.forGame(system, 84))
+        }
+        assertEquals(PerformanceProfile.SPEED, phone.copy(lowRam = true).forGame(SystemID.PS2_DISC, 90))
+    }
+
+    @Test
     fun constrainedHardwareWinsOverHighRamOrCoreCounts() {
         assertEquals(PhoneTuning.HIGH, phone.recommendation())
         assertEquals(PhoneTuning.STANDARD, phone.copy(ramMiB = 6144).recommendation())

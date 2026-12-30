@@ -44,7 +44,7 @@ class SettingsManager(
         val keys = if (ps2 && gameId != null) Ps2Graphics.Keys(gameId) else null
         val gameProfile =
             gameId?.let {
-                prefs.getString(keys?.profile ?: PerformanceProfile.gamePreferenceKey(system, it), null)
+                prefs.getString(keys?.profile ?: PerformanceProfile.forGameKey(system, it), null)
             }
         val systemProfile = prefs.getString(PerformanceProfile.preferenceKey(system), null)
         val tuning = PhoneTuning.fromKey(prefs.getString(PhoneTuning.PREFERENCE, null))

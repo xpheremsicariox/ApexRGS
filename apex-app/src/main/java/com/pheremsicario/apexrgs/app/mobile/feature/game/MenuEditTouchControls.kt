@@ -106,6 +106,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.alorma.compose.settings.storage.base.SettingValueState
 import com.pheremsicario.apexrgs.R
 import com.pheremsicario.apexrgs.app.mobile.feature.gamemenu.CheatDialog
 import com.pheremsicario.apexrgs.app.shared.game.ApexControllerSection
@@ -218,6 +219,7 @@ internal fun MenuEditTouchControls(
     onSnapChange: (Boolean) -> Unit,
     onUpdate: (Settings) -> Unit,
     onReset: () -> Unit,
+    recentSpeed: Int? = null,
     showFpsOsd: Boolean = true,
     onShowFpsOsdChange: (Boolean) -> Unit = {},
     osdColorIndex: Int = 0,
@@ -305,12 +307,11 @@ internal fun MenuEditTouchControls(
         booleanPreferenceState(R.string.pref_key_performance_mode, false)
     val batterySaverState = booleanPreferenceState(R.string.pref_key_battery_saver, false)
     val effectsEnabled = !performanceModeState.value && !batterySaverState.value
-    val profileState =
-        indexPreferenceState(
-            viewModel.menuPerformanceProfileKey,
-            "inherit",
-            listOf("inherit", "speed", "balanced", "quality"),
-        )
+    val profileState = rememberGameProfile(viewModel.menuGame)
+    var optimizing by remember(viewModel.menuGame) { mutableStateOf(false) }
+    if (optimizing) {
+        GameOptimizerDialog(viewModel.menuGame, profileState, recentSpeed) { optimizing = false }
+    }
     val hdModeState = booleanPreferenceState(R.string.pref_key_hd_mode, false)
     val hdQualityState =
         intPreferenceState(stringResource(R.string.pref_key_hd_mode_quality), 1)
@@ -681,6 +682,11 @@ internal fun MenuEditTouchControls(
     @Composable
     fun PlayMainCard() {
         MenuCard {
+            ActionRow(
+                stringResource(R.string.optimize_game),
+                stringResource(R.string.optimize_hint),
+                chevron = true,
+            ) { optimizing = true }
             ActionRow(
                 stringResource(R.string.apex_menu_resume),
                 stringResource(R.string.apex_menu_resume_hint),
@@ -1852,7 +1858,7 @@ internal fun MenuEditTouchControls(
                                 ApexRailTab.DISPLAY -> {
                                     item(key = "display-renderer") {
                                         if (ps2Keys != null) {
-                                            Ps2GraphicsCard(viewModel, ps2Keys, batterySaverState.value)
+                                            Ps2GraphicsCard(viewModel, ps2Keys, batterySaverState.value, profileState)
                                         } else {
                                             DisplayRendererCard()
                                         }
@@ -1919,7 +1925,7 @@ internal fun MenuEditTouchControls(
                                 ApexRailTab.PERFORMANCE -> {
                                     item(key = "performance-tuning") {
                                         if (ps2Keys != null) {
-                                            Ps2GraphicsCard(viewModel, ps2Keys, batterySaverState.value)
+                                            Ps2GraphicsCard(viewModel, ps2Keys, batterySaverState.value, profileState)
                                         } else {
                                             PerformanceTuningCard()
                                         }
@@ -2645,8 +2651,8 @@ private fun Ps2GraphicsCard(
     viewModel: BaseGameScreenViewModel,
     keys: Ps2Graphics.Keys,
     globalSaver: Boolean,
+    preset: SettingValueState<Int>,
 ) {
-    val preset = indexPreferenceState(keys.profile, "inherit", Ps2Graphics.profiles)
     val renderer = indexPreferenceState(keys.renderer, "inherit", Ps2Graphics.renderers)
     val scale = indexPreferenceState(keys.scale, "auto", Ps2Graphics.scales)
     val workers = indexPreferenceState(keys.workers, "auto", Ps2Graphics.threads)
