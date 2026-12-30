@@ -4,9 +4,11 @@ import android.content.Context
 import android.database.Cursor
 import android.net.Uri
 import android.provider.DocumentsContract
+import androidx.documentfile.provider.DocumentFile
 import androidx.leanback.preference.LeanbackPreferenceFragment
 import com.pheremsicario.apexrgs.lib.R
 import com.pheremsicario.apexrgs.lib.library.EntryPresence
+import com.pheremsicario.apexrgs.lib.library.SystemFolders
 import com.pheremsicario.apexrgs.lib.library.SystemID
 import com.pheremsicario.apexrgs.lib.library.classifyDocumentProbe
 import com.pheremsicario.apexrgs.lib.library.db.entity.DataFile
@@ -110,8 +112,29 @@ class StorageAccessFrameworkProvider(
 
     override fun listBaseStorageFiles(): Flow<List<BaseStorageFile>> =
         getExternalFolder()?.let { folder ->
+            ensureRomFolders(Uri.parse(folder))
             traverseDirectoryEntries(Uri.parse(folder))
         } ?: emptyFlow()
+
+    /**
+     * Best-effort: create per-system ROM folders in the granted
+     * SAF tree when the grant allows writing. Read-only grants
+     * cannot create folders; that is logged, never claimed in UI.
+     */
+    private fun ensureRomFolders(treeUri: Uri) {
+        runCatching {
+            val root = DocumentFile.fromTreeUri(context, treeUri) ?: return
+            if (!root.canWrite()) {
+                Timber.i("ROM folder grant is read-only; cannot auto-create system folders")
+                return
+            }
+            for (name in SystemFolders.AUTO_ROM_FOLDERS) {
+                if (root.findFile(name) == null) root.createDirectory(name)
+                val bios = root.findFile("bios") ?: root.createDirectory("bios")
+                if (bios != null && bios.findFile(name) == null) bios.createDirectory(name)
+            }
+        }.onFailure { Timber.w(it, "Could not auto-create ROM system folders") }
+    }
 
     override fun getStorageFile(baseStorageFile: BaseStorageFile): StorageFile? =
         DocumentFileParser.parseDocumentFile(context, baseStorageFile)
