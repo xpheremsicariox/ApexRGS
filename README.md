@@ -227,8 +227,14 @@ Every system has its own ROM folder inside your ROMs directory
 (`nes/`, `snes/`, `lynx/`, `segacd/`, `gamecube/`, ...). Folder names
 are case insensitive; for shared formats the folder decides the system.
 
-Only systems that cannot boot without BIOS get a BIOS folder. Put your
-own dumped BIOS file in the per-system folder and tap **Rescan**:
+Only systems that cannot boot without BIOS get BIOS setup, built into
+the app like PS2: open **Settings → BIOS and firmware**, find the
+system's section (Atari Lynx, Sega CD, PlayStation 2), and tap
+**Import**. ApexRGS creates its own `system/bios/<system>/` folder and
+copies your file there — you never make folders by hand. The ROM
+folders below are also created on scan when your ROM folder allows
+writing. Dropping a BIOS in `bios/<system>/` inside the ROMs directory
+and rescanning still works as a bonus:
 
 | ROMs folder | BIOS folder | BIOS file | Why |
 | --- | --- | --- | --- |
@@ -237,7 +243,7 @@ own dumped BIOS file in the per-system folder and tap **Rescan**:
 | `ps2/` | `bios/ps2/` | your PS2 BIOS | ARMSX2 setup, see PlayStation setup above |
 
 If a required BIOS is missing, the game does not launch and ApexRGS
-names the exact folder and file instead of exiting. Systems with
+points to the system's Import button in Settings instead of exiting. Systems with
 built-in HLE or optional BIOS (PS1, Game Boy family, Master System,
 Game Gear, Genesis, Nintendo DS, Dreamcast) need no BIOS folder.
 
