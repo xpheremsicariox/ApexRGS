@@ -7,7 +7,9 @@ package com.pheremsicario.apexrgs.lib.library
  * - ROMs go in a folder named for the system (`lynx/`, `segacd/`,
  *   `nes/`, ...). The nearest matching folder decides the system
  *   for shared formats, gated by the system's supported extensions.
- * - BIOS goes in `bios/<system>/` ONLY for systems that cannot boot
+ * - BIOS setup is in-app (Settings > BIOS and firmware, PS2-style);
+ *   `bios/<system>/` in the ROM root is a bonus scanner import ONLY
+ *   for systems that cannot boot
  *   without it: Lynx (`bios/lynx/lynxboot.img`), Sega CD
  *   (`bios/segacd/bios_CD_U.bin`) and PS2 (existing setup). Systems
  *   with HLE or merely optional BIOS (PS1, GBA, GB/GBC, SMS, GG,
@@ -19,6 +21,28 @@ package com.pheremsicario.apexrgs.lib.library
  * user-supplied; nothing here bundles or downloads firmware.
  */
 internal object SystemFolders {
+    /** ROM folders the app creates itself in the ROM root on scan. */
+    val AUTO_ROM_FOLDERS: List<String> =
+        listOf("lynx", "segacd", "ps2")
+
+    /**
+     * Create the per-system ROM folders (and bios/<system>/) in a
+     * writable ROM root so the user only drops files in. Returns
+     * false when the root is not writable; callers must not claim
+     * the folders exist then.
+     */
+    fun ensureRomFolders(root: java.io.File): Boolean {
+        if (!root.isDirectory || !root.canWrite()) return false
+        var ok = true
+        for (name in AUTO_ROM_FOLDERS) {
+            val dir = java.io.File(root, name)
+            if (!dir.isDirectory && !dir.mkdirs()) ok = false
+            val bios = java.io.File(root, "bios/$name")
+            if (!bios.isDirectory && !bios.mkdirs()) ok = false
+        }
+        return ok
+    }
+
     /** Canonical folder name shown to users for each system. */
     fun folderName(system: SystemID): String =
         when (system) {
