@@ -69,6 +69,8 @@ import kotlin.math.roundToInt
 
 @Composable
 fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
+    // Physical pad MENU opens the same navy rail as touch.
+    LaunchedEffect(viewModel) { viewModel.setGamepadMenuOpensRail() }
     val osdColorState =
         indexPreferenceState(
             "apex_osd_color",

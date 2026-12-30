@@ -59,6 +59,7 @@ internal fun importKnownFirmware(
     input: InputStream,
     manual: Boolean,
     timestamp: Long = System.currentTimeMillis(),
+    mirrorDirectory: File? = null,
 ): Boolean {
     val data = readFirmware(input) ?: return false
     val hash = firmwareHash(data)
@@ -79,6 +80,21 @@ internal fun importKnownFirmware(
         }
         target.setLastModified(timestamp)
         if (manual) marker.createNewFile()
+        // Mirror into the app-managed per-system BIOS folder
+        // (system/bios/<system>/) shown in settings, PS2-style.
+        if (mirrorDirectory != null) {
+            mirrorDirectory.mkdirs()
+            val mirror = File(mirrorDirectory, bios.libretroFileName)
+            if (!firmwareMatches(mirror, bios)) {
+                val temp = File.createTempFile("firmware-", ".part", mirrorDirectory)
+                try {
+                    temp.writeBytes(data)
+                    if (!temp.renameTo(mirror)) throw IOException("Cannot save firmware")
+                } finally {
+                    temp.delete()
+                }
+            }
+        }
         if (bios.systemID == SystemID.PS2_DISC && !Ps2BiosStore(system, catalog).activateIfEmpty(bios)) return false
     }
     return true

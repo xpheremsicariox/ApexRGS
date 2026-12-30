@@ -1,0 +1,66 @@
+name: Prepare unsigned Android candidate
+run-name: ApexRGS signing input only · ${{ github.ref_name }} · ${{ github.sha }}
+on:
+  push:
+    branches: [release/prepare-production]
+    paths: [.github/workflows/unsigned-android.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unsigned:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: Record input source trees for offline comparison
+        run: |
+          git rev-parse HEAD HEAD:apex-app HEAD:apex-shared HEAD:apex-cores > "$RUNNER_TEMP/trees.txt"
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: temurin
+          cache: gradle
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - name: Prepare native build tools
+        run: |
+          sdkmanager "ndk;26.1.10909125" "cmake;3.22.1" "platforms;android-33" "platforms;android-35" "build-tools;34.0.0"
+          python3 tools/prepare-libretrodroid.py
+          python3 tools/prepare-chd.py
+      - name: Restore the pinned Dolphin, Flycast and system files
+        run: python3 tools/prepare-dolphin.py
+      - name: Compile non-debuggable APK without signing credentials
+        run: |
+          chmod +x gradlew
+          ./gradlew :apex-app:assembleFreeBundleRelease
+      - name: Check candidate and record build inputs
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/candidate"
+          mkdir -p "$out"
+          cp "$RUNNER_TEMP/trees.txt" "$out/"
+          cp apex-app/build/outputs/apk/freeBundle/release/*-unsigned.apk "$out/ApexRGS-unsigned.apk"
+          apk="$out/ApexRGS-unsigned.apk"
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$apk" > "$out/badging.txt"
+          grep -F "package: name='com.swordfish.lemuroid'" "$out/badging.txt"
+          if grep -q '^application-debuggable' "$out/badging.txt"; then exit 1; fi
+          python3 tools/verify-notices.py "$apk"
+          python3 tools/audit-native.py "$apk" --output "$out/native.json"
+          python3 tools/record-provenance.py --apk "$apk" --native-report "$out/native.json" --output "$out/provenance"
+          cp apex-app/build/outputs/mapping/freeBundleRelease/mapping.txt "$out/"
+          echo "Unsigned internal candidate only. Distribution review is separate." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ApexRGS-signing-input-only-${{ github.sha }}
+          path: ${{ runner.temp }}/candidate/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0

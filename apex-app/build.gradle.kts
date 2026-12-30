@@ -18,8 +18,8 @@ android {
     }
 
     defaultConfig {
-        versionCode = 254
-        versionName = "1.19.0"
+        versionCode = 255
+        versionName = "1.19.1"
         applicationId = "com.swordfish.lemuroid"
     }
     flavorDimensions += listOf("opensource", "cores")

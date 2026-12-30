@@ -67,11 +67,71 @@ fun BiosScreen(
                 Text(stringResource(R.string.firmware_open_ps2))
             }
         }
+        // Built-in per-system BIOS setup like PS2, only for systems
+        // that cannot boot without BIOS: Lynx, Sega CD, PS2. The app
+        // creates each system/bios/<system>/ folder itself; the user
+        // only picks their own BIOS file here.
+        viewModel.requiredSections().forEach { section ->
+            RequiredBiosSectionCard(section, state, viewModel, onOpenPs2)
+        }
+        RomFoldersGroup(viewModel)
         if (state.detected.isNotEmpty()) {
             DetectedEntries(state.detected, viewModel)
         }
         if (state.notDetected.isNotEmpty()) {
             SupportedEntries(state.notDetected)
+        }
+    }
+}
+
+@Composable
+private fun RomFoldersGroup(viewModel: BiosSettingsViewModel) {
+    val context = LocalContext.current.applicationContext
+    val sections by viewModel.romSections.collectAsState()
+    val progress by viewModel.progress.collectAsState()
+    val romMessage by viewModel.romMessage.collectAsState()
+    var target by remember { mutableStateOf<SystemID?>(null) }
+    val romPicker =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+            target?.let { viewModel.importRomsForSystem(context, it, uris) }
+            target = null
+        }
+    ApexCardSettingsGroup(title = { Text(stringResource(R.string.rom_folders_title)) }) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(stringResource(R.string.rom_folders_hint), style = MaterialTheme.typography.bodyMedium)
+            progress?.let {
+                LinearProgressIndicator(progress = it / 100f, modifier = Modifier.fillMaxWidth())
+                TextButton(onClick = viewModel::cancel) {
+                    Text(stringResource(R.string.firmware_cancel, it))
+                }
+            }
+            romMessage?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+            sections.forEach { section ->
+                val systemTitle =
+                    stringResource(GameSystem.findById(section.systemID.dbname).titleResId)
+                Text(systemTitle, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(
+                        R.string.rom_folder_destination,
+                        section.destination,
+                        section.extensions,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                OutlinedButton(
+                    enabled = progress == null,
+                    onClick = {
+                        target = section.systemID
+                        romPicker.launch(arrayOf("*/*"))
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.rom_add, systemTitle))
+                }
+            }
         }
     }
 }
@@ -129,14 +189,14 @@ fun Ps2SettingsScreen(
                     val selected = state.activePs2 == bios
                     Row(
                         modifier =
-                            Modifier.fillMaxWidth()
+                            Modifier
+                                .fillMaxWidth()
                                 .selectable(
                                     selected = selected,
                                     enabled = enabled,
                                     role = Role.RadioButton,
                                     onClick = { if (!selected) viewModel.selectPs2Bios(context, bios) },
-                                )
-                                .padding(vertical = 12.dp),
+                                ).padding(vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
@@ -178,12 +238,13 @@ private fun FirmwarePage(
 private fun FirmwareGroup(
     viewModel: BiosSettingsViewModel,
     title: String,
+    importer: ((android.content.Context, List<android.net.Uri>) -> Unit)? = null,
     content: @Composable (enabled: Boolean, pickFiles: () -> Unit) -> Unit,
 ) {
     val context = LocalContext.current.applicationContext
     val firmwarePicker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-            viewModel.importFirmware(context, uris)
+            if (importer != null) importer(context, uris) else viewModel.importFirmware(context, uris)
         }
     val progress by viewModel.progress.collectAsState()
     val message by viewModel.message.collectAsState()
@@ -200,6 +261,72 @@ private fun FirmwareGroup(
             }
             message?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.primary) }
             content(progress == null) { firmwarePicker.launch(arrayOf("*/*")) }
+        }
+    }
+}
+
+@Composable
+private fun RequiredBiosSectionCard(
+    section: BiosManager.RequiredBiosSection,
+    state: BiosManager.BiosInfo,
+    viewModel: BiosSettingsViewModel,
+    onOpenPs2: () -> Unit,
+) {
+    val context = LocalContext.current.applicationContext
+    val detected = state.detected.filter { it.systemID == section.systemID }
+    val systemTitle = stringResource(GameSystem.findById(section.systemID.dbname).titleResId)
+    FirmwareGroup(
+        viewModel,
+        stringResource(R.string.firmware_required_title, systemTitle),
+        importer = { ctx, uris -> viewModel.importFirmwareForSystem(ctx, section.systemID, uris) },
+    ) { enabled, pickFiles ->
+        Text(
+            if (detected.isEmpty()) {
+                stringResource(R.string.firmware_required_missing)
+            } else {
+                stringResource(R.string.firmware_required_ready, detected.size)
+            },
+            color =
+                if (detected.isEmpty()) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.primary
+                },
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Text(
+            stringResource(
+                R.string.firmware_required_files,
+                section.requiredFileNames.joinToString(),
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Text(
+            stringResource(R.string.firmware_required_folder, section.folderPath, section.romFolder),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        detected.forEach { bios ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(bios.description, style = MaterialTheme.typography.bodyMedium)
+                    Text(bios.libretroFileName, style = MaterialTheme.typography.bodySmall)
+                }
+                TextButton(enabled = enabled, onClick = { viewModel.deleteBios(context, bios) }) {
+                    Text(stringResource(R.string.firmware_delete), color = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+        if (section.systemID == SystemID.PS2_DISC) {
+            OutlinedButton(enabled = enabled, onClick = onOpenPs2, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.firmware_open_ps2))
+            }
+        } else {
+            OutlinedButton(enabled = enabled, onClick = pickFiles, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.firmware_required_import, systemTitle))
+            }
         }
     }
 }
