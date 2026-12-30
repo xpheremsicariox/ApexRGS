@@ -1,5 +1,5 @@
 name: Prepare unsigned Android candidate
-run-name: Unsigned Android candidate · build 337 source (PR 60)
+run-name: ApexRGS 1.19.1 · PR 60 build 337 + PS2 fixes · signing input only
 on:
   push:
     branches: [release/prepare-production]
@@ -71,7 +71,7 @@ jobs:
           echo "Unsigned internal candidate only. Distribution review is separate." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:
-          name: ApexRGS-unsigned-candidate
+          name: ApexRGS-1.19.1-signing-input-only
           path: ${{ runner.temp }}/candidate/
           if-no-files-found: error
           retention-days: 1

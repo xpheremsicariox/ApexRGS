@@ -71,7 +71,7 @@ The scanner checks SYSTEM.CNF, its BOOT2 path and the target executable. Check *
 
 Run `python3 tools/prepare-chd.py` before Gradle for the read-only libchdr scanner. The APK build does not fetch ARMSX2. The GitHub Actions branch build checks that the APK contains no PS2 engine.
 
-The installer checks the exact entry name, size and SHA-256 before replacing the engine. The game process repeats the size and digest checks at launch. The [Libretro ARM64 nightly](https://buildbot.libretro.com/nightly/android/latest/arm64-v8a/armsx2_libretro_android.so.zip) can change. If the version check fails, use **Import verified ARMSX2 core ZIP** with a saved copy of the matching archive. Do not rename or substitute another core.
+The installer checks the exact entry name, size and SHA-256 before replacing the engine. The game process repeats the size and digest checks at launch. The [Libretro ARM64 nightly](https://buildbot.libretro.com/nightly/android/latest/arm64-v8a/armsx2_libretro_android.so.zip) can change. If the version check fails, use **Import ARMSX2 ZIP or .so** with a matching archive or the extracted ARM64 library. Both formats require the same exact size and SHA-256. The automatic download still requires a ZIP. Do not rename or substitute another core.
 
 The installer and game loader accept the following ARM64 builds. An existing verified installation can stay in place. A failed download or import leaves the existing engine intact.
 
@@ -79,6 +79,13 @@ The installer and game loader accept the following ARM64 builds. An existing ver
 | --- | ---: | --- |
 | [643ee069](https://github.com/ARMSX2/ARMSX2/tree/643ee0696f80129df3e91bccddd76a2a1e63ba53) | 34247000 | `d2e69515fcac40a754863e872d4c8f123e9986b6c6d1a80e1a1c4c559cfd1cea` |
 | [d883613a](https://github.com/ARMSX2/ARMSX2/tree/d883613a29b07ed7d2d47535c59c2df2d85020d7) | 34257624 | `ff396be78da8eeeabb01b87dc94f69b9066045c24ca3c130797a46970f034d64` |
+| [dc50d418](https://github.com/ARMSX2/ARMSX2/tree/dc50d4188a51e98b9f91198678533809284be13f) | 34279576 | `6524e94f202aef8039c07647b26518a67df2af3fa44423f57af1df2e6b17fb00` |
+
+Before signing, download the current Libretro ARM64 ZIP and run the installer and launch checks against that file. Use an absolute path and force a fresh test because the nightly can change after a successful build.
+
+```sh
+APEXRGS_PS2_ZIP="$PWD/armsx2_libretro_android.so.zip" ./gradlew :apex-shared:testDebugUnitTest --rerun-tasks --tests '*Ps2EngineTest'
+```
 
 The ZIP must contain only `armsx2_libretro_android.so`. Engine data lives in `system/armsx2/pcsx2/` under app storage, with the selected BIOS at `bios/selected.bin`.
 
