@@ -90,4 +90,21 @@ class SystemFoldersTest {
             }.toSet()
         assertEquals(setOf(SystemID.LYNX, SystemID.SEGACD), gated)
     }
+
+    @Test
+    fun appCreatesPerSystemRomAndBiosFoldersItself() {
+        val root = java.nio.file.Files.createTempDirectory("roms").toFile()
+        try {
+            assertTrue(SystemFolders.ensureRomFolders(root))
+            for (name in listOf("lynx", "segacd", "ps2")) {
+                assertTrue(java.io.File(root, name).isDirectory)
+                assertTrue(java.io.File(root, "bios/$name").isDirectory)
+            }
+            // Idempotent on rescan.
+            assertTrue(SystemFolders.ensureRomFolders(root))
+            assertFalse(SystemFolders.ensureRomFolders(java.io.File(root, "missing")))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
 }
