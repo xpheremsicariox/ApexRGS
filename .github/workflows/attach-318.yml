@@ -1,0 +1,62 @@
+name: Attach verified Android build 318
+on:
+  push:
+    branches: [release/attach-build-318]
+    paths: [.github/workflows/attach-318.yml]
+permissions: {}
+jobs:
+  attach:
+    if: github.repository == 'xpheremsicariox/ApexRGS' && github.repository_id == '1503965329'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Fetch the exact artifacts from the successful merge build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY"
+          sha=0022dbf26e52513dc24f74508104faa90b5efca5
+          gh api "$api/actions/runs/52636765799" | jq -e --arg sha "$sha" '
+            .head_sha == $sha and .conclusion == "success" and .run_number == 318'
+          gh api "$api/releases/503211267" | jq -e --arg sha "$sha" '
+            .draft and .target_commitish == $sha and .tag_name == "v1.19.0-build.318"'
+          gh api "$api/actions/artifacts/18193118312/zip" > ApexRGS.apk
+          gh api "$api/actions/artifacts/18194675633/zip" > build318-provenance.zip
+          echo '3d2f4865247c6c5203f028d9cae28d0846881664465fd1accb11f243c9bf13e0  ApexRGS.apk' | sha256sum -c -
+          echo 'd6aec4c5778e43edec0e7eef264576ca5dbd1aa22c8a60af917b49b5c6a2f226  build318-provenance.zip' | sha256sum -c -
+      - name: Collect matching notices and source snapshots
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from zipfile import ZipFile, ZipInfo
+          import json
+          with ZipFile('build318-provenance.zip') as src, ZipFile('ApexRGS.apk') as apk, ZipFile('ApexRGS-318-sources-and-notices.zip','w') as dest:
+              data = json.loads(src.read('build-provenance.json'))
+              assert data['app_revision'] == '0022dbf26e52513dc24f74508104faa90b5efca5'
+              assert data['apk_sha256'] == '3d2f4865247c6c5203f028d9cae28d0846881664465fd1accb11f243c9bf13e0'
+              for f in ['LibretroDroid-patched-source.tar.gz', 'libchdr-source.tar.gz', 'build-provenance.json', 'gradle-runtime-dependencies.txt']:
+                  dest.writestr(ZipInfo(f), src.read(f))
+              for f in apk.namelist():
+                  if f.startswith('assets/licenses/') and f.endswith('.txt'):
+                      dest.writestr(ZipInfo(f[7:]), apk.read(f))
+          PY
+          echo '5781cc0828b94a67336e5a126b853be97868392266a1c8bff3ff2b68c69ae5d4  ApexRGS-318-sources-and-notices.zip' | sha256sum -c -
+          sha256sum ApexRGS.apk ApexRGS-318-sources-and-notices.zip > SHA256SUMS.txt
+      - name: Attach to the draft and compare GitHub digests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/releases/503211267"
+          for file in ApexRGS.apk ApexRGS-318-sources-and-notices.zip SHA256SUMS.txt; do
+            if ! gh api "$api/assets" | jq -e --arg name "$file" 'any(.[]; .name == $name)' >/dev/null; then
+              gh release upload v1.19.0-build.318 --repo "$GITHUB_REPOSITORY" "$file"
+            fi
+            digest="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+            gh api "$api/assets" | jq -e --arg name "$file" --arg digest "$digest" '
+              any(.[]; .name == $name and .state == "uploaded" and .digest == $digest)'
+          done
