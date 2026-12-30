@@ -130,8 +130,13 @@ class StorageAccessFrameworkProvider(
             }
             for (name in SystemFolders.AUTO_ROM_FOLDERS) {
                 if (root.findFile(name) == null) root.createDirectory(name)
-                val bios = root.findFile("bios") ?: root.createDirectory("bios")
-                if (bios != null && bios.findFile(name) == null) bios.createDirectory(name)
+            }
+            // BIOS folders only where BIOS is required to boot.
+            val bios = root.findFile("bios") ?: root.createDirectory("bios")
+            if (bios != null) {
+                for (name in SystemFolders.AUTO_BIOS_FOLDERS) {
+                    if (bios.findFile(name) == null) bios.createDirectory(name)
+                }
             }
         }.onFailure { Timber.w(it, "Could not auto-create ROM system folders") }
     }
