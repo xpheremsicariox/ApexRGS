@@ -1,11 +1,14 @@
 package com.pheremsicario.apexrgs.lib.library
 
 // ISO headers and serials can look like PS1 discs even when the game needs a different emulator.
+// Per-system folder aliases for every system live in SystemFolders; this
+// object keeps the retired-console guard (PS2 discs take the exclusive
+// Ps2DiscProbe path, PS3/PS4 are unsupported) and the extension gate.
 internal object PlayStationFolders {
     fun supportedSystem(
         folder: GameSystem?,
         extension: String,
-    ): SystemID? = folder?.takeIf { extension.lowercase() in it.supportedExtensions }?.id
+    ): SystemID? = folder?.takeIf { extension.lowercase() in it.supportedExtensions + it.uniqueExtensions }?.id
 
     val ps2Names =
         setOf(
@@ -21,27 +24,7 @@ internal object PlayStationFolders {
 
     fun systemForFile(path: String?): GameSystem? {
         if (isRetiredFolder(path)) return null
-        val parent = path?.substringBeforeLast('/', "") ?: return null
-        for (part in parent.split('/').asReversed()) {
-            val name = part.substringAfterLast(':').trim().lowercase()
-            val id =
-                when (name) {
-                    "ps1", "psx", "playstation", "playstation 1" -> SystemID.PSX
-                    "psp", "playstation portable" -> SystemID.PSP
-                    "gamecube", "game cube", "gc", "ngc", "nintendo gamecube", "nintendo - gamecube",
-                    "nintendo gamecube (gc)", "gamecube (gc)", "nintendo game cube",
-                    -> SystemID.GAMECUBE
-                    "segacd", "sega cd", "mega cd", "mega-cd", "scd" -> SystemID.SEGACD
-                    // Exact folder names only: "dc" as a substring
-                    // would false-positive half the library, and
-                    // sdc (Dreamcast) must never collapse into
-                    // scd (Sega CD).
-                    "dreamcast", "sega dreamcast", "sdc", "dc" -> SystemID.DREAMCAST
-                    "sg-1000", "sg1000", "master system", "sms" -> SystemID.SMS
-                    else -> continue
-                }
-            return GameSystem.findById(id.dbname)
-        }
-        return null
+        val id = SystemFolders.systemForPath(path) ?: return null
+        return GameSystem.findById(id.dbname)
     }
 }
