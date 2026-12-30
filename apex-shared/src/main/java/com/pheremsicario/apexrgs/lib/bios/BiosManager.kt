@@ -3,6 +3,7 @@ package com.pheremsicario.apexrgs.lib.bios
 import com.pheremsicario.apexrgs.common.files.safeDelete
 import com.pheremsicario.apexrgs.common.kotlin.associateByNotNull
 import com.pheremsicario.apexrgs.lib.library.SystemCoreConfig
+import com.pheremsicario.apexrgs.lib.library.SystemFolders
 import com.pheremsicario.apexrgs.lib.library.SystemID
 import com.pheremsicario.apexrgs.lib.library.db.entity.Game
 import com.pheremsicario.apexrgs.lib.storage.DirectoriesManager
@@ -104,7 +105,21 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
 
         val regionalCandidates = regionalFirmwareCandidates(game.title, regionalBiosFiles)
         val missingRegional = regionalCandidates.takeUnless { it.any(::installed) }.orEmpty()
-        return (coreConfig.requiredBIOSFiles.filterNot(::installed) + missingRegional).distinct()
+        val missing = (coreConfig.requiredBIOSFiles.filterNot(::installed) + missingRegional).distinct()
+        // Name the exact per-system BIOS folder to drop the file in,
+        // e.g. bios/lynx/lynxboot.img, instead of a bare filename.
+        // Only required-BIOS systems reach here (Lynx, Sega CD);
+        // optional/HLE firmware is never gated.
+        return missing.map { name ->
+            val system =
+                SUPPORTED_BIOS.firstOrNull { it.libretroFileName == name }?.systemID
+                    ?: SystemID.entries.firstOrNull { it.dbname == game.systemId }
+            if (system != null && system in SystemFolders.BIOS_REQUIRED_SYSTEMS) {
+                SystemFolders.biosHint(system, name)
+            } else {
+                name
+            }
+        }
     }
 
     fun deleteBiosBefore(timestampMs: Long) {
@@ -155,9 +170,22 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
         val knownCrc = crcLookup.containsKey(storageFile.crc?.uppercase())
         if (!knownName && !knownCrc) return false
         if (storageFile.size > MAX_FIRMWARE_BYTES) return false
+        // In a per-system BIOS folder (bios/lynx/, bios/segacd/,
+        // bios/ps2/) only that system's firmware imports, so a file
+        // dropped in the wrong folder cannot silently satisfy
+        // another system. Outside bios/, legacy anywhere-import
+        // by name/CRC is unchanged.
+        val folderSystem = SystemFolders.biosSystemForPath(storageFile.path)
+        val catalog =
+            if (folderSystem != null) {
+                SUPPORTED_BIOS.filter { it.systemID == folderSystem }
+            } else {
+                SUPPORTED_BIOS
+            }
+        if (catalog.isEmpty()) return false
         return importKnownFirmware(
             directoriesManager.getSystemDirectory(),
-            SUPPORTED_BIOS,
+            catalog,
             openStream(),
             manual = false,
             timestamp = normalizeTimestamp(timestampMs),
