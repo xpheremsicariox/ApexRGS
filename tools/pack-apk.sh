@@ -55,17 +55,13 @@ if [[ "$mode" == release ]]; then
 else
     cp "$apk" "$dest"
 fi
-cert=$("$tools/apksigner" verify --print-certs "$dest")
 if [[ "$mode" == release ]]; then
-    if grep -Eiq 'CN=Android Debug|ce3ebf1d972c09583470e184d9b86edd20eb4679fedc632d31ac9f58e8741fc8' <<< "$cert"; then
-        die "Cannot use the development certificate for releases"
-    fi
-    expected=$(cat config/apexrgs-release.sha256)
-    actual=$(sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p' <<< "$cert")
-    [[ "$actual" == "$expected" ]] || die "Unexpected APK signing certificate"
+    bash tools/verify-release-apk.sh "$dest" ${APEX_PREVIOUS_RELEASE:+"$APEX_PREVIOUS_RELEASE"}
     python3 tools/audit-native.py "$dest" --output "$out/native-compatibility.json"
     python3 tools/record-provenance.py --apk "$dest" --native-report "$out/native-compatibility.json" \
         --output "$out/build-provenance"
+else
+    "$tools/apksigner" verify "$dest"
 fi
 cp COPYING NOTICE.md docs/RELEASE-NOTES.md "$work/"
 mkdir "$work/licenses"
