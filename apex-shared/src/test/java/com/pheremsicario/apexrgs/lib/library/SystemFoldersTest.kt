@@ -83,22 +83,37 @@ class SystemFoldersTest {
         )
         // No other core config gates on BIOS.
         val gated =
-            GameSystem.all().flatMap { system ->
-                system.systemCoreConfigs
-                    .filter { it.requiredBIOSFiles.isNotEmpty() || it.regionalBIOSFiles.isNotEmpty() }
-                    .map { system.id }
-            }.toSet()
+            GameSystem
+                .all()
+                .flatMap { system ->
+                    system.systemCoreConfigs
+                        .filter { it.requiredBIOSFiles.isNotEmpty() || it.regionalBIOSFiles.isNotEmpty() }
+                        .map { system.id }
+                }.toSet()
         assertEquals(setOf(SystemID.LYNX, SystemID.SEGACD), gated)
     }
 
     @Test
     fun appCreatesPerSystemRomAndBiosFoldersItself() {
-        val root = java.nio.file.Files.createTempDirectory("roms").toFile()
+        val root =
+            java.nio.file.Files
+                .createTempDirectory("roms")
+                .toFile()
         try {
             assertTrue(SystemFolders.ensureRomFolders(root))
-            for (name in listOf("lynx", "segacd", "ps2")) {
-                assertTrue(java.io.File(root, name).isDirectory)
-                assertTrue(java.io.File(root, "bios/$name").isDirectory)
+            // ROM folder for every system; BIOS folders required-only.
+            assertEquals(
+                SystemID.entries.size,
+                SystemFolders.AUTO_ROM_FOLDERS.size,
+            )
+            for (system in SystemID.entries) {
+                val name = SystemFolders.folderName(system)
+                assertTrue(name, java.io.File(root, name).isDirectory)
+                assertEquals(
+                    name,
+                    system in SystemFolders.BIOS_REQUIRED_SYSTEMS,
+                    java.io.File(root, "bios/$name").isDirectory,
+                )
             }
             // Idempotent on rescan.
             assertTrue(SystemFolders.ensureRomFolders(root))
