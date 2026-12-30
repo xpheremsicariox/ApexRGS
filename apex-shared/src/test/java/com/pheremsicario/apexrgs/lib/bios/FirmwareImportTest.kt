@@ -16,6 +16,20 @@ class FirmwareImportTest {
     val folder = TemporaryFolder()
 
     @Test
+    fun settingsPagesKeepPs2SeparateAndOfferEachImporterOnce() {
+        for (system in SystemID.entries) {
+            assertTrue(BiosScope.ALL.includes(system))
+            assertEquals(system == SystemID.PS2_DISC, BiosScope.PS2.includes(system))
+            assertEquals(system != SystemID.PS2_DISC, BiosScope.GENERAL.includes(system))
+        }
+        for (system in listOf(SystemID.PSX, SystemID.PS2_DISC, SystemID.LYNX, SystemID.SEGACD)) {
+            assertFalse(Bios("test", "", "", system).usesGeneralImporter)
+        }
+        assertTrue(Bios("test", "", "", SystemID.DREAMCAST).usesGeneralImporter)
+        assertTrue(Bios("test", "", "", SystemID.GBA).usesGeneralImporter)
+    }
+
+    @Test
     fun recognizesRenamedFirmwareAndRejectsUnknownData() {
         val bytes = byteArrayOf(1, 2, 3)
         val hash = MessageDigest.getInstance("MD5").digest(bytes).toHexString()

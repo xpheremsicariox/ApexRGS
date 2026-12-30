@@ -21,12 +21,12 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
         SUPPORTED_BIOS.flatMap { listOfNotNull(it.libretroFileName, it.externalName) }
             .map { it.lowercase() }.toSet()
 
-    suspend fun importFirmware(open: () -> InputStream?): Boolean =
+    suspend fun importOtherFirmware(open: () -> InputStream?): Boolean =
         withContext(Dispatchers.IO) {
             ensureBiosFolders()
             importKnownFirmware(
                 directoriesManager.getSystemDirectory(),
-                SUPPORTED_BIOS,
+                SUPPORTED_BIOS.filter { it.usesGeneralImporter },
                 open() ?: throw IOException("Cannot open firmware"),
                 manual = true,
             )
@@ -70,6 +70,13 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
         open: () -> InputStream?,
     ): Boolean =
         withContext(Dispatchers.IO) {
+            if (systemID == SystemID.PSX) {
+                return@withContext Ps1Bios.importFile(
+                    directoriesManager.getSystemDirectory(),
+                    SUPPORTED_BIOS,
+                    open() ?: throw IOException("Cannot open PS1 BIOS"),
+                )
+            }
             ensureBiosFolders()
             val catalog = SUPPORTED_BIOS.filter { it.systemID == systemID }
             if (catalog.isEmpty()) return@withContext false
@@ -87,12 +94,6 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
         val folderPath: String,
         val requiredFileNames: List<String>,
     )
-
-    suspend fun importPs1Bios(open: () -> InputStream?): Boolean =
-        withContext(Dispatchers.IO) {
-            val system = directoriesManager.getSystemDirectory()
-            Ps1Bios.importFile(system, SUPPORTED_BIOS, open() ?: throw IOException("Cannot open PS1 BIOS"))
-        }
 
     suspend fun selectPs2Bios(bios: Bios): Boolean =
         withContext(Dispatchers.IO) {
@@ -201,13 +202,14 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
     }
 
     @Deprecated("Use the suspend variant")
-    fun getBiosInfo(): BiosInfo {
+    fun getBiosInfo(scope: BiosScope = BiosScope.ALL): BiosInfo {
         ensureBiosFolders()
         val system = directoriesManager.getSystemDirectory()
-        val activePs2 = Ps2BiosStore(system).active()
+        val activePs2 = if (scope.includes(SystemID.PS2_DISC)) Ps2BiosStore(system).active() else null
         val detected = mutableListOf<Bios>()
         val missing = mutableListOf<Bios>()
-        SUPPORTED_BIOS.groupBy { it.libretroFileName }.values.forEach { variants ->
+        val catalog = SUPPORTED_BIOS.filter { scope.includes(it.systemID) }
+        catalog.groupBy { it.libretroFileName }.values.forEach { variants ->
             val file = File(system, variants.first().libretroFileName)
             val match = activePs2?.takeIf { it in variants } ?: identifyFirmware(file, variants)
             if (match != null) {
@@ -219,9 +221,9 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
         return BiosInfo(detected, missing, activePs2)
     }
 
-    suspend fun getBiosInfoAsync(): BiosInfo =
+    suspend fun getBiosInfoAsync(scope: BiosScope = BiosScope.ALL): BiosInfo =
         withContext(Dispatchers.IO) {
-            getBiosInfo()
+            getBiosInfo(scope)
         }
 
     fun tryAddBiosAfter(

@@ -13,6 +13,7 @@ import com.pheremsicario.apexrgs.app.shared.game.GameProcessLock
 import com.pheremsicario.apexrgs.app.shared.library.LibraryIndexScheduler
 import com.pheremsicario.apexrgs.lib.bios.Bios
 import com.pheremsicario.apexrgs.lib.bios.BiosManager
+import com.pheremsicario.apexrgs.lib.bios.BiosScope
 import com.pheremsicario.apexrgs.lib.core.Ps2Engine
 import com.pheremsicario.apexrgs.lib.library.GameSystem
 import com.pheremsicario.apexrgs.lib.library.RomImport
@@ -28,18 +29,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
-import javax.inject.Inject
 
 class BiosSettingsViewModel(
     private val biosManager: BiosManager,
+    private val scope: BiosScope,
 ) : ViewModel() {
-    class Factory
-        @Inject
-        constructor(
-            private val biosManager: BiosManager,
-        ) : ViewModelProvider.Factory {
-            override fun <T : ViewModel> create(modelClass: Class<T>): T = BiosSettingsViewModel(biosManager) as T
-        }
+    class Factory(
+        private val biosManager: BiosManager,
+        private val scope: BiosScope,
+    ) : ViewModelProvider.Factory {
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = BiosSettingsViewModel(biosManager, scope) as T
+    }
 
     private val info = MutableStateFlow<BiosManager.BiosInfo?>(null)
     val uiState = info.asStateFlow()
@@ -112,12 +112,16 @@ class BiosSettingsViewModel(
         refreshJob?.cancel()
         refreshJob =
             viewModelScope.launch {
-                info.value = biosManager.getBiosInfoAsync()
-                romInfo.value = withContext(Dispatchers.IO) { buildRomSections() }
-                installed.value = supported &&
-                    withContext(Dispatchers.IO) {
-                        runCatching { Ps2Engine(context.noBackupFilesDir).verifiedFile() != null }.getOrDefault(false)
-                    }
+                info.value = biosManager.getBiosInfoAsync(scope)
+                if (scope == BiosScope.PS2) {
+                    installed.value = supported &&
+                        withContext(Dispatchers.IO) {
+                            val engine = Ps2Engine(context.noBackupFilesDir)
+                            runCatching { engine.verifiedFile() != null }.getOrDefault(false)
+                        }
+                } else {
+                    romInfo.value = withContext(Dispatchers.IO) { buildRomSections() }
+                }
             }
     }
 
@@ -135,7 +139,7 @@ class BiosSettingsViewModel(
             var failed = false
             uris.forEachIndexed { index, uri ->
                 try {
-                    if (biosManager.importFirmware { context.contentResolver.openInputStream(uri) }) accepted++
+                    if (biosManager.importOtherFirmware { context.contentResolver.openInputStream(uri) }) accepted++
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -179,7 +183,12 @@ class BiosSettingsViewModel(
                 }
                 progress((index + 1) * 100 / uris.size)
             }
-            if (accepted > 0) R.string.firmware_saved else R.string.firmware_invalid_any
+            when {
+                accepted == uris.size -> R.string.firmware_saved
+                accepted > 0 -> R.string.firmware_partial
+                systemID == SystemID.PSX -> R.string.firmware_invalid_ps1
+                else -> R.string.firmware_invalid_any
+            }
         }
     }
 
@@ -278,16 +287,6 @@ class BiosSettingsViewModel(
     ) {
         transfer(context) {
             if (biosManager.selectPs2Bios(bios)) R.string.firmware_ps2_selected else R.string.firmware_failed
-        }
-    }
-
-    fun importPs1(
-        context: Context,
-        uri: Uri,
-    ) {
-        transfer(context) {
-            val saved = biosManager.importPs1Bios { context.contentResolver.openInputStream(uri) }
-            if (saved) R.string.firmware_saved else R.string.firmware_invalid_ps1
         }
     }
 

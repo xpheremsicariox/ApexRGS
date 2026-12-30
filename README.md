@@ -228,8 +228,8 @@ in its own storage (for example, `roms/psp/`) and rescans. Keep your
 originals because uninstalling the app removes imported copies.
 
 Manage **PS2 BIOS** in **Settings → PlayStation 2**. The BIOS and firmware
-page links to that same dashboard and has separate import controls for
-Atari Lynx and Sega CD. Imported firmware stays in app storage.
+page has separate import controls for PS1, Atari Lynx and Sega CD.
+Imported firmware stays in app storage.
 ApexRGS can also read existing BIOS folders during a scan.
 
 | ROMs folder | BIOS folder | BIOS file | Why |

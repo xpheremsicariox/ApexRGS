@@ -64,6 +64,7 @@ import com.pheremsicario.apexrgs.common.coroutines.safeLaunch
 import com.pheremsicario.apexrgs.ext.feature.review.ReviewManager
 import com.pheremsicario.apexrgs.lib.android.ApexComponentActivity
 import com.pheremsicario.apexrgs.lib.bios.BiosManager
+import com.pheremsicario.apexrgs.lib.bios.BiosScope
 import com.pheremsicario.apexrgs.lib.injection.PerActivity
 import com.pheremsicario.apexrgs.lib.library.MetaSystemID
 import com.pheremsicario.apexrgs.lib.library.SystemID
@@ -346,17 +347,16 @@ class MainActivity :
                             modifier = Modifier.padding(padding),
                             viewModel =
                                 viewModel(
-                                    factory = BiosSettingsViewModel.Factory(biosManager),
+                                    factory = BiosSettingsViewModel.Factory(biosManager, BiosScope.PS2),
                                 ),
                         )
                     }
                     composable(MainRoute.SETTINGS_BIOS) {
                         BiosScreen(
                             modifier = Modifier.padding(padding),
-                            onOpenPs2 = { navController.navigateToRoute(MainRoute.SETTINGS_PS2) },
                             viewModel =
                                 viewModel(
-                                    factory = BiosSettingsViewModel.Factory(biosManager),
+                                    factory = BiosSettingsViewModel.Factory(biosManager, BiosScope.GENERAL),
                                 ),
                         )
                     }

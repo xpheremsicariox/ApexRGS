@@ -38,45 +38,62 @@ import com.pheremsicario.apexrgs.app.utils.android.settings.ApexSettingsPage
 import com.pheremsicario.apexrgs.lib.bios.Bios
 import com.pheremsicario.apexrgs.lib.bios.BiosManager
 import com.pheremsicario.apexrgs.lib.library.GameSystem
-import com.pheremsicario.apexrgs.lib.library.SystemFolders
 import com.pheremsicario.apexrgs.lib.library.SystemID
 
 @Composable
 fun BiosScreen(
     modifier: Modifier = Modifier,
     viewModel: BiosSettingsViewModel,
-    onOpenPs2: () -> Unit,
 ) {
     FirmwarePage(modifier, viewModel) { state ->
-        val ps1 = state.detected.filter { it.systemID == SystemID.PSX }
-        FirmwareGroup(viewModel, stringResource(R.string.firmware_title)) { enabled, pickFiles ->
-            Text(stringResource(R.string.firmware_ps1), style = MaterialTheme.typography.titleMedium)
-            Text(
-                if (ps1.isEmpty()) {
-                    stringResource(R.string.firmware_ps1_default)
-                } else {
-                    stringResource(R.string.firmware_ps1_detected, ps1.joinToString { it.libretroFileName })
-                },
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Text(stringResource(R.string.firmware_builtin), style = MaterialTheme.typography.bodyMedium)
-            OutlinedButton(enabled = enabled, onClick = pickFiles, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.firmware_pick_any))
-            }
-            Text(stringResource(R.string.firmware_catalog_hint), style = MaterialTheme.typography.bodyMedium)
-            OutlinedButton(enabled = enabled, onClick = onOpenPs2, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.firmware_open_ps2))
-            }
-        }
-        // PS2 has its own dashboard. Other required systems have dedicated cards.
         viewModel.requiredSections().filterNot { it.systemID == SystemID.PS2_DISC }.forEach { section ->
             RequiredBiosSectionCard(section, state, viewModel)
         }
+        Ps1BiosCard(state, viewModel)
+        FirmwareGroup(viewModel, stringResource(R.string.firmware_title)) { enabled, pickFiles ->
+            Text(stringResource(R.string.firmware_catalog_hint), style = MaterialTheme.typography.bodyMedium)
+            OutlinedButton(enabled = enabled, onClick = pickFiles, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.firmware_pick_any))
+            }
+        }
         RomFoldersGroup(viewModel)
-        val detected = state.detected.filterNot { it.systemID in SystemFolders.BIOS_REQUIRED_SYSTEMS }
-        val supported = state.notDetected.filterNot { it.systemID in SystemFolders.BIOS_REQUIRED_SYSTEMS }
+        val detected = state.detected.filter { it.usesGeneralImporter }
+        val supported = state.notDetected.filter { it.usesGeneralImporter }
         if (detected.isNotEmpty()) DetectedEntries(detected, viewModel)
         if (supported.isNotEmpty()) SupportedEntries(supported)
+    }
+}
+
+@Composable
+private fun Ps1BiosCard(
+    state: BiosManager.BiosInfo,
+    viewModel: BiosSettingsViewModel,
+) {
+    val installed = state.detected.filter { it.systemID == SystemID.PSX }
+    val available = state.notDetected.filter { it.systemID == SystemID.PSX }
+    FirmwareGroup(
+        viewModel,
+        stringResource(R.string.firmware_ps1),
+        importer = { ctx, uris -> viewModel.importFirmwareForSystem(ctx, SystemID.PSX, uris) },
+    ) { enabled, pickFiles ->
+        if (installed.isEmpty()) {
+            Text(stringResource(R.string.firmware_ps1_default), style = MaterialTheme.typography.bodyMedium)
+        }
+        installed.forEach { InstalledBiosRow(it, viewModel, enabled) }
+        OutlinedButton(enabled = enabled, onClick = pickFiles, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.firmware_pick_ps1))
+        }
+        if (available.isNotEmpty()) {
+            var expanded by remember { mutableStateOf(false) }
+            TextButton(onClick = { expanded = !expanded }) {
+                Text(stringResource(if (expanded) R.string.firmware_hide_versions else R.string.firmware_show_versions))
+            }
+            if (expanded) {
+                available.forEach { bios ->
+                    Text("${bios.description} · ${bios.displayName()}", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
     }
 }
 
@@ -144,14 +161,15 @@ fun Ps2SettingsScreen(
             stringResource(R.string.ps2_engine),
             importer = { ctx, uris -> viewModel.importFirmwareForSystem(ctx, SystemID.PS2_DISC, uris) },
         ) { enabled, pickFiles ->
-            if (engineInstalled == true && state.activePs2 != null) {
-                Text(stringResource(R.string.ps2_ready), color = MaterialTheme.colorScheme.primary)
-            }
             when {
                 !viewModel.supported -> Text(stringResource(R.string.ps2_engine_arm64))
                 engineInstalled == null -> LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 engineInstalled == true -> {
-                    Text(stringResource(R.string.ps2_engine_ready))
+                    Text(
+                        stringResource(
+                            if (state.activePs2 != null) R.string.ps2_ready else R.string.ps2_engine_ready,
+                        ),
+                    )
                     TextButton(enabled = enabled, onClick = { viewModel.removeEngine(context) }) {
                         Text(stringResource(R.string.ps2_engine_remove))
                     }
@@ -305,21 +323,25 @@ private fun RequiredBiosSectionCard(
             stringResource(R.string.firmware_required_folder, section.folderPath),
             style = MaterialTheme.typography.bodyMedium,
         )
-        detected.forEach { bios ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(bios.description, style = MaterialTheme.typography.bodyMedium)
-                    Text(bios.libretroFileName, style = MaterialTheme.typography.bodySmall)
-                }
-                DeleteBiosButton(bios, viewModel, enabled)
-            }
-        }
+        detected.forEach { InstalledBiosRow(it, viewModel, enabled) }
         OutlinedButton(enabled = enabled, onClick = pickFiles, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.firmware_required_import, systemTitle))
         }
+    }
+}
+
+@Composable
+private fun InstalledBiosRow(
+    bios: Bios,
+    viewModel: BiosSettingsViewModel,
+    enabled: Boolean,
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(bios.description, style = MaterialTheme.typography.bodyMedium)
+            Text(bios.libretroFileName, style = MaterialTheme.typography.bodySmall)
+        }
+        DeleteBiosButton(bios, viewModel, enabled)
     }
 }
 

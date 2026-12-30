@@ -83,7 +83,7 @@
 
 
     <string name="settings_title_display_bios_info">BIOS and firmware</string>
-    <string name="settings_description_display_bios_info">Check PlayStation firmware and supported BIOS files</string>
+    <string name="settings_description_display_bios_info">Import BIOS files and add ROMs by system</string>
     <string name="settings_bios_category_detected">Detected</string>
     <string name="settings_bios_category_not_detected">Supported</string>
 
