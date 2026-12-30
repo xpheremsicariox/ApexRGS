@@ -1,4 +1,4 @@
-name: Attach the signed PR 60 phone test to its private draft
+name: Attach signed ApexRGS 1.19.1 with PS2 fixes to its private draft
 on:
   push:
     branches: [release/attach-private-pr60]
@@ -13,10 +13,10 @@ jobs:
       actions: read
       contents: write
     env:
-      apk: ApexRGS-1.19.0-PR60-signed.apk
-      expected: b0b5f1a2b716b24279700f23c2129ac424cd7433eba075c83b892176901c02cd
-      target: a6f0659b03406031122364e413cfd2a74d46761c
-      draft: repos/xpheremsicariox/ApexRGS/releases/503784071
+      apk: ApexRGS-1.19.1-PR60-PS2.apk
+      expected: c57d44384e7ebf058513a4f5f9608c0787cb361088d5930dcc09c940019be2a8
+      target: 0870b31956917424268325b1a5b009df8f0e6a3f
+      draft: repos/xpheremsicariox/ApexRGS/releases/504176564
     steps:
       - name: Verify the exact source run and unpublished destination
         env:
@@ -24,14 +24,14 @@ jobs:
         run: |
           set -euo pipefail
           gh api "$draft" > draft.json
-          jq -e --arg sha "$target" '.draft and .id==503784071 and (.tag_name=="untagged-de88533615d6e5dec785" or .tag_name=="v1.19.0-pr60-signed") and .target_commitish==$sha' draft.json
+          jq -e --arg sha "$target" '.draft and .id==504176564 and (.tag_name=="untagged-2102f00acbc1b1e34a94" or .tag_name=="v1.19.1-pr60-ps2") and .target_commitish==$sha' draft.json
           jq -jr '.body | split("<!-- offline-delta:")[1] | split(" -->")[0]' draft.json > payload
-          echo "39b5608e89bb92e2c52dde1f80e70e3cd437aea6a0671be012fdbeba27d22cda  payload" | sha256sum -c -
+          echo "165bb189ebaeb2334bb504ca1294e88b7a18cd1266997b543a5ee3d32f285bbe  payload" | sha256sum -c -
           api="repos/$GITHUB_REPOSITORY/actions"
-          gh api "$api/artifacts/18228734553" | jq -e --arg sha "$target" '
-            .expired==false and .workflow_run.id==52724955913 and .workflow_run.head_sha==$sha'
-          gh api "$api/artifacts/18228734553/zip" > unsigned.zip
-          echo "054da5de8c26df868138d1d6e35bc136522235bf66081856e7af18c771dbb063  unsigned.zip" | sha256sum -c -
+          gh api "$api/artifacts/18256645614" | jq -e --arg sha "$target" '
+            .expired==false and .workflow_run.id==52785064083 and .workflow_run.head_sha==$sha'
+          gh api "$api/artifacts/18256645614/zip" > unsigned.zip
+          echo "3ab4c0d8321f64524a7fbd56c2f7a5c54c7abb99225e2287dafb2bb134a6d1eb  unsigned.zip" | sha256sum -c -
           unzip -p unsigned.zip ApexRGS-unsigned.apk > ApexRGS-unsigned.apk
       - name: Recover the exact offline-signed bytes and verify the production certificate
         run: |
@@ -45,7 +45,7 @@ jobs:
           meta = json.loads(zlib.decompress(decode(Path('payload').read_text())))
           a, b, c, d = map(decode, meta['blocks'])
           src = Path('ApexRGS-unsigned.apk').read_bytes()
-          assert hashlib.sha256(src).hexdigest() == 'edc01ac7da8a7df8cf0064764723a7b78cb061490ffe07fa777f04c39aafd223'
+          assert hashlib.sha256(src).hexdigest() == '0166ccc7e11feb2432c6f71f629ea255c6c44b92b3cc71888c666617d6dfd9e6'
           # Reuse the existing APK data, ZIP directory and file digests to unpack the offline signing delta.
           sep = b'\r\n\r\n'
           mf = [decode(meta['mf'])]
@@ -62,9 +62,9 @@ jobs:
                   sf.append(right)
           def deflate(lines):
               return zlib.compress(sep.join(lines) + sep, 9)[2:-4]
-          result = src[:202916864] + a + deflate(sf) + b + deflate(mf) + c + src[202916864:-22] + d
-          assert hashlib.sha256(result).hexdigest() == 'b0b5f1a2b716b24279700f23c2129ac424cd7433eba075c83b892176901c02cd'
-          Path('ApexRGS-1.19.0-PR60-signed.apk').write_bytes(result)
+          result = src[:202917320] + a + deflate(sf) + b + deflate(mf) + c + src[202917320:-22] + d
+          assert hashlib.sha256(result).hexdigest() == 'c57d44384e7ebf058513a4f5f9608c0787cb361088d5930dcc09c940019be2a8'
+          Path('ApexRGS-1.19.1-PR60-PS2.apk').write_bytes(result)
           PY
           echo "$expected  $apk" | sha256sum -c -
           export JAVA_HOME="$JAVA_HOME_17_X64"
@@ -84,7 +84,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api "$draft" | jq -e --arg sha "$target" '.draft and .id==503784071 and (.tag_name=="untagged-de88533615d6e5dec785" or .tag_name=="v1.19.0-pr60-signed") and .target_commitish==$sha'
+          gh api "$draft" | jq -e --arg sha "$target" '.draft and .id==504176564 and (.tag_name=="untagged-2102f00acbc1b1e34a94" or .tag_name=="v1.19.1-pr60-ps2") and .target_commitish==$sha'
           if ! gh api "$draft/assets" | jq -e --arg name "$apk" 'any(.[]; .name==$name)' >/dev/null; then
             curl --fail-with-body --silent --show-error -X POST \
               -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/vnd.android.package-archive" \
