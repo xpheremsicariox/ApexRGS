@@ -221,6 +221,26 @@ ISO files can belong to several consoles, so the folder decides which one to use
 - **PSP** uses built-in firmware support.
 - **PS2** uses the optional in-app ARMSX2 engine. Install it in **Settings → PlayStation 2** and import your PS2 BIOS. Use this dashboard to back up memory cards and manage region matching.
 
+### Per-system folders and BIOS
+
+Every system has its own ROM folder inside your ROMs directory
+(`nes/`, `snes/`, `lynx/`, `segacd/`, `gamecube/`, ...). Folder names
+are case insensitive; for shared formats the folder decides the system.
+
+Only systems that cannot boot without BIOS get a BIOS folder. Put your
+own dumped BIOS file in the per-system folder and tap **Rescan**:
+
+| ROMs folder | BIOS folder | BIOS file | Why |
+| --- | --- | --- | --- |
+| `lynx/` | `bios/lynx/` | `lynxboot.img` | Handy cannot boot Lynx games without the boot ROM |
+| `segacd/` | `bios/segacd/` | `bios_CD_U.bin` / `bios_CD_E.bin` / `bios_CD_J.bin` | Genesis Plus GX needs the matching-region Sega CD BIOS |
+| `ps2/` | `bios/ps2/` | your PS2 BIOS | ARMSX2 setup, see PlayStation setup above |
+
+If a required BIOS is missing, the game does not launch and ApexRGS
+names the exact folder and file instead of exiting. Systems with
+built-in HLE or optional BIOS (PS1, Game Boy family, Master System,
+Game Gear, Genesis, Nintendo DS, Dreamcast) need no BIOS folder.
+
 Compatibility and performance depend on the device and game.
 [Core versions, sources and licenses](docs/core-provenance.json)
 
