@@ -74,11 +74,64 @@ fun BiosScreen(
         viewModel.requiredSections().forEach { section ->
             RequiredBiosSectionCard(section, state, viewModel, onOpenPs2)
         }
+        RomFoldersGroup(viewModel)
         if (state.detected.isNotEmpty()) {
             DetectedEntries(state.detected, viewModel)
         }
         if (state.notDetected.isNotEmpty()) {
             SupportedEntries(state.notDetected)
+        }
+    }
+}
+
+@Composable
+private fun RomFoldersGroup(viewModel: BiosSettingsViewModel) {
+    val context = LocalContext.current.applicationContext
+    val sections by viewModel.romSections.collectAsState()
+    val progress by viewModel.progress.collectAsState()
+    val romMessage by viewModel.romMessage.collectAsState()
+    var target by remember { mutableStateOf<SystemID?>(null) }
+    val romPicker =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+            target?.let { viewModel.importRomsForSystem(context, it, uris) }
+            target = null
+        }
+    ApexCardSettingsGroup(title = { Text(stringResource(R.string.rom_folders_title)) }) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(stringResource(R.string.rom_folders_hint), style = MaterialTheme.typography.bodyMedium)
+            progress?.let {
+                LinearProgressIndicator(progress = it / 100f, modifier = Modifier.fillMaxWidth())
+                TextButton(onClick = viewModel::cancel) {
+                    Text(stringResource(R.string.firmware_cancel, it))
+                }
+            }
+            romMessage?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+            sections.forEach { section ->
+                val systemTitle =
+                    stringResource(GameSystem.findById(section.systemID.dbname).titleResId)
+                Text(systemTitle, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(
+                        R.string.rom_folder_destination,
+                        section.destination,
+                        section.extensions,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                OutlinedButton(
+                    enabled = progress == null,
+                    onClick = {
+                        target = section.systemID
+                        romPicker.launch(arrayOf("*/*"))
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.rom_add, systemTitle))
+                }
+            }
         }
     }
 }
@@ -136,14 +189,14 @@ fun Ps2SettingsScreen(
                     val selected = state.activePs2 == bios
                     Row(
                         modifier =
-                            Modifier.fillMaxWidth()
+                            Modifier
+                                .fillMaxWidth()
                                 .selectable(
                                     selected = selected,
                                     enabled = enabled,
                                     role = Role.RadioButton,
                                     onClick = { if (!selected) viewModel.selectPs2Bios(context, bios) },
-                                )
-                                .padding(vertical = 12.dp),
+                                ).padding(vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
