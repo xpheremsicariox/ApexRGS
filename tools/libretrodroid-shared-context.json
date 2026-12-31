@@ -120,6 +120,10 @@
         [
           "    bool isFlycastCore = false;",
           "    bool isFlycastCore = false;\n    bool isMupen64Core = false;"
+        ],
+        [
+          "    bool audioEnabled = true;",
+          "    std::atomic<bool> audioEnabled{true};"
         ]
       ]
     },
@@ -333,6 +337,18 @@
         [
           "            if (!gpuFences) glFinish();\n        }\n    } else if (video && !video->rendersInVideoCallback()) {",
           "            if (!gpuFences) glFinish();\n        } else if (isMupen64Core) {\n            // GLSurfaceView still swaps during boot and after a resize.\n            glBindFramebuffer(GL_FRAMEBUFFER, 0);\n            glClearColor(0.f, 0.f, 0.f, 1.f);\n            glClear(GL_COLOR_BUFFER_BIT);\n        }\n    } else if (video && !video->rendersInVideoCallback()) {"
+        ],
+        [
+          "    LOGE(\"callback audio sample (left, right) has been called\");",
+          "    const int16_t stereo[] = {left, right};\n    getInstance().handleAudioCallback(stereo, 1);"
+        ],
+        [
+          "    audioEnabled = enabled;",
+          "    std::lock_guard<std::mutex> lock(coreLock);\n    audioEnabled = enabled;\n    if (audio) audio->resetQueue();"
+        ],
+        [
+          "    frameSpeed = speed;",
+          "    std::lock_guard<std::mutex> lock(coreLock);\n    frameSpeed = speed;"
         ]
       ]
     },
@@ -545,6 +561,10 @@
         [
           "JNIEXPORT jint JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_getEmulatedFrames(",
           "JNIEXPORT jint JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_getFlycastVideoProbe(\n    JNIEnv* env, jclass obj\n) {\n    return LibretroDroid::getInstance().getFlycastVideoProbe();\n}\n\nJNIEXPORT jint JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_getFlycastAudioFrames(\n    JNIEnv* env, jclass obj\n) {\n    return static_cast<jint>(LibretroDroid::getInstance().getFlycastAudioFrames());\n}\n\nJNIEXPORT jint JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_getFlycastDupeFrames(\n    JNIEnv* env, jclass obj\n) {\n    return static_cast<jint>(LibretroDroid::getInstance().getFlycastDupeFrames());\n}\n\nJNIEXPORT jint JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_getEmulatedFrames("
+        ],
+        [
+          "JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_setAudioEnabled(",
+          "JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_setQuietGameBoost(\n    JNIEnv*, jclass, jboolean enabled\n) {\n    GameAudio::boost.store(enabled == JNI_TRUE);\n}\n\nJNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_setAudioEnabled("
         ]
       ]
     },
@@ -575,6 +595,10 @@
         [
           "    public static native float getNominalFps();",
           "    public static native float getNominalFps();\n    public static native int getFlycastVideoProbe();\n    public static native int getFlycastAudioFrames();\n    public static native int getFlycastDupeFrames();"
+        ],
+        [
+          "    public static native void setAudioEnabled(boolean enabled);",
+          "    public static native void setAudioEnabled(boolean enabled);\n    public static native void setQuietGameBoost(boolean enabled);"
         ]
       ]
     },
@@ -651,6 +675,26 @@
         [
           "    std::unique_ptr<int16_t[]> temporaryAudioBuffer = nullptr;",
           "    std::unique_ptr<int16_t[]> temporaryAudioBuffer = nullptr;\n    int32_t temporaryAudioCapacity = 0;"
+        ],
+        [
+          "#include <array>",
+          "#include <array>\n#include <cstring>\n#include <mutex>\n#include \"game-audio.h\""
+        ],
+        [
+          "    void stop();",
+          "    void stop();\n    void resetQueue() { output.reset(*fifoBuffer); }"
+        ],
+        [
+          "    double playbackSpeed = 1.0;",
+          "    std::atomic<int> playbackSpeed{1};\n    GameAudio output;"
+        ],
+        [
+          "    bool startRequested = false;",
+          "    // Only lifecycle and route changes take this lock, never the audio callback.\n    std::mutex streamLock;\n    bool startRequested = false;"
+        ],
+        [
+          "    ~Audio() override = default;",
+          "    ~Audio() override {\n        // Close before callback state is destroyed. Do not hold the lock across close.\n        oboe::ManagedStream closing;\n        std::lock_guard<std::mutex> lock(streamLock);\n        startRequested = false;\n        closing = std::move(stream);\n    }"
         ]
       ]
     },
@@ -671,11 +715,11 @@
         ],
         [
           "    fifoBuffer->readNow(temporaryAudioBuffer.get(), currentFramesToSubmit * 2);\n\n    auto outputArray = reinterpret_cast<int16_t *>(audioData);\n    resampler.resample(temporaryAudioBuffer.get(), currentFramesToSubmit, outputArray, numFrames);",
-          "    auto outputArray = reinterpret_cast<int16_t *>(audioData);\n    // A large callback or fast-forward must not exceed the preallocated stereo buffer.\n    currentFramesToSubmit = std::clamp(currentFramesToSubmit, 0, temporaryAudioCapacity / 2);\n    if (currentFramesToSubmit == 0) {\n        std::fill_n(outputArray, numFrames * 2, int16_t(0));\n    } else {\n        std::fill_n(temporaryAudioBuffer.get(), currentFramesToSubmit * 2, int16_t(0));\n        fifoBuffer->readNow(temporaryAudioBuffer.get(), currentFramesToSubmit * 2);\n        resampler.resample(temporaryAudioBuffer.get(), currentFramesToSubmit, outputArray, numFrames);\n    }"
+          "    currentFramesToSubmit = std::clamp(currentFramesToSubmit, 0, temporaryAudioCapacity / 2);\n    output.render(*fifoBuffer, resampler, temporaryAudioBuffer.get(), currentFramesToSubmit,\n                  static_cast<int16_t *>(audioData), numFrames, oboeStream->getSampleRate(), speed == 1);"
         ],
         [
           "    double dynamicBufferFactor = computeDynamicBufferConversionFactor(0.001 * numFrames);",
-          "    if (!fifoBuffer || !temporaryAudioBuffer || !latencyTuner || numFrames <= 0) {\n        if (numFrames > 0) std::fill_n(reinterpret_cast<int16_t*>(audioData), numFrames * 2, int16_t(0));\n        return oboe::DataCallbackResult::Continue;\n    }\n    double dynamicBufferFactor = computeDynamicBufferConversionFactor(\n        static_cast<double>(numFrames) / oboeStream->getSampleRate());"
+          "    if (!fifoBuffer || !temporaryAudioBuffer || !latencyTuner || numFrames <= 0) {\n        if (numFrames > 0) std::fill_n(reinterpret_cast<int16_t*>(audioData), numFrames * 2, int16_t(0));\n        return oboe::DataCallbackResult::Continue;\n    }\n    if (output.begin(*fifoBuffer)) framesToSubmit = errorIntegral = 0.0;\n    const int speed = playbackSpeed.load();\n    double dynamicBufferFactor = computeDynamicBufferConversionFactor(\n        static_cast<double>(numFrames) / oboeStream->getSampleRate());"
         ],
         [
           "    errorIntegral += errorMeasure * dt;",
@@ -684,6 +728,74 @@
         [
           "    double framesCapacityInBuffer = fifoBuffer->getBufferCapacityInFrames();",
           "    double framesCapacityInBuffer = fifoBuffer->getBufferCapacityInFrames();\n    if (framesCapacityInBuffer <= 0) return 1.0;"
+        ],
+        [
+          "    contentRefreshRate = refreshRate;\n    inputSampleRate = sampleRate;",
+          "    contentRefreshRate = refreshRate > 0 && std::isfinite(refreshRate) ? refreshRate : 60.0;\n    inputSampleRate = sampleRate > 0 ? sampleRate : 48000;"
+        ],
+        [
+          "    initializeStream();\n}",
+          "    // Keep the queue alive while the output device changes. The core may still be writing.\n    fifoBuffer = std::make_unique<oboe::FifoBuffer>(2, computeAudioBufferSize());\n    initializeStream();\n}"
+        ],
+        [
+          "        fifoBuffer = std::make_unique<oboe::FifoBuffer>(2, audioBufferSize);",
+          "        resetQueue();"
+        ],
+        [
+          "    int32_t audioBufferSize = computeAudioBufferSize();",
+          "    int32_t audioBufferSize = fifoBuffer->getBufferCapacityInFrames();"
+        ],
+        [
+          "    } else {\n        builder.setFramesPerCallback(audioBufferSize / 10);\n    }",
+          "    } // Let Android choose its native callback size independently of the core sample rate."
+        ],
+        [
+          "    oboe::Result result = builder.openManagedStream(stream);",
+          "    oboe::Result result = builder.openManagedStream(stream);\n    if (result != oboe::Result::OK && audioLatencySettings->useLowLatencyStream) {\n        builder.setPerformanceMode(oboe::PerformanceMode::None);\n        result = builder.openManagedStream(stream);\n    }"
+        ],
+        [
+          "    startRequested = true;",
+          "    startRequested = true;\n    if (!stream && !initializeStream()) return;"
+        ],
+        [
+          "    startRequested = false;",
+          "    startRequested = false;\n    resetQueue();"
+        ],
+        [
+          "    playbackSpeed = newPlaybackSpeed;",
+          "    const int speed = std::clamp(static_cast<int>(newPlaybackSpeed), 1, 8);\n    if (playbackSpeed.exchange(speed) != speed) resetQueue();"
+        ],
+        [
+          "dynamicBufferFactor * playbackSpeed;",
+          "dynamicBufferFactor * speed;"
+        ],
+        [
+          "    // Error is represented by normalized distance to half buffer utilization. Range [-1.0, 1.0]\n    double errorMeasure = (framesCapacityInBuffer - 2.0f * framesAvailableInBuffer) / framesCapacityInBuffer;",
+          "    // Aim for two video frames of queued sound (one in low latency mode).\n    double errorMeasure = std::max(-1.0, 1.0 - 4.0 * framesAvailableInBuffer / framesCapacityInBuffer);"
+        ],
+        [
+          "maxLatency * 0.5",
+          "maxLatency * 0.25"
+        ],
+        [
+          "    initializeStream();\n    if (startRequested) {\n        start();\n    }",
+          "    if (initializeStream() && startRequested) stream->requestStart();"
+        ],
+        [
+          "    builder.setChannelCount(2);",
+          "    builder.setChannelCount(2);\n    builder.setUsage(oboe::Usage::Game);"
+        ],
+        [
+          "void Audio::start() {",
+          "void Audio::start() {\n    std::lock_guard<std::mutex> lock(streamLock);"
+        ],
+        [
+          "void Audio::stop() {",
+          "void Audio::stop() {\n    std::lock_guard<std::mutex> lock(streamLock);"
+        ],
+        [
+          "    if (initializeStream() && startRequested) stream->requestStart();",
+          "    std::lock_guard<std::mutex> lock(streamLock);\n    if (stream.get() != oldStream) return;\n    if (initializeStream() && startRequested) stream->requestStart();"
         ]
       ]
     },
@@ -815,6 +927,10 @@
     {
       "path": "libretrodroid/src/main/cpp/flycast-cheats.h",
       "source": "flycast-cheats.h"
+    },
+    {
+      "path": "libretrodroid/src/main/cpp/game-audio.h",
+      "source": "game-audio.h"
     }
   ]
 }

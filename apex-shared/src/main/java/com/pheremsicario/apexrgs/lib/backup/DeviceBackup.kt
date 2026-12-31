@@ -200,7 +200,7 @@ class DeviceBackup(private val context: Context) {
         when (key) {
             "autosave", "game_battery_saver", "performance_mode", "enable_immersive_mode", "hd_mode",
             "immediate_touch", "prefer_60hz", "mute_fast_forward", "low_latency_audio", "enable_rumble",
-            "enable_device_rumble", "show_fps_osd", "quick_actions", "ps2_auto_region",
+            "quiet_game_boost", "enable_device_rumble", "show_fps_osd", "quick_actions", "ps2_auto_region",
             -> "bool"
             "apex_game_menu_colors", "apex_vibration_strength", "hd_mode_quality" -> "int"
             "game_display_size", "game_layout_mode", "viewport_alignment", "haptic_feedback_mode",

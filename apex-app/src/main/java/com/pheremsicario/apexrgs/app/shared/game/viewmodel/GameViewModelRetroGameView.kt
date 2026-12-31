@@ -370,6 +370,10 @@ class GameViewModelRetroGameView(
         } else if (system.id != SystemID.PS2_DISC && CheatFormat.forSystem(game.systemId) != null) {
             cheats = CheatCodes(SharedPreferencesHelper.getSharedPreferences(appContext), game)
         }
+        val preferences = SharedPreferencesHelper.getSharedPreferences(appContext)
+        LibretroDroid.setQuietGameBoost(
+            preferences.getBoolean(appContext.getString(R.string.pref_key_quiet_game_boost), false),
+        )
         val result =
             GLRetroView(context, currentState.retroViewData)
                 .apply {

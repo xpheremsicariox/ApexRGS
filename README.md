@@ -130,7 +130,9 @@ Options you set in the in-game core menu take priority over preset defaults.
 
 Speed can make images softer or motion less smooth. The smaller surface reduces the
 work of drawing the final image. CPU-heavy games can still run slowly. If audio crackles,
-try turning off **Prefer low-latency audio** in **Advanced settings**.
+try turning off **Prefer low-latency audio** in **Advanced settings**. For quiet games,
+enable **Boost quiet game audio** there and reopen the game. This raises quiet sounds
+and limits peaks while leaving the Android media volume unchanged.
 
 ### Adjusting gameplay timing
 
