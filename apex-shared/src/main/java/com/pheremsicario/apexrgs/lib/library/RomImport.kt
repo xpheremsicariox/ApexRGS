@@ -56,6 +56,7 @@ object RomImport {
      * Returns the written file, or null when the extension does not
      * belong to [system] (nothing is written then).
      */
+    @Synchronized
     fun copyToAppRoms(
         system: GameSystem,
         appRoms: File,
@@ -66,12 +67,24 @@ object RomImport {
         if (!isAllowed(system, safeName)) return null
         val directory = File(appRoms, SystemFolders.folderName(system.id))
         if (!directory.mkdirs() && !directory.isDirectory) return null
-        val target = collisionFree(directory, safeName)
-        val input = open() ?: return null
-        input.use { source ->
-            target.outputStream().use { sink -> source.copyTo(sink) }
+        // The scanner ignores dot files. Never publish a partial copy or overwrite a different ROM.
+        val pending = File.createTempFile(".import-", ".part", directory)
+        try {
+            val input = open() ?: return null
+            input.use { source -> pending.outputStream().use { source.copyTo(it) } }
+            val stem = safeName.substringBeforeLast('.')
+            val extension = safeName.substringAfterLast('.')
+            var target = File(directory, safeName)
+            var index = 2
+            while (target.exists()) {
+                if (target.isFile && identical(pending, target)) return target
+                target = File(directory, "$stem ($index).$extension")
+                index++
+            }
+            return target.takeIf { pending.renameTo(it) }
+        } finally {
+            pending.delete()
         }
-        return target
     }
 
     /** Only files in app storage may be removed, even with a legacy write grant. */
@@ -85,21 +98,21 @@ object RomImport {
             target != root && target.startsWith(root)
         }.getOrDefault(false)
 
-    private fun collisionFree(
-        directory: File,
-        fileName: String,
-    ): File {
-        val safeName = safeFileName(fileName)
-        var candidate = File(directory, safeName)
-        if (!candidate.exists()) return candidate
-        val stem = safeName.substringBeforeLast('.', safeName)
-        val extension = safeName.substringAfterLast('.', "")
-        var index = 2
-        while (candidate.exists()) {
-            val name = if (extension.isEmpty()) "$stem ($index)" else "$stem ($index).$extension"
-            candidate = File(directory, name)
-            index++
+    private fun identical(
+        left: File,
+        right: File,
+    ): Boolean {
+        if (left.length() != right.length()) return false
+        val a = ByteArray(64 * 1024)
+        val b = ByteArray(a.size)
+        left.inputStream().use { first ->
+            right.inputStream().use { second ->
+                while (true) {
+                    val count = first.read(a)
+                    if (count < 0) return second.read() < 0
+                    if (count != second.read(b) || !a.contentEquals(b)) return false
+                }
+            }
         }
-        return candidate
     }
 }

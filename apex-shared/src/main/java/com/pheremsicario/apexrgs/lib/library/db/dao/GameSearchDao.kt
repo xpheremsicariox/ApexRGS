@@ -125,7 +125,7 @@ class GameSearchDao(private val internalDao: Internal) {
                 SELECT games.*
                     FROM fts_games
                     JOIN games ON games.id = fts_games.docid
-                    WHERE fts_games MATCH ?
+                    WHERE fts_games MATCH ? AND $VISIBLE_GAME
                 """,
                 arrayOf(query),
             ),

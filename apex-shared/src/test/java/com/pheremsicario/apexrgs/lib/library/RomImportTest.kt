@@ -69,6 +69,30 @@ class RomImportTest {
     }
 
     @Test
+    fun repeatedImportsReuseIdenticalCopiesAndKeepDifferentRevisions() {
+        val root = Files.createTempDirectory("repeat-import").toFile()
+        try {
+            val system = GameSystem.findById("n64")
+
+            fun add(revision: Byte) =
+                requireNotNull(
+                    RomImport.copyToAppRoms(system, root, "Test.z64") {
+                        ByteArray(65537).also { it[it.lastIndex] = revision }.inputStream()
+                    },
+                )
+            val original = add(1)
+            val revision = add(2)
+            assertEquals("Test (2).z64", revision.name)
+            assertEquals(original, add(1))
+            assertEquals(revision, add(2))
+            assertEquals(2, original.parentFile.listFiles()!!.size)
+            assertEquals(1.toByte(), original.readBytes().last())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun copyIntoWritesCollisionFreeAndRejectsWrongType() {
         val root = Files.createTempDirectory("rom-import").toFile()
         try {

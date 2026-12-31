@@ -20,6 +20,7 @@
 package com.pheremsicario.apexrgs.lib.library
 
 import android.net.Uri
+import android.provider.DocumentsContract
 import com.pheremsicario.apexrgs.common.coroutines.batchWithSizeAndTime
 import com.pheremsicario.apexrgs.lib.bios.BiosManager
 import com.pheremsicario.apexrgs.lib.bios.MAX_FIRMWARE_BYTES
@@ -202,6 +203,22 @@ class ApexLibrary(
             customCoverManager.deleteCoversForGames(chunk)
         }
         currentCoroutineContext().ensureActive()
+        // Include previous scans and new rows from every provider. Keep all paths and per-game data.
+        val indexed = games.selectAll()
+        val context = currentCoroutineContext()
+        val copies =
+            LibraryDuplicates.find(indexed, scannedFileUris, ::documentKey, { context.ensureActive() }) { game ->
+                registry.getProvider(game).getInputStream(Uri.parse(game.fileUri))
+            }
+        val changed = indexed.filter { it.duplicateOf != copies[it.id] }
+        context.ensureActive()
+        if (changed.isNotEmpty()) {
+            apexdb.runInTransaction {
+                for (game in changed) games.markDuplicate(game.id, copies[game.id])
+            }
+        }
+        val grouped = copies.keys + copies.values
+        val selectedEntries = indexed.count { it.id in grouped && it.fileUri.startsWith("content:") }
         biosManager.deleteBiosBefore(startedAtMs)
         Timber.i("Library indexing completed in: ${System.currentTimeMillis() - startedAtMs} ms")
         return LibraryCleanupResult(
@@ -209,6 +226,9 @@ class ApexLibrary(
             orphanLinkedFileNames = orphanLinked,
             keptMissingCount = keptMissing,
             incompleteProviderIds = incompleteProviders,
+            duplicateCards = copies.size,
+            groupedSelectedEntries = selectedEntries,
+            groupedLocalEntries = grouped.size - selectedEntries,
             entriesChecked = initialIds.size,
             filesFound = scannedFileUris.size,
             missingFound = missingIds.size,
@@ -219,6 +239,20 @@ class ApexLibrary(
             brokenManifests = brokenManifests.distinct(),
             unsupportedDiscFiles = unsupportedDiscFiles.distinct(),
         )
+    }
+
+    private fun documentKey(uri: String): String {
+        if (!uri.startsWith("content:")) return uri
+        val parsed = Uri.parse(uri)
+        return try {
+            DocumentsContract.buildDocumentUri(
+                requireNotNull(parsed.authority),
+                DocumentsContract.getDocumentId(parsed),
+            )
+                .toString()
+        } catch (_: IllegalArgumentException) {
+            uri
+        }
     }
 
     private fun orphanLinkedFileNames(

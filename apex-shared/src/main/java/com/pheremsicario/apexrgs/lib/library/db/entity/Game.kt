@@ -52,6 +52,7 @@ data class Game(
     val isFavorite: Boolean = false,
     val customName: String? = null,
     val customCoverUri: String? = null,
+    val duplicateOf: Int? = null,
 ) : Serializable {
     fun displayName(): String = customName ?: title
 

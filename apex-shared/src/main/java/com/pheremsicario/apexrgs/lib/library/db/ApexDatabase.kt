@@ -29,7 +29,7 @@ import com.pheremsicario.apexrgs.lib.library.db.entity.Game
 
 @Database(
     entities = [Game::class, DataFile::class],
-    version = 10,
+    version = 11,
     exportSchema = true,
 )
 abstract class ApexDatabase : RoomDatabase() {

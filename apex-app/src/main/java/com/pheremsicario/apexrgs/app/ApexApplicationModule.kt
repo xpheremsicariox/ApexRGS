@@ -141,7 +141,12 @@ abstract class ApexApplicationModule {
         fun apexDb(app: ApexApplication) =
             Room.databaseBuilder(app, ApexDatabase::class.java, ApexDatabase.DB_NAME)
                 .addCallback(GameSearchDao.CALLBACK)
-                .addMigrations(GameSearchDao.MIGRATION, Migrations.VERSION_8_9, Migrations.VERSION_9_10)
+                .addMigrations(
+                    GameSearchDao.MIGRATION,
+                    Migrations.VERSION_8_9,
+                    Migrations.VERSION_9_10,
+                    Migrations.VERSION_10_11,
+                )
                 .fallbackToDestructiveMigration()
                 .build()
 

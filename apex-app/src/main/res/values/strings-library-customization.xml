@@ -62,6 +62,7 @@
     <string name="library_scan_folder_done">%1$s: fully scanned, %2$d file(s) found.</string>
     <string name="library_scan_folder_incomplete">%1$s: listing incomplete, %2$d file(s) found before the problem. Reason: %3$s. Missing entries from this folder were kept unless a direct file check proved them gone.</string>
     <string name="library_scan_unknown_error">unknown error</string>
+    <string name="library_scan_duplicates">Duplicate cards hidden: %1$d\nMatching entries from selected folders: %2$d\nMatching local entries: %3$d\nAll copies stay on disk.</string>
     <string name="library_scan_counts">Entries checked: %1$d\nFiles found: %2$d\nEntries not found in scan: %3$d\nRemoved: %4$d\nKept: %5$d</string>
     <string name="library_scan_kept_hint">To clear kept ghost entries now, use Settings → Remove missing games. No factory reset or app-data clear is needed.</string>
     <string name="library_scan_identify_errors">Identification errors · %1$d</string>
