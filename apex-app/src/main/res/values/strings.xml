@@ -422,6 +422,14 @@
     <string name="apex_menu_applies_next_start">Applies next start</string>
     <string name="apex_menu_core_controller">Core controller options</string>
     <string name="apex_menu_size_hint">100% is the default pad size</string>
+    <string name="apex_edit_group">Group</string>
+    <string name="apex_edit_swap">Swap</string>
+    <string name="apex_edit_group_hint">Draw a box or tap buttons</string>
+    <string name="apex_edit_group_count">%1$d selected</string>
+    <string name="apex_edit_clear_group">Clear</string>
+    <string name="apex_edit_swap_first">Tap two controls to swap positions</string>
+    <string name="apex_edit_swap_second">Tap the second control</string>
+    <string name="apex_edit_swap_blocked">Too close to the edge. Try another control.</string>
     <string name="apex_edit_tap_select">Drag to move · Tap to edit</string>
     <string name="apex_edit_move_bar">Move toolbar to the other edge</string>
     <string name="apex_edit_panel">Panel</string>

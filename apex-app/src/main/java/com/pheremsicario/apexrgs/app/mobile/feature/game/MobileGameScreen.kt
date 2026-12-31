@@ -27,7 +27,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,10 +55,8 @@ import com.pheremsicario.apexrgs.app.shared.settings.HapticFeedbackMode
 import com.pheremsicario.apexrgs.app.utils.android.settings.booleanPreferenceState
 import com.pheremsicario.apexrgs.app.utils.android.settings.indexPreferenceState
 import com.pheremsicario.apexrgs.lib.preferences.SharedPreferencesHelper
-import com.pheremsicario.apexrgs.touchinput.apex.ApexControl
 import com.pheremsicario.apexrgs.touchinput.apex.ApexController
-import com.pheremsicario.apexrgs.touchinput.apex.withApexOffset
-import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControlOffset
+import com.pheremsicario.apexrgs.touchinput.apex.ApexEditSession
 import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControllerSettingsManager
 import com.swordfish.libretrodroid.LibretroDroid
 import kotlinx.coroutines.Job
@@ -181,8 +178,6 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 mutableStateOf<TouchControllerSettingsManager.Settings?>(null)
             }
         var pendingSettings by pendingSettingsState
-        val selectedControlIdState = remember { mutableStateOf<String?>(null) }
-        var selectedControlId by selectedControlIdState
         val draggingControlState = remember { mutableStateOf(false) }
         var draggingControl by draggingControlState
         val rawTouchControllerSettings = touchControllerSettingsState.value
@@ -203,6 +198,8 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
         val menuEditingState = remember { mutableStateOf(false) }
         var menuEditing by menuEditingState
         val controllerEditActive = editControlsMode && menuEditing
+        val editSession =
+            remember(pendingSettingsState, controllerEditActive, railOpenCount) { ApexEditSession() }
         // Same false-positive guard: initial false is not a menu close.
         val previousMenuState = remember { mutableStateOf<Boolean?>(null) }
         LaunchedEffect(editControlsMode) {
@@ -216,7 +213,6 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             }
             if (!editControlsMode) {
                 menuEditing = false
-                selectedControlId = null
                 draggingControl = false
             }
         }
@@ -235,14 +231,6 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                     viewModel.updateTouchControllerSettings(normalized)
                 }
             }
-        val latestSettings = rememberUpdatedState(touchControllerSettings)
-        val moveControl: (ApexControl, TouchControlOffset) -> Unit =
-            remember(updateTouchSettings) {
-                { control, offset ->
-                    val base = pendingSettingsState.value ?: latestSettings.value
-                    if (base != null) updateTouchSettings(base.withApexOffset(control, offset))
-                }
-            }
         val resetTouchControls =
             remember(viewModel, pendingSettingsState) {
                 {
@@ -251,7 +239,6 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 }
             }
 
-        val onSelectControl = remember { { id: String? -> selectedControlIdState.value = id } }
         val onDragActiveChange = remember { { active: Boolean -> draggingControlState.value = active } }
         val onOverlayEvents =
             remember(viewModel) {
@@ -269,7 +256,6 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                         "menu tab " + (tab?.name ?: "collapsed"),
                     )
                     if (tab != null && tab != ApexRailTab.CONTROLLER) {
-                        selectedControlIdState.value = null
                         draggingControlState.value = false
                     }
                 }
@@ -391,9 +377,8 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 settings = touchControllerSettings,
                 editMode = controllerEditActive,
                 inputBlocked = editControlsMode && !controllerEditActive,
-                selectedControlId = selectedControlId,
-                onSelectControl = onSelectControl,
-                onMoveControl = moveControl,
+                editSession = editSession,
+                onEditSettings = updateTouchSettings,
                 onDragActiveChange = onDragActiveChange,
                 onEvents = onOverlayEvents,
                 pressHaptics = hapticFeedbackMode.value != HapticFeedbackMode.NONE,
@@ -475,7 +460,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 controllerConfig = currentControllerConfig,
                 allControls = layoutControls,
                 settings = touchControllerSettings,
-                selectedControlId = selectedControlId,
+                editSession = editSession,
                 dragging = draggingControl,
                 snap = snapDrag,
                 onSnapChange = onSnapChange,

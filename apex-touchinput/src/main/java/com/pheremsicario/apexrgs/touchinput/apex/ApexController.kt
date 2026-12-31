@@ -1,13 +1,12 @@
 package com.pheremsicario.apexrgs.touchinput.apex
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -350,9 +349,8 @@ fun ApexController(
     // landed on the panel and this canvas never saw it; the stale
     // pointer then also fought menu scroll drags).
     inputBlocked: Boolean = false,
-    selectedControlId: String?,
-    onSelectControl: (String?) -> Unit,
-    onMoveControl: (ApexControl, TouchControlOffset) -> Unit,
+    editSession: ApexEditSession,
+    onEditSettings: (TouchControllerSettingsManager.Settings) -> Unit,
     onDragActiveChange: (Boolean) -> Unit,
     onEvents: (List<ApexEvent>) -> Unit,
     pressHaptics: Boolean,
@@ -372,11 +370,9 @@ fun ApexController(
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
 
-    val currentSettings by rememberUpdatedState(settings)
     val currentOnEvents by rememberUpdatedState(onEvents)
     val currentSnap by rememberUpdatedState(showSnapGrid)
-    val currentOnMove by rememberUpdatedState(onMoveControl)
-    val currentOnSelect by rememberUpdatedState(onSelectControl)
+    val currentUpdate by rememberUpdatedState(onEditSettings)
     val currentOnDrag by rememberUpdatedState(onDragActiveChange)
     val currentHaptics by rememberUpdatedState(pressHaptics)
 
@@ -401,49 +397,22 @@ fun ApexController(
         val widthDp = widthPx / densityValue
         val heightDp = heightPx / densityValue
 
-        fun geometryFor(control: ApexControl): ApexGeometry {
-            // Each side reads its own pad scale, so the Size slider on
-            // Both/Left/Right resizes exactly those controls, live.
-            // Center controls (select/start/menu) follow the left pad,
-            // which Both also writes. All bounds math (fit-to-screen,
-            // portrait anchor remap, pill extents, edge margin) lives
-            // in ApexLayoutMath and is unit-tested at phone sizes.
-            val sideScale =
-                when {
-                    control.anchorX < 0.35f ->
-                        currentSettings.pad(TouchControllerSettingsManager.Side.LEFT).scale
-                    control.anchorX > 0.65f ->
-                        currentSettings.pad(TouchControllerSettingsManager.Side.RIGHT).scale
-                    else -> currentSettings.scale
-                }
-            val offset = currentSettings.apexOffset(control)
-            val bounds =
-                ApexLayoutMath.bounds(
-                    control = control,
-                    widthDp = widthDp,
-                    heightDp = heightDp,
-                    padScale = sideScale,
-                    controlScale = currentSettings.scaleFor(control.id),
-                    offsetX = offset.first,
-                    offsetY = offset.second,
-                    style = ApexButtonStyle.fromSetting(currentSettings.buttonStyle),
-                )
-            return ApexGeometry(
-                control = control,
-                centerX = bounds.centerXDp * densityValue,
-                centerY = bounds.centerYDp * densityValue,
-                radiusPx = bounds.radiusDp * densityValue,
-                halfWidthPx = bounds.halfWidthDp * densityValue,
-                halfHeightPx = bounds.halfHeightDp * densityValue,
-            )
-        }
-
-        // Cached: recomputing every control's bounds on each parent
-        // recomposition (e.g. a rail tab tap) put overlay math +
-        // full-canvas redraw between the tap and the tab paint.
-        val geometries =
+        val bounds =
             remember(controls, widthDp, heightDp, settings) {
-                controls.map { geometryFor(it) }
+                controls.map { settings.controlBounds(it, widthDp, heightDp) }
+            }
+        val geometries =
+            remember(bounds, densityValue) {
+                bounds.map {
+                    ApexGeometry(
+                        control = it.control,
+                        centerX = it.centerXDp * densityValue,
+                        centerY = it.centerYDp * densityValue,
+                        radiusPx = it.radiusDp * densityValue,
+                        halfWidthPx = it.halfWidthDp * densityValue,
+                        halfHeightPx = it.halfHeightDp * densityValue,
+                    )
+                }
             }
         val currentGeometries by rememberUpdatedState(geometries)
         val hiddenIds =
@@ -451,6 +420,20 @@ fun ApexController(
                 controls.filter { settings.apexHidden(it) }.map { it.id }.toSet()
             }
         val currentHidden by rememberUpdatedState(hiddenIds)
+        val frame =
+            remember(editMode, bounds, settings, widthDp, heightDp) {
+                if (editMode && widthDp > 0f && heightDp > 0f) {
+                    ApexEditFrame(settings, bounds.filterNot { it.control.id in hiddenIds }, widthDp, heightDp)
+                } else {
+                    null
+                }
+            }
+        val currentFrame by rememberUpdatedState(frame)
+        val group =
+            remember(frame, editSession.tool, editSession.ids) {
+                if (editSession.tool == ApexEditTool.GROUP) frame?.group(editSession.ids) else null
+            }
+        SideEffect { editSession.group = group }
 
         // Rotation: a pointer-up can be lost across the resize, so
         // clear every pressed state when orientation flips -- no
@@ -476,7 +459,14 @@ fun ApexController(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .pointerInput(engine, editMode, inputBlocked, if (editMode) constraints else null) {
+                    .pointerInput(
+                        engine,
+                        editMode,
+                        inputBlocked,
+                        editSession,
+                        editSession.tool,
+                        if (editMode) constraints else null,
+                    ) {
                         if (inputBlocked) {
                             // Panel open: swallow nothing, send nothing.
                             // Menu touches belong to the menu alone.
@@ -487,54 +477,13 @@ fun ApexController(
                             }
                         }
                         if (editMode) {
-                            awaitEachGesture {
-                                val down = awaitFirstDown(requireUnconsumed = false)
-                                val hit =
-                                    currentGeometries
-                                        .filter { it.control.id !in currentHidden }
-                                        .map { geometry ->
-                                            val nx =
-                                                (down.position.x - geometry.centerX) / (geometry.halfWidthPx * 1.25f)
-                                            val ny =
-                                                (down.position.y - geometry.centerY) / (geometry.halfHeightPx * 1.45f)
-                                            geometry.control to (nx * nx + ny * ny)
-                                        }.filter { it.second <= 1f }
-                                        .minByOrNull { it.second }
-                                        ?.first ?: return@awaitEachGesture
-                                down.consume()
-                                currentOnSelect(hit.id)
-                                val drag =
-                                    ApexControlDrag(
-                                        currentSettings,
-                                        hit,
-                                        down.position,
-                                        size.width.toFloat(),
-                                        size.height.toFloat(),
-                                    )
-                                var dragging = false
-                                var lastOffset: TouchControlOffset? = null
-                                try {
-                                    while (true) {
-                                        val changes = awaitPointerEvent().changes
-                                        val change = changes.firstOrNull { it.id == down.id } ?: break
-                                        change.consume()
-                                        if (!change.pressed) break
-                                        if (!dragging) {
-                                            val distance = (change.position - down.position).getDistance()
-                                            if (distance <= viewConfiguration.touchSlop) continue
-                                            dragging = true
-                                            currentOnDrag(true)
-                                        }
-                                        val offset = drag.offsetAt(change.position, currentSnap)
-                                        if (offset != lastOffset) {
-                                            currentOnMove(hit, offset)
-                                            lastOffset = offset
-                                        }
-                                    }
-                                } finally {
-                                    if (dragging) currentOnDrag(false)
-                                }
-                            }
+                            editControls(
+                                editSession,
+                                frame = { currentFrame },
+                                snap = { currentSnap },
+                                update = { currentUpdate(it) },
+                                onDrag = { currentOnDrag(it) },
+                            )
                             return@pointerInput
                         }
                         awaitPointerEventScope {
@@ -636,7 +585,9 @@ fun ApexController(
             for (geometry in drawOrder) {
                 val control = geometry.control
                 if (settings.apexHidden(control)) continue
-                if (editMode && control.id == selectedControlId) {
+                val selected = editMode && control.id in editSession.ids
+                val singleHighlight = selected && editSession.tool != ApexEditTool.GROUP
+                if (singleHighlight) {
                     // Name tag above the selected control: the dragging
                     // finger covers the button itself, never its tag.
                     val tagY =
@@ -660,9 +611,8 @@ fun ApexController(
                 }
                 val alpha = opacity
                 val center = Offset(geometry.centerX, geometry.centerY)
-                val radius = geometry.radiusPx * if (editMode && control.id == selectedControlId) 1.08f else 1f
+                val radius = geometry.radiusPx * if (singleHighlight) 1.08f else 1f
                 val isPressed = control.id in pressed
-                val selected = editMode && control.id == selectedControlId
                 val cButtons = control.kind == ApexControlKind.C_BUTTONS
                 if (n64 != null && (control.kind == ApexControlKind.DPAD || cButtons)) {
                     val selection = if (selected) EditSelectedFill else null
@@ -694,7 +644,7 @@ fun ApexController(
                             // Extents come from ApexLayoutMath so the
                             // drawn pill is exactly the tested bounds.
                             val selectedScale =
-                                if (editMode && control.id == selectedControlId) 1.08f else 1f
+                                if (singleHighlight) 1.08f else 1f
                             val pillWidth = geometry.halfWidthPx * 2f * selectedScale
                             val pillHeight = geometry.halfHeightPx * 2f * selectedScale
                             // Shoulder/system pill form per style:
@@ -1245,6 +1195,10 @@ fun ApexController(
                         }
                     }
                 }
+            }
+            if (editMode && editSession.tool == ApexEditTool.GROUP) {
+                val marquee = editSession.marquee
+                (marquee ?: group?.box)?.let { drawEditBox(it, EditSelectedFill, marquee != null) }
             }
         }
     }

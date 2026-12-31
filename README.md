@@ -147,6 +147,13 @@ All three switches are off by default.
   group. Some layouts also support rotation. Turn off **Allow D-pad diagonals** for
   four-way movement. **Reset layout** restores both sides of the current controller
   layout in the current orientation. Portrait and landscape settings are separate.
+- **Group** — In Edit Controls, drag a box around the centers of the controls you
+  want together, or tap to add and remove individual controls. Drag inside the
+  box to move them. **Snap** aligns the group center to the grid. Use **−** and
+  **+** to resize the controls and their spacing together. **Clear** drops the
+  selection and keeps your changes.
+- **Swap** — Tap two controls to exchange positions. Each keeps its label,
+  size and action. Tap the first control again to cancel that selection.
 - **Quick actions** — On phones, turn on **Settings → Input → Show quick actions**.
   The top bar keeps the menu accessible with a controller connected. Supported games
   also show fast-forward, Quick Save and Quick Load. Quick Load becomes available

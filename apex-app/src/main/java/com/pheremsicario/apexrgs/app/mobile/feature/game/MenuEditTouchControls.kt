@@ -126,6 +126,8 @@ import com.pheremsicario.apexrgs.lib.core.PcsxRearmedOptions
 import com.pheremsicario.apexrgs.lib.preferences.SharedPreferencesHelper
 import com.pheremsicario.apexrgs.touchinput.apex.ApexControl
 import com.pheremsicario.apexrgs.touchinput.apex.ApexControlKind
+import com.pheremsicario.apexrgs.touchinput.apex.ApexEditSession
+import com.pheremsicario.apexrgs.touchinput.apex.ApexEditTool
 import com.pheremsicario.apexrgs.touchinput.apex.ApexLayoutMath
 import com.pheremsicario.apexrgs.touchinput.apex.ApexMotionSource
 import com.pheremsicario.apexrgs.touchinput.apex.ApexSpecs
@@ -211,7 +213,7 @@ internal fun MenuEditTouchControls(
     controllerConfig: ControllerConfig,
     allControls: List<ApexControl>,
     settings: Settings,
-    selectedControlId: String?,
+    editSession: ApexEditSession,
     dragging: Boolean,
     snap: Boolean,
     onSnapChange: (Boolean) -> Unit,
@@ -392,7 +394,7 @@ internal fun MenuEditTouchControls(
 
     val pad = settings.pad(side)
     val hideable = remember(allControls) { hideableControls(allControls) }
-    val selectedControl = allControls.firstOrNull { it.id == selectedControlId }
+    val selectedControl = allControls.firstOrNull { it.id == editSession.ids.singleOrNull() }
     val selectedLabel =
         selectedControl?.let {
             if (it.isMenu) {
@@ -2176,7 +2178,30 @@ internal fun MenuEditTouchControls(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (selectedControl == null) {
+                    val tool = editSession.tool
+                    ApexChip(
+                        selected = tool == ApexEditTool.GROUP,
+                        onClick = {
+                            editSession.toggle(ApexEditTool.GROUP)
+                        },
+                    ) { Text(stringResource(R.string.apex_edit_group), fontSize = 12.sp) }
+                    ApexChip(
+                        selected = tool == ApexEditTool.SWAP,
+                        onClick = {
+                            editSession.toggle(ApexEditTool.SWAP)
+                        },
+                    ) { Text(stringResource(R.string.apex_edit_swap), fontSize = 12.sp) }
+                    if (tool == ApexEditTool.GROUP) {
+                        GroupTools(editSession, onUpdate)
+                    } else if (tool == ApexEditTool.SWAP) {
+                        val hint =
+                            when {
+                                editSession.swapBlocked -> R.string.apex_edit_swap_blocked
+                                selectedControl != null -> R.string.apex_edit_swap_second
+                                else -> R.string.apex_edit_swap_first
+                            }
+                        Text(stringResource(hint), fontSize = 12.sp)
+                    } else if (selectedControl == null) {
                         Text(stringResource(R.string.apex_edit_tap_select), fontSize = 12.sp)
                     } else {
                         val id = selectedControl.id
@@ -2762,6 +2787,41 @@ private fun ChipRow(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun GroupTools(
+    session: ApexEditSession,
+    onUpdate: (Settings) -> Unit,
+) {
+    val group = session.group
+    if (group == null) {
+        Text(stringResource(R.string.apex_edit_group_hint), fontSize = 12.sp)
+        return
+    }
+    ApexChip(
+        selected = false,
+        enabled = group.canShrink,
+        onClick = { onUpdate(group.resize(1f / 1.1f)) },
+    ) {
+        Icon(Icons.Default.Remove, stringResource(R.string.apex_edit_size_down), Modifier.size(18.dp))
+    }
+    Text(
+        stringResource(R.string.apex_edit_group_count, session.ids.size),
+        color = ApexAccent,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 12.sp,
+    )
+    ApexChip(
+        selected = false,
+        enabled = group.canGrow,
+        onClick = { onUpdate(group.resize(1.1f)) },
+    ) {
+        Icon(Icons.Default.Add, stringResource(R.string.apex_edit_size_up), Modifier.size(18.dp))
+    }
+    ApexChip(selected = false, onClick = { session.choose(ApexEditTool.GROUP) }) {
+        Text(stringResource(R.string.apex_edit_clear_group), fontSize = 12.sp)
     }
 }
 
