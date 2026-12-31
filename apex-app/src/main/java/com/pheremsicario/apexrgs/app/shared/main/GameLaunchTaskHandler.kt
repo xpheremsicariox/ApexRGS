@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import com.pheremsicario.apexrgs.R
+import com.pheremsicario.apexrgs.app.mobile.feature.game.Ps2MemoryCardsActivity
 import com.pheremsicario.apexrgs.app.shared.game.BaseGameActivity
 import com.pheremsicario.apexrgs.app.shared.gamecrash.GameCrashActivity
 import com.pheremsicario.apexrgs.app.shared.gamecrash.GameExitDiagnostics
@@ -14,6 +15,7 @@ import com.pheremsicario.apexrgs.app.shared.gamecrash.NativeCrashTrace
 import com.pheremsicario.apexrgs.app.shared.savesync.SaveSyncWork
 import com.pheremsicario.apexrgs.app.shared.storage.cache.CacheCleanerWork
 import com.pheremsicario.apexrgs.ext.feature.review.ReviewManager
+import com.pheremsicario.apexrgs.lib.library.SystemID
 import com.pheremsicario.apexrgs.lib.library.db.ApexDatabase
 import com.pheremsicario.apexrgs.lib.library.db.entity.Game
 import kotlinx.coroutines.Dispatchers
@@ -175,7 +177,14 @@ class GameLaunchTaskHandler(
         val game = data?.extras?.getSerializable(BaseGameActivity.PLAY_GAME_RESULT_GAME) as Game
 
         updateGamePlayedTimestamp(game)
-        if (enableRatingFlow) {
+        val openCards = data?.getBooleanExtra(BaseGameActivity.PLAY_GAME_RESULT_PS2_CARDS, false) == true
+        if (openCards && game.systemId == SystemID.PS2_DISC.dbname) {
+            withContext(Dispatchers.Main) {
+                if (!activity.isFinishing && !activity.isDestroyed) {
+                    activity.startActivity(Intent(activity, Ps2MemoryCardsActivity::class.java))
+                }
+            }
+        } else if (enableRatingFlow) {
             displayReviewRequest(activity, duration)
         }
     }

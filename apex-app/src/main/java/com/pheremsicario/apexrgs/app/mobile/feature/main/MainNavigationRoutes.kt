@@ -82,7 +82,7 @@ enum class MainRoute(
     ),
     SETTINGS_PS2(
         route = "settings/ps2",
-        titleId = R.string.ps2_dashboard_title,
+        titleId = R.string.ps2_engine_name,
         parent = SETTINGS,
         showBottomNavigation = false,
     ),

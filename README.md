@@ -233,7 +233,7 @@ ISO files can belong to several consoles, so the folder decides which one to use
   supported 512 KiB dump. The file is identified by its contents and survives
   library rescans. Supported versions are listed on that screen.
 - **PSP** uses built-in firmware support.
-- **PS2** uses the optional in-app ARMSX2 engine. Install it and back up memory cards in **Settings → PlayStation 2**. Import and select your PS2 BIOS and set region matching in **Settings → Add ROMs → System BIOS**.
+- **PS2** uses the optional in-app ARMSX2 engine. Tap **ARMSX2** under **Rescan** in Settings to install it. Long-press a PS2 game in the library and choose **PS2 memory cards** to import or back up cards. Import and select your PS2 BIOS and set region matching in **Settings → Add ROMs → System BIOS**.
 
 ### Per-system folders and BIOS
 

@@ -4,6 +4,7 @@
 - [ ] CI green on the release commit (assemble + ktlint + unit tests)
 - [ ] Install APK on a budget phone (4 GB RAM class), cold start clean
 - [ ] Scan ROM folder, launch one game per core family (NES/GBA/PSP/PSX)
+- [ ] Tap ARMSX2 below Rescan. Long-press a PS2 game to check both card slots. In Play → PS2 memory cards, verify Cancel keeps the game open and Quit and manage cards opens the same slots. Verify ordinary Quit returns to the library.
 - [ ] Frame pacing: 60 Hz surface, no stutter in a scrolling scene
 - [ ] Audio: no crackling with low-latency on and off
 - [ ] Input: touch + gamepad, Back behavior correct

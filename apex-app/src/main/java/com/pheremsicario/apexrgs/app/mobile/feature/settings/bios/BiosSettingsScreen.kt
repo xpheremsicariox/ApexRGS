@@ -320,7 +320,6 @@ fun Ps2SettingsScreen(
                     }
                 }
             }
-            Ps2Dashboard()
         }
     }
 }

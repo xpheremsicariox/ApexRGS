@@ -1,6 +1,14 @@
 <resources>
-    <string name="ps2_dashboard_title">PlayStation 2</string>
-    <string name="ps2_dashboard_details">Engine, memory cards and disc swapping</string>
+    <string name="ps2_engine_name">ARMSX2</string>
+    <string name="ps2_engine_required">Required for PS2 gameplay</string>
+    <string name="ps2_cards_title">PS2 memory cards</string>
+    <string name="ps2_cards_hint">Back up or import cards after closing the game.</string>
+    <string name="ps2_cards_confirm">Save in the game first. ApexRGS will close this game before opening both memory card slots.</string>
+    <string name="ps2_cards_quit">Quit and manage cards</string>
+    <string name="ps2_cards_wait">Waiting for the game to close…</string>
+    <string name="ps2_cards_busy">Close the running game before transferring cards.</string>
+    <string name="ps2_cards_help">Both slots are shared across PS2 games. Back up an existing card or import a raw .ps2 card into an empty slot.</string>
+    <string name="ps2_cards_done">Done</string>
     <string name="ps2_graphics_title">PS2 graphics · This game</string>
     <string name="ps2_graphics_restart">Save in-game, then close and reopen this game to apply changes.</string>
     <string name="ps2_graphics_active">Running now · %1$s · %2$s</string>

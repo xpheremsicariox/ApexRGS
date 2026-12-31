@@ -96,7 +96,7 @@ class GameLoader(
                     if (armsx2) {
                         Ps2Engine(appContext.noBackupFilesDir).verifiedFile()
                             ?: throw GameLoaderException(
-                                GameLoaderError.Ps2Disc("Install the PS2 engine in Settings → PlayStation 2."),
+                                GameLoaderError.Ps2Disc("Install the PS2 engine in Settings → ARMSX2."),
                             )
                     } else {
                         null

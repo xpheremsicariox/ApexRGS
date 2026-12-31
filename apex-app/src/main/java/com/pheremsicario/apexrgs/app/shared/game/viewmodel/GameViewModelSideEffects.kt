@@ -22,9 +22,9 @@ class GameViewModelSideEffects(
             val message: String,
         ) : UiEffect
 
-        data object SaveFailedOnExit : UiEffect
+        data class SaveFailedOnExit(val openPs2Cards: Boolean) : UiEffect
 
-        data object SuccessfulFinish : UiEffect
+        data class SuccessfulFinish(val openPs2Cards: Boolean) : UiEffect
 
         data class FailureFinish(
             val message: String,
@@ -71,14 +71,14 @@ class GameViewModelSideEffects(
         }
     }
 
-    suspend fun requestSaveFailureOnExit() {
-        uiEffects.emit(UiEffect.SaveFailedOnExit)
+    suspend fun requestSaveFailureOnExit(openPs2Cards: Boolean) {
+        uiEffects.emit(UiEffect.SaveFailedOnExit(openPs2Cards))
     }
 
-    fun requestSuccessfulFinish() {
+    fun requestSuccessfulFinish(openPs2Cards: Boolean) {
         scope.launch {
             withContext(Dispatchers.Main) {
-                uiEffects.emit(UiEffect.SuccessfulFinish)
+                uiEffects.emit(UiEffect.SuccessfulFinish(openPs2Cards))
             }
         }
     }

@@ -2,8 +2,10 @@
 
 - ApexRGS now has its own Android package ID. Keep your old installation until you transfer and verify your saves. See INSTALL.txt for steps.
 - Add games to individual system folders from Settings. ApexRGS shows which formats each system accepts.
-- Manage PS2 BIOS files and region matching in Settings → Add ROMs → System BIOS. The engine and memory cards stay in Settings → PlayStation 2.
-- Import a verified ARMSX2 ZIP or the extracted ARM64 `.so` file in PlayStation 2 settings. Install the engine again when moving to the new package.
+- Manage PS2 BIOS files and region matching in Settings → Add ROMs → System BIOS.
+- Tap ARMSX2 below Rescan in Settings to install the engine or import a verified ZIP or ARM64 `.so`. Install the engine again when moving to the new package.
+- Open PS2 memory cards from the Play menu or long-press a PS2 game in the library. Both slots are shared across PS2 games.
+- Find Cheat Manager, Advanced settings and supported save sync options under General.
 
 ## ApexRGS 1.19.0
 

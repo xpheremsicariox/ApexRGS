@@ -323,8 +323,9 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                             it.tiltConfigurations,
                         )
                     is GameViewModelSideEffects.UiEffect.ShowToast -> displayToast(it.message)
-                    is GameViewModelSideEffects.UiEffect.SaveFailedOnExit -> showSaveFailure()
-                    is GameViewModelSideEffects.UiEffect.SuccessfulFinish -> performSuccessfulActivityFinish()
+                    is GameViewModelSideEffects.UiEffect.SaveFailedOnExit -> showSaveFailure(it.openPs2Cards)
+                    is GameViewModelSideEffects.UiEffect.SuccessfulFinish ->
+                        performSuccessfulActivityFinish(it.openPs2Cards)
                     is GameViewModelSideEffects.UiEffect.FailureFinish -> performErrorFinish(it.message)
                     is GameViewModelSideEffects.UiEffect.SaveQuickSave -> performSaveQuickSave()
                     is GameViewModelSideEffects.UiEffect.LoadQuickSave -> performLoadQuickSave()
@@ -333,14 +334,16 @@ abstract class BaseGameActivity : ImmersiveActivity() {
             }
     }
 
-    private fun showSaveFailure() {
+    private fun showSaveFailure(openPs2Cards: Boolean) {
         if (isFinishing || isDestroyed) return
         AlertDialog
             .Builder(this)
             .setMessage(R.string.game_save_exit_failed)
-            .setPositiveButton(R.string.game_retry_save) { _, _ -> baseGameScreenViewModel.requestFinish() }
+            .setPositiveButton(R.string.game_retry_save) { _, _ -> baseGameScreenViewModel.requestFinish(openPs2Cards) }
             .setNegativeButton(R.string.cancel, null)
-            .setNeutralButton(R.string.game_quit_without_saving) { _, _ -> performSuccessfulActivityFinish() }
+            .setNeutralButton(R.string.game_quit_without_saving) { _, _ ->
+                performSuccessfulActivityFinish(openPs2Cards)
+            }
             .show()
     }
 
@@ -379,10 +382,11 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         return super.dispatchGenericMotionEvent(event)
     }
 
-    private fun performSuccessfulActivityFinish() {
+    private fun performSuccessfulActivityFinish(openPs2Cards: Boolean) {
         val resultIntent =
             Intent().apply {
                 putExtra(PLAY_GAME_RESULT_SESSION_DURATION, System.currentTimeMillis() - startGameTime)
+                if (openPs2Cards) putExtra(PLAY_GAME_RESULT_PS2_CARDS, true)
                 putExtra(PLAY_GAME_RESULT_GAME, intent.getSerializableExtra(EXTRA_GAME))
                 putExtra(PLAY_GAME_RESULT_LEANBACK, intent.getBooleanExtra(EXTRA_LEANBACK, false))
             }
@@ -525,6 +529,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
 
         const val REQUEST_PLAY_GAME = 1001
         const val PLAY_GAME_RESULT_SESSION_DURATION = "PLAY_GAME_RESULT_SESSION_DURATION"
+        const val PLAY_GAME_RESULT_PS2_CARDS = "PLAY_GAME_RESULT_PS2_CARDS"
         const val PLAY_GAME_RESULT_GAME = "PLAY_GAME_RESULT_GAME"
         const val PLAY_GAME_RESULT_LEANBACK = "PLAY_GAME_RESULT_LEANBACK"
         const val PLAY_GAME_RESULT_ERROR = "PLAY_GAME_RESULT_ERROR"

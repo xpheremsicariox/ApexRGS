@@ -1,13 +1,24 @@
-package com.pheremsicario.apexrgs.app.mobile.feature.settings.bios
+package com.pheremsicario.apexrgs.app.mobile.feature.game
 
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -18,30 +29,35 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.pheremsicario.apexrgs.R
+import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.AppTheme
 import com.pheremsicario.apexrgs.app.shared.game.GameProcessLock
 import com.pheremsicario.apexrgs.lib.core.Ps2MemoryCards
 import com.pheremsicario.apexrgs.lib.storage.DirectoriesManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@Composable
-internal fun Ps2Dashboard() {
-    Ps2CardManager()
-    Text("Disc swapping", style = MaterialTheme.typography.titleMedium)
-    Text(
-        "Put 2–8 ISO, CSO, ZSO or CHD files in one folder. List them in an M3U playlist, one filename per line. " +
-            "Rescan your library, open the playlist and choose Play → Swap disc.",
-    )
-    Text("Game settings", style = MaterialTheme.typography.titleMedium)
-    Text("Open Settings → Cheat Manager → PS2. Save your changes and reopen the game to apply them.")
-    Text("In the pause menu, choose Play for compatibility and patches or Performance for graphics.")
+// Runs outside the emulator process so it can wait for the core to flush both slots.
+class Ps2MemoryCardsActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            AppTheme {
+                Surface(Modifier.fillMaxSize()) {
+                    Ps2CardManager(onDone = { finish() })
+                }
+            }
+        }
+    }
 }
 
 @Composable
-private fun Ps2CardManager() {
+private fun Ps2CardManager(onDone: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     val cards = remember { Ps2MemoryCards(DirectoriesManager(context).getSystemDirectory()) }
@@ -53,7 +69,21 @@ private fun Ps2CardManager() {
     suspend fun refresh() {
         sizes = withContext(Dispatchers.IO) { (1..2).map(cards::size) }
     }
-    LaunchedEffect(Unit) { refresh() }
+    var waiting by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        // The game activity returns its result before GameService terminates.
+        val ready =
+            withContext(Dispatchers.IO) {
+                repeat(50) {
+                    if (!GameProcessLock.isHeldByAnotherProcess(context)) return@withContext true
+                    delay(100)
+                }
+                false
+            }
+        if (ready) refresh()
+        waiting = false
+    }
+    BackHandler(enabled = busy) {}
 
     fun transfer(action: (Int) -> Unit) {
         val target = slot
@@ -63,7 +93,7 @@ private fun Ps2CardManager() {
                 status =
                     withContext(Dispatchers.IO) {
                         if (GameProcessLock.isHeldByAnotherProcess(context)) {
-                            "Close the game before transferring cards."
+                            context.getString(R.string.ps2_cards_busy)
                         } else {
                             action(target)
                             "Card $target transfer complete."
@@ -96,9 +126,15 @@ private fun Ps2CardManager() {
                 }
             }
         }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("PS2 memory cards", style = MaterialTheme.typography.titleMedium)
-        Text("Save in-game to create a card. Back up existing cards or import a raw .ps2 card into an empty slot.")
+    Column(
+        modifier = Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(stringResource(R.string.ps2_cards_title), style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.ps2_cards_help))
+        if (sizes.isEmpty()) {
+            Text(stringResource(if (waiting) R.string.ps2_cards_wait else R.string.ps2_cards_busy))
+        }
         sizes.forEachIndexed { i, bytes ->
             val number = i + 1
             OutlinedButton(
@@ -116,6 +152,9 @@ private fun Ps2CardManager() {
             Text("Transferring card…")
         } else if (status.isNotEmpty()) {
             Text(status)
+        }
+        TextButton(onClick = onDone, enabled = !busy) {
+            Text(stringResource(R.string.ps2_cards_done))
         }
     }
 }
