@@ -23,6 +23,7 @@ import com.pheremsicario.apexrgs.app.shared.library.PendingOperationsMonitor
 import com.pheremsicario.apexrgs.app.utils.android.settings.ApexCardSettingsGroup
 import com.pheremsicario.apexrgs.app.utils.android.settings.ApexSettingsMenuLink
 import com.pheremsicario.apexrgs.lib.backup.DeviceBackup
+import com.pheremsicario.apexrgs.lib.backup.TransferArchive
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,12 +33,44 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.EOFException
+import java.io.FileNotFoundException
+import java.io.IOException
+import java.util.zip.ZipException
 
 internal class BackupTransfer(private val context: Context, private val scope: CoroutineScope) {
     val legacy = context.packageName == "com.swordfish.lemuroid.debug"
     val status = MutableStateFlow<String?>(null)
     val running = MutableStateFlow(false)
     private var job: Job? = null
+
+    private fun describeFailure(
+        step: String,
+        error: Exception,
+        fullRestore: Boolean,
+    ): String {
+        val detail =
+            when {
+                error is TransferArchive.NoSpace ||
+                    generateSequence<Throwable>(error) { it.cause }.any {
+                        it.message?.contains("ENOSPC") == true || it.message?.contains("No space left") == true
+                    } -> {
+                    if (fullRestore) {
+                        "Storage is low. Use Restore without games with the same ZIP, or free space and retry."
+                    } else {
+                        "Storage is low. Free space and try again."
+                    }
+                }
+                error is SecurityException || error is FileNotFoundException ->
+                    "File access failed. Select the ZIP in local Documents and try again."
+                error is TransferArchive.InvalidBackup || error is ZipException || error is EOFException ->
+                    "Select the complete, original ApexRGS backup ZIP. A damaged or incomplete ZIP cannot be restored."
+                step == "Starting library scan" -> "Data was restored. Tap Rescan in Settings."
+                error is IOException -> "Could not read or write data. Check local storage and file access."
+                else -> "Could not complete this step (${error.javaClass.simpleName})."
+            }
+        return "$step failed. $detail Keep the old app and backup."
+    }
 
     fun cancel() {
         job?.cancel()
@@ -53,6 +86,8 @@ internal class BackupTransfer(private val context: Context, private val scope: C
         status.value = "Checking for running games and scans…"
         job =
             scope.launch {
+                var backup: DeviceBackup? = null
+                var stage = "Opening storage"
                 try {
                     val result =
                         withContext(Dispatchers.IO) {
@@ -61,7 +96,9 @@ internal class BackupTransfer(private val context: Context, private val scope: C
                             ) {
                                 return@withContext null
                             }
-                            DeviceBackup(context).run(uri, restore, includeGames) { phase, bytes ->
+                            val task = DeviceBackup(context)
+                            backup = task
+                            task.run(uri, restore, includeGames) { phase, bytes ->
                                 ensureActive()
                                 status.value = "$phase · ${bytes / 1048576} MiB"
                             }
@@ -70,8 +107,16 @@ internal class BackupTransfer(private val context: Context, private val scope: C
                         when {
                             result == null -> "Quit your game and wait for scans and sync to finish, then try again."
                             restore -> {
+                                backup = null
+                                stage = "Starting library scan"
                                 LibraryIndexScheduler.scheduleLibrarySync(context)
-                                "Restore finished. Kept ${result.skipped} existing files or settings. " +
+                                val games =
+                                    if (result.omittedGames > 0) {
+                                        "Left ${result.omittedGames} game files in the ZIP. "
+                                    } else {
+                                        ""
+                                    }
+                                "Restore finished. " + games + "Kept ${result.skipped} existing files or settings. " +
                                     "Reopen ApexRGS. Check your saves before removing the old app."
                             }
                             else -> "Backup verified · ${result.files} files. Restore in the new app."
@@ -79,9 +124,8 @@ internal class BackupTransfer(private val context: Context, private val scope: C
                 } catch (e: CancellationException) {
                     status.value = "Transfer stopped. Keep the original app and discard any incomplete backup."
                     throw e
-                } catch (_: Exception) {
-                    status.value = "Transfer could not finish. Keep the old app. Check storage and file access. " +
-                        "Use a verified ApexRGS backup. Some files may already have transferred."
+                } catch (error: Exception) {
+                    status.value = describeFailure(backup?.step ?: stage, error, restore && includeGames)
                 } finally {
                     running.value = false
                 }
@@ -102,7 +146,7 @@ internal fun BackupMenu(transfer: BackupTransfer) {
         }
     val restore =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
-            if (it != null) transfer.start(it, true, true)
+            if (it != null) transfer.start(it, true, games)
         }
     ApexCardSettingsGroup(title = { Text("Data transfer") }) {
         ApexSettingsMenuLink(
@@ -138,7 +182,14 @@ internal fun BackupMenu(transfer: BackupTransfer) {
                         }) { Text("Back up without games") }
                         if (!transfer.legacy) {
                             Text("Restore only your own ZIP. Existing files and settings are kept.")
-                            TextButton(onClick = { restore.launch(arrayOf("*/*")) }) { Text("Restore backup") }
+                            TextButton(onClick = {
+                                games = true
+                                restore.launch(arrayOf("*/*"))
+                            }) { Text("Restore backup") }
+                            TextButton(onClick = {
+                                games = false
+                                restore.launch(arrayOf("*/*"))
+                            }) { Text("Restore without games") }
                         }
                     }
                 }

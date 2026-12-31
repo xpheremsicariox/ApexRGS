@@ -14,7 +14,10 @@ For the old GitHub test build only (com.swordfish.lemuroid.debug)
    Android/data and your ROM folders. Keep the screen open until Backup verified.
 3. Install or update ApexRGS.apk. Before playing, open Settings > Backup and restore
    > Restore backup. Pick your own ZIP. Existing files and settings stay in place.
-   Allow space for the ZIP and the restored files. The ZIP is unencrypted. Keep it private.
+   Allow space for the ZIP and the missing files. The ZIP is unencrypted. Keep it private.
+   If space is tight, choose Restore without games and select the same full ZIP.
+   ApexRGS checks the whole archive and skips writing ROMs. Later use Restore backup
+   with that ZIP to add missing games. A retry keeps files that are already present.
 4. Reopen ApexRGS, choose the shared XGames folder again if used, and rescan.
    Reinstall the optional ARMSX2 engine. Check every important save, both PS2 cards,
    imported games and controls. Keep the old app and ZIP until verified.

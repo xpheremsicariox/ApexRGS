@@ -40,6 +40,10 @@ class DeviceBackup(private val context: Context) {
             "cards" to cards,
         )
 
+    private var archive: TransferArchive? = null
+    private var phase = "Opening backup"
+    val step: String get() = archive?.step ?: phase
+
     fun run(
         uri: Uri,
         restore: Boolean,
@@ -48,17 +52,19 @@ class DeviceBackup(private val context: Context) {
     ): TransferArchive.Result {
         try {
             val resolver = context.contentResolver
-            var phase = if (restore) "Checking and restoring" else "Creating backup"
+            phase = if (restore) "Opening backup" else "Creating backup"
             val selected = roots.filterKeys { restore || includeGames || it != "roms" }
-            val archive = TransferArchive(selected, ::validate) { progress(phase, it) }
+            val transfer = TransferArchive(selected, ::validate) { progress(step, it) }
             if (restore) {
-                val result = archive.restore(checkNotNull(resolver.openInputStream(uri)))
+                archive = transfer
+                val result = transfer.restore(checkNotNull(resolver.openInputStream(uri)), includeGames)
+                archive = null
                 return result.copy(skipped = result.skipped + restoreExtras())
             }
             collectExtras()
-            val written = archive.write(checkNotNull(resolver.openOutputStream(uri, "w")))
+            val written = transfer.write(checkNotNull(resolver.openOutputStream(uri, "w")))
             phase = "Verifying saved backup"
-            val verified = archive.verify(checkNotNull(resolver.openInputStream(uri)))
+            val verified = transfer.verify(checkNotNull(resolver.openInputStream(uri)))
             check(verified == written)
             return verified
         } finally {
@@ -99,9 +105,7 @@ class DeviceBackup(private val context: Context) {
             }
             "cards" -> {
                 require(name == "1.ps2" || name == "2.ps2")
-                // Reuse the actual size and header validation without touching either live slot.
-                val test = Ps2MemoryCards(File(work, "check"))
-                file.inputStream().use { test.install(name.take(1).toInt(), it) }
+                Ps2MemoryCards(system).validate(file)
             }
             "settings" -> {
                 require(name == "preferences" && file.length() <= 8L * 1024 * 1024)
@@ -115,6 +119,7 @@ class DeviceBackup(private val context: Context) {
         name.substringAfterLast('.').lowercase() !in setOf("so", "apk", "dex", "jar", "odex")
 
     private fun restoreExtras(): Int {
+        phase = "Installing PS2 memory cards"
         var skipped = 0
         val memory = Ps2MemoryCards(system)
         for (slot in 1..2) {
@@ -122,6 +127,7 @@ class DeviceBackup(private val context: Context) {
             if (!file.isFile) continue
             if (memory.size(slot) > 0) skipped++ else file.inputStream().use { memory.install(slot, it) }
         }
+        phase = "Installing BIOS files"
         val active = identifyFirmware(File(bios, "apexps2.bin"), apexPs2Bios)
         if (active != null && !File(system, "apexps2.bin").exists()) {
             File(bios, "apexps2.bin").copyTo(File(system, "apexps2.bin"))
@@ -135,7 +141,9 @@ class DeviceBackup(private val context: Context) {
             val variants = catalog.filter { it.libretroFileName == file.name }
             check(importKnownFirmware(system, variants, file.inputStream(), true))
         }
+        phase = "Restoring settings"
         if (options.isFile) {
+            var changed = false
             val edit = preferences.edit()
             val settings = readSettings(options)
             val mapped = if (settings.keys.any { "_game_" in it }) movedGameKeys() else emptyMap()
@@ -146,13 +154,14 @@ class DeviceBackup(private val context: Context) {
                     skipped++
                     continue
                 }
+                changed = true
                 when (type(key)) {
                     "bool" -> edit.putBoolean(key, value.toBooleanStrict())
                     "int" -> edit.putInt(key, value.toInt())
                     "text" -> edit.putString(key, value)
                 }
             }
-            check(edit.commit())
+            if (changed) check(edit.commit())
         }
         return skipped
     }

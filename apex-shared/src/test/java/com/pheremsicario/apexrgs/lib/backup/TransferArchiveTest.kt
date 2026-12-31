@@ -91,4 +91,45 @@ class TransferArchiveTest {
         assertFalse(dest.getValue("roms").exists())
         assertEquals("content", File(dest.getValue("saves"), "file").readText())
     }
+
+    @Test
+    fun fullBackupRestoresSavesFirstThenOnlyMissingGames() {
+        val data = export()
+        val targets = roots(tmp.newFolder())
+        val archive = TransferArchive(targets)
+        val first = archive.restore(data.inputStream(), includeGames = false)
+        assertEquals(1, first.omittedGames)
+        assertFalse(targets.getValue("roms").exists())
+        val save = File(targets.getValue("saves"), "nested/data")
+        assertEquals("saved saves", save.readText())
+        save.writeText("further progress")
+        val next = archive.restore(data.inputStream())
+        assertEquals(groups.size - 1, next.skipped)
+        assertEquals("further progress", save.readText())
+        assertEquals("saved roms", File(targets.getValue("roms"), "nested/data").readText())
+        archive.availableBytes = { error("Existing files must not consume staging space") }
+        assertEquals(groups.size, archive.restore(data.inputStream()).skipped)
+    }
+
+    @Test
+    fun insufficientSpaceDuringGameExtractionLeavesNoPartialFiles() {
+        val data = export()
+        val dir = tmp.newFolder()
+        val archive = TransferArchive(roots(dir))
+        archive.availableBytes = { if (archive.step == "Unpacking roms") 0L else Long.MAX_VALUE }
+        assertThrows(TransferArchive.NoSpace::class.java) { archive.restore(data.inputStream()) }
+        assertEquals("Unpacking roms", archive.step)
+        assertEquals(0, dir.listFiles()!!.size)
+        assertEquals(1, archive.restore(data.inputStream(), includeGames = false).omittedGames)
+    }
+
+    @Test
+    fun omittedGamesAreStillCoveredByVerification() {
+        val archive = TransferArchive(roots(tmp.newFolder()))
+        val bytes = export()
+        val footer = bytes.toString(Charsets.ISO_8859_1).indexOf("ApexRGS-complete")
+        assertThrows(Exception::class.java) {
+            archive.restore(bytes.copyOf(footer - 30).inputStream(), includeGames = false)
+        }
+    }
 }
