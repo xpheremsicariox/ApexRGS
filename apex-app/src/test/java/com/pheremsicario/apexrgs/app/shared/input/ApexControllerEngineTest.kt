@@ -93,11 +93,15 @@ class ApexControllerEngineTest {
         assertTrue(controlStick.sizeDp - cStick.sizeDp <= 8f)
         val faceA = cube.single { it.id == "apex:btn:face-right" }
         assertTrue(faceA.anchorX * 800f + faceA.offsetXDp + faceA.sizeDp / 2f < 794f)
-        // Menu button out of top-center on every system, 44dp tap
-        // target, clear of the right shoulder stack.
+        // N64 places Menu beside C. All other pads keep it above the game.
         TouchControllerID.entries.forEach { id ->
             val menu = ApexSpecs.controls(id).single { it.isMenu }
-            assertTrue("$id menu x", menu.anchorX in 0.65f..0.80f)
+            if (id == TouchControllerID.N64) {
+                val bounds = ApexLayoutMath.bounds(menu, 800f, 360f)
+                assertTrue(bounds.centerXDp > 740f && bounds.centerYDp > 215f)
+            } else {
+                assertTrue("$id menu x", menu.anchorX in 0.65f..0.80f)
+            }
             assertTrue("$id menu size", menu.sizeDp in 40f..44f)
         }
 
@@ -287,6 +291,64 @@ class ApexControllerEngineTest {
         assertTrue(released.contains(ApexEvent.Button(KeyEvent.KEYCODE_BUTTON_L1, false)))
         assertTrue(released.contains(ApexEvent.Button(KeyEvent.KEYCODE_BUTTON_B, false)))
         assertTrue(engine.pressedControlIds().isEmpty())
+    }
+
+    @Test
+    fun n64RoundGroupsStaySeparateAndKeepMappedTouchTargets() {
+        val controls = ApexSpecs.controls(TouchControllerID.N64)
+        val engine = ApexInputEngine(controls)
+        for ((w, h) in listOf(800f to 360f, 640f to 320f, 320f to 640f, 360f to 800f, 412f to 915f)) {
+            for (style in ApexButtonStyle.entries) {
+                val layout = controls.map { ApexLayoutMath.bounds(it, w, h, style = style) }
+
+                fun button(id: String) = layout.single { it.control.id == "apex:btn:$id" }
+                val a = button("a")
+                val b = button("b")
+                val z = button("z-right")
+                val c = layout.single { it.control.kind == ApexControlKind.C_BUTTONS }
+                val pad = layout.single { it.control.kind == ApexControlKind.DPAD }
+                val stick = layout.single { it.control.kind == ApexControlKind.STICK }
+                assertTrue(pad.bottomDp < stick.topDp)
+                assertTrue(b.centerXDp < a.centerXDp && a.centerXDp < z.centerXDp)
+                assertEquals(b.centerYDp, z.centerYDp, 0.001f)
+                assertTrue(a.centerYDp > b.centerYDp && a.bottomDp < c.topDp)
+                assertTrue(button("menu").centerXDp > c.centerXDp)
+                val targets = layout.map { ApexGeometry(it.control, it.centerXDp, it.centerYDp, it.radiusDp) }
+                for (key in layout) {
+                    assertFalse(ApexLayoutMath.isPill(key.control))
+                    for (other in layout) {
+                        if (key == other) continue
+                        val distance = hypot(key.centerXDp - other.centerXDp, key.centerYDp - other.centerYDp)
+                        assertTrue(
+                            "$w x $h $style ${key.control.id} touches ${other.control.id}",
+                            distance > key.radiusDp + other.radiusDp,
+                        )
+                    }
+                    val code = key.control.keyCode ?: continue
+                    assertEquals(
+                        listOf(ApexEvent.Button(code, true)),
+                        engine.onDown(1L, key.centerXDp, key.centerYDp, targets, emptySet()),
+                    )
+                    engine.onUp(1L, key.centerXDp, key.centerYDp)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun n64SavedPositionsKeepTheirOriginalAnchorsAndNewDragsKeepTheRoundLayout() {
+        val id = TouchControllerID.N64
+        val key = "apex:btn:a"
+        val offset = TouchControlOffset(-0.05f, 0.04f)
+        val old = Settings(controlOffsets = mapOf(key to offset))
+        val moved = Settings().withControlOffset(key, offset)
+        val previous = touchLayoutControls(id, old).single { it.id == key }
+        val current = touchLayoutControls(id, moved).single { it.id == key }
+        assertEquals(0.80f, previous.anchorY, 0.001f)
+        assertFalse(previous.compactN64)
+        assertTrue(current.compactN64)
+        assertEquals(previous.keyCode, current.keyCode)
+        assertEquals(old.apexOffset(previous), moved.apexOffset(current))
     }
 
     @Test

@@ -91,7 +91,12 @@ internal fun touchLayoutControls(
     id: TouchControllerID,
     settings: Settings,
 ): List<ApexControl> {
-    val controls = ApexSpecs.controls(id)
+    val controls =
+        if (id == TouchControllerID.N64 && settings.classicN64Anchors) {
+            ApexSpecs.classicN64()
+        } else {
+            ApexSpecs.controls(id)
+        }
     if (settings.comboFirst == null && settings.extraComboFirst == null) return controls
     val labels = touchComboButtons(id)
     val center = id == TouchControllerID.GAMECUBE || id == TouchControllerID.N64
@@ -122,6 +127,8 @@ internal fun touchLayoutControls(
             anchorY = if (extra) 0.16f else 0.31f,
             portraitAnchor =
                 when {
+                    !extra && id == TouchControllerID.N64 && !settings.classicN64Anchors ->
+                        PortraitAnchor(0.50f, 0.60f)
                     !extra -> null
                     id == TouchControllerID.N64 -> PortraitAnchor(0.50f, 0.73f)
                     else -> PortraitAnchor(0.48f, 0.58f)

@@ -334,7 +334,7 @@ private fun isFloatingStick(
 
 /**
  * Apex Controller Engine renderer + touch handling for every system.
- * Individual black/red controls, no cluster discs. Play and edit use the
+ * Cluster plates are decorative and never take input. Play and edit use the
  * exact same geometry; edit mode drags controls instead of sending input.
  * Touches that miss every control are not consumed.
  */
@@ -462,9 +462,15 @@ fun ApexController(
             tick++
         }
 
-        // Label layouts measured once per label/size, not per frame:
-        // measuring ~20 labels on every pointer tick was render-path
-        // work between a press and its visual/input response.
+        val n64 =
+            remember(controls, settings.skin) {
+                if (controls.any { it.compactN64 }) N64Pad(settings.skin) else null
+            }
+        val facePlate =
+            remember(n64, geometries, hiddenIds) {
+                if (n64 != null) n64FacePlate(geometries, hiddenIds) else null
+            }
+        // Measure labels once per size instead of on every pointer tick.
         val labelCache = remember { mutableMapOf<String, TextLayoutResult>() }
         Canvas(
             modifier =
@@ -601,7 +607,20 @@ fun ApexController(
             }
             val opacity = settings.opacity.coerceIn(0.25f, 1f)
             val buttonStyle = ApexButtonStyle.fromSetting(settings.buttonStyle)
+            val skinMode = settings.skin
+            val ghost = skinMode == TouchControllerSettingsManager.SKIN_GHOST
+            val apexSkin = skinMode == TouchControllerSettingsManager.SKIN_APEX
+            val bodyAlpha =
+                when {
+                    ghost -> maxOf(opacity, 0.9f) * 0.58f
+                    buttonStyle == ApexButtonStyle.MOBILE -> opacity * 0.82f
+                    else -> opacity
+                }
+            val labelAlpha = if (ghost) 1f else opacity
             val pressed = engine.pressedControlIds()
+            if (n64 != null && facePlate != null) {
+                with(n64) { plate(facePlate.center, facePlate.radius, bodyAlpha) }
+            }
             // Wells/crosses under buttons: a stick well drawn after
             // the face buttons painted over their lower edge and
             // read as cut off. Menu disc last, always on top.
@@ -644,21 +663,15 @@ fun ApexController(
                 val radius = geometry.radiusPx * if (editMode && control.id == selectedControlId) 1.08f else 1f
                 val isPressed = control.id in pressed
                 val selected = editMode && control.id == selectedControlId
-                val skinMode = settings.skin
-                val ghost = skinMode == TouchControllerSettingsManager.SKIN_GHOST
-                // Ghost body sits at ~0.52-0.58 alpha even if a saved
-                // opacity is low; labels stay full alpha. Dark-on-black
-                // near-invisible controls are the bug this fixes.
-                val bodyAlpha =
-                    when {
-                        ghost -> maxOf(alpha, 0.9f) * 0.58f
-                        // Mobile style floats translucent over the game;
-                        // labels stay at full saved opacity below.
-                        buttonStyle == ApexButtonStyle.MOBILE -> alpha * 0.82f
-                        else -> alpha
+                val cButtons = control.kind == ApexControlKind.C_BUTTONS
+                if (n64 != null && (control.kind == ApexControlKind.DPAD || cButtons)) {
+                    val selection = if (selected) EditSelectedFill else null
+                    with(n64) { directions(center, radius, cButtons, engine, selection, bodyAlpha) }
+                    if (cButtons) {
+                        drawLabel(labelCache, textMeasurer, "C", center, radius * 0.34f, labelAlpha)
                     }
-                val labelAlpha = if (ghost) 1f else alpha
-                val apexSkin = skinMode == TouchControllerSettingsManager.SKIN_APEX
+                    continue
+                }
                 val edgeColor = if (apexSkin) ApexEdge else Color(0xFF050506)
                 when (control.kind) {
                     ApexControlKind.BUTTON -> {
@@ -669,6 +682,13 @@ fun ApexController(
                                 isPressed -> if (ghost) GhostAccent else ApexRed
                                 else -> skin.fill
                             }
+                        if (n64 != null && control.compactN64) {
+                            with(n64) { face(center, radius, control.label, fill, selected || isPressed, bodyAlpha) }
+                            if (!control.isMenu && control.label != "START") {
+                                drawLabel(labelCache, textMeasurer, control.label, center, radius * 1.27f, labelAlpha)
+                            }
+                            continue
+                        }
                         if (ApexLayoutMath.isPill(control)) {
                             // Shoulder / system pill, wider than tall.
                             // Extents come from ApexLayoutMath so the
@@ -1061,6 +1081,11 @@ fun ApexController(
                                 center
                             }
                         val vector = engine.stickVector(control.id) ?: (0f to 0f)
+                        if (n64 != null) {
+                            val selection = if (selected) EditSelectedFill else null
+                            with(n64) { stick(baseCenter, radius, vector, selection, bodyAlpha) }
+                            continue
+                        }
                         // Stick well: layered filled discs + cardinal
                         // ticks, textured knob with grip dots.
                         drawCircle(

@@ -363,6 +363,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                     touchControllerSettings.extraComboFirst,
                     touchControllerSettings.extraComboSecond,
                     touchControllerSettings.numberedShortcuts,
+                    touchControllerSettings.classicN64Anchors,
                     touchControllerSettings.hiddenControls,
                     touchControllerSettings.hideAll,
                     touchControllerSettings.hiddenLeft,

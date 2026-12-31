@@ -120,7 +120,8 @@ object ApexLayoutMath {
             "⌨",
         )
 
-    fun isPill(control: ApexControl): Boolean = control.comboKeyCode != null || control.label in pillLabels
+    fun isPill(control: ApexControl): Boolean =
+        !control.compactN64 && (control.comboKeyCode != null || control.label in pillLabels)
 
     /**
      * Arm geometry for a D-pad whose rendered footprint radius is
@@ -305,15 +306,17 @@ object ApexLayoutMath {
         // Diamond/row spacing scales with the same fit factor as the
         // buttons, so spacing and diameter shrink together on small
         // screens instead of buttons collapsing onto each other.
+        // Keep the N64 cluster spacing proportional to the hand-size slider.
+        val spacing = fit * style.spacingScale * if (control.compactN64) padScaleFactor(padScale) else 1f
         val centerX =
-            ((anchorX + offsetX) * widthDp + control.offsetXDp * fit * style.spacingScale)
+            ((anchorX + offsetX) * widthDp + control.offsetXDp * spacing)
                 .coerceIn(
                     halfWidth + EDGE_MARGIN_DP,
                     (widthDp - halfWidth - EDGE_MARGIN_DP)
                         .coerceAtLeast(halfWidth + EDGE_MARGIN_DP),
                 )
         val centerY =
-            ((anchorY + offsetY) * heightDp + control.offsetYDp * fit * style.spacingScale)
+            ((anchorY + offsetY) * heightDp + control.offsetYDp * spacing)
                 .coerceIn(
                     halfHeight + EDGE_MARGIN_DP,
                     (heightDp - halfHeight - EDGE_MARGIN_DP)

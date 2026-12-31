@@ -146,6 +146,9 @@ class TouchControllerSettingsManager(
          * the rendered size, and stamps the current version.
          */
         val scaleVersion: Int = SCALE_VERSION,
+        // Existing layouts without this field were edited against the old N64 anchors.
+        // copy() keeps the choice stable on the first drag, resize and preset save.
+        val classicN64Anchors: Boolean = controlOffsets.isNotEmpty() || controlScales.isNotEmpty(),
     ) {
         fun pad(side: Side): Pad {
             if (side == Side.RIGHT && right != null) return right
