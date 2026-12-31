@@ -145,8 +145,12 @@ All three switches are off by default.
 - **Touch layout** — Hold the on-screen menu button, then choose **Edit Controls**.
   Select **Left**, **Right** or **Both** to adjust the size and margins of each control
   group. Some layouts also support rotation. Turn off **Allow D-pad diagonals** for
-  four-way movement. **Reset layout** restores both sides of the current controller
-  layout in the current orientation. Portrait and landscape settings are separate.
+  four-way movement. **More** opens **Show all** and **Panel**. On narrow screens,
+  it also contains **Snap to grid** and **Reset layout**.
+- **Reset layout** — Confirm to restore both sides to their original positions,
+  sizes and visibility for this game and orientation. Combos, button style, skin
+  and stick settings stay in place. To move just one button back, tap it and
+  choose **Reset position**.
 - **Group** — In Edit Controls, drag a box around the centers of the controls you
   want together, or tap to add and remove individual controls. Drag inside the
   box to move them. **Snap** aligns the group center to the grid. Use **−** and

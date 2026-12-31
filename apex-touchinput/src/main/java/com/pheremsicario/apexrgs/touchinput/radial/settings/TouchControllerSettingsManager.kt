@@ -169,6 +169,17 @@ class TouchControllerSettingsManager(
             ).normalized()
         }
 
+        /** Restore both pads and all controls without changing shortcuts, style or stick behavior. */
+        fun resetButtonLayout(): Settings =
+            Settings(
+                opacity = opacity,
+                comboFirst = comboFirst,
+                comboSecond = comboSecond,
+                extraComboFirst = extraComboFirst,
+                extraComboSecond = extraComboSecond,
+                numberedShortcuts = numberedShortcuts,
+            ).withFeel(this)
+
         fun withControlHidden(
             controlId: String,
             hidden: Boolean,

@@ -8,6 +8,7 @@ import com.pheremsicario.apexrgs.touchinput.apex.apexVisibleControls
 import com.pheremsicario.apexrgs.touchinput.apex.controlBounds
 import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControlOffset
 import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControllerID
+import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControllerSettingsManager
 import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControllerSettingsManager.Settings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -17,6 +18,39 @@ import org.junit.Test
 class ApexGroupEditTest {
     private val ps = ApexSpecs.controls(TouchControllerID.PSX_DUALSHOCK)
     private val faces = ps.filter { it.label in listOf("○", "×", "△", "□") }
+
+    @Test
+    fun resetRestoresEveryControllerAndKeepsShortcutsAndFeel() {
+        val original =
+            Settings(
+                comboFirst = 96,
+                comboSecond = 97,
+                extraComboFirst = 99,
+                extraComboSecond = 100,
+                numberedShortcuts = true,
+                opacity = 0.7f,
+                floatingLeftStick = true,
+                stickSensitivity = 1.4f,
+                buttonStyle = "arcade",
+            ).normalized()
+        for (id in TouchControllerID.entries) {
+            val controls = ApexSpecs.controls(id)
+            val changed =
+                original.copy(
+                    scale = 0.8f,
+                    hiddenLeft = true,
+                    right = original.pad(TouchControllerSettingsManager.Side.RIGHT).copy(scale = 0.1f, offsetX = 0.3f),
+                    controlScales = controls.associate { it.id to 1.5f },
+                    controlOffsets = controls.associate { it.id to TouchControlOffset(-0.2f, 0.1f) },
+                    hiddenControls = controls.map { it.id }.toSet(),
+                    hideAll = true,
+                    classicN64Anchors = true,
+                )
+            val restored = changed.resetButtonLayout().normalized()
+            assertEquals(id.name, original, restored)
+            assertEquals(controls, apexVisibleControls(controls, restored))
+        }
+    }
 
     @Test
     fun reverseBoxSelectsVisibleFaceCentersOnly() {

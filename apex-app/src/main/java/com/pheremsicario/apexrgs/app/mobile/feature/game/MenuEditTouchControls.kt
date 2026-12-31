@@ -54,6 +54,7 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Monitor
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -1265,8 +1266,41 @@ internal fun MenuEditTouchControls(
     // The same editor also restores hidden buttons and edits entire sides.
     @OptIn(ExperimentalLayoutApi::class)
     @Composable
-    fun EditExtrasCard() {
+    fun EditExtrasCard(compact: Boolean) {
         MenuCard {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (compact) {
+                    ApexChip(selected = false, onClick = { confirmAction = "layout" }) {
+                        Text(stringResource(R.string.touch_reset_layout))
+                    }
+                    ApexChip(selected = snap, onClick = { onSnapChange(!snap) }) {
+                        Text(stringResource(R.string.touch_snap))
+                    }
+                }
+                ApexChip(
+                    selected = false,
+                    onClick = {
+                        onUpdate(
+                            settings.copy(hiddenControls = emptySet(), hideAll = false)
+                                .edit(Side.BOTH) { it.copy(hidden = false) },
+                        )
+                        showEditOptions = false
+                    },
+                ) { Text(stringResource(R.string.touch_show_all)) }
+                ApexChip(
+                    selected = false,
+                    onClick = {
+                        showEditOptions = false
+                        editing = false
+                        tab = ApexRailTab.CONTROLLER
+                        onTabChange(ApexRailTab.CONTROLLER)
+                    },
+                ) { Text(stringResource(R.string.apex_edit_panel)) }
+            }
+            HorizontalDivider(color = ApexDivider)
             TouchComboSettings(controllerConfig, settings, onUpdate)
             Text(
                 stringResource(R.string.touch_hide_buttons),
@@ -1365,6 +1399,11 @@ internal fun MenuEditTouchControls(
                                 tab = null
                                 onTabChange(null)
                             }
+                            HorizontalDivider(color = ApexDivider)
+                            ActionRow(
+                                stringResource(R.string.touch_reset_layout),
+                                stringResource(R.string.apex_edit_reset_hint),
+                            ) { confirmAction = "layout" }
                         }
                     }
                 ApexControllerSection.BUTTON_STYLE_SKIN ->
@@ -2131,9 +2170,101 @@ internal fun MenuEditTouchControls(
         }
     }
 
+    // Selection tools appear beside the bar so selecting a button never shifts the main actions.
+    @Composable
+    fun SelectionTools() {
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = ApexPanelColor.copy(alpha = 0.94f),
+            contentColor = Color.White,
+        ) {
+            Row(
+                modifier =
+                    Modifier.horizontalScroll(
+                        rememberScrollState(),
+                    ).padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                val tool = editSession.tool
+                if (tool == ApexEditTool.GROUP) {
+                    GroupTools(editSession, onUpdate)
+                } else if (tool == ApexEditTool.SWAP) {
+                    val hint =
+                        when {
+                            editSession.swapBlocked -> R.string.apex_edit_swap_blocked
+                            selectedControl != null -> R.string.apex_edit_swap_second
+                            else -> R.string.apex_edit_swap_first
+                        }
+                    Text(stringResource(hint), fontSize = 12.sp)
+                } else if (selectedControl != null) {
+                    val id = selectedControl.id
+                    val scale = settings.scaleFor(id)
+                    ApexChip(
+                        selected = false,
+                        enabled = scale > 0.6f,
+                        onClick = { onUpdate(settings.withControlScale(id, scale - 0.1f)) },
+                    ) {
+                        Icon(
+                            Icons.Default.Remove,
+                            contentDescription = stringResource(R.string.apex_edit_size_down),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    Text(
+                        "${(scale * 100).toInt()}%",
+                        color = ApexAccent,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp,
+                    )
+                    ApexChip(
+                        selected = false,
+                        enabled = scale < 1.8f,
+                        onClick = { onUpdate(settings.withControlScale(id, scale + 0.1f)) },
+                    ) {
+                        Icon(
+                            Icons.Default.Add,
+                            contentDescription = stringResource(R.string.apex_edit_size_up),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    if (selectedIsMenu) {
+                        Text(selectedLabel.orEmpty(), fontSize = 12.sp)
+                    } else {
+                        ApexChip(
+                            selected = selectedHidden,
+                            onClick = { toggleSelectedHidden() },
+                        ) {
+                            Text(
+                                stringResource(
+                                    if (selectedHidden) {
+                                        R.string.touch_show_selected
+                                    } else {
+                                        R.string.touch_hide_selected
+                                    },
+                                    selectedLabel.orEmpty(),
+                                ),
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                    ApexChip(
+                        selected = false,
+                        enabled = settings.apexOffset(selectedControl) != (0f to 0f),
+                        onClick = { onUpdate(settings.withApexOffset(selectedControl, TouchControlOffset())) },
+                    ) { Text(stringResource(R.string.touch_reset_position), fontSize = 12.sp) }
+                }
+            }
+        }
+    }
+
     // The toolbar scrolls horizontally for tools and drags vertically as a whole.
     @Composable
-    fun EditToolbar(barModifier: Modifier) {
+    fun EditToolbar(
+        barModifier: Modifier,
+        compact: Boolean,
+    ) {
         if (toolbarMinimized) {
             Surface(
                 modifier = barModifier.clickable { toolbarMinimized = false },
@@ -2144,7 +2275,7 @@ internal fun MenuEditTouchControls(
             ) {
                 Text(
                     stringResource(R.string.apex_edit_show_bar),
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                 )
@@ -2160,7 +2291,7 @@ internal fun MenuEditTouchControls(
         ) {
             Row(
                 modifier = Modifier.padding(end = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = { toolbarFraction = if (toolbarFraction < 0.5f) 1f else 0f }) {
@@ -2175,133 +2306,57 @@ internal fun MenuEditTouchControls(
                 }
                 Row(
                     modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val tool = editSession.tool
                     ApexChip(
                         selected = tool == ApexEditTool.GROUP,
                         onClick = {
+                            showEditOptions = false
                             editSession.toggle(ApexEditTool.GROUP)
                         },
-                    ) { Text(stringResource(R.string.apex_edit_group), fontSize = 12.sp) }
+                    ) { Text(stringResource(R.string.apex_edit_group), fontSize = 13.sp) }
                     ApexChip(
                         selected = tool == ApexEditTool.SWAP,
                         onClick = {
+                            showEditOptions = false
                             editSession.toggle(ApexEditTool.SWAP)
                         },
-                    ) { Text(stringResource(R.string.apex_edit_swap), fontSize = 12.sp) }
-                    if (tool == ApexEditTool.GROUP) {
-                        GroupTools(editSession, onUpdate)
-                    } else if (tool == ApexEditTool.SWAP) {
-                        val hint =
-                            when {
-                                editSession.swapBlocked -> R.string.apex_edit_swap_blocked
-                                selectedControl != null -> R.string.apex_edit_swap_second
-                                else -> R.string.apex_edit_swap_first
-                            }
-                        Text(stringResource(hint), fontSize = 12.sp)
-                    } else if (selectedControl == null) {
-                        Text(stringResource(R.string.apex_edit_tap_select), fontSize = 12.sp)
-                    } else {
-                        val id = selectedControl.id
-                        val scale = settings.scaleFor(id)
-                        ApexChip(
-                            selected = false,
-                            enabled = scale > 0.6f,
-                            onClick = { onUpdate(settings.withControlScale(id, scale - 0.1f)) },
-                        ) {
-                            Icon(
-                                Icons.Default.Remove,
-                                contentDescription = stringResource(R.string.apex_edit_size_down),
-                                modifier = Modifier.size(18.dp),
-                            )
+                    ) { Text(stringResource(R.string.apex_edit_swap), fontSize = 13.sp) }
+                    if (!compact) {
+                        ApexChip(selected = snap, onClick = { onSnapChange(!snap) }) {
+                            Text(stringResource(R.string.touch_snap), fontSize = 13.sp)
                         }
-                        Text(
-                            "${(scale * 100).toInt()}%",
-                            color = ApexAccent,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 12.sp,
-                        )
-                        ApexChip(
-                            selected = false,
-                            enabled = scale < 1.8f,
-                            onClick = { onUpdate(settings.withControlScale(id, scale + 0.1f)) },
-                        ) {
-                            Icon(
-                                Icons.Default.Add,
-                                contentDescription = stringResource(R.string.apex_edit_size_up),
-                                modifier = Modifier.size(18.dp),
-                            )
+                        ApexChip(selected = false, onClick = { confirmAction = "layout" }) {
+                            Text(stringResource(R.string.touch_reset_layout), fontSize = 13.sp)
                         }
-                        if (selectedIsMenu) {
-                            Text(selectedLabel.orEmpty(), fontSize = 12.sp)
-                        } else {
-                            ApexChip(
-                                selected = selectedHidden,
-                                onClick = { toggleSelectedHidden() },
-                            ) {
-                                Text(
-                                    stringResource(
-                                        if (selectedHidden) {
-                                            R.string.touch_show_selected
-                                        } else {
-                                            R.string.touch_hide_selected
-                                        },
-                                        selectedLabel.orEmpty(),
-                                    ),
-                                    fontSize = 12.sp,
-                                    maxLines = 1,
-                                )
-                            }
-                        }
-                        ApexChip(
-                            selected = false,
-                            enabled = settings.apexOffset(selectedControl) != (0f to 0f),
-                            onClick = { onUpdate(settings.withApexOffset(selectedControl, TouchControlOffset())) },
-                        ) { Text(stringResource(R.string.touch_reset_position), fontSize = 12.sp) }
                     }
-                    ApexChip(
-                        selected = snap,
-                        onClick = { onSnapChange(!snap) },
-                    ) { Text(stringResource(R.string.touch_snap), fontSize = 12.sp) }
-                    ApexChip(
-                        selected = false,
-                        onClick = {
-                            onUpdate(
-                                settings
-                                    .copy(hiddenControls = emptySet(), hideAll = false)
-                                    .edit(Side.BOTH) { it.copy(hidden = false) },
-                            )
-                        },
-                    ) { Text(stringResource(R.string.touch_show_all), fontSize = 12.sp) }
-                    ApexChip(
-                        selected = false,
-                        onClick = {
-                            editing = false
-                            tab = ApexRailTab.CONTROLLER
-                            onTabChange(ApexRailTab.CONTROLLER)
-                        },
-                    ) { Text(stringResource(R.string.apex_edit_panel), fontSize = 12.sp) }
-                    ApexChip(
-                        selected = showEditOptions,
-                        onClick = { showEditOptions = !showEditOptions },
-                    ) { Text(stringResource(R.string.apex_menu_more), fontSize = 12.sp) }
                 }
                 ApexChip(
-                    selected = false,
-                    onClick = {
-                        showEditOptions = false
-                        toolbarMinimized = true
-                    },
-                ) { Text(stringResource(R.string.apex_edit_minimize), fontSize = 12.sp) }
+                    selected = showEditOptions,
+                    onClick = { showEditOptions = !showEditOptions },
+                ) { Text(stringResource(R.string.apex_menu_more), fontSize = 13.sp) }
+                val minimize = {
+                    showEditOptions = false
+                    toolbarMinimized = true
+                }
+                if (compact) {
+                    IconButton(onClick = minimize) {
+                        Icon(Icons.Default.VisibilityOff, stringResource(R.string.apex_edit_minimize))
+                    }
+                } else {
+                    ApexChip(selected = false, onClick = minimize) {
+                        Text(stringResource(R.string.apex_edit_minimize), fontSize = 13.sp)
+                    }
+                }
                 ApexChip(
                     selected = true,
                     onClick = {
                         editing = false
                         viewModel.showEditControls(false)
                     },
-                ) { Text(stringResource(TouchR.string.touch_customize_button_done), fontSize = 12.sp) }
+                ) { Text(stringResource(TouchR.string.touch_customize_button_done), fontSize = 13.sp) }
             }
         }
     }
@@ -2323,14 +2378,17 @@ internal fun MenuEditTouchControls(
                 rememberDraggableState { delta ->
                     toolbarFraction = ApexMenuLayoutMath.dragToolbar(toolbarFraction, delta, travelPx)
                 }
+            val compact = maxWidth.value < 600f * LocalDensity.current.fontScale.coerceAtLeast(1f)
             EditToolbar(
                 Modifier
                     .align(Alignment.TopCenter)
                     .offset(y = top)
                     .onSizeChanged { toolbarHeightPx = it.height }
                     .draggable(state = dragState, orientation = Orientation.Vertical),
+                compact,
             )
-            if (showEditOptions && toolbarHeightPx > 0) {
+            val hasSelection = editSession.tool != ApexEditTool.SINGLE || selectedControl != null
+            if (!toolbarMinimized && (showEditOptions || hasSelection) && toolbarHeightPx > 0) {
                 // Keep the tools on the roomier side without shifting the bar under the finger.
                 val above = toolbarFraction >= 0.5f
                 val room = if (above) top else travel - top
@@ -2343,7 +2401,7 @@ internal fun MenuEditTouchControls(
                         .heightIn(max = optionsHeight)
                         .verticalScroll(rememberScrollState()),
                 ) {
-                    EditExtrasCard()
+                    if (showEditOptions) EditExtrasCard(compact) else SelectionTools()
                 }
             }
         } else {
@@ -2368,6 +2426,28 @@ internal fun MenuEditTouchControls(
     }
 
     when (confirmAction) {
+        "layout" ->
+            AlertDialog(
+                onDismissRequest = { confirmAction = null },
+                title = { Text(stringResource(R.string.apex_edit_reset_title)) },
+                text = { Text(stringResource(R.string.apex_edit_reset_description)) },
+                dismissButton = {
+                    TextButton(onClick = { confirmAction = null }) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            confirmAction = null
+                            showEditOptions = false
+                            editSession.choose(ApexEditTool.SINGLE)
+                            side = Side.BOTH
+                            onUpdate(settings.resetButtonLayout())
+                        },
+                    ) { Text(stringResource(R.string.touch_reset_layout)) }
+                },
+            )
         "restart" ->
             AlertDialog(
                 onDismissRequest = { confirmAction = null },

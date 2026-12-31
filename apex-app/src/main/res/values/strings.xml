@@ -430,7 +430,9 @@
     <string name="apex_edit_swap_first">Tap two controls to swap positions</string>
     <string name="apex_edit_swap_second">Tap the second control</string>
     <string name="apex_edit_swap_blocked">Too close to the edge. Try another control.</string>
-    <string name="apex_edit_tap_select">Drag to move · Tap to edit</string>
+    <string name="apex_edit_reset_title">Restore default layout?</string>
+    <string name="apex_edit_reset_description">Restore button positions and sizes and show hidden controls for this game in the current orientation. Your combos, style and stick settings will stay the same.</string>
+    <string name="apex_edit_reset_hint">Restore button positions, sizes and visibility</string>
     <string name="apex_edit_move_bar">Move toolbar to the other edge</string>
     <string name="apex_edit_panel">Panel</string>
     <string name="apex_edit_minimize">Hide bar</string>
