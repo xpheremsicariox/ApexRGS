@@ -70,6 +70,7 @@ fun SettingsScreen(
             indexingInProgress = indexingInProgress,
             scanInProgress = scanInProgress,
         )
+        BackupMenu(viewModel.transfer)
         GeneralSettings(navController, state.isSaveSyncSupported)
         InputSettings(navController = navController)
         ApexRgsAbout()

@@ -215,7 +215,7 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
     )
 
     companion object {
-        private val SUPPORTED_BIOS =
+        internal val SUPPORTED_BIOS =
             listOf(
                 *apexPs2Bios.toTypedArray(),
                 Bios(

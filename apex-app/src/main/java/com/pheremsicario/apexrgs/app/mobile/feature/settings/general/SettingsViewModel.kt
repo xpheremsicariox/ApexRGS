@@ -23,6 +23,8 @@ class SettingsViewModel(
     sharedPreferences: FlowSharedPreferences,
     private val libraryMaintenance: LibraryMaintenanceManager,
 ) : ViewModel() {
+    internal val transfer = BackupTransfer(context.applicationContext, viewModelScope)
+
     class Factory(
         private val context: Context,
         private val settingsInteractor: SettingsInteractor,

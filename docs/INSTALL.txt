@@ -4,6 +4,26 @@ Keep the old app installed. Removing it can delete its saves, BIOS files and imp
 Android gives the new package separate storage. On mobile, check Settings > About ApexRGS.
 Release builds use com.pheremsicario.apexrgs and test builds use com.pheremsicario.apexrgs.debug.
 
+For the old GitHub test build only (com.swordfish.lemuroid.debug)
+
+1. Keep both apps installed. Save in each game and quit. Install ApexRGS-Export.apk
+   only if Android offers to UPDATE your previous ApexRGS test app. Cancel if Android
+   offers a fresh install, reports a signature conflict or identifies another app.
+2. In ApexRGS Export, open Settings > Back up old ApexRGS. Choose Back up with
+   imported games unless you have all the originals. Save in Documents outside
+   Android/data and your ROM folders. Keep the screen open until Backup verified.
+3. Install or update ApexRGS.apk. Before playing, open Settings > Backup and restore
+   > Restore backup. Pick your own ZIP. Existing files and settings stay in place.
+   Allow space for the ZIP and the restored files. The ZIP is unencrypted. Keep it private.
+4. Reopen ApexRGS, choose the shared XGames folder again if used, and rescan.
+   Reinstall the optional ARMSX2 engine. Check every important save, both PS2 cards,
+   imported games and controls. Keep the old app and ZIP until verified.
+   Backup includes app saves and states, supported BIOS, touch layouts and selected
+   settings. State compatibility depends on the engine. Favorites, history, accounts,
+   folder permissions and files outside app storage are excluded.
+
+Manual transfer for other builds
+
 1. In the old app, save in the game and quit. Wait for sync to finish. For supported games,
    long-press each game in the library and choose Export in-game save. Save to Documents.
 2. In older builds, use Settings > PlayStation 2 > Back up card for each occupied slot.

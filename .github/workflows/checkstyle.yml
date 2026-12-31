@@ -147,3 +147,26 @@ jobs:
         archive: false
         if-no-files-found: error
         retention-days: 7
+
+    - name: Build the old test package for exporting private data
+      if: github.event_name == 'pull_request' && github.head_ref == 'fix/armsx2-and-file-imports'
+      run: |
+        ./gradlew :apex-app:assembleFreeBundleDebug -PapexLegacyExport=true
+        file="$RUNNER_TEMP/ApexRGS-Export.apk"
+        cp apex-app/build/outputs/apk/freeBundle/debug/*.apk "$file"
+        "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$file" > "$RUNNER_TEMP/export-badging.txt"
+        grep -Fq "package: name='com.swordfish.lemuroid.debug'" "$RUNNER_TEMP/export-badging.txt"
+        signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+        for name in ApexRGS ApexRGS-Export; do
+          "$signer" verify --print-certs "$RUNNER_TEMP/$name.apk" | grep 'certificate SHA-256 digest' > "$RUNNER_TEMP/$name.cert"
+        done
+        cmp "$RUNNER_TEMP/ApexRGS.cert" "$RUNNER_TEMP/ApexRGS-Export.cert"
+
+    - name: Upload the old test app update for one-time export
+      if: github.event_name == 'pull_request' && github.head_ref == 'fix/armsx2-and-file-imports'
+      uses: actions/upload-artifact@v7
+      with:
+        path: ${{ runner.temp }}/ApexRGS-Export.apk
+        archive: false
+        if-no-files-found: error
+        retention-days: 7

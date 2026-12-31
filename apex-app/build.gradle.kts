@@ -8,6 +8,15 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val legacyExport = providers.gradleProperty("apexLegacyExport").orNull == "true"
+
+// This opt-in changes only debug builds. Keep the production ID and signing path untouched.
+if (legacyExport) {
+    androidComponents.onVariants(androidComponents.selector().withBuildType("debug")) { variant ->
+        variant.applicationId.set("com.swordfish.lemuroid.debug")
+    }
+}
+
 android {
     ndkVersion = "26.1.10909125"
     externalNativeBuild {
@@ -107,7 +116,7 @@ android {
         }
         getByName("debug") {
             applicationIdSuffix = ".debug"
-            resValue("string", "apex_name", "ApexRGS")
+            resValue("string", "apex_name", if (legacyExport) "ApexRGS Export" else "ApexRGS")
         }
     }
 
