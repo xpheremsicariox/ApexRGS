@@ -3,29 +3,39 @@ package com.pheremsicario.apexrgs.app.mobile.feature.settings.bios
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -38,30 +48,73 @@ import com.pheremsicario.apexrgs.app.utils.android.settings.ApexSettingsPage
 import com.pheremsicario.apexrgs.lib.bios.Bios
 import com.pheremsicario.apexrgs.lib.bios.BiosManager
 import com.pheremsicario.apexrgs.lib.library.GameSystem
+import com.pheremsicario.apexrgs.lib.library.RomFamily
 import com.pheremsicario.apexrgs.lib.library.SystemID
 
 @Composable
 fun BiosScreen(
     modifier: Modifier = Modifier,
     viewModel: BiosSettingsViewModel,
+    onPs2: () -> Unit,
 ) {
-    FirmwarePage(modifier, viewModel) { state ->
-        viewModel.requiredSections().filterNot { it.systemID == SystemID.PS2_DISC }.forEach { section ->
-            RequiredBiosSectionCard(section, state, viewModel)
-        }
-        Ps1BiosCard(state, viewModel)
-        FirmwareGroup(viewModel, stringResource(R.string.firmware_title)) { enabled, pickFiles ->
-            Text(stringResource(R.string.firmware_catalog_hint), style = MaterialTheme.typography.bodyMedium)
-            OutlinedButton(enabled = enabled, onClick = pickFiles, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.firmware_pick_any))
+    var page by rememberSaveable { mutableStateOf(0) }
+    var family by rememberSaveable { mutableStateOf(RomFamily.NINTENDO) }
+    Column(modifier.fillMaxSize()) {
+        TabRow(selectedTabIndex = page) {
+            listOf(R.string.rom_tab_games, R.string.rom_tab_bios).forEachIndexed { index, label ->
+                Tab(selected = page == index, onClick = { page = index }, text = { Text(stringResource(label)) })
             }
         }
-        RomFoldersGroup(viewModel)
-        val detected = state.detected.filter { it.usesGeneralImporter }
-        val supported = state.notDetected.filter { it.usesGeneralImporter }
-        if (detected.isNotEmpty()) DetectedEntries(detected, viewModel)
-        if (supported.isNotEmpty()) SupportedEntries(supported)
+        if (page == 0) {
+            TabRow(selectedTabIndex = family.ordinal) {
+                RomFamily.entries.forEach { group ->
+                    val label =
+                        when (group) {
+                            RomFamily.NINTENDO -> R.string.rom_group_nintendo
+                            RomFamily.PLAYSTATION -> R.string.rom_group_playstation
+                            RomFamily.OTHER -> R.string.rom_group_other
+                        }
+                    Tab(selected = family == group, onClick = { family = group }) {
+                        Text(
+                            stringResource(label),
+                            modifier = Modifier.padding(vertical = 14.dp),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                }
+            }
+        }
+        FirmwarePage(Modifier.weight(1f), viewModel, pageKey = page to family) { state ->
+            if (page == 0) {
+                RomFoldersGroup(viewModel, family)
+            } else {
+                SystemBios(state, viewModel, onPs2)
+            }
+        }
     }
+}
+
+@Composable
+private fun SystemBios(
+    state: BiosManager.BiosInfo,
+    viewModel: BiosSettingsViewModel,
+    onPs2: () -> Unit,
+) {
+    ApexSettingsMenuLink(title = { Text(stringResource(R.string.rom_ps2_link)) }, onClick = onPs2)
+    viewModel.requiredSections().filterNot { it.systemID == SystemID.PS2_DISC }.forEach { section ->
+        RequiredBiosSectionCard(section, state, viewModel)
+    }
+    Ps1BiosCard(state, viewModel)
+    FirmwareGroup(viewModel, stringResource(R.string.firmware_title)) { enabled, pickFiles ->
+        Text(stringResource(R.string.firmware_catalog_hint), style = MaterialTheme.typography.bodyMedium)
+        OutlinedButton(enabled = enabled, onClick = pickFiles, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.firmware_pick_any))
+        }
+    }
+    val detected = state.detected.filter { it.usesGeneralImporter }
+    val supported = state.notDetected.filter { it.usesGeneralImporter }
+    if (detected.isNotEmpty()) DetectedEntries(detected, viewModel)
+    if (supported.isNotEmpty()) SupportedEntries(supported)
 }
 
 @Composable
@@ -98,48 +151,79 @@ private fun Ps1BiosCard(
 }
 
 @Composable
-private fun RomFoldersGroup(viewModel: BiosSettingsViewModel) {
+private fun RomFoldersGroup(
+    viewModel: BiosSettingsViewModel,
+    family: RomFamily,
+) {
     val context = LocalContext.current.applicationContext
     val sections by viewModel.romSections.collectAsState()
     val progress by viewModel.progress.collectAsState()
     val romMessage by viewModel.romMessage.collectAsState()
-    var target by remember { mutableStateOf<SystemID?>(null) }
+    var target by rememberSaveable { mutableStateOf<SystemID?>(null) }
     val romPicker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
             target?.let { viewModel.importRomsForSystem(context, it, uris) }
             target = null
         }
-    ApexCardSettingsGroup(title = { Text(stringResource(R.string.rom_folders_title)) }) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(stringResource(R.string.rom_folders_hint), style = MaterialTheme.typography.bodyMedium)
-            romMessage?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-            sections.forEach { section ->
-                val systemTitle =
-                    stringResource(GameSystem.findById(section.systemID.dbname).titleResId)
-                Text(systemTitle, style = MaterialTheme.typography.titleMedium)
-                Text(
-                    stringResource(
-                        R.string.rom_folder_destination,
-                        section.folderName,
-                        section.extensions,
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                OutlinedButton(
-                    enabled = progress == null,
-                    onClick = {
-                        target = section.systemID
-                        romPicker.launch(arrayOf("*/*"))
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(stringResource(R.string.rom_add, systemTitle))
+    ApexCardSettingsGroup(title = { Text(stringResource(R.string.rom_pick_hint)) }) {
+        romMessage?.let { Text(it, modifier = Modifier.padding(16.dp), color = MaterialTheme.colorScheme.primary) }
+        if (family == RomFamily.PLAYSTATION) {
+            Text(
+                stringResource(R.string.rom_archive_hint),
+                modifier = Modifier.padding(horizontal = 16.dp),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+            val width = maxWidth.value / LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val columns = if (family == RomFamily.PLAYSTATION) 1 else (width / 142f).toInt().coerceIn(1, 4)
+            val systems = sections.filter { RomFamily.forSystem(it.systemID) == family }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                systems.chunked(columns).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { section ->
+                            val system = GameSystem.findById(section.systemID.dbname)
+                            val label = stringResource(system.shortTitleResId)
+                            val title = stringResource(system.titleResId)
+                            OutlinedButton(
+                                modifier = Modifier.weight(1f),
+                                enabled = progress == null,
+                                onClick = {
+                                    target = section.systemID
+                                    romPicker.launch(arrayOf("*/*"))
+                                },
+                                shape = MaterialTheme.shapes.medium,
+                                contentPadding = PaddingValues(10.dp),
+                            ) {
+                                Column(Modifier.fillMaxWidth()) {
+                                    Text(label, style = MaterialTheme.typography.titleMedium)
+                                    if (title != label) {
+                                        Text(
+                                            title,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                    }
+                                    Text(
+                                        section.extensions,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                        if (row.size < columns) {
+                            Spacer(Modifier.weight((columns - row.size).toFloat()))
+                        }
+                    }
                 }
             }
         }
+        Text(
+            stringResource(R.string.rom_folders_hint),
+            modifier = Modifier.padding(16.dp),
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }
 
@@ -231,6 +315,7 @@ fun Ps2SettingsScreen(
 private fun FirmwarePage(
     modifier: Modifier,
     viewModel: BiosSettingsViewModel,
+    pageKey: Any? = null,
     content: @Composable (BiosManager.BiosInfo) -> Unit,
 ) {
     val context = LocalContext.current.applicationContext
@@ -240,25 +325,52 @@ private fun FirmwarePage(
     val info by viewModel.uiState.collectAsState()
     val progress by viewModel.progress.collectAsState()
     val message by viewModel.message.collectAsState()
-    progress?.let { value ->
+    val conflict by viewModel.replacement.collectAsState()
+    val pending = conflict
+    if (pending != null) {
         AlertDialog(
-            onDismissRequest = {},
-            text = { LinearProgressIndicator(progress = value / 100f, modifier = Modifier.fillMaxWidth()) },
+            onDismissRequest = { viewModel.resolveReplacement(false) },
+            title = { Text(stringResource(R.string.rom_replace_title)) },
+            text = {
+                Text(
+                    stringResource(R.string.rom_replace_question, pending),
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                )
+            },
             confirmButton = {
-                TextButton(onClick = viewModel::cancel) {
-                    Text(stringResource(R.string.firmware_cancel, value))
+                TextButton(onClick = { viewModel.resolveReplacement(true) }) {
+                    Text(stringResource(R.string.rom_replace_yes))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.resolveReplacement(false) }) {
+                    Text(stringResource(R.string.rom_replace_no))
                 }
             },
         )
-    }
-    ApexSettingsPage(modifier = modifier.fillMaxSize()) {
-        val state = info
-        if (state == null) {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            return@ApexSettingsPage
+    } else {
+        progress?.let { value ->
+            AlertDialog(
+                onDismissRequest = {},
+                text = { LinearProgressIndicator(progress = value / 100f, modifier = Modifier.fillMaxWidth()) },
+                confirmButton = {
+                    TextButton(onClick = viewModel::cancel) {
+                        Text(stringResource(R.string.firmware_cancel, value))
+                    }
+                },
+            )
         }
-        message?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.primary) }
-        content(state)
+    }
+    key(pageKey) {
+        ApexSettingsPage(modifier = modifier.fillMaxSize()) {
+            val state = info
+            if (state == null) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                return@ApexSettingsPage
+            }
+            message?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.primary) }
+            content(state)
+        }
     }
 }
 

@@ -17,10 +17,12 @@ import com.pheremsicario.apexrgs.lib.bios.BiosScope
 import com.pheremsicario.apexrgs.lib.core.Ps2Engine
 import com.pheremsicario.apexrgs.lib.library.GameSystem
 import com.pheremsicario.apexrgs.lib.library.RomImport
+import com.pheremsicario.apexrgs.lib.library.RomImportBatch
 import com.pheremsicario.apexrgs.lib.library.SystemFolders
 import com.pheremsicario.apexrgs.lib.library.SystemID
 import com.pheremsicario.apexrgs.lib.storage.DirectoriesManager
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
@@ -52,10 +54,29 @@ class BiosSettingsViewModel(
     val romSections = romInfo.asStateFlow()
     private val romResult = MutableStateFlow<String?>(null)
     val romMessage = romResult.asStateFlow()
+    private val pendingReplacement = MutableStateFlow<String?>(null)
+    val replacement = pendingReplacement.asStateFlow()
+    private var decision: CompletableDeferred<Boolean>? = null
+
+    fun resolveReplacement(replace: Boolean) {
+        decision?.complete(replace)
+    }
+
+    private suspend fun approveReplacement(names: Set<String>): Boolean =
+        withContext(Dispatchers.Main.immediate) {
+            val reply = CompletableDeferred<Boolean>()
+            decision = reply
+            pendingReplacement.value = names.joinToString("\n")
+            try {
+                reply.await()
+            } finally {
+                pendingReplacement.value = null
+                decision = null
+            }
+        }
 
     data class RomSection(
         val systemID: SystemID,
-        val folderName: String,
         val extensions: String,
     )
 
@@ -196,7 +217,6 @@ class BiosSettingsViewModel(
         GameSystem.all().map { system ->
             RomSection(
                 systemID = system.id,
-                folderName = SystemFolders.folderName(system.id),
                 extensions =
                     RomImport
                         .allowedExtensions(system)
@@ -222,17 +242,42 @@ class BiosSettingsViewModel(
                 val rejected = mutableListOf<String>()
                 try {
                     withContext(Dispatchers.IO) {
+                        if (GameProcessLock.isHeldByAnotherProcess(context)) {
+                            romResult.value = context.getString(R.string.rom_import_busy)
+                            return@withContext
+                        }
                         val appRoms = DirectoriesManager(context).getInternalRomsDirectory()
-                        uris.forEachIndexed { index, uri ->
-                            val name = displayName(context, uri) ?: "game"
-                            val ok =
-                                RomImport.copyToAppRoms(system, appRoms, name) {
-                                    context.contentResolver.openInputStream(uri)
-                                } != null
-                            if (ok) accepted++ else rejected += name
-                            percent.value = (index + 1) * 100 / uris.size
+                        RomImportBatch(system, appRoms) { ensureActive() }.use { batch ->
+                            uris.forEachIndexed { index, uri ->
+                                ensureActive()
+                                val name = displayName(context, uri) ?: "game"
+                                if (RomImport.isAllowed(system, name)) {
+                                    requireNotNull(context.contentResolver.openInputStream(uri)).use {
+                                        batch.add(name, it)
+                                    }
+                                    accepted++
+                                } else {
+                                    rejected += name
+                                }
+                                percent.value = (index + 1) * 100 / uris.size
+                            }
+                            if (accepted > 0) {
+                                val existing = batch.conflicts.toSet()
+                                if (existing.isNotEmpty() && !approveReplacement(existing)) {
+                                    romResult.value = context.getString(R.string.rom_kept)
+                                    return@withContext
+                                }
+                                ensureActive()
+                                if (GameProcessLock.isHeldByAnotherProcess(context)) {
+                                    romResult.value = context.getString(R.string.rom_import_busy)
+                                    return@withContext
+                                }
+                                batch.install(existing)
+                                LibraryIndexScheduler.scheduleLibrarySync(context.applicationContext)
+                            }
                         }
                     }
+                    if (romResult.value != null) return@launch
                     romResult.value =
                         when {
                             accepted > 0 && rejected.isEmpty() ->
@@ -255,9 +300,6 @@ class BiosSettingsViewModel(
                                     RomImport.allowedExtensions(system).sorted().joinToString(" ") { ".$it" },
                                 )
                         }
-                    if (accepted > 0) {
-                        LibraryIndexScheduler.scheduleLibrarySync(context.applicationContext)
-                    }
                 } catch (e: CancellationException) {
                     romResult.value = context.getString(R.string.firmware_cancelled)
                     throw e

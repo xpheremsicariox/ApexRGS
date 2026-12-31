@@ -353,6 +353,7 @@ class MainActivity :
                     }
                     composable(MainRoute.SETTINGS_BIOS) {
                         BiosScreen(
+                            onPs2 = { navController.navigateToRoute(MainRoute.SETTINGS_PS2) },
                             modifier = Modifier.padding(padding),
                             viewModel =
                                 viewModel(

@@ -82,7 +82,6 @@ private fun GeneralSettings(
     ApexCardSettingsGroup(
         title = { Text(text = stringResource(id = R.string.settings_category_general)) },
     ) {
-        Text(stringResource(R.string.settings_help_graphics))
         ApexSettingsSwitch(
             state = booleanPreferenceState(R.string.pref_key_prefer_60hz, false),
             title = { Text(stringResource(R.string.settings_title_prefer_60hz)) },

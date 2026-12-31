@@ -88,7 +88,7 @@ enum class MainRoute(
     ),
     SETTINGS_BIOS(
         route = "settings/bios",
-        titleId = R.string.settings_title_display_bios_info,
+        titleId = R.string.rom_hub,
         parent = SETTINGS,
         showBottomNavigation = false,
     ),

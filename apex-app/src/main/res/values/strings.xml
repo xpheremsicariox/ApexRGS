@@ -260,7 +260,7 @@
         \n\nIf none of the above works, it might be possible that this Game/Core is not supported by this device.
     </string>
 
-    <string name="game_loader_error_missing_bios">This system needs BIOS to boot. Import your own BIOS in Settings &gt; BIOS and firmware, then launch again: %1$s</string>
+    <string name="game_loader_error_missing_bios">This system needs BIOS to boot. Import your own BIOS in Settings &gt; Add ROMs &gt; System BIOS, then launch again: %1$s</string>
 
     <string name="game_shortcut_error">Something bad happened while loading your game. Please make sure this game still exists in your library.</string>
 
@@ -417,6 +417,11 @@
     <string name="apex_menu_ff_unsupported">Not supported by this core</string>
     <string name="apex_menu_drag_controls">Collapse &amp; drag controls</string>
     <string name="apex_menu_drag_controls_hint">Drag a button to move it. Tap it to resize or hide it. Drag the toolbar up or down.</string>
+    <string name="menu_colors">In-game menu colors</string>
+    <string name="menu_color_navy">Navy</string>
+    <string name="menu_color_apex">Apex red</string>
+    <string name="menu_color_forest">Forest</string>
+    <string name="menu_color_violet">Violet</string>
     <string name="apex_menu_more">More</string>
     <string name="apex_menu_top">Top</string>
     <string name="apex_menu_applies_next_start">Applies next start</string>
@@ -621,7 +626,6 @@
     <string name="settings_help_alignment">Moves the game picture within the available screen space without changing the original console resolution.</string>
     <string name="settings_help_cache">Limits storage used for copied or extracted games. A larger cache can make repeat launches faster but uses more storage; it is not extra RAM.</string>
     <string name="settings_help_tilt">Adjusts how much phone movement is needed to move the virtual stick.</string>
-    <string name="settings_help_graphics">OpenGL ES is how ApexRGS asks your phone graphics chip to draw games. A compatible driver is required. Vulkan is a different graphics API and is not available as a frontend option in this build.</string>
     <string name="apex_menu_resume">Resume</string>
     <string name="apex_menu_resume_hint">Back to the game</string>
     <string name="apex_menu_autosave_progress">Automatic Save Progress</string>

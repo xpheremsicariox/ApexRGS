@@ -147,22 +147,84 @@ import java.util.Date
 import java.util.Locale
 import com.pheremsicario.apexrgs.touchinput.controller.R as TouchR
 
-// Menu color tokens: back to the blue/navy reference palette at
-// Mike's call ("go back to that blue"). Deep navy panel, darker
-// navy rail, lighter navy cards, blue accent for selected rail /
-// chips / toggles / sliders / Done. Red survives only as the small
-// changed-from-default dot and destructive actions. The controller
-// skin stays Apex black/red; only the menu is blue.
-private val ApexPanelColor = Color(0xFF0F2438)
-private val ApexRailColor = Color(0xFF0B1C2E)
-private val ApexCardColor = Color(0xFF1B3049)
-private val ApexChipColor = Color(0xFF132A42)
-private val ApexAccent = Color(0xFF64A8FF)
+private data class MenuPalette(
+    val label: Int,
+    val panel: Color,
+    val rail: Color,
+    val card: Color,
+    val chip: Color,
+    val accent: Color,
+    val secondary: Color,
+    val divider: Color,
+)
+
+private val menuPalettes =
+    listOf(
+        MenuPalette(
+            R.string.menu_color_navy,
+            Color(0xFF0F2438),
+            Color(0xFF0B1C2E),
+            Color(0xFF1B3049),
+            Color(0xFF132A42),
+            Color(0xFF64A8FF),
+            Color(0xFF9FB3C8),
+            Color(0xFF2A4560),
+        ),
+        MenuPalette(
+            R.string.menu_color_apex,
+            Color(0xFF131214),
+            Color(0xFF09090B),
+            Color(0xFF241B20),
+            Color(0xFF181316),
+            Color(0xFFFF6773),
+            Color(0xFFCCB7BC),
+            Color(0xFF59313A),
+        ),
+        MenuPalette(
+            R.string.menu_color_forest,
+            Color(0xFF0B2422),
+            Color(0xFF071918),
+            Color(0xFF143431),
+            Color(0xFF102C28),
+            Color(0xFF60E5B7),
+            Color(0xFFA6C9BB),
+            Color(0xFF305A51),
+        ),
+        MenuPalette(
+            R.string.menu_color_violet,
+            Color(0xFF21192E),
+            Color(0xFF171021),
+            Color(0xFF322641),
+            Color(0xFF261C34),
+            Color(0xFFC6A1FF),
+            Color(0xFFC7B6DE),
+            Color(0xFF584370),
+        ),
+    )
+
+private val LocalPalette = staticCompositionLocalOf { menuPalettes.first() }
+private val LocalSelectPalette = staticCompositionLocalOf<(Int) -> Unit> { {} }
+
+@Composable
+internal fun GameMenuColors(content: @Composable () -> Unit) {
+    val choice = intPreferenceState("apex_game_menu_colors", 0)
+    CompositionLocalProvider(
+        LocalPalette provides (menuPalettes.getOrNull(choice.value) ?: menuPalettes.first()),
+        LocalSelectPalette provides { choice.value = it },
+        content = content,
+    )
+}
+
+private val ApexPanelColor: Color @Composable get() = LocalPalette.current.panel
+private val ApexRailColor: Color @Composable get() = LocalPalette.current.rail
+private val ApexCardColor: Color @Composable get() = LocalPalette.current.card
+private val ApexChipColor: Color @Composable get() = LocalPalette.current.chip
+private val ApexAccent: Color @Composable get() = LocalPalette.current.accent
+private val ApexSecondaryText: Color @Composable get() = LocalPalette.current.secondary
+private val ApexDivider: Color @Composable get() = LocalPalette.current.divider
 private val ApexDanger = Color(0xFFE5484D)
 private val ApexBolt = Color(0xFFFFC94D)
 private val ApexGreen = Color(0xFF69F0AE)
-private val ApexSecondaryText = Color(0xFF9FB3C8)
-private val ApexDivider = Color(0xFF2A4560)
 
 private fun controllerDisplayName(id: TouchControllerID): String =
     when (id) {
@@ -1059,6 +1121,12 @@ internal fun MenuEditTouchControls(
     @Composable
     fun DisplayLayoutCard() {
         MenuCard {
+            ChipRow(
+                stringResource(R.string.menu_colors),
+                menuPalettes.map { stringResource(it.label) },
+                menuPalettes.indexOf(LocalPalette.current),
+                onSelect = LocalSelectPalette.current,
+            )
             ChipRow(
                 stringResource(R.string.apex_menu_display_mode),
                 stringResource(R.string.apex_menu_display_mode_hint),
@@ -2905,7 +2973,7 @@ private fun GroupTools(
     }
 }
 
-/** Dark navy chip, blue outline + blue text when selected. */
+/** Selected chips use the current menu accent. */
 @Composable
 private fun ApexChip(
     selected: Boolean,

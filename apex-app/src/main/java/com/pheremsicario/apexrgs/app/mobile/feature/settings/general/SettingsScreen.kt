@@ -64,6 +64,7 @@ fun SettingsScreen(
         RomsSettings(
             state = state,
             viewModel = viewModel,
+            onAddRoms = { navController.navigateToRoute(MainRoute.SETTINGS_BIOS) },
             onChangeFolder = { viewModel.changeLocalStorageFolder() },
             indexingInProgress = indexingInProgress,
             scanInProgress = scanInProgress,
@@ -109,14 +110,6 @@ private fun MiscSettings(
             subtitle = { Text(stringResource(R.string.ps2_dashboard_details)) },
             enabled = !indexingInProgress,
             onClick = { navController.navigateToRoute(MainRoute.SETTINGS_PS2) },
-        )
-        ApexSettingsMenuLink(
-            title = { Text(text = stringResource(id = R.string.settings_title_display_bios_info)) },
-            subtitle = {
-                Text(text = stringResource(id = R.string.settings_description_display_bios_info))
-            },
-            enabled = !indexingInProgress,
-            onClick = { navController.navigateToRoute(MainRoute.SETTINGS_BIOS) },
         )
         ApexSettingsMenuLink(
             title = { Text(text = stringResource(id = R.string.settings_title_advanced_settings)) },
@@ -262,6 +255,7 @@ private fun GeneralSettings() {
 private fun RomsSettings(
     state: SettingsViewModel.State,
     viewModel: SettingsViewModel,
+    onAddRoms: () -> Unit,
     onChangeFolder: () -> Unit,
     indexingInProgress: Boolean,
     scanInProgress: Boolean,
@@ -285,7 +279,13 @@ private fun RomsSettings(
     var resultMessage by remember { mutableStateOf<String?>(null) }
     var scanReport by remember { mutableStateOf<String?>(null) }
 
-    ApexCardSettingsGroup(title = { Text(text = stringResource(id = R.string.roms)) }) {
+    ApexCardSettingsGroup(title = { Text(text = stringResource(id = R.string.rom_hub)) }) {
+        ApexSettingsMenuLink(
+            title = { Text(stringResource(R.string.rom_add)) },
+            subtitle = { Text(stringResource(R.string.rom_hub_hint)) },
+            onClick = onAddRoms,
+            enabled = !indexingInProgress && !maintenanceBusy,
+        )
         ApexSettingsMenuLink(
             title = { Text(text = stringResource(id = R.string.directory)) },
             subtitle = { Text(text = currentDirectoryName) },

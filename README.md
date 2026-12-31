@@ -140,6 +140,9 @@ All three switches are off by default.
 - **Mute during fast-forward** silences accelerated playback. When you return
   to normal speed, the game uses your latest in-game sound setting.
 
+In the in-game **Display** menu, choose **In-game menu colors** to switch between
+Navy, Apex red, Forest and Violet. The controller skin is set separately.
+
 ### Customizing controls
 
 - **Touch layout** — Hold the on-screen menu button, then choose **Edit Controls**.
@@ -220,7 +223,7 @@ ISO files can belong to several consoles, so the folder decides which one to use
 | `PS2` or `PlayStation 2` | ISO, CSO, CISO, ZSO, CHD, single data track CUE/BIN, one disc per 7z, M3U disc sets | [Install ARMSX2 in Settings](docs/PS2.md) |
 
 - **PS1** works with the built-in BIOS replacement. For a console BIOS, open
-  **Settings → BIOS and firmware → Import PS1 BIOS** on mobile and select a
+  **Settings → Add ROMs → System BIOS → Import PS1 BIOS** on mobile and select a
   supported 512 KiB dump. The file is identified by its contents and survives
   library rescans. Supported versions are listed on that screen.
 - **PSP** uses built-in firmware support.
@@ -233,13 +236,22 @@ without creating, renaming or deleting files or folders there. Rescan to
 play games already in that folder. Existing folders from earlier versions
 are left in place. System folder names are case insensitive.
 
-To copy games into ApexRGS, open **Settings → BIOS and firmware → Add ROMs by system**.
-Select a system and pick your files. ApexRGS creates the matching folder
-in its own storage (for example, `roms/psp/`) and rescans. Keep your
-originals because uninstalling the app removes imported copies.
+Open **Settings → Add ROMs → Game ROMs**. Choose **Nintendo**, **PlayStation**
+or **Other**, then tap a system such as **N64** and pick your files. ApexRGS
+copies the files into its own system folder and rescans. Keep the originals
+because uninstalling the app removes imported copies.
 
-Manage **PS2 BIOS** in **Settings → PlayStation 2**. The BIOS and firmware
-page has separate import controls for PS1, Atari Lynx and Sega CD.
+For PS1, PS2 and PSP you can pick unpacked images or import a ZIP or 7z archive.
+Keep each CUE with all its tracks. Archives unpack into the selected system
+folder, so filenames must be unique. A single-track ISO 9660 `.raw` file
+imports as an ISO for 2048-byte sectors or as a CUE/BIN pair for 2352-byte
+Mode 1 or Mode 2 data tracks on PS1 and PS2.
+
+When files already exist in the destination, **Replace** installs the selection.
+**Keep existing** cancels the entire import. The external folder remains read-only.
+
+Use **Settings → Add ROMs → System BIOS** for console firmware. **Manage PS2 BIOS**
+opens the same dashboard as **Settings → PlayStation 2**.
 Imported firmware stays in app storage.
 ApexRGS can also read existing BIOS folders during a scan.
 

@@ -1,13 +1,19 @@
 package com.pheremsicario.apexrgs.lib.library
 
+import org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry
+import org.apache.commons.compress.archivers.sevenz.SevenZOutputFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
-import java.io.ByteArrayInputStream
+import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayOutputStream
 import java.io.File
-import java.nio.file.Files
+import java.io.IOException
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 class RomImportTest {
     @Test
@@ -42,81 +48,144 @@ class RomImportTest {
         assertFalse(RomImport.isAllowed(nes, "Game.7z"))
     }
 
+    @get:Rule
+    val temp = TemporaryFolder()
+    private val app by lazy { temp.newFolder("app") }
+
+    private fun batch(system: String) = RomImportBatch(GameSystem.findById(system), app)
+
+    private fun zip(vararg paths: String): ByteArray {
+        val bytes = ByteArrayOutputStream()
+        ZipOutputStream(bytes).use { output ->
+            for (path in paths) {
+                output.putNextEntry(ZipEntry(path))
+                output.write("image".toByteArray())
+                output.closeEntry()
+            }
+        }
+        return bytes.toByteArray()
+    }
+
     @Test
-    fun importsOnlyCreateTheRequestedAppFolderAndProtectExternalFiles() {
-        val root = Files.createTempDirectory("roms").toFile()
-        try {
-            val app = File(root, "app/roms")
-            val game = File(root, "XGames/PSP/Game.iso")
-            game.parentFile.mkdirs()
-            game.writeText("original")
-            val psp = GameSystem.findById("psp")
-            assertNull(RomImport.copyToAppRoms(psp, app, "Wrong.nes") { error("Must not open") })
-            assertFalse(app.exists())
-            val imported = RomImport.copyToAppRoms(psp, app, game.name) { game.inputStream() }
-            assertEquals(File(app, "psp/Game.iso"), imported)
-            assertEquals("original", imported?.readText())
-            assertEquals("original", game.readText())
-            assertEquals(listOf("PSP"), File(root, "XGames").list()?.toList())
-            assertEquals(listOf("psp"), app.list()?.toList())
-            assertTrue(RomImport.ownsFile(app, requireNotNull(imported)))
-            assertFalse(RomImport.ownsFile(app, game))
-            assertFalse(RomImport.ownsFile(app, File(app, "../roms-other/Game.iso")))
-            assertFalse(RomImport.ownsFile(app, File(app, "../../XGames/PSP/Game.iso")))
-        } finally {
-            root.deleteRecursively()
+    fun familiesIncludeEveryConsoleAndKeepSegaSeparate() {
+        assertEquals(RomFamily.NINTENDO, RomFamily.forSystem(SystemID.N64))
+        assertEquals(RomFamily.NINTENDO, RomFamily.forSystem(SystemID.GAMECUBE))
+        assertEquals(RomFamily.OTHER, RomFamily.forSystem(SystemID.DREAMCAST))
+        val systems = GameSystem.all().groupBy { RomFamily.forSystem(it.id) }
+        assertEquals(7, systems.getValue(RomFamily.NINTENDO).size)
+        assertEquals(3, systems.getValue(RomFamily.PLAYSTATION).size)
+        assertEquals(SystemID.entries.toSet(), systems.values.flatten().map { it.id }.toSet())
+    }
+
+    @Test
+    fun importedFilesStayInAppAndWrongExtensionsAreRejected() {
+        val game = File(temp.newFolder("XGames"), "Game.iso").apply { writeText("original") }
+        batch("psp").use {
+            assertThrows(IllegalArgumentException::class.java) { it.add("Wrong.nes", "wrong".byteInputStream()) }
+            game.inputStream().use { stream -> it.add("../Game.iso", stream) }
+            it.install()
+        }
+        val imported = File(app, "psp/Game.iso")
+        assertEquals("original", imported.readText())
+        assertEquals("original", game.readText())
+        assertEquals(listOf("psp"), app.list()?.toList())
+        assertTrue(RomImport.ownsFile(app, imported))
+        assertFalse(RomImport.ownsFile(app, game))
+        assertFalse(RomImport.ownsFile(app, File(app, "../app-other/Game.iso")))
+    }
+
+    @Test
+    fun replacementNeedsApprovalAndNeverMakesNumberedCopies() {
+        val installed = File(app, "n64/Test.z64")
+        batch("n64").use {
+            it.add("Test.z64", "first".byteInputStream())
+            it.install()
+        }
+        batch("n64").use {
+            it.add("Test.z64", "second".byteInputStream())
+            assertEquals(listOf("Test.z64"), it.conflicts)
+            assertThrows(IllegalArgumentException::class.java) { it.install() }
+        }
+        assertEquals("first", installed.readText())
+        batch("n64").use {
+            it.add("Test.z64", "second".byteInputStream())
+            it.install(setOf("Test.z64"))
+        }
+        assertEquals("second", installed.readText())
+        assertEquals(listOf("Test.z64"), installed.parentFile.list()?.toList())
+    }
+
+    @Test
+    fun zipAndSevenZipExtractForAllPlayStationSystems() {
+        val archive = temp.newFile("demo.7z")
+        SevenZOutputFile(archive).use {
+            it.putArchiveEntry(SevenZArchiveEntry().apply { name = "game/Seven.iso" })
+            it.write("seven".toByteArray())
+            it.closeArchiveEntry()
+        }
+        for (folder in listOf("ps1", "ps2", "psp")) {
+            val system =
+                when (folder) {
+                    "ps1" -> "psx"
+                    "ps2" -> "ps2_disc"
+                    else -> "psp"
+                }
+            batch(system).use { batch ->
+                batch.add("game.ZIP", zip("Readme.txt", "game/Zip.iso").inputStream())
+                archive.inputStream().use { batch.add("demo.7Z", it) }
+                batch.install()
+            }
+            assertEquals("image", File(app, "$folder/Zip.iso").readText())
+            assertEquals("seven", File(app, "$folder/Seven.iso").readText())
+            assertEquals(2, File(app, folder).listFiles()!!.size)
         }
     }
 
     @Test
-    fun repeatedImportsReuseIdenticalCopiesAndKeepDifferentRevisions() {
-        val root = Files.createTempDirectory("repeat-import").toFile()
-        try {
-            val system = GameSystem.findById("n64")
-
-            fun add(revision: Byte) =
-                requireNotNull(
-                    RomImport.copyToAppRoms(system, root, "Test.z64") {
-                        ByteArray(65537).also { it[it.lastIndex] = revision }.inputStream()
-                    },
-                )
-            val original = add(1)
-            val revision = add(2)
-            assertEquals("Test (2).z64", revision.name)
-            assertEquals(original, add(1))
-            assertEquals(revision, add(2))
-            assertEquals(2, original.parentFile.listFiles()!!.size)
-            assertEquals(1.toByte(), original.readBytes().last())
-        } finally {
-            root.deleteRecursively()
+    fun archivePathsAndDuplicateFilenamesCannotOverwriteFiles() {
+        for (archive in listOf(zip("../escape.iso"), zip("a/Game.iso", "b/game.ISO"), zip("other.nes"))) {
+            batch("psx").use {
+                assertThrows(IllegalArgumentException::class.java) { it.add("Bad.zip", archive.inputStream()) }
+            }
         }
+        assertTrue(File(app, "ps1").listFiles()!!.isEmpty())
+        assertFalse(File(app, "escape.iso").exists())
     }
 
     @Test
-    fun copyIntoWritesCollisionFreeAndRejectsWrongType() {
-        val root = Files.createTempDirectory("rom-import").toFile()
-        try {
-            val lynx = GameSystem.findById("lynx")
-            val dir = File(root, "lynx")
-            val first =
-                RomImport.copyToAppRoms(lynx, root, "../Game.lnx") {
-                    ByteArrayInputStream(byteArrayOf(1, 2, 3))
-                }
-            assertEquals("Game.lnx", first?.name)
-            assertEquals(3L, first?.length())
-            val second =
-                RomImport.copyToAppRoms(lynx, root, "Game.lnx") {
-                    ByteArrayInputStream(byteArrayOf(4))
-                }
-            assertEquals("Game (2).lnx", second?.name)
-            assertNull(
-                RomImport.copyToAppRoms(lynx, root, "Game.nes") {
-                    ByteArrayInputStream(byteArrayOf(5))
-                },
-            )
-            assertFalse(File(dir, "Game.nes").exists())
-        } finally {
-            root.deleteRecursively()
+    fun rawDiscHeadersChooseIsoOrCueAndRejectUnknownLayouts() {
+        fun image(
+            sector: Int,
+            offset: Int,
+        ) = ByteArray(sector * 17).also {
+            byteArrayOf(1, 67, 68, 48, 48, 49, 1).copyInto(it, 16 * sector + offset)
         }
+        batch("psx").use {
+            it.add("Track.raw", image(2352, 24).inputStream())
+            it.install()
+        }
+        assertTrue(File(app, "ps1/Track.cue").readText().contains("MODE2/2352"))
+        assertEquals(2352L * 17, File(app, "ps1/Track.bin").length())
+        batch("ps2_disc").use {
+            it.add("Disc.raw", image(2048, 0).inputStream())
+            it.install()
+        }
+        assertEquals(2048L * 17, File(app, "ps2/Disc.iso").length())
+        batch("psp").use {
+            assertThrows(IOException::class.java) { it.add("bad.raw", "bogus".byteInputStream()) }
+        }
+        assertTrue(File(app, "psp").listFiles()!!.isEmpty())
+    }
+
+    @Test
+    fun failedMultiFileInstallRollsBackOriginal() {
+        val dir = File(app, "ps1").apply { mkdirs() }
+        File(dir, "Track.bin").writeText("original")
+        File(dir, "Track.cue").mkdir()
+        batch("psx").use {
+            it.add("Track.zip", zip("Track.bin", "Track.cue").inputStream())
+            assertThrows(IllegalArgumentException::class.java) { it.install(it.conflicts.toSet()) }
+        }
+        assertEquals("original", File(dir, "Track.bin").readText())
     }
 }

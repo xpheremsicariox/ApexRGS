@@ -455,32 +455,34 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
         ) {
             // Buttons are their own drag handles in edit mode; game input
             // is released and swallowed by the view model while editing.
-            MenuEditTouchControls(
-                viewModel = viewModel,
-                controllerConfig = currentControllerConfig,
-                allControls = layoutControls,
-                settings = touchControllerSettings,
-                editSession = editSession,
-                dragging = draggingControl,
-                snap = snapDrag,
-                onSnapChange = onSnapChange,
-                onUpdate = updateTouchSettings,
-                onReset = resetTouchControls,
-                recentSpeed = if (showFpsOsd.value) speeds.median() else null,
-                showFpsOsd = showFpsOsd.value,
-                onShowFpsOsdChange = onShowFpsOsdChange,
-                osdColorIndex = osdColorState.value,
-                onOsdColorChange = onOsdColorChange,
-                osdPositionIndex = osdPositionState.value,
-                onOsdPositionChange = onOsdPositionChange,
-                touchModeIndex = touchModeState.value,
-                onTouchModeChange = onTouchModeChange,
-                initialTab = railInitialTab,
-                openCount = railOpenCount,
-                onEditModeChange = onEditModeChange,
-                onTabChange = onTabChange,
-                modifier = Modifier.align(Alignment.TopCenter),
-            )
+            GameMenuColors {
+                MenuEditTouchControls(
+                    viewModel = viewModel,
+                    controllerConfig = currentControllerConfig,
+                    allControls = layoutControls,
+                    settings = touchControllerSettings,
+                    editSession = editSession,
+                    dragging = draggingControl,
+                    snap = snapDrag,
+                    onSnapChange = onSnapChange,
+                    onUpdate = updateTouchSettings,
+                    onReset = resetTouchControls,
+                    recentSpeed = if (showFpsOsd.value) speeds.median() else null,
+                    showFpsOsd = showFpsOsd.value,
+                    onShowFpsOsdChange = onShowFpsOsdChange,
+                    osdColorIndex = osdColorState.value,
+                    onOsdColorChange = onOsdColorChange,
+                    osdPositionIndex = osdPositionState.value,
+                    onOsdPositionChange = onOsdPositionChange,
+                    touchModeIndex = touchModeState.value,
+                    onTouchModeChange = onTouchModeChange,
+                    initialTab = railInitialTab,
+                    openCount = railOpenCount,
+                    onEditModeChange = onEditModeChange,
+                    onTabChange = onTabChange,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+            }
         }
 
         if (isLoading) {
