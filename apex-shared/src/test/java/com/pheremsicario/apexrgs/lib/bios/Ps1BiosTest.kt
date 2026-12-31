@@ -19,16 +19,19 @@ class Ps1BiosTest {
     private val bios = Bios("test.bin", hash, "Test BIOS", SystemID.PSX)
 
     @Test
-    fun acceptsOnlyKnownPs1FilesAndPreservesManualImport() {
+    fun unifiedImportChecksPs1SizeAndPreservesManualImport() {
         val system = folder.root
         val file = File(system, bios.libretroFileName)
-        assertFalse(Ps1Bios.isManual(file))
-        assertFalse(Ps1Bios.importFile(system, listOf(bios.copy(systemID = SystemID.GBA)), data.inputStream()))
-        assertTrue(Ps1Bios.importFile(system, listOf(bios), data.inputStream()))
-        assertTrue(Ps1Bios.isManual(file))
+        val marker = File(system, ".${file.name}.imported")
+        assertFalse(marker.exists())
+        assertTrue(importKnownFirmware(system, listOf(bios), data.inputStream(), manual = true))
+        assertTrue(marker.isFile)
         for (invalid in listOf(data.copyOf(31), data + 0.toByte(), ByteArray(data.size))) {
-            assertFalse(Ps1Bios.importFile(system, listOf(bios), invalid.inputStream()))
+            assertFalse(importKnownFirmware(system, listOf(bios), invalid.inputStream(), manual = true))
         }
+        val short = data.copyOf(31)
+        val invalidEntry = bios.copy(md5 = MessageDigest.getInstance("MD5").digest(short).toHexString())
+        assertFalse(importKnownFirmware(system, listOf(invalidEntry), short.inputStream(), manual = true))
         assertArrayEquals(data, file.readBytes())
     }
 }

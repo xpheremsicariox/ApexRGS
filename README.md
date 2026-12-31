@@ -229,7 +229,7 @@ ISO files can belong to several consoles, so the folder decides which one to use
 | `PS2` or `PlayStation 2` | ISO, CSO, CISO, ZSO, CHD, single data track CUE/BIN, one disc per 7z, M3U disc sets | [Install ARMSX2 in Settings](docs/PS2.md) |
 
 - **PS1** works with the built-in BIOS replacement. For a console BIOS, open
-  **Settings → Add ROMs → System BIOS → Import PS1 BIOS** on mobile and select a
+  **Settings → Add ROMs → System BIOS → Import BIOS files** on mobile and select a
   supported 512 KiB dump. The file is identified by its contents and survives
   library rescans. Supported versions are listed on that screen.
 - **PSP** uses built-in firmware support.
@@ -256,7 +256,9 @@ Mode 1 or Mode 2 data tracks on PS1 and PS2.
 When files already exist in the destination, **Replace** installs the selection.
 **Keep existing** cancels the entire import. The external folder remains read-only.
 
-Use **Settings → Add ROMs → System BIOS** for console firmware.
+Use **Settings → Add ROMs → System BIOS → Import BIOS files** to select files for multiple consoles at once.
+ApexRGS checks each file against the supported catalog. Under **Supported**, required systems appear first in amber.
+Tap a system to see installed files, remove a BIOS or check available versions. Expand PlayStation 2 to set its default.
 Imported firmware stays in app storage.
 ApexRGS can also read existing BIOS folders during a scan.
 

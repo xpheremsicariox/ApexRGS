@@ -25,8 +25,25 @@ data class Bios(
     val externalCRC32: String? = null,
     val externalName: String? = null,
 ) {
-    val usesGeneralImporter: Boolean
-        get() = systemID != SystemID.PSX && systemID !in SystemFolders.BIOS_REQUIRED_SYSTEMS
-
     fun displayName() = externalName ?: libretroFileName
+}
+
+/** One row per system, including systems where every supported file is already installed. */
+data class BiosSection(
+    val system: SystemID,
+    val installed: List<Bios>,
+    val available: List<Bios>,
+) {
+    val required = system in SystemFolders.BIOS_REQUIRED_SYSTEMS
+}
+
+fun biosSections(
+    detected: List<Bios>,
+    missing: List<Bios>,
+): List<BiosSection> {
+    val installed = detected.groupBy { it.systemID }
+    val available = missing.groupBy { it.systemID }
+    return (installed.keys + available.keys)
+        .map { BiosSection(it, installed[it].orEmpty(), available[it].orEmpty()) }
+        .sortedWith(compareByDescending<BiosSection> { it.required }.thenBy { it.system.name })
 }

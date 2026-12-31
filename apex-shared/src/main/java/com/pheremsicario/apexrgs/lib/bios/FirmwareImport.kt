@@ -1,6 +1,7 @@
 package com.pheremsicario.apexrgs.lib.bios
 
 import com.pheremsicario.apexrgs.common.kotlin.toHexString
+import com.pheremsicario.apexrgs.lib.library.SystemFolders
 import com.pheremsicario.apexrgs.lib.library.SystemID
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -53,17 +54,26 @@ internal fun identifyFirmware(
     }.getOrNull()
 }
 
+internal fun biosDirectory(
+    system: File,
+    systemID: SystemID,
+): File = File(system, "bios/${SystemFolders.folderName(systemID)}")
+
 internal fun importKnownFirmware(
     system: File,
     catalog: List<Bios>,
     input: InputStream,
     manual: Boolean,
     timestamp: Long = System.currentTimeMillis(),
-    mirrorDirectory: File? = null,
 ): Boolean {
     val data = readFirmware(input) ?: return false
     val hash = firmwareHash(data)
-    val matches = catalog.filter { it.md5.equals(hash, ignoreCase = true) }.distinctBy { it.libretroFileName }
+    val matches =
+        catalog
+            .filter { it.md5.equals(hash, ignoreCase = true) }
+            .filter { it.systemID != SystemID.PSX || data.size == 512 * 1024 }
+            .filter { it.systemID != SystemID.PS2_DISC || data.size == MAX_FIRMWARE_BYTES }
+            .distinctBy { it.libretroFileName }
     if (matches.isEmpty()) return false
     for (bios in matches) {
         val target = File(system, bios.libretroFileName)
@@ -80,9 +90,9 @@ internal fun importKnownFirmware(
         }
         target.setLastModified(timestamp)
         if (manual) marker.createNewFile()
-        // Mirror into the app-managed per-system BIOS folder
-        // (system/bios/<system>/) shown in settings, PS2-style.
-        if (mirrorDirectory != null) {
+        // Derive the folder from the verified catalog entry, never from the picked filename.
+        if (manual && bios.systemID in SystemFolders.BIOS_REQUIRED_SYSTEMS) {
+            val mirrorDirectory = biosDirectory(system, bios.systemID)
             mirrorDirectory.mkdirs()
             val mirror = File(mirrorDirectory, bios.libretroFileName)
             if (!firmwareMatches(mirror, bios)) {
@@ -95,7 +105,10 @@ internal fun importKnownFirmware(
                 }
             }
         }
-        if (bios.systemID == SystemID.PS2_DISC && !Ps2BiosStore(system, catalog).activateIfEmpty(bios)) return false
+        if (bios.systemID == SystemID.PS2_DISC) {
+            val ps2 = catalog.filter { it.systemID == SystemID.PS2_DISC }
+            if (!Ps2BiosStore(system, ps2).activateIfEmpty(bios)) return false
+        }
     }
     return true
 }

@@ -160,7 +160,7 @@ class BiosSettingsViewModel(
             var failed = false
             uris.forEachIndexed { index, uri ->
                 try {
-                    if (biosManager.importOtherFirmware { context.contentResolver.openInputStream(uri) }) accepted++
+                    if (biosManager.importFirmware { context.contentResolver.openInputStream(uri) }) accepted++
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -173,41 +173,6 @@ class BiosSettingsViewModel(
                 accepted == uris.size -> R.string.firmware_saved
                 accepted > 0 -> R.string.firmware_partial
                 failed -> R.string.firmware_failed
-                else -> R.string.firmware_invalid_any
-            }
-        }
-    }
-
-    /** Per-system BIOS sections (Lynx, Sega CD, PS2), PS2-style. */
-    fun requiredSections(): List<BiosManager.RequiredBiosSection> = biosManager.requiredBiosSections()
-
-    fun importFirmwareForSystem(
-        context: Context,
-        systemID: SystemID,
-        uris: List<Uri>,
-    ) {
-        if (uris.isEmpty()) return
-        transfer(context) { progress ->
-            var accepted = 0
-            uris.forEachIndexed { index, uri ->
-                try {
-                    if (biosManager.importFirmwareForSystem(systemID) {
-                            context.contentResolver.openInputStream(uri)
-                        }
-                    ) {
-                        accepted++
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Timber.w(e, "Could not import system firmware")
-                }
-                progress((index + 1) * 100 / uris.size)
-            }
-            when {
-                accepted == uris.size -> R.string.firmware_saved
-                accepted > 0 -> R.string.firmware_partial
-                systemID == SystemID.PSX -> R.string.firmware_invalid_ps1
                 else -> R.string.firmware_invalid_any
             }
         }
