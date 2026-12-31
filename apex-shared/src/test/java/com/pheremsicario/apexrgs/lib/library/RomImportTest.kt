@@ -12,6 +12,7 @@ import org.junit.rules.TemporaryFolder
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.CancellationException
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -166,6 +167,92 @@ class RomImportTest {
             assertEquals("image", File(app, "$folder/Zip.iso").readText())
             assertEquals("seven", File(app, "$folder/Seven.iso").readText())
             assertEquals(2, File(app, folder).listFiles()!!.size)
+        }
+    }
+
+    @Test
+    fun singleLargeArchiveReportsProgressBeforeItFinishes() {
+        val image = ByteArray(4 * 1024 * 1024) { it.toByte() }
+        val zip = temp.newFile("Disc.zip")
+        ZipOutputStream(zip.outputStream()).use {
+            it.putNextEntry(ZipEntry("folder/Game.iso"))
+            it.write(image)
+            it.closeEntry()
+        }
+        val seven = temp.newFile("Disc.7z")
+        SevenZOutputFile(seven).use {
+            it.putArchiveEntry(SevenZArchiveEntry().apply { name = "folder/Readme.txt" })
+            it.write(1)
+            it.closeArchiveEntry()
+            it.putArchiveEntry(SevenZArchiveEntry().apply { name = "folder/Game.iso" })
+            it.write(image)
+            it.closeArchiveEntry()
+        }
+        for ((index, archive) in listOf(zip, seven, seven).withIndex()) {
+            val direct = index == 1
+            val updates = mutableListOf<RomImportBatch.Progress>()
+            val root = temp.newFolder("import$index")
+            RomImportBatch(GameSystem.findById("psp"), root, onProgress = { update ->
+                updates += update
+                if (update.bytes > 0 && update.phase == RomImportBatch.Phase.EXTRACTING_7Z) {
+                    assertEquals(!direct, root.walk().any { it.extension == "7z" })
+                }
+            }).use { batch ->
+                archive.inputStream().use { batch.add(archive.name, it, if (direct) archive.length() else null) }
+                batch.install()
+            }
+            val expected = if (index == 0) RomImportBatch.Phase.EXTRACTING_ZIP else RomImportBatch.Phase.EXTRACTING_7Z
+            val extracted = updates.filter { it.phase == expected }
+            assertTrue(extracted.any { it.bytes in 1L until image.size.toLong() })
+            assertTrue(extracted.zipWithNext().all { (a, b) -> a.bytes < b.bytes })
+            assertEquals(if (index == 0) image.size.toLong() else image.size + 1L, extracted.last().bytes)
+            if (index > 0) assertEquals(image.size + 1L, extracted.last().total)
+            assertTrue(image.contentEquals(File(root, "psp/Game.iso").readBytes()))
+            assertEquals(listOf("Game.iso"), File(root, "psp").list()?.toList())
+        }
+    }
+
+    @Test
+    fun cancellingDuringCopyOrExtractionKeepsOriginalAndRemovesStaging() {
+        val original = File(app, "psp/Game.iso")
+        original.parentFile.mkdirs()
+        original.writeText("original")
+        val image = kotlin.random.Random(8).nextBytes(1024 * 1024)
+        val zip = temp.newFile("Game.zip")
+        ZipOutputStream(zip.outputStream()).use {
+            it.putNextEntry(ZipEntry("Game.iso"))
+            it.write(image)
+            it.closeEntry()
+        }
+        val seven = temp.newFile("Game.7z")
+        SevenZOutputFile(seven).use {
+            it.setContentCompression(org.apache.commons.compress.archivers.sevenz.SevenZMethod.COPY)
+            it.putArchiveEntry(SevenZArchiveEntry().apply { name = "Game.iso" })
+            it.write(image)
+            it.closeArchiveEntry()
+        }
+        for (phase in RomImportBatch.Phase.entries) {
+            val file =
+                when (phase) {
+                    RomImportBatch.Phase.COPYING -> temp.newFile("Game.iso").apply { writeBytes(image) }
+                    RomImportBatch.Phase.EXTRACTING_ZIP -> zip
+                    else -> seven
+                }
+            var cancelled = false
+            assertThrows(CancellationException::class.java) {
+                RomImportBatch(
+                    GameSystem.findById("psp"),
+                    app,
+                    onProgress = {
+                        if (it.phase == phase && it.bytes in 1L until image.size.toLong()) cancelled = true
+                    },
+                    checkActive = { if (cancelled) throw CancellationException() },
+                ).use { batch ->
+                    file.inputStream().use { batch.add(file.name, it) }
+                }
+            }
+            assertEquals("original", original.readText())
+            assertEquals(listOf("Game.iso"), original.parentFile.list()?.toList())
         }
     }
 

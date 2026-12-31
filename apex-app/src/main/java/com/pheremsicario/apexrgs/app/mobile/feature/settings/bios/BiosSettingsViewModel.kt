@@ -53,6 +53,16 @@ class BiosSettingsViewModel(
     private var worker: Job? = null
     private val romInfo = MutableStateFlow<List<RomSection>>(emptyList())
     val romSections = romInfo.asStateFlow()
+
+    data class RomStatus(
+        val index: Int,
+        val count: Int,
+        val name: String? = null,
+        val transfer: RomImportBatch.Progress? = null,
+    )
+
+    private val romStatus = MutableStateFlow<RomStatus?>(null)
+    val romProgress = romStatus.asStateFlow()
     private val romResult = MutableStateFlow<String?>(null)
     val romMessage = romResult.asStateFlow()
     private val pendingReplacement = MutableStateFlow<String?>(null)
@@ -220,7 +230,7 @@ class BiosSettingsViewModel(
         refreshJob?.cancel()
         result.value = null
         romResult.value = null
-        percent.value = 0
+        romStatus.value = RomStatus(1, uris.size)
         worker =
             viewModelScope.launch {
                 var accepted = 0
@@ -232,19 +242,27 @@ class BiosSettingsViewModel(
                             return@withContext
                         }
                         val appRoms = DirectoriesManager(context).getInternalRomsDirectory()
-                        RomImportBatch(system, appRoms) { ensureActive() }.use { batch ->
+                        val batch =
+                            RomImportBatch(
+                                system, appRoms,
+                                onProgress = { update -> romStatus.value = romStatus.value?.copy(transfer = update) },
+                                checkActive = { ensureActive() },
+                            )
+                        batch.use {
                             uris.forEachIndexed { index, uri ->
                                 ensureActive()
-                                val name = displayName(context, uri) ?: "game"
+                                val status = RomStatus(index + 1, uris.size)
+                                romStatus.value = status
+                                val (name, size) = documentInfo(context, uri)
+                                romStatus.value = status.copy(name = RomImport.safeFileName(name))
                                 if (RomImport.isAllowed(system, name)) {
                                     requireNotNull(context.contentResolver.openInputStream(uri)).use {
-                                        batch.add(name, it)
+                                        batch.add(name, it, size)
                                     }
                                     accepted++
                                 } else {
                                     rejected += name
                                 }
-                                percent.value = (index + 1) * 100 / uris.size
                             }
                             if (accepted > 0) {
                                 val existing = batch.conflicts.toSet()
@@ -292,21 +310,35 @@ class BiosSettingsViewModel(
                     Timber.w(e, "Could not import ROMs")
                     romResult.value = context.getString(R.string.rom_import_failed)
                 } finally {
-                    percent.value = null
+                    romStatus.value = null
                     worker = null
                     refresh(context)
                 }
             }
     }
 
-    private fun displayName(
+    private fun documentInfo(
         context: Context,
         uri: Uri,
-    ): String? =
-        context.contentResolver
-            .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-            ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
-            ?: uri.lastPathSegment
+    ): Pair<String, Long?> {
+        val columns = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
+        val cursor =
+            try {
+                context.contentResolver.query(uri, columns, null, null, null)
+            } catch (_: IllegalArgumentException) {
+                // Some document providers only support the display name.
+                context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            }
+        cursor?.use {
+            if (it.moveToFirst()) {
+                val name = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                val size = it.getColumnIndex(OpenableColumns.SIZE)
+                val bytes = if (size >= 0 && !it.isNull(size)) it.getLong(size) else null
+                if (name >= 0 && !it.isNull(name)) return it.getString(name) to bytes
+            }
+        }
+        return (uri.lastPathSegment ?: "game") to null
+    }
 
     fun selectPs2Bios(
         context: Context,

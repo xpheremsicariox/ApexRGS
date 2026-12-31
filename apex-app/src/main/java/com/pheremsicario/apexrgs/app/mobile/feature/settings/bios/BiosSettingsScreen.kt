@@ -1,5 +1,6 @@
 package com.pheremsicario.apexrgs.app.mobile.feature.settings.bios
 
+import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -62,6 +63,7 @@ import com.pheremsicario.apexrgs.lib.bios.biosSections
 import com.pheremsicario.apexrgs.lib.core.Ps2Extras
 import com.pheremsicario.apexrgs.lib.library.GameSystem
 import com.pheremsicario.apexrgs.lib.library.RomFamily
+import com.pheremsicario.apexrgs.lib.library.RomImportBatch
 import com.pheremsicario.apexrgs.lib.library.SystemFolders
 import com.pheremsicario.apexrgs.lib.library.SystemID
 
@@ -102,7 +104,7 @@ fun BiosScreen(
             val state = info
             when {
                 state == null -> LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                page == 0 -> RomFoldersGroup(viewModel, family)
+                page == 0 -> RomFoldersGroup(viewModel, family, enabled)
                 else -> SystemBios(state, viewModel, enabled)
             }
         }
@@ -257,10 +259,10 @@ private fun Ps2Selection(
 private fun RomFoldersGroup(
     viewModel: BiosSettingsViewModel,
     family: RomFamily,
+    enabled: Boolean,
 ) {
     val context = LocalContext.current.applicationContext
     val sections by viewModel.romSections.collectAsState()
-    val progress by viewModel.progress.collectAsState()
     val romMessage by viewModel.romMessage.collectAsState()
     var target by rememberSaveable { mutableStateOf<SystemID?>(null) }
     val romPicker =
@@ -289,8 +291,8 @@ private fun RomFoldersGroup(
                             val label = stringResource(system.shortTitleResId)
                             val title = stringResource(system.titleResId)
                             OutlinedButton(
-                                modifier = Modifier.weight(1f).fileDrop(viewModel, progress == null, section.systemID),
-                                enabled = progress == null,
+                                modifier = Modifier.weight(1f).fileDrop(viewModel, enabled, section.systemID),
+                                enabled = enabled,
                                 onClick = {
                                     target = section.systemID
                                     romPicker.launch(arrayOf("*/*"))
@@ -391,6 +393,50 @@ fun Ps2SettingsScreen(
 }
 
 @Composable
+private fun RomImportDialog(
+    status: BiosSettingsViewModel.RomStatus,
+    cancel: () -> Unit,
+) {
+    val transfer = status.transfer
+    val title =
+        when (transfer?.phase) {
+            null -> R.string.rom_opening
+            RomImportBatch.Phase.COPYING -> R.string.rom_copying
+            RomImportBatch.Phase.READING_7Z -> R.string.rom_reading_7z
+            RomImportBatch.Phase.EXTRACTING_ZIP -> R.string.rom_extracting_zip
+            RomImportBatch.Phase.EXTRACTING_7Z -> R.string.rom_extracting_7z
+        }
+    AlertDialog(
+        onDismissRequest = {},
+        title = { Text(stringResource(title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                status.name?.let {
+                    Text(if (status.count > 1) "(${status.index}/${status.count}) $it" else it, maxLines = 2)
+                }
+                val total = transfer?.total
+                if (transfer == null || total == null || transfer.bytes == 0L) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                } else {
+                    LinearProgressIndicator(
+                        progress = (transfer.bytes.toFloat() / total).coerceAtMost(1f),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (transfer != null && transfer.bytes > 0) {
+                    val context = LocalContext.current
+                    val done = Formatter.formatFileSize(context, transfer.bytes)
+                    Text(if (total == null) done else "$done / ${Formatter.formatFileSize(context, total)}")
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = cancel) { Text(stringResource(android.R.string.cancel)) }
+        },
+    )
+}
+
+@Composable
 private fun FirmwarePage(
     modifier: Modifier,
     viewModel: BiosSettingsViewModel,
@@ -402,6 +448,7 @@ private fun FirmwarePage(
         if (event == Lifecycle.Event.ON_RESUME) viewModel.refresh(context)
     }
     val progress by viewModel.progress.collectAsState()
+    val rom by viewModel.romProgress.collectAsState()
     val message by viewModel.message.collectAsState()
     val conflict by viewModel.replacement.collectAsState()
     val pending = conflict
@@ -426,6 +473,8 @@ private fun FirmwarePage(
                 }
             },
         )
+    } else if (rom != null) {
+        rom?.let { RomImportDialog(it, viewModel::cancel) }
     } else {
         progress?.let { value ->
             AlertDialog(
@@ -442,7 +491,7 @@ private fun FirmwarePage(
     key(pageKey) {
         ApexSettingsPage(modifier = modifier.fillMaxSize()) {
             message?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.primary) }
-            content(progress == null)
+            content(progress == null && rom == null)
         }
     }
 }

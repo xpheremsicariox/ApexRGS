@@ -73,6 +73,11 @@
     <string name="rom_replace_yes">Replace</string>
     <string name="rom_replace_no">Keep existing</string>
     <string name="rom_kept">Import canceled. Your existing games are unchanged.</string>
+    <string name="rom_opening">Opening game file…</string>
+    <string name="rom_copying">Copying game…</string>
+    <string name="rom_reading_7z">Reading 7z…</string>
+    <string name="rom_extracting_zip">Extracting ZIP…</string>
+    <string name="rom_extracting_7z">Extracting 7z…</string>
     <string name="rom_import_busy">Close the running game before importing ROMs.</string>
     <string name="rom_import_done">Added %1$d ROM file(s) to app storage under roms/%2$s/. Rescanning library.</string>
     <string name="rom_import_partial">Added %1$d ROM file(s). Could not import %2$s. This system accepts %3$s</string>
