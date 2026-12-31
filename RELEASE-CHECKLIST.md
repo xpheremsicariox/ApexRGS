@@ -16,5 +16,7 @@
 - [ ] versionCode/versionName bumped in apex-app/build.gradle.kts
 - [ ] App label shows ApexRGS on both variants. Verify the release APK has no debuggable flag.
 - [ ] Sign offline with the release keystore using [the pack instructions](docs/RELEASE-PACK.md)
-- [ ] APK updates the previous release signed with the same key. Back up test installs separately.
+- [ ] Confirm the release ID is `com.pheremsicario.apexrgs` and the test ID adds `.debug`. Check Settings → About ApexRGS.
+- [ ] Install alongside the legacy build. Verify separate storage, folder access, game shortcuts, save transfer and PS2 card restore using docs/INSTALL.txt.
+- [ ] For updates within the new release ID, verify the same signing key, a higher version code and retained data.
 - [ ] Release notes list user-facing changes only

@@ -4,6 +4,12 @@ ApexRGS is an independently maintained, modified fork of [Lemuroid](https://gith
 
 ApexRGS focuses on modern retro styling, customizable controls, performance profiles, Android compatibility and experimental GameCube integration. It is not an official Lemuroid release.
 
+## Moving from an older installation
+
+ApexRGS now installs alongside Lemuroid and earlier ApexRGS builds that used its Android ID. **Keep the old app installed until you verify your saves.** Private data stays with each installation. See the [transfer steps](docs/INSTALL.txt).
+
+On mobile, open **Settings → About ApexRGS** to check the Android package ID. Release builds use `com.pheremsicario.apexrgs` and test builds use `com.pheremsicario.apexrgs.debug`.
+
 ## Open-source license and credits
 
 The modified Lemuroid frontend is distributed under GNU GPL version 3; see [COPYING](COPYING). Individual cores and libraries have separate licenses. See [NOTICE.md](NOTICE.md), [bundled notices](apex-app/src/main/assets/licenses/) and the [release compliance checklist](docs/LICENSE-COMPLIANCE.md).

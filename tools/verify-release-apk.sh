@@ -12,7 +12,7 @@ expected=$(cat "$root/config/apexrgs-release.sha256")
 verify_candidate() {
     local apk=$1 info cert actual scheme code
     info=$("$sdk/aapt" dump badging "$apk") || die "Cannot inspect Android package"
-    grep -q "^package: name='com\.swordfish\.lemuroid' " <<< "$info" || die "Unexpected Android package"
+    bash "$root/tools/check-apk-id.sh" release <<< "$info" || die "Unexpected Android package"
     grep -Fxq "application-label:'ApexRGS'" <<< "$info" || die "Unexpected launcher label"
     if grep -q '^application-debuggable' <<< "$info"; then die "Debuggable APK rejected"; fi
     code=$(sed -n "s/^package: .*versionCode='\([0-9]*\)'.*/\1/p" <<< "$info")

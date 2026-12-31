@@ -1,3 +1,21 @@
+Moving from an older ApexRGS installation
+
+Keep the old app installed. Removing it can delete its saves, BIOS files and imported games.
+Android gives the new package separate storage. On mobile, check Settings > About ApexRGS.
+Release builds use com.pheremsicario.apexrgs and test builds use com.pheremsicario.apexrgs.debug.
+
+1. In the old app, save in the game and quit. Wait for sync to finish. For supported games,
+   long-press each game in the library and choose Export in-game save. Save to Documents.
+2. For PS2, use Settings > PlayStation 2 > Back up card for each occupied slot.
+3. Install the new app using the steps below. Select your shared game folder again and rescan.
+   For app-owned copies, use the original files in Settings > Add ROMs > Game ROMs or System BIOS.
+4. Before starting a PS2 game, import your cards into the empty slots in PlayStation 2 settings.
+5. For exported .srm saves, use the same game and version. Create a save in the new app and quit,
+   then long-press the game and choose Import in-game save. The save sizes must match.
+6. Load your games and check progress. Save states, settings and controller layouts do not
+   transfer with these steps. Keep the old app for any data you still need.
+
+Installation
 
 1. Extract the ZIP and open ApexRGS.apk on your Android device.
 2. If Android asks, allow installs from the file manager you used. You can turn this off afterward.

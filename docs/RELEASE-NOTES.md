@@ -1,8 +1,9 @@
 # ApexRGS 1.19.1
 
+- ApexRGS now has its own Android package ID. Keep your old installation until you transfer and verify your saves. See INSTALL.txt for steps.
 - Add games to individual system folders from Settings. ApexRGS shows which formats each system accepts.
 - Find the required BIOS folders for PS2, Sega CD and Lynx in BIOS and firmware.
-- Import a verified ARMSX2 ZIP or the extracted ARM64 `.so` file in PlayStation 2 settings. Existing verified PS2 engines still work.
+- Import a verified ARMSX2 ZIP or the extracted ARM64 `.so` file in PlayStation 2 settings. Install the engine again when moving to the new package.
 
 ## ApexRGS 1.19.0
 

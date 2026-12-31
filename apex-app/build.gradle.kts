@@ -20,7 +20,7 @@ android {
     defaultConfig {
         versionCode = 255
         versionName = "1.19.1"
-        applicationId = "com.swordfish.lemuroid"
+        applicationId = "com.pheremsicario.apexrgs"
     }
     flavorDimensions += listOf("opensource", "cores")
 

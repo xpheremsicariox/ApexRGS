@@ -6,10 +6,9 @@ die() { echo "$*" >&2; exit 1; }
 [[ $# == 3 ]] || die "Usage: bash tools/pack-apk.sh preview|release APK OUTPUT_DIRECTORY"
 mode=$1
 case "$mode" in
-    preview) package=com.swordfish.lemuroid.debug ;;
+    preview) ;;
     release)
         python3 tools/record-provenance.py --check-release
-        package=com.swordfish.lemuroid
         APEX_KEY_ALIAS=${APEX_KEY_ALIAS:-apexrgs}
         : "${APEX_KEYSTORE:?Set the path to your release keystore}"
         ;;
@@ -21,7 +20,7 @@ out=$(realpath "$3")
 tools="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}/build-tools/34.0.0"
 [[ -x "$tools/aapt" && -x "$tools/apksigner" ]] || die "Install Android build-tools 34.0.0"
 info=$("$tools/aapt" dump badging "$apk")
-grep -Fq "package: name='$package'" <<< "$info" || die "Unexpected package"
+bash tools/check-apk-id.sh "$mode" <<< "$info"
 grep -Fq "application-label:'ApexRGS'" <<< "$info" || die "Unexpected launcher label"
 version=$(sed -n "s/^package: .*versionName='\([^']*\)'.*/\1/p" <<< "$info")
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "Unexpected version"
@@ -69,7 +68,7 @@ cp apex-app/src/main/assets/licenses/*.txt "$work/licenses/"
 {
     echo "ApexRGS $version ($mode)"
     if [[ "$mode" == preview ]]; then
-        echo "Development build for testing only. Keep your existing test install to retain saves."
+        echo "Development build for testing only. Keep your old installation until you verify your saves."
     else
         echo "This is a separate installation from the preview. Back up and transfer saves before uninstalling anything."
     fi
