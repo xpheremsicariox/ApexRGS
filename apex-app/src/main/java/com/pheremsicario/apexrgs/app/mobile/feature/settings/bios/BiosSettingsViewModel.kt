@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import java.io.IOException
 
 class BiosSettingsViewModel(
     private val biosManager: BiosManager,
@@ -81,8 +82,8 @@ class BiosSettingsViewModel(
     )
 
     val supported = Process.is64Bit() && Build.SUPPORTED_64_BIT_ABIS.firstOrNull() == "arm64-v8a"
-    private val installed = MutableStateFlow<Boolean?>(null)
-    val engineInstalled = installed.asStateFlow()
+    private val installed = MutableStateFlow<Ps2Engine.Status?>(null)
+    val engineStatus = installed.asStateFlow()
 
     fun installEngine(
         context: Context,
@@ -98,7 +99,7 @@ class BiosSettingsViewModel(
                 }
                 try {
                     if (uri == null) {
-                        engine.download(update)
+                        if (!engine.download(update)) return@withContext R.string.ps2_no_update
                     } else {
                         val input =
                             context.contentResolver.openInputStream(uri)
@@ -108,6 +109,8 @@ class BiosSettingsViewModel(
                     R.string.ps2_engine_installed
                 } catch (_: Ps2Engine.WrongVersion) {
                     if (uri == null) R.string.ps2_engine_download_changed else R.string.ps2_engine_wrong_version
+                } catch (_: IOException) {
+                    R.string.ps2_engine_unavailable
                 }
             }
         }
@@ -134,11 +137,12 @@ class BiosSettingsViewModel(
         refreshJob =
             viewModelScope.launch {
                 if (scope == BiosScope.PS2) {
-                    installed.value = supported &&
-                        withContext(Dispatchers.IO) {
-                            val engine = Ps2Engine(context.noBackupFilesDir)
-                            runCatching { engine.verifiedFile() != null }.getOrDefault(false)
-                        }
+                    if (supported) {
+                        installed.value =
+                            withContext(Dispatchers.IO) {
+                                Ps2Engine(context.noBackupFilesDir).status()
+                            }
+                    }
                 } else {
                     info.value = biosManager.getBiosInfoAsync(scope)
                     romInfo.value = withContext(Dispatchers.IO) { buildRomSections() }
@@ -148,6 +152,22 @@ class BiosSettingsViewModel(
 
     fun cancel() {
         worker?.cancel()
+    }
+
+    // Keep Android's temporary read permission until extraction and any replacement prompt finish.
+    fun importDrop(
+        context: Context,
+        system: SystemID?,
+        uris: List<Uri>,
+        release: () -> Unit,
+    ): Boolean {
+        if (worker != null || uris.isEmpty()) {
+            release()
+            return false
+        }
+        if (system == null) importFirmware(context, uris) else importRomsForSystem(context, system, uris)
+        worker?.invokeOnCompletion { release() } ?: release()
+        return true
     }
 
     fun importFirmware(

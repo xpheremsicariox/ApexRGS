@@ -1,6 +1,9 @@
 # ApexRGS 1.19.1
 
 - ApexRGS now has its own Android package ID. Keep your old installation until you transfer and verify your saves. See INSTALL.txt for steps.
+- Home shows GameCube once a GameCube game is in your library.
+- Pick individual files, ZIP or 7z archives for games and BIOS. On Android 7 or later, drop them onto a system or the Import BIOS files button.
+- Check for ARMSX2 updates in Settings → ARMSX2. ApexRGS verifies Libretro’s signature and SHA-256 so new signed builds can install between app releases.
 - Add games to individual system folders from Settings. ApexRGS shows which formats each system accepts.
 - Import BIOS files for multiple consoles at once in Settings → Add ROMs → System BIOS. Required systems appear first in amber under Supported. Expand PlayStation 2 to select its default BIOS.
 - Tap ARMSX2 below Rescan in Settings to install the engine or import a verified ZIP or ARM64 `.so`. Install the engine again when moving to the new package.

@@ -19,6 +19,17 @@ Native modifications: tools/prepare-libretrodroid.py and tools/libretrodroid-sha
 Legacy binary collection: https://github.com/Swordfish90/LemuroidCores/tree/fee2e824525daa22bcf318f96127fe43fa8a15ad
 Core licensing reference: https://docs.libretro.com/development/licenses/
 
+Optional PlayStation 2 engine
+ARMSX2 by the ARMSX2 team and contributors, based on PCSX2.
+Libretro provides the Android core separately from the ApexRGS APK.
+https://github.com/ARMSX2/ARMSX2
+https://github.com/ARMSX2/ARMSX2/blob/d248e5ad759c77ecec2621345ce8d079578f5d50/COPYING.GPLv3
+https://github.com/PCSX2/pcsx2
+https://buildbot.libretro.com/
+Android core signing key and signature format from the RetroArch team, 2026 (GPL-3.0-or-later).
+https://github.com/libretro/RetroArch/blob/3590dfa7152e1fd2366d3ddd5afacb36f5e3c7a1/core_signing_keys.h
+https://github.com/libretro/RetroArch/blob/3590dfa7152e1fd2366d3ddd5afacb36f5e3c7a1/tools/core_sign.py
+
 Bundled core inventory: Stella, ProSystem, Handy, FCEUmm, Snes9x, Gambatte,
 mGBA, Genesis Plus GX, Mupen64Plus-Next, PCSX ReARMed, PPSSPP, FinalBurn Neo,
 MAME 2003-Plus, Beetle PCE Fast, Beetle NeoPop, Beetle Cygne,

@@ -43,9 +43,10 @@ class RomImportTest {
         val segacd = GameSystem.findById("scd")
         assertTrue(RomImport.isAllowed(segacd, "Game.cue"))
         assertTrue(RomImport.isAllowed(segacd, "Game.bin"))
-        // PS2 single-disc 7z stays PS2-only.
-        assertTrue(RomImport.isAllowed(GameSystem.findById("ps2_disc"), "Game.7z"))
-        assertFalse(RomImport.isAllowed(nes, "Game.7z"))
+        for (system in GameSystem.all()) {
+            assertTrue(RomImport.isAllowed(system, "Game.7Z"))
+            assertTrue(RomImport.isAllowed(system, "Game.ZIP"))
+        }
     }
 
     @get:Rule
@@ -113,6 +114,33 @@ class RomImportTest {
         }
         assertEquals("second", installed.readText())
         assertEquals(listOf("Test.z64"), installed.parentFile.list()?.toList())
+    }
+
+    @Test
+    fun archivedCartridgesExtractAndArcadeSetsStayTogether() {
+        val archive = temp.newFile("multi.7z")
+        SevenZOutputFile(archive).use {
+            it.putArchiveEntry(SevenZArchiveEntry().apply { name = "games/Seven.nes" })
+            it.write("game".toByteArray())
+            it.closeArchiveEntry()
+        }
+        batch("nes").use { batch ->
+            batch.add("game.zip", zip("games/Zip.nes").inputStream())
+            archive.inputStream().use { batch.add("game.7z", it) }
+            batch.install()
+        }
+        assertEquals("game", File(app, "nes/Seven.nes").readText())
+        assertEquals("image", File(app, "nes/Zip.nes").readText())
+        val original = zip("part.bin")
+        batch("fbneo").use { batch ->
+            batch.add("set.zip", original.inputStream())
+            archive.inputStream().use { batch.add("other.7z", it) }
+            batch.install()
+        }
+        assertTrue(original.contentEquals(File(app, "fbneo/set.zip").readBytes()))
+        java.util.zip.ZipFile(File(app, "fbneo/other.zip")).use {
+            assertEquals("game", it.getInputStream(it.getEntry("games/Seven.nes")).reader().readText())
+        }
     }
 
     @Test

@@ -10,6 +10,14 @@ ApexRGS loads ARMSX2 inside its game process on ARM64 Android. The APK includes 
 4. Start with OpenGL ES. If a game has graphics problems, switch the PS2 renderer to Software and restart the game. Both modes require a working graphics context. Software can be slow.
 5. Check the first playable scene, both sticks and L3/R3. Make a memory card save, close the game and reopen it to verify the save. Use **Play** in the pause menu for manual save slots, quick saves and fast-forward. Speed depends on the phone and game.
 
+## Updates and credits
+
+**Settings → ARMSX2** shows the verified engine revision or a short SHA-256 identifier for a newer signed build. Tap **Check and install update**. ApexRGS checks Libretro’s signature first and skips the ZIP if you already have that engine. No background downloads run. Save to a memory card before updating because save states can depend on the engine version.
+
+If Libretro publishes its ZIP and signature at different times, verification may fail temporarily. Keep your current engine and retry later. **Import ARMSX2 ZIP or .so** accepts the offline builds listed below, including older backups.
+
+[ARMSX2](https://github.com/ARMSX2/ARMSX2) is developed by the ARMSX2 team and contributors, based on [PCSX2](https://github.com/PCSX2/pcsx2). [Libretro](https://buildbot.libretro.com/) provides the separate Android core build.
+
 **Remove engine and keep saves** removes the downloaded library. It leaves the BIOS, game files and ARMSX2 memory cards in place. Clearing Android app data or uninstalling ApexRGS can remove private saves.
 
 ## Memory cards and save states
@@ -71,20 +79,21 @@ The scanner checks SYSTEM.CNF, its BOOT2 path and the target executable. Check *
 
 Run `python3 tools/prepare-chd.py` before Gradle for the read-only libchdr scanner. The APK build does not fetch ARMSX2. The GitHub Actions branch build checks that the APK contains no PS2 engine.
 
-The installer checks the exact entry name, size and SHA-256 before replacing the engine. The game process repeats the size and digest checks at launch. The [Libretro ARM64 nightly](https://buildbot.libretro.com/nightly/android/latest/arm64-v8a/armsx2_libretro_android.so.zip) can change. If the version check fails, use **Import ARMSX2 ZIP or .so** with a matching archive or the extracted ARM64 library. Both formats require the same exact size and SHA-256. The automatic download still requires a ZIP. Do not rename or substitute another core.
+The installer verifies the [Libretro signature](https://buildbot.libretro.com/nightly/android/latest/arm64-v8a/armsx2_libretro_android.so.sig) for the [ARM64 nightly](https://buildbot.libretro.com/nightly/android/latest/arm64-v8a/armsx2_libretro_android.so.zip) using Android’s SHA256withECDSA provider and the [Libretro production public key](https://github.com/libretro/RetroArch/blob/3590dfa7152e1fd2366d3ddd5afacb36f5e3c7a1/core_signing_keys.h) with ID `d28989b6af403a92`. The signed RACSIG01 record binds the exact core filename, build timestamp and SHA-256 of the extracted bytes. New downloads must be ARM64 ELF shared libraries up to 64 MiB, signed at or after the d248e5ad build. ApexRGS keeps the previous engine if verification fails. A signing key change requires review and an app update.
 
-The installer and game loader accept the following ARM64 builds. An existing verified installation can stay in place. A failed download or import leaves the existing engine intact.
+The loader checks the file again offline. For builds outside the table, it checks the stored signature and binary digest together. The following exact size and SHA-256 pairs also support existing installations and manual imports without a network connection.
 
 | Revision identified in the library | Bytes | SHA-256 of uncompressed library |
 | --- | ---: | --- |
 | [643ee069](https://github.com/ARMSX2/ARMSX2/tree/643ee0696f80129df3e91bccddd76a2a1e63ba53) | 34247000 | `d2e69515fcac40a754863e872d4c8f123e9986b6c6d1a80e1a1c4c559cfd1cea` |
 | [d883613a](https://github.com/ARMSX2/ARMSX2/tree/d883613a29b07ed7d2d47535c59c2df2d85020d7) | 34257624 | `ff396be78da8eeeabb01b87dc94f69b9066045c24ca3c130797a46970f034d64` |
 | [dc50d418](https://github.com/ARMSX2/ARMSX2/tree/dc50d4188a51e98b9f91198678533809284be13f) | 34279576 | `6524e94f202aef8039c07647b26518a67df2af3fa44423f57af1df2e6b17fb00` |
+| [d248e5ad](https://github.com/ARMSX2/ARMSX2/tree/d248e5ad759c77ecec2621345ce8d079578f5d50) | 34278872 | `9474f2db834dee030c18606536d118a51e9adc5d99a18c84350027fb42fc5c7e` |
 
-Before signing, download the current Libretro ARM64 ZIP and run the installer and launch checks against that file. Use an absolute path and force a fresh test because the nightly can change after a successful build.
+For a release check, download the ZIP and its matching signature from the links above. Test a fresh signed installation outside the embedded list, a second check without a ZIP download, offline launch verification, and rejection of a modified file. To test manual import separately, set `APEXRGS_PS2_ZIP` to a ZIP listed in the table.
 
 ```sh
-APEXRGS_PS2_ZIP="$PWD/armsx2_libretro_android.so.zip" ./gradlew :apex-shared:testDebugUnitTest --rerun-tasks --tests '*Ps2EngineTest'
+APEXRGS_SIGNED_PS2_ZIP="$PWD/armsx2_libretro_android.so.zip" APEXRGS_PS2_SIG="$PWD/armsx2_libretro_android.so.sig" ./gradlew :apex-shared:testDebugUnitTest --rerun-tasks --tests '*Ps2EngineTest'
 ```
 
 The ZIP must contain only `armsx2_libretro_android.so`. Engine data lives in `system/armsx2/pcsx2/` under app storage, with the selected BIOS at `bios/selected.bin`.

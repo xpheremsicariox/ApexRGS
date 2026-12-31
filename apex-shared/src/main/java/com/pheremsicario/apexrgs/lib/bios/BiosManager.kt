@@ -9,6 +9,7 @@ import com.pheremsicario.apexrgs.lib.library.db.entity.Game
 import com.pheremsicario.apexrgs.lib.storage.DirectoriesManager
 import com.pheremsicario.apexrgs.lib.storage.StorageFile
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.File
@@ -24,11 +25,12 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
     suspend fun importFirmware(open: () -> InputStream?): Boolean =
         withContext(Dispatchers.IO) {
             ensureBiosFolders()
-            importKnownFirmware(
+            importFirmwareBundle(
                 directoriesManager.getSystemDirectory(),
                 SUPPORTED_BIOS,
                 open() ?: throw IOException("Cannot open firmware"),
                 manual = true,
+                checkActive = { ensureActive() },
             )
         }
 
@@ -154,6 +156,24 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
         withContext(Dispatchers.IO) {
             getBiosInfo(scope)
         }
+
+    internal fun importBiosFolderFile(
+        path: String?,
+        timestampMs: Long,
+        input: InputStream,
+        checkActive: () -> Unit,
+    ): Boolean {
+        val system = SystemFolders.biosSystemForPath(path)
+        val catalog = SUPPORTED_BIOS.filter { system == null || it.systemID == system }
+        return importFirmwareBundle(
+            directoriesManager.getSystemDirectory(),
+            catalog,
+            input,
+            manual = false,
+            timestamp = normalizeTimestamp(timestampMs),
+            checkActive = checkActive,
+        )
+    }
 
     fun tryAddBiosAfter(
         storageFile: StorageFile,

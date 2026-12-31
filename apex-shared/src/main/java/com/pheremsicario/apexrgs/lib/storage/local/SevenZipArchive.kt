@@ -10,13 +10,14 @@ internal object SevenZipArchive {
     fun <T> withArchive(
         directory: File,
         input: InputStream,
+        maxBytes: Long = Long.MAX_VALUE,
         action: (SevenZFile) -> T,
     ): T {
         val temporary = File.createTempFile("archive-", ".7z", directory)
         try {
             input.use { source ->
                 temporary.outputStream().use { output ->
-                    copyBounded(source, output, directory.usableSpace)
+                    copyBounded(source, output, minOf(directory.usableSpace, maxBytes))
                 }
             }
             // commons-compress 1.27 has no setMaxMemoryLimitKiB (added in 1.28);

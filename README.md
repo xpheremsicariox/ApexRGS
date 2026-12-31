@@ -247,7 +247,10 @@ or **Other**, then tap a system such as **N64** and pick your files. ApexRGS
 copies the files into its own system folder and rescans. Keep the originals
 because uninstalling the app removes imported copies.
 
-For PS1, PS2 and PSP you can pick unpacked images or import a ZIP or 7z archive.
+Select individual game files, ZIP or 7z archives. On Android 7 or later you
+can also drag files from a file manager onto the system button. Only games
+supported by that system can be imported. Arcade ZIP sets stay packed.
+For other systems, use archives containing the game files directly.
 Keep each CUE with all its tracks. Archives unpack into the selected system
 folder, so filenames must be unique. A single-track ISO 9660 `.raw` file
 imports as an ISO for 2048-byte sectors or as a CUE/BIN pair for 2352-byte
@@ -257,7 +260,8 @@ When files already exist in the destination, **Replace** installs the selection.
 **Keep existing** cancels the entire import. The external folder remains read-only.
 
 Use **Settings → Add ROMs → System BIOS → Import BIOS files** to select files for multiple consoles at once.
-ApexRGS checks each file against the supported catalog. Under **Supported**, required systems appear first in amber.
+Choose loose BIOS files, ZIP or 7z archives, or drop them onto the import button on Android 7 or later.
+ApexRGS checks the contents against the supported catalog. BIOS archives allow up to 256 entries and 128 MiB expanded. Under **Supported**, required systems appear first in amber.
 Tap a system to see installed files, remove a BIOS or check available versions. Expand PlayStation 2 to set its default.
 Imported firmware stays in app storage.
 ApexRGS can also read existing BIOS folders during a scan.

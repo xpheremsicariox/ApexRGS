@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -124,7 +125,7 @@ private fun SystemBios(
         Button(
             enabled = enabled,
             onClick = { picker.launch(arrayOf("*/*")) },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().fileDrop(viewModel, enabled),
         ) {
             Text(stringResource(R.string.firmware_pick_any))
         }
@@ -288,7 +289,7 @@ private fun RomFoldersGroup(
                             val label = stringResource(system.shortTitleResId)
                             val title = stringResource(system.titleResId)
                             OutlinedButton(
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.weight(1f).fileDrop(viewModel, progress == null, section.systemID),
                                 enabled = progress == null,
                                 onClick = {
                                     target = section.systemID
@@ -335,7 +336,9 @@ fun Ps2SettingsScreen(
     viewModel: BiosSettingsViewModel,
 ) {
     val context = LocalContext.current.applicationContext
-    val engineInstalled by viewModel.engineInstalled.collectAsState()
+    val status by viewModel.engineStatus.collectAsState()
+    val engine = status
+    val links = LocalUriHandler.current
     val enginePicker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) viewModel.installEngine(context, uri)
@@ -344,24 +347,44 @@ fun Ps2SettingsScreen(
         SettingsCard(stringResource(R.string.ps2_engine)) {
             when {
                 !viewModel.supported -> Text(stringResource(R.string.ps2_engine_arm64))
-                engineInstalled == null -> LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                engineInstalled == true -> {
-                    Text(stringResource(R.string.ps2_engine_ready))
-                    TextButton(enabled = enabled, onClick = { viewModel.removeEngine(context) }) {
-                        Text(stringResource(R.string.ps2_engine_remove))
-                    }
-                }
+                engine == null -> LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 else -> {
-                    Text(stringResource(R.string.ps2_engine_description))
+                    val revision = engine.installed
+                    if (revision == null) {
+                        Text(stringResource(R.string.ps2_engine_description))
+                    } else {
+                        Text(stringResource(R.string.ps2_engine_ready, revision))
+                        engine.newerPinnedRevision?.let { newer ->
+                            Text(
+                                stringResource(R.string.ps2_engine_newer, newer),
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        Text(
+                            stringResource(R.string.ps2_engine_check_hint),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                    val label = if (revision == null) R.string.ps2_engine_install else R.string.ps2_engine_update
                     OutlinedButton(
                         enabled = enabled,
                         onClick = { viewModel.installEngine(context) },
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text(stringResource(R.string.ps2_engine_install)) }
+                    ) { Text(stringResource(label)) }
                     TextButton(enabled = enabled, onClick = { enginePicker.launch(arrayOf("*/*")) }) {
                         Text(stringResource(R.string.ps2_engine_import))
                     }
+                    if (revision != null) {
+                        TextButton(enabled = enabled, onClick = { viewModel.removeEngine(context) }) {
+                            Text(stringResource(R.string.ps2_engine_remove))
+                        }
+                    }
                 }
+            }
+            HorizontalDivider()
+            Text(stringResource(R.string.ps2_engine_credits), style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = { links.openUri("https://github.com/ARMSX2/ARMSX2") }) {
+                Text(stringResource(R.string.ps2_engine_project))
             }
         }
     }

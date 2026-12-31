@@ -8,7 +8,9 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.RandomAccessFile
 import java.util.UUID
+import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 
 /** Stage the selection off the scanner's path until the user approves any replacements. */
 class RomImportBatch(
@@ -50,9 +52,12 @@ class RomImportBatch(
                     return super.read(b, off, len)
                 }
             }
+        val arcade = system.id == SystemID.FBNEO || system.id == SystemID.MAME2003PLUS
         when {
-            playStation && extension == "zip" -> unzip(input)
-            playStation && extension == "7z" -> un7z(input)
+            arcade && extension == "zip" -> stage(safeName, input, MAX_EXPANDED)
+            arcade && extension == "7z" -> arcadeZip(safeName.substringBeforeLast('.'), input)
+            extension == "zip" -> unzip(input)
+            extension == "7z" -> un7z(input)
             else -> stage(safeName, input, Long.MAX_VALUE)
         }
         require(files.size > before) { "No supported game files" }
@@ -93,6 +98,48 @@ class RomImportBatch(
                 if (entry.isDirectory || !entry.hasStream()) continue
                 val name = gameEntry(entry.name) ?: continue
                 archive.getInputStream(entry).use { require(stage(name, it, entry.size) == entry.size) }
+            }
+        }
+    }
+
+    // Arcade cores identify a complete set by the ZIP filename. Keep its chip files together.
+    private fun arcadeZip(
+        base: String,
+        input: InputStream,
+    ) {
+        SevenZipArchive.withArchive(staging, input) { archive ->
+            val entries = archive.entries.filter { !it.isDirectory && it.hasStream() }
+            require(entries.size in 1..MAX_ENTRIES)
+            val packaged = entries.all { it.name.endsWith(".zip", true) }
+            var remaining = MAX_EXPANDED
+            val output = if (packaged) null else ZipOutputStream(output("$base.zip").outputStream().buffered())
+            output.use { zip ->
+                for (entry in entries) {
+                    checkActive()
+                    require(entry.size in 1..remaining)
+                    remaining -= entry.size
+                    val path = entry.name.replace('\\', '/')
+                    require(!path.startsWith('/') && ".." !in path.split('/') && path.none { it.isISOControl() })
+                    archive.getInputStream(entry).use { stream ->
+                        if (zip == null) {
+                            require(stage(RomImport.safeFileName(path), stream, entry.size) == entry.size)
+                        } else {
+                            require(!path.endsWith(".zip", true))
+                            zip.putNextEntry(ZipEntry(path))
+                            var written = 0L
+                            while (true) {
+                                checkActive()
+                                val count = stream.read(buffer)
+                                if (count < 0) break
+                                written += count
+                                require(written <= entry.size)
+                                zip.write(buffer, 0, count)
+                            }
+                            require(written == entry.size)
+                            zip.closeEntry()
+                        }
+                    }
+                }
             }
         }
     }
