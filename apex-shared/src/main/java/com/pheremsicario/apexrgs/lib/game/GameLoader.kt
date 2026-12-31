@@ -167,7 +167,7 @@ class GameLoader(
                         try {
                             Ps2BiosStore(directoriesManager.getSystemDirectory()).prepareArmsx2(region)
                                 ?: throw GameLoaderException(
-                                    GameLoaderError.Ps2Disc("Select a PS2 BIOS in Settings → PlayStation 2."),
+                                    GameLoaderError.Ps2Disc("Select a PS2 BIOS in Settings → Add ROMs → System BIOS."),
                                 )
                         } catch (e: IOException) {
                             throw GameLoaderException(GameLoaderError.Ps2Disc("Cannot stage the selected PS2 BIOS."), e)

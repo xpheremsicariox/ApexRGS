@@ -233,7 +233,7 @@ ISO files can belong to several consoles, so the folder decides which one to use
   supported 512 KiB dump. The file is identified by its contents and survives
   library rescans. Supported versions are listed on that screen.
 - **PSP** uses built-in firmware support.
-- **PS2** uses the optional in-app ARMSX2 engine. Install it in **Settings → PlayStation 2** and import your PS2 BIOS. Use this dashboard to back up memory cards and manage region matching.
+- **PS2** uses the optional in-app ARMSX2 engine. Install it and back up memory cards in **Settings → PlayStation 2**. Import and select your PS2 BIOS and set region matching in **Settings → Add ROMs → System BIOS**.
 
 ### Per-system folders and BIOS
 
@@ -256,8 +256,7 @@ Mode 1 or Mode 2 data tracks on PS1 and PS2.
 When files already exist in the destination, **Replace** installs the selection.
 **Keep existing** cancels the entire import. The external folder remains read-only.
 
-Use **Settings → Add ROMs → System BIOS** for console firmware. **Manage PS2 BIOS**
-opens the same dashboard as **Settings → PlayStation 2**.
+Use **Settings → Add ROMs → System BIOS** for console firmware.
 Imported firmware stays in app storage.
 ApexRGS can also read existing BIOS folders during a scan.
 

@@ -4,11 +4,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -18,13 +16,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.pheremsicario.apexrgs.app.shared.game.GameProcessLock
-import com.pheremsicario.apexrgs.app.utils.android.settings.booleanPreferenceState
-import com.pheremsicario.apexrgs.lib.core.Ps2Extras
 import com.pheremsicario.apexrgs.lib.core.Ps2MemoryCards
 import com.pheremsicario.apexrgs.lib.storage.DirectoriesManager
 import kotlinx.coroutines.CancellationException
@@ -34,12 +29,6 @@ import kotlinx.coroutines.withContext
 
 @Composable
 internal fun Ps2Dashboard() {
-    val automatic = booleanPreferenceState(Ps2Extras.AUTO_BIOS, true)
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Match BIOS to disc region", Modifier.weight(1f))
-        Switch(checked = automatic.value, onCheckedChange = { automatic.value = it })
-    }
-    Text("Your selected BIOS is used when a matching region is unavailable. Turn matching off to always use it.")
     Ps2CardManager()
     Text("Disc swapping", style = MaterialTheme.typography.titleMedium)
     Text(

@@ -7,6 +7,8 @@
     <string name="firmware_pick_ps1">Import PS1 BIOS</string>
     <string name="firmware_pick_ps2">Import PS2 BIOS</string>
     <string name="firmware_ps2">PS2 BIOS</string>
+    <string name="firmware_ps2_match">Match BIOS to disc region</string>
+    <string name="firmware_ps2_fallback">Your selected BIOS is used when a matching region is unavailable. Turn matching off to always use it.</string>
     <string name="firmware_ps2_default">ARMSX2 requires a BIOS. Import one or more supported 4 MiB dumps from your consoles.</string>
     <string name="firmware_ps2_detected">Installed BIOS files · %1$d</string>
     <string name="firmware_ps2_selected">PS2 BIOS selected.</string>
@@ -35,7 +37,6 @@
     <string name="touch_combo_numbers">Use numbers for shortcut labels</string>
     <string name="touch_combo_hint">Hold a shortcut to press both buttons. Move, resize or hide each shortcut in Edit Controls. Hiding a linked button also hides its shortcut.</string>
     <string name="dreamcast_boot_diagnostic">Dreamcast startup: video %1$d, audio %2$d, pixel check %3$d. If the screen stays black, report these values.</string>
-    <string name="ps2_ready">Installed and verified. BIOS ready.</string>
     <string name="ps2_engine">PS2 engine · ARMSX2</string>
     <string name="ps2_engine_arm64">Requires a 64-bit ARM device.</string>
     <string name="ps2_engine_description">Optional in-app engine from Libretro. Downloads about 13 MB and uses 34 MB of storage. Games and BIOS are supplied separately.</string>
@@ -69,7 +70,6 @@
     <string name="rom_replace_yes">Replace</string>
     <string name="rom_replace_no">Keep existing</string>
     <string name="rom_kept">Import canceled. Your existing games are unchanged.</string>
-    <string name="rom_ps2_link">Manage PS2 BIOS</string>
     <string name="rom_import_busy">Close the running game before importing ROMs.</string>
     <string name="rom_import_done">Added %1$d ROM file(s) to app storage under roms/%2$s/. Rescanning library.</string>
     <string name="rom_import_partial">Added %1$d ROM file(s). Could not import %2$s. This system accepts %3$s</string>

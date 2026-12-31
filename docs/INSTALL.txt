@@ -20,7 +20,7 @@ Installation
 1. Extract the ZIP and open ApexRGS.apk on your Android device.
 2. If Android asks, allow installs from the file manager you used. You can turn this off afterward.
 3. Select a game folder in ApexRGS and rescan. Organize games in console folders.
-4. For PS2, open Settings > PlayStation 2. Install the optional engine and import a BIOS from your console.
+4. For PS2, install the engine in Settings > PlayStation 2. Import your console BIOS in Settings > Add ROMs > System BIOS.
 5. To personalize the library, open Home > Customize. To set shortcuts, open the in-game controller settings.
 
 The pack includes no games or PS2 BIOS. The optional PS2 engine is separate.

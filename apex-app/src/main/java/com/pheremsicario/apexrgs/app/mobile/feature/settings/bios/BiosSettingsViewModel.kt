@@ -133,7 +133,6 @@ class BiosSettingsViewModel(
         refreshJob?.cancel()
         refreshJob =
             viewModelScope.launch {
-                info.value = biosManager.getBiosInfoAsync(scope)
                 if (scope == BiosScope.PS2) {
                     installed.value = supported &&
                         withContext(Dispatchers.IO) {
@@ -141,6 +140,7 @@ class BiosSettingsViewModel(
                             runCatching { engine.verifiedFile() != null }.getOrDefault(false)
                         }
                 } else {
+                    info.value = biosManager.getBiosInfoAsync(scope)
                     romInfo.value = withContext(Dispatchers.IO) { buildRomSections() }
                 }
             }
