@@ -4,8 +4,8 @@ ApexRGS loads ARMSX2 inside its game process on ARM64 Android. The APK includes 
 
 ## Setup
 
-1. Open **Settings → PlayStation 2** on mobile. Under **PS2 engine · ARMSX2**, tap **Install PS2 engine**. Wait for **Installed and verified**. The app downloads about 13 MB from Libretro and installs a 34 MB library in private storage.
-2. Tap **Import PS2 BIOS**. Choose a supported 4 MiB dump from your PS2 console. If you import several versions, pick a fallback. Region matching defaults to on. Turn it off to force the selected BIOS. No firmware comes with the engine.
+1. Open **Settings** on mobile. Tap **ARMSX2** just below **Rescan**, then **Install PS2 engine**. Wait for **Installed and verified**. The app downloads about 13 MB from Libretro and installs a 34 MB library in private storage.
+2. Open **Settings → Add ROMs → System BIOS** and tap **Import BIOS files**. Choose a supported 4 MiB dump from your PS2 console. Under **Supported**, expand **PlayStation 2** to select a default BIOS. Region matching defaults to on. Turn it off to force the selected BIOS. No firmware comes with the engine.
 3. Put one uncompressed ISO in a folder named `PS2` or `PlayStation 2` under your games directory and rescan. Choose the game under **PlayStation 2 (experimental)**. Keep PS1 and PSP in separate folders.
 4. Start with OpenGL ES. If a game has graphics problems, switch the PS2 renderer to Software and restart the game. Both modes require a working graphics context. Software can be slow.
 5. Check the first playable scene, both sticks and L3/R3. Make a memory card save, close the game and reopen it to verify the save. Use **Play** in the pause menu for manual save slots, quick saves and fast-forward. Speed depends on the phone and game.
@@ -14,7 +14,7 @@ ApexRGS loads ARMSX2 inside its game process on ARM64 Android. The APK includes 
 
 ## Memory cards and save states
 
-Save from inside the game to use ARMSX2 memory cards. Close the game before using **Settings → PlayStation 2** to back up cards or import a card into an empty slot. The two standard slots use Mcd001.ps2 and Mcd002.ps2. Import accepts raw 8, 16, 32 or 64 MiB PS2 card images with spare page data. The game decides which slots it uses. Keep an external backup before updating the engine.
+Save from inside the game to use ARMSX2 memory cards. Long-press any PS2 game in the library and choose **PS2 memory cards** to back up cards or import a card into an empty slot. To restore a backup, import it before playing for the first time. While playing, save in the game and use **Pause → Play → PS2 memory cards → Quit and manage cards**. Transfers wait for the game to close. The two standard slots use Mcd001.ps2 and Mcd002.ps2. Import accepts raw 8, 16, 32 or 64 MiB PS2 card images with spare page data. The game decides which slots it uses. Keep an external backup before updating the engine.
 
 Manual save states use the current engine format. Keep a normal memory card save as well. Quick saves last for the current session. ApexRGS leaves automatic restore off for PS2. Load a state with the same game, disc order and active disc.
 

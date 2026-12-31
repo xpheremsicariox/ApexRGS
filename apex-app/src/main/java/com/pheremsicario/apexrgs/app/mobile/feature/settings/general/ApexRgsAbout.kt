@@ -62,6 +62,12 @@ internal fun ApexRgsAbout() {
 
     ApexCardSettingsGroup(title = { Text(stringResource(R.string.apexrgs_about)) }) {
         ApexRgsBrand(Modifier.padding(16.dp))
+        SelectionContainer {
+            Text(
+                text = stringResource(R.string.apexrgs_package_id, context.packageName),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
         Text(
             text = stringResource(R.string.apexrgs_upstream_credit),
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),

@@ -9,7 +9,7 @@
 - Bundle original GPL, native frontend GPL, Dolphin
   licensing overview, four restricted-core reference licenses and inherited
   dependency notices; expose offline in Settings > About.
-- Link ApexRGS and original source repositories. Preserve package ID.
+- Link ApexRGS and original source repositories. Retain upstream attribution under the independent ApexRGS package ID.
 
 ## Phase 7 evidence and safeguards (2026-12-22)
 

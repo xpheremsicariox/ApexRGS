@@ -55,10 +55,17 @@ class Ps2ExtrasTest {
             "Sony PS2 Memory Card Format ".toByteArray().copyInto(raw)
             cards.install(1, raw.inputStream())
             assertEquals(raw.size.toLong(), cards.size(1))
-            assertThrows(IllegalArgumentException::class.java) { cards.install(1, raw.inputStream()) }
-            val output = java.io.ByteArrayOutputStream()
-            cards.export(1, output)
-            assertTrue(raw.contentEquals(output.toByteArray()))
+            assertEquals(0L, cards.size(2))
+            raw[raw.lastIndex] = 2
+            cards.install(2, raw.inputStream())
+            val reopened = Ps2MemoryCards(root)
+            for (slot in 1..2) {
+                assertThrows(IllegalArgumentException::class.java) { reopened.install(slot, raw.inputStream()) }
+                val output = java.io.ByteArrayOutputStream()
+                reopened.export(slot, output)
+                raw[raw.lastIndex] = if (slot == 1) 0 else 2
+                assertTrue(raw.contentEquals(output.toByteArray()))
+            }
         } finally {
             root.deleteRecursively()
         }

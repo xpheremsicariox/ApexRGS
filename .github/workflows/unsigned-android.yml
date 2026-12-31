@@ -50,7 +50,7 @@ jobs:
           cp apex-app/build/outputs/apk/freeBundle/release/*-unsigned.apk "$out/ApexRGS-unsigned.apk"
           apk="$out/ApexRGS-unsigned.apk"
           "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$apk" > "$out/badging.txt"
-          grep -F "package: name='com.swordfish.lemuroid'" "$out/badging.txt"
+          bash tools/check-apk-id.sh release < "$out/badging.txt"
           if grep -q '^application-debuggable' "$out/badging.txt"; then exit 1; fi
           python3 tools/verify-notices.py "$apk"
           python3 tools/audit-native.py "$apk" --output "$out/native.json"

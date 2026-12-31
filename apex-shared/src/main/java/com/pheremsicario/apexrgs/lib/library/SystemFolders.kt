@@ -7,7 +7,7 @@ package com.pheremsicario.apexrgs.lib.library
  * - ROMs go in a folder named for the system (`lynx/`, `segacd/`,
  *   `nes/`, ...). The nearest matching folder decides the system
  *   for shared formats, gated by the system's supported extensions.
- * - BIOS setup is in-app (Settings > BIOS and firmware, PS2-style);
+ * - BIOS setup is in-app (Settings > Add ROMs > System BIOS);
  *   `bios/<system>/` in the ROM root is a bonus scanner import ONLY
  *   for systems that cannot boot
  *   without it: Lynx (`bios/lynx/lynxboot.img`), Sega CD

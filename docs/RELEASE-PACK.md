@@ -4,7 +4,7 @@
 
 After Checkstyle passes, download either **ApexRGS.apk** or the **preview ZIP** from that run. They contain the same signed test build. The ZIP also contains installation instructions, release notes, license information and SHA-256 checksums. Extract the ZIP before installing. On Linux, run `sha256sum -c SHA256SUMS` in the extracted folder to check the files.
 
-The launcher name is ApexRGS for both builds. The test package keeps its existing ID and test certificate to preserve upgrades. Test artifacts on GitHub Actions may be publicly accessible. Signing keys for production stay offline. No workflow publishes a GitHub release.
+The launcher name is ApexRGS for both builds. Check Settings → About ApexRGS on mobile for the installed package ID. Test artifacts on GitHub Actions may be publicly accessible. Signing keys for production stay offline. No workflow publishes a GitHub release.
 
 ## Prepare an unsigned candidate
 
@@ -37,7 +37,9 @@ Extract the private backup outside the checkout and set `APEX_KEYSTORE` as above
 
 The tools prompt for the password. For unattended use, `APEX_PASSWORD_FILE` can point to a private password file outside the checkout. Never pass the password itself on the command line or store it in source control. Keep the keystore and its backup outside the repository. Use the same certificate for updates. The script checks the package, label, signature and native binaries and creates the versioned ZIP in dist. Keep the native report, provenance snapshots and R8 mapping with the build record. Arrange complete corresponding source access separately.
 
-The production ID `com.swordfish.lemuroid` is inherited from upstream. It can conflict with a separately signed Lemuroid installation. The test ID ends in `.debug`. Back up and transfer saves before removing either app. Test production installs and updates on a spare device before distribution.
+The release ID is `com.pheremsicario.apexrgs`. The test ID is `com.pheremsicario.apexrgs.debug`. Both install independently of older builds that used Lemuroid’s ID. Follow the [transfer steps](INSTALL.txt) and verify saves before removing an older installation.
+
+For the first release under this ID, leave `APEX_PREVIOUS_RELEASE` unset. For future updates, supply the preceding signed release with this same ID. Test both a fresh install and an update on a spare device when an earlier release exists.
 
 
 ## Verify a signed APK without the private key
@@ -49,4 +51,4 @@ bash tools/verify-release-apk.sh ApexRGS.apk
 bash tools/verify-release-apk.sh ApexRGS.apk previous/ApexRGS.apk
 ```
 
-The check requires the production package ID, ApexRGS label, alignment, a non-debuggable manifest, one pinned signing certificate and valid v1, v2 and v3 signatures. For updates it verifies both APKs and requires an increasing version code. Test startup, saves and upgrades on a device before distribution. The build 318 test APK has a separate ID and does not qualify as a previous production APK.
+The check requires the production package ID, ApexRGS label, alignment, a non-debuggable manifest, one pinned signing certificate and valid v1, v2 and v3 signatures. For updates it verifies both APKs and requires an increasing version code. Test startup, saves and upgrades on a device before distribution. The verifier rejects test builds and legacy package IDs as update baselines.

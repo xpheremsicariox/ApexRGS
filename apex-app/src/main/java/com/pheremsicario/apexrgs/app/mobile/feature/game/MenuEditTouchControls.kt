@@ -766,10 +766,10 @@ internal fun MenuEditTouchControls(
             }
             SpeedRows()
             if (ps2Keys != null) {
-                Text(
-                    "Use in-game memory cards or manual save slots. Load states on the same disc.",
-                    color = ApexSecondaryText,
-                )
+                ActionRow(
+                    stringResource(R.string.ps2_cards_title),
+                    stringResource(R.string.ps2_cards_hint),
+                ) { confirmAction = "ps2cards" }
             } else if (viewModel.supportsQuickSave) {
                 SwitchRow(
                     stringResource(R.string.apex_menu_autosave_progress),
@@ -2540,11 +2540,16 @@ internal fun MenuEditTouchControls(
                     }
                 },
             )
-        "quit" ->
+        "quit", "ps2cards" -> {
+            val manageCards = confirmAction == "ps2cards" && ps2Keys != null
             AlertDialog(
                 onDismissRequest = { confirmAction = null },
-                title = { Text(stringResource(R.string.pause_quit_title)) },
-                text = { Text(stringResource(R.string.pause_progress)) },
+                title = {
+                    Text(stringResource(if (manageCards) R.string.ps2_cards_title else R.string.pause_quit_title))
+                },
+                text = {
+                    Text(stringResource(if (manageCards) R.string.ps2_cards_confirm else R.string.pause_progress))
+                },
                 dismissButton = {
                     TextButton(onClick = { confirmAction = null }) {
                         Text(stringResource(R.string.cancel))
@@ -2554,13 +2559,17 @@ internal fun MenuEditTouchControls(
                     TextButton(
                         onClick = {
                             confirmAction = null
-                            viewModel.requestFinish()
+                            viewModel.requestFinish(openPs2Cards = manageCards)
                         },
                     ) {
-                        Text(stringResource(R.string.game_menu_quit), color = ApexDanger)
+                        Text(
+                            stringResource(if (manageCards) R.string.ps2_cards_quit else R.string.game_menu_quit),
+                            color = ApexDanger,
+                        )
                     }
                 },
             )
+        }
         "deleteprogress" ->
             AlertDialog(
                 onDismissRequest = { confirmAction = null },

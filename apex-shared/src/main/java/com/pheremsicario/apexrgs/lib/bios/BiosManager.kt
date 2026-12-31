@@ -21,79 +21,23 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
         SUPPORTED_BIOS.flatMap { listOfNotNull(it.libretroFileName, it.externalName) }
             .map { it.lowercase() }.toSet()
 
-    suspend fun importOtherFirmware(open: () -> InputStream?): Boolean =
+    suspend fun importFirmware(open: () -> InputStream?): Boolean =
         withContext(Dispatchers.IO) {
             ensureBiosFolders()
             importKnownFirmware(
                 directoriesManager.getSystemDirectory(),
-                SUPPORTED_BIOS.filter { it.usesGeneralImporter },
+                SUPPORTED_BIOS,
                 open() ?: throw IOException("Cannot open firmware"),
                 manual = true,
             )
         }
 
-    /**
-     * In-app per-system BIOS setup, mirroring PS2: the app owns
-     * `system/bios/<system>/` for every system that cannot boot
-     * without BIOS (Lynx, Sega CD, PS2) and creates it itself.
-     * The user never makes folders by hand; they pick a file in
-     * Settings > BIOS and firmware and it lands here (mirrored to
-     * the core system directory the cores actually read).
-     */
-    fun biosFolder(systemID: SystemID): File =
-        File(directoriesManager.getSystemDirectory(), "bios/${SystemFolders.folderName(systemID)}")
+    fun biosFolder(systemID: SystemID): File = biosDirectory(directoriesManager.getSystemDirectory(), systemID)
 
     fun ensureBiosFolders(): Map<SystemID, File> =
         SystemFolders.BIOS_REQUIRED_SYSTEMS.associateWith { systemID ->
             biosFolder(systemID).apply { mkdirs() }
         }
-
-    /** Required BIOS sections for the settings screen, PS2-style. */
-    fun requiredBiosSections(): List<RequiredBiosSection> =
-        SystemFolders.BIOS_REQUIRED_SYSTEMS.map { systemID ->
-            RequiredBiosSection(
-                systemID = systemID,
-                folderPath = "system/bios/${SystemFolders.folderName(systemID)}/",
-                requiredFileNames =
-                    SUPPORTED_BIOS.filter { it.systemID == systemID }
-                        .map { it.libretroFileName }.distinct(),
-            )
-        }
-
-    /**
-     * Import one system's BIOS from the settings picker. Only that
-     * system's catalog is accepted, checksum-validated, and the
-     * file is copied into its app-managed per-system folder.
-     */
-    suspend fun importFirmwareForSystem(
-        systemID: SystemID,
-        open: () -> InputStream?,
-    ): Boolean =
-        withContext(Dispatchers.IO) {
-            if (systemID == SystemID.PSX) {
-                return@withContext Ps1Bios.importFile(
-                    directoriesManager.getSystemDirectory(),
-                    SUPPORTED_BIOS,
-                    open() ?: throw IOException("Cannot open PS1 BIOS"),
-                )
-            }
-            ensureBiosFolders()
-            val catalog = SUPPORTED_BIOS.filter { it.systemID == systemID }
-            if (catalog.isEmpty()) return@withContext false
-            importKnownFirmware(
-                directoriesManager.getSystemDirectory(),
-                catalog,
-                open() ?: throw IOException("Cannot open firmware"),
-                manual = true,
-                mirrorDirectory = biosFolder(systemID),
-            )
-        }
-
-    data class RequiredBiosSection(
-        val systemID: SystemID,
-        val folderPath: String,
-        val requiredFileNames: List<String>,
-    )
 
     suspend fun selectPs2Bios(bios: Bios): Boolean =
         withContext(Dispatchers.IO) {
@@ -168,21 +112,7 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
 
         val regionalCandidates = regionalFirmwareCandidates(game.title, regionalBiosFiles)
         val missingRegional = regionalCandidates.takeUnless { it.any(::installed) }.orEmpty()
-        val missing = (coreConfig.requiredBIOSFiles.filterNot(::installed) + missingRegional).distinct()
-        // Point at the in-app per-system import (like PS2), never
-        // at manually creating folders. Only required-BIOS systems
-        // reach here (Lynx, Sega CD); optional/HLE never gates.
-        return missing.map { name ->
-            val system =
-                SUPPORTED_BIOS.firstOrNull { it.libretroFileName == name }?.systemID
-                    ?: SystemID.entries.firstOrNull { it.dbname == game.systemId }
-            if (system != null && system in SystemFolders.BIOS_REQUIRED_SYSTEMS) {
-                "$name — Settings > BIOS and firmware > " +
-                    "${SystemFolders.folderName(system)} BIOS > Import"
-            } else {
-                name
-            }
-        }
+        return (coreConfig.requiredBIOSFiles.filterNot(::installed) + missingRegional).distinct()
     }
 
     fun deleteBiosBefore(timestampMs: Long) {
@@ -192,7 +122,6 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
             .distinct()
             .filter {
                 it.lastModified() < normalizeTimestamp(timestampMs) &&
-                    !Ps1Bios.isManual(it) &&
                     !File(it.parentFile, ".${it.name}.imported").isFile
             }
             .forEach {

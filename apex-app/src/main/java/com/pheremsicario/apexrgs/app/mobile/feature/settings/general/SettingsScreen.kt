@@ -64,60 +64,15 @@ fun SettingsScreen(
         RomsSettings(
             state = state,
             viewModel = viewModel,
+            onEngine = { navController.navigateToRoute(MainRoute.SETTINGS_PS2) },
             onAddRoms = { navController.navigateToRoute(MainRoute.SETTINGS_BIOS) },
             onChangeFolder = { viewModel.changeLocalStorageFolder() },
             indexingInProgress = indexingInProgress,
             scanInProgress = scanInProgress,
         )
-        GeneralSettings()
+        GeneralSettings(navController, state.isSaveSyncSupported)
         InputSettings(navController = navController)
-        MiscSettings(
-            indexingInProgress = indexingInProgress,
-            isSaveSyncSupported = state.isSaveSyncSupported,
-            navController = navController,
-        )
         ApexRgsAbout()
-    }
-}
-
-@Composable
-private fun MiscSettings(
-    indexingInProgress: Boolean,
-    isSaveSyncSupported: Boolean,
-    navController: NavController,
-) {
-    ApexCardSettingsGroup(
-        title = { Text(text = stringResource(id = R.string.settings_category_misc)) },
-    ) {
-        if (isSaveSyncSupported) {
-            ApexSettingsMenuLink(
-                title = { Text(text = stringResource(id = R.string.settings_title_save_sync)) },
-                subtitle = {
-                    Text(text = stringResource(id = R.string.settings_description_save_sync))
-                },
-                onClick = { navController.navigateToRoute(MainRoute.SETTINGS_SAVE_SYNC) },
-            )
-        }
-        ApexSettingsMenuLink(
-            title = { Text(text = stringResource(id = R.string.cheat_menu_title)) },
-            subtitle = {
-                Text(text = stringResource(id = R.string.cheat_menu_subtitle))
-            },
-            onClick = { navController.navigateToRoute(MainRoute.CHEATS) },
-        )
-        ApexSettingsMenuLink(
-            title = { Text(stringResource(R.string.ps2_dashboard_title)) },
-            subtitle = { Text(stringResource(R.string.ps2_dashboard_details)) },
-            enabled = !indexingInProgress,
-            onClick = { navController.navigateToRoute(MainRoute.SETTINGS_PS2) },
-        )
-        ApexSettingsMenuLink(
-            title = { Text(text = stringResource(id = R.string.settings_title_advanced_settings)) },
-            subtitle = {
-                Text(text = stringResource(id = R.string.settings_description_advanced_settings))
-            },
-            onClick = { navController.navigateToRoute(MainRoute.SETTINGS_ADVANCED) },
-        )
     }
 }
 
@@ -154,7 +109,10 @@ private fun InputSettings(navController: NavController) {
 }
 
 @Composable
-private fun GeneralSettings() {
+private fun GeneralSettings(
+    navController: NavController,
+    isSaveSyncSupported: Boolean,
+) {
     val performanceMode = booleanPreferenceState(R.string.pref_key_performance_mode, false)
     val batterySaver = booleanPreferenceState(R.string.pref_key_battery_saver, false)
     val effectsEnabled = !performanceMode.value && !batterySaver.value
@@ -248,6 +206,29 @@ private fun GeneralSettings() {
             subtitle = { Text(stringResource(R.string.settings_help_alignment)) },
             items = stringListResource(R.array.pref_key_viewport_alignment_display_names),
         )
+        if (isSaveSyncSupported) {
+            ApexSettingsMenuLink(
+                title = { Text(text = stringResource(id = R.string.settings_title_save_sync)) },
+                subtitle = {
+                    Text(text = stringResource(id = R.string.settings_description_save_sync))
+                },
+                onClick = { navController.navigateToRoute(MainRoute.SETTINGS_SAVE_SYNC) },
+            )
+        }
+        ApexSettingsMenuLink(
+            title = { Text(text = stringResource(id = R.string.cheat_menu_title)) },
+            subtitle = {
+                Text(text = stringResource(id = R.string.cheat_menu_subtitle))
+            },
+            onClick = { navController.navigateToRoute(MainRoute.CHEATS) },
+        )
+        ApexSettingsMenuLink(
+            title = { Text(text = stringResource(id = R.string.settings_title_advanced_settings)) },
+            subtitle = {
+                Text(text = stringResource(id = R.string.settings_description_advanced_settings))
+            },
+            onClick = { navController.navigateToRoute(MainRoute.SETTINGS_ADVANCED) },
+        )
     }
 }
 
@@ -255,6 +236,7 @@ private fun GeneralSettings() {
 private fun RomsSettings(
     state: SettingsViewModel.State,
     viewModel: SettingsViewModel,
+    onEngine: () -> Unit,
     onAddRoms: () -> Unit,
     onChangeFolder: () -> Unit,
     indexingInProgress: Boolean,
@@ -304,6 +286,12 @@ private fun RomsSettings(
                 enabled = !indexingInProgress && !maintenanceBusy,
             )
         }
+        ApexSettingsMenuLink(
+            title = { Text(stringResource(R.string.ps2_engine_name)) },
+            subtitle = { Text(stringResource(R.string.ps2_engine_required)) },
+            enabled = !indexingInProgress && !maintenanceBusy && !scanInProgress,
+            onClick = onEngine,
+        )
         ApexSettingsMenuLink(
             title = { Text(text = stringResource(id = R.string.library_remove_missing)) },
             subtitle = {

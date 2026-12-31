@@ -914,18 +914,18 @@ class BaseGameScreenViewModel(
             }
         }
 
-    fun requestFinish() {
+    fun requestFinish(openPs2Cards: Boolean = false) {
         if (loadingState.value) return
         viewModelScope.launch {
             withLoading {
                 try {
                     saves.saveProgress(useEmulationThread = true)
-                    sideEffects.requestSuccessfulFinish()
+                    sideEffects.requestSuccessfulFinish(openPs2Cards)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     Timber.e(e, "Saving on exit failed")
-                    sideEffects.requestSaveFailureOnExit()
+                    sideEffects.requestSaveFailureOnExit(openPs2Cards)
                 }
             }
         }

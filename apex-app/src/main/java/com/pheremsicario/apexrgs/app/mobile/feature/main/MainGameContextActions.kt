@@ -1,5 +1,6 @@
 package com.pheremsicario.apexrgs.app.mobile.feature.main
 
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
@@ -59,10 +61,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.pheremsicario.apexrgs.R
 import com.pheremsicario.apexrgs.app.mobile.feature.game.Ps2GameTools
+import com.pheremsicario.apexrgs.app.mobile.feature.game.Ps2MemoryCardsActivity
 import com.pheremsicario.apexrgs.app.mobile.feature.gamemenu.CheatDialog
 import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexGameTexts
 import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexSmallGameImage
@@ -209,6 +213,12 @@ private fun ContextActionContent(
         }
 
         if (selectedGame.systemId == "ps2_disc") {
+            val context = LocalContext.current
+            ContextActionEntry(
+                label = stringResource(R.string.ps2_cards_title),
+                icon = Icons.Default.Save,
+                onClick = { context.startActivity(Intent(context, Ps2MemoryCardsActivity::class.java)) },
+            )
             var ps2Tools by rememberSaveable(selectedGame) { mutableStateOf(false) }
             ContextActionEntry(
                 label = "PS2 compatibility and patches",

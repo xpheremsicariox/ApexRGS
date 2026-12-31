@@ -1,8 +1,28 @@
+Moving from an older ApexRGS installation
+
+Keep the old app installed. Removing it can delete its saves, BIOS files and imported games.
+Android gives the new package separate storage. On mobile, check Settings > About ApexRGS.
+Release builds use com.pheremsicario.apexrgs and test builds use com.pheremsicario.apexrgs.debug.
+
+1. In the old app, save in the game and quit. Wait for sync to finish. For supported games,
+   long-press each game in the library and choose Export in-game save. Save to Documents.
+2. In older builds, use Settings > PlayStation 2 > Back up card for each occupied slot.
+   In newer builds, long-press a PS2 game in the library and choose PS2 memory cards.
+3. Install the new app using the steps below. Select your shared game folder again and rescan.
+   For app-owned copies, use the original files in Settings > Add ROMs > Game ROMs or System BIOS.
+4. Before starting a PS2 game, long-press it in the library and choose PS2 memory cards.
+   Import each card into its empty slot.
+5. For exported .srm saves, use the same game and version. Create a save in the new app and quit,
+   then long-press the game and choose Import in-game save. The save sizes must match.
+6. Load your games and check progress. Save states, settings and controller layouts do not
+   transfer with these steps. Keep the old app for any data you still need.
+
+Installation
 
 1. Extract the ZIP and open ApexRGS.apk on your Android device.
 2. If Android asks, allow installs from the file manager you used. You can turn this off afterward.
 3. Select a game folder in ApexRGS and rescan. Organize games in console folders.
-4. For PS2, open Settings > PlayStation 2. Install the optional engine and import a BIOS from your console.
+4. For PS2, tap ARMSX2 below Rescan in Settings and install the engine. Import your console BIOS in Settings > Add ROMs > System BIOS.
 5. To personalize the library, open Home > Customize. To set shortcuts, open the in-game controller settings.
 
 The pack includes no games or PS2 BIOS. The optional PS2 engine is separate.

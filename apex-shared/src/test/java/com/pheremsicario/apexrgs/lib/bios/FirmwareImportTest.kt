@@ -16,17 +16,44 @@ class FirmwareImportTest {
     val folder = TemporaryFolder()
 
     @Test
-    fun settingsPagesKeepPs2SeparateAndOfferEachImporterOnce() {
-        for (system in SystemID.entries) {
-            assertTrue(BiosScope.ALL.includes(system))
-            assertEquals(system == SystemID.PS2_DISC, BiosScope.PS2.includes(system))
-            assertEquals(system != SystemID.PS2_DISC, BiosScope.GENERAL.includes(system))
+    fun groupsEachSystemOnceWithRequiredSystemsFirst() {
+        val ps2 = apexPs2Bios.first()
+        val lynx = Bios("lynxboot.img", "", "", SystemID.LYNX)
+        val sega = Bios("bios_CD_U.bin", "", "", SystemID.SEGACD)
+        val gba = Bios("gba_bios.bin", "", "", SystemID.GBA)
+        val sections = biosSections(listOf(gba, ps2), listOf(lynx, sega, apexPs2Bios.last()))
+        assertEquals(4, sections.size)
+        assertTrue(sections.take(3).all { it.required })
+        assertFalse(sections.last().required)
+        assertEquals(listOf(gba), sections.last().installed)
+        val ps2Section = sections.single { it.system == SystemID.PS2_DISC }
+        assertEquals(listOf(ps2), ps2Section.installed)
+        assertEquals(listOf(apexPs2Bios.last()), ps2Section.available)
+    }
+
+    @Test
+    fun oneCatalogRoutesMixedSystemsAndKeepsThePs2Default() {
+        val system = folder.newFolder("mixed")
+        val ps2Data = ByteArray(MAX_FIRMWARE_BYTES)
+        val ps2 = variant(0, ps2Data)
+        val segaData = byteArrayOf(21, 33)
+        val ps1Data = ByteArray(512 * 1024) { 7 }
+        val gbaData = byteArrayOf(1, 2, 3)
+
+        fun hash(data: ByteArray) = MessageDigest.getInstance("MD5").digest(data).toHexString()
+        val sega = Bios("bios_CD_U.bin", hash(segaData), "US", SystemID.SEGACD)
+        val ps1 = Bios("scph5500.bin", hash(ps1Data), "Japan", SystemID.PSX)
+        val gba = Bios("gba_bios.bin", hash(gbaData), "GBA", SystemID.GBA)
+        val catalog = listOf(ps1, gba, ps2, sega)
+        for (data in listOf(ps2Data, segaData, ps1Data, gbaData)) {
+            assertTrue(importKnownFirmware(system, catalog, data.inputStream(), manual = true))
         }
-        for (system in listOf(SystemID.PSX, SystemID.PS2_DISC, SystemID.LYNX, SystemID.SEGACD)) {
-            assertFalse(Bios("test", "", "", system).usesGeneralImporter)
-        }
-        assertTrue(Bios("test", "", "", SystemID.DREAMCAST).usesGeneralImporter)
-        assertTrue(Bios("test", "", "", SystemID.GBA).usesGeneralImporter)
+        assertEquals(ps2, Ps2BiosStore(system, listOf(ps2)).active())
+        assertTrue(firmwareMatches(File(system, "bios/ps2/${ps2.libretroFileName}"), ps2))
+        assertTrue(firmwareMatches(File(system, "bios/segacd/bios_CD_U.bin"), sega))
+        assertFalse(File(system, "bios/ps1").exists())
+        assertFalse(File(system, "bios/gba").exists())
+        catalog.forEach { assertTrue(firmwareMatches(File(system, it.libretroFileName), it)) }
     }
 
     @Test
@@ -54,7 +81,6 @@ class FirmwareImportTest {
                 listOf(bios),
                 bytes.inputStream(),
                 manual = true,
-                mirrorDirectory = mirror,
             ),
         )
         // Core reads system/lynxboot.img; settings shows bios/lynx/.

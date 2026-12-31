@@ -44,9 +44,8 @@ class StartupBenchmarks {
     fun startupCompilationBaselineProfiles() = benchmark(CompilationMode.Partial(BaselineProfileMode.Require))
 
     private fun benchmark(compilationMode: CompilationMode) {
-        // This example works only with the variant with application id `com.swordfish.lemuroid`."
         rule.measureRepeated(
-            packageName = "com.swordfish.lemuroid",
+            packageName = "com.pheremsicario.apexrgs",
             metrics = listOf(StartupTimingMetric()),
             compilationMode = compilationMode,
             startupMode = StartupMode.COLD,

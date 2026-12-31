@@ -4,6 +4,12 @@ ApexRGS is an independently maintained, modified fork of [Lemuroid](https://gith
 
 ApexRGS focuses on modern retro styling, customizable controls, performance profiles, Android compatibility and experimental GameCube integration. It is not an official Lemuroid release.
 
+## Moving from an older installation
+
+ApexRGS now installs alongside Lemuroid and earlier ApexRGS builds that used its Android ID. **Keep the old app installed until you verify your saves.** Private data stays with each installation. See the [transfer steps](docs/INSTALL.txt).
+
+On mobile, open **Settings → About ApexRGS** to check the Android package ID. Release builds use `com.pheremsicario.apexrgs` and test builds use `com.pheremsicario.apexrgs.debug`.
+
 ## Open-source license and credits
 
 The modified Lemuroid frontend is distributed under GNU GPL version 3; see [COPYING](COPYING). Individual cores and libraries have separate licenses. See [NOTICE.md](NOTICE.md), [bundled notices](apex-app/src/main/assets/licenses/) and the [release compliance checklist](docs/LICENSE-COMPLIANCE.md).
@@ -223,11 +229,11 @@ ISO files can belong to several consoles, so the folder decides which one to use
 | `PS2` or `PlayStation 2` | ISO, CSO, CISO, ZSO, CHD, single data track CUE/BIN, one disc per 7z, M3U disc sets | [Install ARMSX2 in Settings](docs/PS2.md) |
 
 - **PS1** works with the built-in BIOS replacement. For a console BIOS, open
-  **Settings → Add ROMs → System BIOS → Import PS1 BIOS** on mobile and select a
+  **Settings → Add ROMs → System BIOS → Import BIOS files** on mobile and select a
   supported 512 KiB dump. The file is identified by its contents and survives
   library rescans. Supported versions are listed on that screen.
 - **PSP** uses built-in firmware support.
-- **PS2** uses the optional in-app ARMSX2 engine. Install it in **Settings → PlayStation 2** and import your PS2 BIOS. Use this dashboard to back up memory cards and manage region matching.
+- **PS2** uses the optional in-app ARMSX2 engine. Tap **ARMSX2** under **Rescan** in Settings to install it. Long-press a PS2 game in the library and choose **PS2 memory cards** to import or back up cards. Import and select your PS2 BIOS and set region matching in **Settings → Add ROMs → System BIOS**.
 
 ### Per-system folders and BIOS
 
@@ -250,8 +256,9 @@ Mode 1 or Mode 2 data tracks on PS1 and PS2.
 When files already exist in the destination, **Replace** installs the selection.
 **Keep existing** cancels the entire import. The external folder remains read-only.
 
-Use **Settings → Add ROMs → System BIOS** for console firmware. **Manage PS2 BIOS**
-opens the same dashboard as **Settings → PlayStation 2**.
+Use **Settings → Add ROMs → System BIOS → Import BIOS files** to select files for multiple consoles at once.
+ApexRGS checks each file against the supported catalog. Under **Supported**, required systems appear first in amber.
+Tap a system to see installed files, remove a BIOS or check available versions. Expand PlayStation 2 to set its default.
 Imported firmware stays in app storage.
 ApexRGS can also read existing BIOS folders during a scan.
 

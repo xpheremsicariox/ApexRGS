@@ -64,9 +64,14 @@ jobs:
     - name: Test the library and bundled app
       run: ./gradlew :apex-shared:testDebugUnitTest :apex-app:testFreeBundleDebugUnitTest
 
+    - name: Test Android package ID checks
+      run: bash tools/test-apk-id.sh
+
     - name: Verify the debug APK with bundled cores
       run: |
         cp apex-app/build/outputs/apk/freeBundle/debug/*.apk "$RUNNER_TEMP/ApexRGS.apk"
+        "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$RUNNER_TEMP/ApexRGS.apk" > "$RUNNER_TEMP/debug-badging.txt"
+        bash tools/check-apk-id.sh preview < "$RUNNER_TEMP/debug-badging.txt"
         apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
         "$apksigner" verify --verbose "$RUNNER_TEMP/ApexRGS.apk"
 
