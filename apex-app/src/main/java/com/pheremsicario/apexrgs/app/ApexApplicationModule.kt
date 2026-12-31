@@ -39,14 +39,12 @@ import com.pheremsicario.apexrgs.app.shared.settings.ControllerConfigsManager
 import com.pheremsicario.apexrgs.app.shared.settings.StorageFrameworkPickerLauncher
 import com.pheremsicario.apexrgs.app.tv.channel.ChannelHandler
 import com.pheremsicario.apexrgs.app.tv.settings.BiosPreferences
-import com.pheremsicario.apexrgs.app.tv.settings.CoresSelectionPreferences
 import com.pheremsicario.apexrgs.ext.feature.core.CoreUpdaterImpl
 import com.pheremsicario.apexrgs.ext.feature.review.ReviewManager
 import com.pheremsicario.apexrgs.ext.feature.savesync.SaveSyncManagerImpl
 import com.pheremsicario.apexrgs.lib.bios.BiosManager
 import com.pheremsicario.apexrgs.lib.core.CoreUpdater
 import com.pheremsicario.apexrgs.lib.core.CoreVariablesManager
-import com.pheremsicario.apexrgs.lib.core.CoresSelection
 import com.pheremsicario.apexrgs.lib.game.GameLoader
 import com.pheremsicario.apexrgs.lib.injection.PerActivity
 import com.pheremsicario.apexrgs.lib.injection.PerApp
@@ -56,7 +54,6 @@ import com.pheremsicario.apexrgs.lib.library.db.ApexDatabase
 import com.pheremsicario.apexrgs.lib.library.db.dao.GameSearchDao
 import com.pheremsicario.apexrgs.lib.library.db.dao.Migrations
 import com.pheremsicario.apexrgs.lib.library.metadata.GameMetadataProvider
-import com.pheremsicario.apexrgs.lib.migration.DesmumeMigrationHandler
 import com.pheremsicario.apexrgs.lib.preferences.SharedPreferencesHelper
 import com.pheremsicario.apexrgs.lib.saves.SavesCoherencyEngine
 import com.pheremsicario.apexrgs.lib.saves.SavesManager
@@ -144,7 +141,12 @@ abstract class ApexApplicationModule {
         fun apexDb(app: ApexApplication) =
             Room.databaseBuilder(app, ApexDatabase::class.java, ApexDatabase.DB_NAME)
                 .addCallback(GameSearchDao.CALLBACK)
-                .addMigrations(GameSearchDao.MIGRATION, Migrations.VERSION_8_9, Migrations.VERSION_9_10)
+                .addMigrations(
+                    GameSearchDao.MIGRATION,
+                    Migrations.VERSION_8_9,
+                    Migrations.VERSION_9_10,
+                    Migrations.VERSION_10_11,
+                )
                 .fallbackToDestructiveMigration()
                 .build()
 
@@ -271,7 +273,6 @@ abstract class ApexApplicationModule {
             savesCoherencyEngine: SavesCoherencyEngine,
             directoriesManager: DirectoriesManager,
             biosManager: BiosManager,
-            desmumeMigrationHandler: DesmumeMigrationHandler,
         ) = GameLoader(
             apexLibrary,
             statesManager,
@@ -281,7 +282,6 @@ abstract class ApexApplicationModule {
             savesCoherencyEngine,
             directoriesManager,
             biosManager,
-            desmumeMigrationHandler,
         )
 
         @Provides
@@ -305,19 +305,6 @@ abstract class ApexApplicationModule {
         @Provides
         @PerApp
         @JvmStatic
-        fun coresSelection(
-            sharedPreferences: Lazy<SharedPreferences>,
-            desmumeMigrationHandler: DesmumeMigrationHandler,
-        ) = CoresSelection(sharedPreferences, desmumeMigrationHandler)
-
-        @Provides
-        @PerApp
-        @JvmStatic
-        fun coreSelectionPreferences() = CoresSelectionPreferences()
-
-        @Provides
-        @PerApp
-        @JvmStatic
         fun savesCoherencyEngine(
             savesManager: SavesManager,
             statesManager: StatesManager,
@@ -330,12 +317,6 @@ abstract class ApexApplicationModule {
             context: Context,
             directoriesManager: DirectoriesManager,
         ) = SaveSyncManagerImpl(context, directoriesManager)
-
-        @Provides
-        @PerApp
-        @JvmStatic
-        fun desmumeMigrationHandler(directoriesManager: DirectoriesManager) =
-            DesmumeMigrationHandler(directoriesManager)
 
         @Provides
         @PerApp
@@ -378,10 +359,7 @@ abstract class ApexApplicationModule {
         @Provides
         @PerApp
         @JvmStatic
-        fun gameLauncher(
-            coresSelection: CoresSelection,
-            gameLaunchTaskHandler: GameLaunchTaskHandler,
-        ) = GameLauncher(coresSelection, gameLaunchTaskHandler)
+        fun gameLauncher(gameLaunchTaskHandler: GameLaunchTaskHandler) = GameLauncher(gameLaunchTaskHandler)
 
         @Provides
         @PerApp

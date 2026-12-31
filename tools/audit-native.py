@@ -64,6 +64,9 @@ def audit_apk(path):
         for entry in apk.infolist():
             parts = entry.filename.split("/")
             if len(parts) == 3 and parts[0] == "lib" and parts[1] in ABI and parts[2].endswith(".so"):
+                if parts[2] in {"libcitra_libretro_android.so", "libdesmume_libretro_android.so",
+                                "libmelonds_libretro_android.so"}:
+                    raise ValueError("Retired handheld engine in APK: " + entry.filename)
                 if entry.file_size > MAX:
                     raise ValueError("Library exceeds audit size limit: " + entry.filename)
                 libraries.append(inspect(apk.read(entry), parts[1], entry.filename))

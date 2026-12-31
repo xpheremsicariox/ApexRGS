@@ -42,8 +42,6 @@ import com.pheremsicario.apexrgs.app.mobile.feature.settings.advanced.AdvancedSe
 import com.pheremsicario.apexrgs.app.mobile.feature.settings.bios.BiosScreen
 import com.pheremsicario.apexrgs.app.mobile.feature.settings.bios.BiosSettingsViewModel
 import com.pheremsicario.apexrgs.app.mobile.feature.settings.bios.Ps2SettingsScreen
-import com.pheremsicario.apexrgs.app.mobile.feature.settings.coreselection.CoresSelectionScreen
-import com.pheremsicario.apexrgs.app.mobile.feature.settings.coreselection.CoresSelectionViewModel
 import com.pheremsicario.apexrgs.app.mobile.feature.settings.general.SettingsScreen
 import com.pheremsicario.apexrgs.app.mobile.feature.settings.general.SettingsViewModel
 import com.pheremsicario.apexrgs.app.mobile.feature.settings.inputdevices.InputDevicesSettingsScreen
@@ -66,7 +64,7 @@ import com.pheremsicario.apexrgs.common.coroutines.safeLaunch
 import com.pheremsicario.apexrgs.ext.feature.review.ReviewManager
 import com.pheremsicario.apexrgs.lib.android.ApexComponentActivity
 import com.pheremsicario.apexrgs.lib.bios.BiosManager
-import com.pheremsicario.apexrgs.lib.core.CoresSelection
+import com.pheremsicario.apexrgs.lib.bios.BiosScope
 import com.pheremsicario.apexrgs.lib.injection.PerActivity
 import com.pheremsicario.apexrgs.lib.library.MetaSystemID
 import com.pheremsicario.apexrgs.lib.library.SystemID
@@ -105,9 +103,6 @@ class MainActivity :
 
     @Inject
     lateinit var biosManager: BiosManager
-
-    @Inject
-    lateinit var coresSelection: CoresSelection
 
     @Inject
     lateinit var settingsInteractor: SettingsInteractor
@@ -217,7 +212,6 @@ class MainActivity :
                                         HomeViewModel.Factory(
                                             applicationContext,
                                             apexDb,
-                                            coresSelection,
                                         ),
                                 ),
                             onGameClick = onGameClick,
@@ -225,7 +219,6 @@ class MainActivity :
                             systemsViewModel =
                                 viewModel(factory = MetaSystemsViewModel.Factory(apexDb, applicationContext)),
                             onOpenSystem = { navController.navigate("systems/${it.name}") },
-                            onOpenCoreSelection = { navController.navigateToRoute(MainRoute.SETTINGS_CORES_SELECTION) },
                         )
                     }
                     composable(MainRoute.LIBRARY) {
@@ -287,6 +280,14 @@ class MainActivity :
                     }
                     composable(MainRoute.SYSTEM_GAMES) { entry ->
                         val metaSystemId = entry.arguments?.getString("metaSystemId")
+                        val system = MetaSystemID.entries.firstOrNull { it.name == metaSystemId }
+                        if (system == null) {
+                            // Android may restore a console page that was removed in an update.
+                            LaunchedEffect(Unit) {
+                                if (!navController.popBackStack()) navController.navigateToRoute(MainRoute.HOME)
+                            }
+                            return@composable
+                        }
                         GamesScreen(
                             modifier = Modifier.padding(padding),
                             viewModel =
@@ -294,7 +295,7 @@ class MainActivity :
                                     factory =
                                         GamesViewModel.Factory(
                                             apexDb,
-                                            MetaSystemID.valueOf(metaSystemId!!),
+                                            system,
                                         ),
                                 ),
                             onGameClick = onGameClick,
@@ -346,30 +347,17 @@ class MainActivity :
                             modifier = Modifier.padding(padding),
                             viewModel =
                                 viewModel(
-                                    factory = BiosSettingsViewModel.Factory(biosManager),
+                                    factory = BiosSettingsViewModel.Factory(biosManager, BiosScope.PS2),
                                 ),
                         )
                     }
                     composable(MainRoute.SETTINGS_BIOS) {
                         BiosScreen(
-                            modifier = Modifier.padding(padding),
-                            onOpenPs2 = { navController.navigateToRoute(MainRoute.SETTINGS_PS2) },
-                            viewModel =
-                                viewModel(
-                                    factory = BiosSettingsViewModel.Factory(biosManager),
-                                ),
-                        )
-                    }
-                    composable(MainRoute.SETTINGS_CORES_SELECTION) {
-                        CoresSelectionScreen(
+                            onPs2 = { navController.navigateToRoute(MainRoute.SETTINGS_PS2) },
                             modifier = Modifier.padding(padding),
                             viewModel =
                                 viewModel(
-                                    factory =
-                                        CoresSelectionViewModel.Factory(
-                                            applicationContext,
-                                            coresSelection,
-                                        ),
+                                    factory = BiosSettingsViewModel.Factory(biosManager, BiosScope.GENERAL),
                                 ),
                         )
                     }

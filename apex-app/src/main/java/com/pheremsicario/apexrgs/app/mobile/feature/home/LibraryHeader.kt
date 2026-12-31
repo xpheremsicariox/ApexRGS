@@ -254,7 +254,6 @@ internal fun controllerLabelRes(system: MetaSystemID): Int =
         MetaSystemID.N64 -> R.string.controller_label_n64
         MetaSystemID.SMS -> R.string.controller_label_sms
         MetaSystemID.PSP -> R.string.controller_label_psp
-        MetaSystemID.NDS -> R.string.controller_label_nds
         MetaSystemID.GG -> R.string.controller_label_gg
         MetaSystemID.ATARI2600 -> R.string.controller_label_atari2600
         MetaSystemID.PSX -> R.string.controller_label_psx
@@ -266,7 +265,6 @@ internal fun controllerLabelRes(system: MetaSystemID): Int =
         MetaSystemID.NGP -> R.string.controller_label_ngp
         MetaSystemID.WS -> R.string.controller_label_ws
         MetaSystemID.DOS -> R.string.controller_label_dos
-        MetaSystemID.NINTENDO_3DS -> R.string.controller_label_3ds
         MetaSystemID.GAMECUBE -> R.string.controller_label_gamecube
         MetaSystemID.DREAMCAST -> R.string.controller_label_dreamcast
     }

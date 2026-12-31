@@ -27,7 +27,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,14 +50,13 @@ import com.pheremsicario.apexrgs.app.shared.game.BaseGameScreenViewModel
 import com.pheremsicario.apexrgs.app.shared.game.viewmodel.ApexRailTab
 import com.pheremsicario.apexrgs.app.shared.gamecrash.GameExitDiagnostics
 import com.pheremsicario.apexrgs.app.shared.settings.GameLayoutMode
+import com.pheremsicario.apexrgs.app.shared.settings.GameSpeedWindow
 import com.pheremsicario.apexrgs.app.shared.settings.HapticFeedbackMode
 import com.pheremsicario.apexrgs.app.utils.android.settings.booleanPreferenceState
 import com.pheremsicario.apexrgs.app.utils.android.settings.indexPreferenceState
 import com.pheremsicario.apexrgs.lib.preferences.SharedPreferencesHelper
-import com.pheremsicario.apexrgs.touchinput.apex.ApexControl
 import com.pheremsicario.apexrgs.touchinput.apex.ApexController
-import com.pheremsicario.apexrgs.touchinput.apex.withApexOffset
-import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControlOffset
+import com.pheremsicario.apexrgs.touchinput.apex.ApexEditSession
 import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControllerSettingsManager
 import com.swordfish.libretrodroid.LibretroDroid
 import kotlinx.coroutines.Job
@@ -180,8 +178,6 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 mutableStateOf<TouchControllerSettingsManager.Settings?>(null)
             }
         var pendingSettings by pendingSettingsState
-        val selectedControlIdState = remember { mutableStateOf<String?>(null) }
-        var selectedControlId by selectedControlIdState
         val draggingControlState = remember { mutableStateOf(false) }
         var draggingControl by draggingControlState
         val rawTouchControllerSettings = touchControllerSettingsState.value
@@ -202,6 +198,8 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
         val menuEditingState = remember { mutableStateOf(false) }
         var menuEditing by menuEditingState
         val controllerEditActive = editControlsMode && menuEditing
+        val editSession =
+            remember(pendingSettingsState, controllerEditActive, railOpenCount) { ApexEditSession() }
         // Same false-positive guard: initial false is not a menu close.
         val previousMenuState = remember { mutableStateOf<Boolean?>(null) }
         LaunchedEffect(editControlsMode) {
@@ -215,7 +213,6 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             }
             if (!editControlsMode) {
                 menuEditing = false
-                selectedControlId = null
                 draggingControl = false
             }
         }
@@ -234,14 +231,6 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                     viewModel.updateTouchControllerSettings(normalized)
                 }
             }
-        val latestSettings = rememberUpdatedState(touchControllerSettings)
-        val moveControl: (ApexControl, TouchControlOffset) -> Unit =
-            remember(updateTouchSettings) {
-                { control, offset ->
-                    val base = pendingSettingsState.value ?: latestSettings.value
-                    if (base != null) updateTouchSettings(base.withApexOffset(control, offset))
-                }
-            }
         val resetTouchControls =
             remember(viewModel, pendingSettingsState) {
                 {
@@ -250,7 +239,6 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 }
             }
 
-        val onSelectControl = remember { { id: String? -> selectedControlIdState.value = id } }
         val onDragActiveChange = remember { { active: Boolean -> draggingControlState.value = active } }
         val onOverlayEvents =
             remember(viewModel) {
@@ -268,7 +256,6 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                         "menu tab " + (tab?.name ?: "collapsed"),
                     )
                     if (tab != null && tab != ApexRailTab.CONTROLLER) {
-                        selectedControlIdState.value = null
                         draggingControlState.value = false
                     }
                 }
@@ -351,7 +338,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
 
         // Apex Controller Engine: one overlay for every system. Controls
         // sit at the screen edges; touches that miss every control are not
-        // consumed, so the game view (DS/3DS touch) stays reachable.
+        // consumed by the overlay.
         val layoutControls =
             if (currentControllerConfig != null && touchControllerSettings != null) {
                 val id = currentControllerConfig.touchControllerID
@@ -362,6 +349,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                     touchControllerSettings.extraComboFirst,
                     touchControllerSettings.extraComboSecond,
                     touchControllerSettings.numberedShortcuts,
+                    touchControllerSettings.classicN64Anchors,
                     touchControllerSettings.hiddenControls,
                     touchControllerSettings.hideAll,
                     touchControllerSettings.hiddenLeft,
@@ -389,9 +377,8 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 settings = touchControllerSettings,
                 editMode = controllerEditActive,
                 inputBlocked = editControlsMode && !controllerEditActive,
-                selectedControlId = selectedControlId,
-                onSelectControl = onSelectControl,
-                onMoveControl = moveControl,
+                editSession = editSession,
+                onEditSettings = updateTouchSettings,
                 onDragActiveChange = onDragActiveChange,
                 onEvents = onOverlayEvents,
                 pressHaptics = hapticFeedbackMode.value != HapticFeedbackMode.NONE,
@@ -408,6 +395,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 .collectAsState(true)
                 .value
 
+        val speeds = remember(viewModel) { GameSpeedWindow() }
         if (!isLoading) {
             if (!editControlsMode) {
                 GameQuickActions(viewModel, Modifier.align(Alignment.TopCenter))
@@ -454,7 +442,9 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                                     start = if (isLandscape) 150.dp else 12.dp,
                                 )
                     }
-                FpsSpeedOsd(osdModifier, osdColor)
+                FpsSpeedOsd(osdModifier, osdColor) { speed ->
+                    speeds.record(speed, viewModel.fastForward.value)
+                }
             }
         }
 
@@ -465,31 +455,34 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
         ) {
             // Buttons are their own drag handles in edit mode; game input
             // is released and swallowed by the view model while editing.
-            MenuEditTouchControls(
-                viewModel = viewModel,
-                controllerConfig = currentControllerConfig,
-                allControls = layoutControls,
-                settings = touchControllerSettings,
-                selectedControlId = selectedControlId,
-                dragging = draggingControl,
-                snap = snapDrag,
-                onSnapChange = onSnapChange,
-                onUpdate = updateTouchSettings,
-                onReset = resetTouchControls,
-                showFpsOsd = showFpsOsd.value,
-                onShowFpsOsdChange = onShowFpsOsdChange,
-                osdColorIndex = osdColorState.value,
-                onOsdColorChange = onOsdColorChange,
-                osdPositionIndex = osdPositionState.value,
-                onOsdPositionChange = onOsdPositionChange,
-                touchModeIndex = touchModeState.value,
-                onTouchModeChange = onTouchModeChange,
-                initialTab = railInitialTab,
-                openCount = railOpenCount,
-                onEditModeChange = onEditModeChange,
-                onTabChange = onTabChange,
-                modifier = Modifier.align(Alignment.TopCenter),
-            )
+            GameMenuColors {
+                MenuEditTouchControls(
+                    viewModel = viewModel,
+                    controllerConfig = currentControllerConfig,
+                    allControls = layoutControls,
+                    settings = touchControllerSettings,
+                    editSession = editSession,
+                    dragging = draggingControl,
+                    snap = snapDrag,
+                    onSnapChange = onSnapChange,
+                    onUpdate = updateTouchSettings,
+                    onReset = resetTouchControls,
+                    recentSpeed = if (showFpsOsd.value) speeds.median() else null,
+                    showFpsOsd = showFpsOsd.value,
+                    onShowFpsOsdChange = onShowFpsOsdChange,
+                    osdColorIndex = osdColorState.value,
+                    onOsdColorChange = onOsdColorChange,
+                    osdPositionIndex = osdPositionState.value,
+                    onOsdPositionChange = onOsdPositionChange,
+                    touchModeIndex = touchModeState.value,
+                    onTouchModeChange = onTouchModeChange,
+                    initialTab = railInitialTab,
+                    openCount = railOpenCount,
+                    onEditModeChange = onEditModeChange,
+                    onTabChange = onTabChange,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+            }
         }
 
         if (isLoading) {
@@ -513,6 +506,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
 private fun FpsSpeedOsd(
     modifier: Modifier = Modifier,
     color: Color = Color(0xFF69F0AE),
+    onSpeed: (Int?) -> Unit,
 ) {
     val context = LocalContext.current
     val osd = remember { mutableStateOf<Triple<Int, Int, Int?>?>(null) }
@@ -520,6 +514,7 @@ private fun FpsSpeedOsd(
     LaunchedEffect(lifecycle, context) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             osd.value = null
+            onSpeed(null)
             var lastFrames = LibretroDroid.getEmulatedFrames()
             var lastTime = SystemClock.elapsedRealtime()
             var battery: Int? = null
@@ -547,6 +542,7 @@ private fun FpsSpeedOsd(
                     nextBatteryRead = now + 60_000
                 }
                 osd.value = if (fps > 0) Triple(fps, (fps * 100f / target).roundToInt(), battery) else null
+                onSpeed(osd.value?.second)
                 lastTime = now
                 lastFrames = frames
             }

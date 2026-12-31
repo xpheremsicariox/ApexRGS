@@ -48,19 +48,9 @@
     <string name="setting_ppsspp_texture_filtering">텍스쳐 필터링</string>
     <string name="setting_fbneo_frameskip">프레임 스킵</string>
     <string name="setting_fbneo_cpu_speed_adjust">CPU 속도</string>
-    <string name="setting_desmume_screens_layout">화면 구성</string>
-    <string name="setting_desmume_frameskip">프레임 스킵</string>
-    <string name="setting_melonds_screen_layout">화면 구성</string>
-    <string name="setting_melonds_threaded_renderer">멀티스레드 렌더러</string>
-    <string name="setting_melonds_jit_enable">다이내믹 리컴파일러</string>
-    <string name="setting_melonds_mic_input">마이크 모드</string>
     <string name="setting_wswan_rotate_display">방향</string>
     <string name="setting_wswan_mono_palette">색 입히기</string>
     <string name="setting_handy_rot">디스플레이 회전</string>
-    <string name="setting_citra_layout_option">화면 구성</string>
-    <string name="setting_citra_resolution_factor">해상도 배율</string>
-    <string name="setting_citra_use_acc_mul">정확한 셰이더 곱연산</string>
-    <string name="setting_citra_use_acc_geo_shaders">정확한 기하 셰이더</string>
     <!-- Core settings values. Duplicated here to ease the translation process. -->
     <string name="value_gambatte_mix_frames_disabled">사용 안 함</string>
     <string name="value_gambatte_mix_frames_mix">단순</string>
@@ -100,16 +90,6 @@
     <string name="value_mupen64plus_mupen64plus_pak1_none">없음</string>
     <string name="value_mupen64plus_mupen64plus_pak2_none">없음</string>
     <string name="value_mupen64plus_mupen64plus_pak2_rumble">진동</string>
-    <string name="value_melonds_screen_layout_topbottom">위 - 아래</string>
-    <string name="value_melonds_screen_layout_leftright">좌 - 우</string>
-    <string name="value_melonds_screen_layout_hybridtop">하이브리드 위</string>
-    <string name="value_melonds_screen_layout_hybridbottom">하이브리드 아래</string>
-    <string name="value_melonds_mic_input_microphone">실제 마이크 사용</string>
-    <string name="value_melonds_mic_input_blow">바람 소리 시뮬레이션</string>
-    <string name="value_citra_layout_option_topbottom">위 - 아래</string>
-    <string name="value_citra_layout_option_sidebyside">좌 - 우</string>
-    <string name="value_desmume_screens_layout_topbottom">위 - 아래</string>
-    <string name="value_desmume_screens_layout_leftright">좌 - 우</string>
     <string name="value_ppsspp_cpu_core_jit">JIT</string>
     <string name="value_ppsspp_cpu_core_irjit">IR JIT</string>
     <string name="value_ppsspp_cpu_core_interpreter">인터프리터</string>

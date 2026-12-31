@@ -13,7 +13,7 @@ package com.pheremsicario.apexrgs.lib.library
  *   without it: Lynx (`bios/lynx/lynxboot.img`), Sega CD
  *   (`bios/segacd/bios_CD_U.bin`) and PS2 (existing setup). Systems
  *   with HLE or merely optional BIOS (PS1, GBA, GB/GBC, SMS, GG,
- *   Genesis, NDS, Dreamcast) get no BIOS folder and no gate.
+ *   Genesis, Dreamcast) get no BIOS folder and no gate.
  *   Files under `bios/` never index as games.
  *
  * Folder names are case-insensitive and exact-segment matches only,
@@ -21,38 +21,6 @@ package com.pheremsicario.apexrgs.lib.library
  * user-supplied; nothing here bundles or downloads firmware.
  */
 object SystemFolders {
-    /**
-     * ROM folders the app creates itself in the ROM root on
-     * scan/setup: one per system, because every system needs ROMs.
-     * BIOS folders stay required-only (see [BIOS_REQUIRED_SYSTEMS]).
-     */
-    val AUTO_ROM_FOLDERS: List<String> =
-        SystemID.entries.map { folderName(it) }.distinct()
-
-    /** bios/<system>/ folders: only systems that cannot boot without BIOS. */
-    val AUTO_BIOS_FOLDERS: List<String>
-        get() = BIOS_REQUIRED_SYSTEMS.map { folderName(it) }
-
-    /**
-     * Create the per-system ROM folders (and required-only
-     * bios/<system>/) in a writable ROM root so the user only
-     * drops files in. Returns false when the root is not writable;
-     * callers must not claim the folders exist then.
-     */
-    fun ensureRomFolders(root: java.io.File): Boolean {
-        if (!root.isDirectory || !root.canWrite()) return false
-        var ok = true
-        for (name in AUTO_ROM_FOLDERS) {
-            val dir = java.io.File(root, name)
-            if (!dir.isDirectory && !dir.mkdirs()) ok = false
-        }
-        for (name in AUTO_BIOS_FOLDERS) {
-            val bios = java.io.File(root, "bios/$name")
-            if (!bios.isDirectory && !bios.mkdirs()) ok = false
-        }
-        return ok
-    }
-
     /** Canonical folder name shown to users for each system. */
     fun folderName(system: SystemID): String =
         when (system) {
@@ -65,7 +33,6 @@ object SystemFolders {
             SystemID.PC_ENGINE -> "pce"
             SystemID.ATARI2600 -> "atari2600"
             SystemID.ATARI7800 -> "atari7800"
-            SystemID.NINTENDO_3DS -> "3ds"
             else -> system.dbname
         }
 
@@ -97,9 +64,6 @@ object SystemFolders {
             "sg1000" to SystemID.SMS,
             "psp" to SystemID.PSP,
             "playstation portable" to SystemID.PSP,
-            "nds" to SystemID.NDS,
-            "ds" to SystemID.NDS,
-            "nintendo ds" to SystemID.NDS,
             "gg" to SystemID.GG,
             "game gear" to SystemID.GG,
             "atari2600" to SystemID.ATARI2600,
@@ -138,8 +102,6 @@ object SystemFolders {
             "wsc" to SystemID.WSC,
             "wonderswan color" to SystemID.WSC,
             "dos" to SystemID.DOS,
-            "3ds" to SystemID.NINTENDO_3DS,
-            "nintendo 3ds" to SystemID.NINTENDO_3DS,
             "gamecube" to SystemID.GAMECUBE,
             "game cube" to SystemID.GAMECUBE,
             "gc" to SystemID.GAMECUBE,
@@ -164,6 +126,12 @@ object SystemFolders {
             ?.split('/')
             ?.map { it.substringAfterLast(':').trim().lowercase() }
             .orEmpty()
+
+    // Ignore retired handheld images even when they are inside a ZIP or another console folder.
+    private val retiredHandheldExtensions = setOf("nds", "dsi", "srl", "3ds", "3dsx", "2ds", "cia", "cci", "cxi")
+
+    fun isRetiredHandheldImage(name: String): Boolean =
+        name.substringAfterLast('.', "").lowercase() in retiredHandheldExtensions
 
     /** True when the file sits under a `bios/` folder. */
     fun isBiosPath(path: String?): Boolean = "bios" in segments(path)

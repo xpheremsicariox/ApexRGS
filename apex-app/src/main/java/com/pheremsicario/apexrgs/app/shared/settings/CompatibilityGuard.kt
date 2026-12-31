@@ -26,7 +26,6 @@ object CompatibilityGuard {
             "n64" to "n64",
             "z64" to "n64",
             "v64" to "n64",
-            "nds" to "nds",
             "md" to "genesis",
             "gen" to "genesis",
             "smd" to "genesis",

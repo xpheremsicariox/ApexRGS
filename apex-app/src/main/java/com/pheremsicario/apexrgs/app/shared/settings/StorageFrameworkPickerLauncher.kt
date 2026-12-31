@@ -25,8 +25,6 @@ class StorageFrameworkPickerLauncher : ApexActivity() {
             val intent =
                 Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
                     this.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    // Write access lets "delete game" remove disc files from the phone too.
-                    this.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
                     this.addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
                     this.addFlags(Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
                     this.putExtra(Intent.EXTRA_LOCAL_ONLY, true)
@@ -60,23 +58,22 @@ class StorageFrameworkPickerLauncher : ApexActivity() {
             val newValue = resultData?.data
 
             if (newValue != null) {
-                // Reselecting the same folder should recover a revoked grant and
-                // upgrade older read-only grants so game files can be deleted.
                 try {
-                    contentResolver.takePersistableUriPermission(
-                        newValue,
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-                    )
+                    contentResolver.takePersistableUriPermission(newValue, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 } catch (e: SecurityException) {
+                    Toast.makeText(this, R.string.library_scan_failed, Toast.LENGTH_LONG).show()
+                    finish()
+                    return
+                }
+                // Older versions persisted write access. Keep only the scan grant on reselection.
+                if (contentResolver.persistedUriPermissions.any { it.uri == newValue && it.isWritePermission }) {
                     try {
-                        contentResolver.takePersistableUriPermission(
+                        contentResolver.releasePersistableUriPermission(
                             newValue,
-                            Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                            Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
                         )
-                    } catch (e2: SecurityException) {
-                        Toast.makeText(this, R.string.library_scan_failed, Toast.LENGTH_LONG).show()
-                        finish()
-                        return
+                    } catch (_: SecurityException) {
+                        // The provider may already have revoked the write grant.
                     }
                 }
                 if (newValue.toString() != currentValue) {

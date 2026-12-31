@@ -30,7 +30,6 @@ enum class CheatFormat(val hint: String, private val pattern: Regex) {
         Regex("[0-9A-F]{4}-[0-9A-F]{4}|[0-9A-F]{3}-[0-9A-F]{3}(-[0-9A-F]{3})?"),
     ),
     N64("GameShark — 80012345 0001", Regex("[0-9A-F]{8} [0-9A-F]{4}")),
-    NDS("Action Replay — 02012345 00000001", Regex("[0-9A-F]{8} [0-9A-F]{8}")),
     ;
 
     // Keep existing PS2 packs usable at their original size limits.
@@ -85,7 +84,6 @@ enum class CheatFormat(val hint: String, private val pattern: Regex) {
             when (this) {
                 PSX, N64 -> pairTokens(tokens, setOf(4))
                 GBA -> pairTokens(tokens, setOf(4, 8))
-                NDS -> pairTokens(tokens, setOf(8))
                 else -> tokens
             } ?: return null
         return parse(lines.joinToString("\n"), MAX_CATALOG_CODE_LENGTH, MAX_CATALOG_LINES)
@@ -142,7 +140,6 @@ enum class CheatFormat(val hint: String, private val pattern: Regex) {
                 "md", "scd" -> GENESIS
                 "sms", "gg" -> SMS
                 "n64" -> N64
-                "nds" -> NDS
                 else -> null
             }
     }

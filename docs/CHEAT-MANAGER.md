@@ -6,7 +6,7 @@ Open Settings → Cheat Manager or the code icon on the library toolbar. Choose 
 
 ApexRGS ships compressed filename lists from the libretro-database cheat catalog. Selecting a game checks the system, normalized title, filename, known region tags and revision tags locally. If a single set matches, ApexRGS requests that file from raw.githubusercontent.com. Multiple matches prompt you to choose a set. GitHub can see the requested catalog name. The app never uploads your disc or local file path. Once saved, the list is available offline. Find online repeats the lookup.
 
-Catalog support covers Dreamcast, PSP, PS1, NES, SNES, Game Boy, Game Boy Color, GBA, Nintendo 64, Nintendo DS, Mega Drive, Sega CD, Master System and Game Gear. Catalog coverage varies by release. Check the region and version before enabling anything. A filename match cannot guarantee correct codes. Incorrect codes can crash a game or damage saves.
+Catalog support covers Dreamcast, PSP, PS1, NES, SNES, Game Boy, Game Boy Color, GBA, Nintendo 64, Mega Drive, Sega CD, Master System and Game Gear. Catalog coverage varies by release. Check the region and version before enabling anything. A filename match cannot guarantee correct codes. Incorrect codes can crash a game or damage saves.
 
 New entries start off. Search and star favorites in the list. Options contains the master switch, import, manual editing, Enable shown and Disable all. Libraries hold up to 1,000 named entries. The default limits are 32 enabled cheats and 16,384 active code characters. Unrecognized formats and placeholders are skipped. Rebuild the filename lists using tools/index-cheats.py with the recursive GitHub tree for the revision in CheatBrowser.kt.
 
@@ -19,9 +19,7 @@ New entries start off. Search and star favorites in the list. Options contains t
 | Game Boy and Game Boy Color | Gambatte | Game Genie and GameShark | Yes |
 | Game Boy Advance | mGBA | GameShark and CodeBreaker | Yes |
 | Nintendo 64 | Mupen64Plus-Next | GameShark | Yes |
-| Nintendo DS | DeSmuME and melonDS | Action Replay | Yes |
 | GameCube | Dolphin | Bundled Action Replay and Gecko | Yes |
-| Nintendo 3DS | Citra | Unavailable in this core build | Yes |
 
 GameCube works offline. Open **Settings → Cheat Manager → GameCube** or **Play → Cheat codes**. ApexRGS reads the disc ID and revision and shows matching entries from Dolphin’s bundled game settings. Some revisions have no supported codes. Search, star favorites, toggle individual entries and tap **Save**. Resume play to apply the selection. Some effects persist until restart. A code labeled as required may need to be enabled alongside another code.
 

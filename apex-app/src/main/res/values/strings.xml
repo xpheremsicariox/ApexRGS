@@ -36,21 +36,17 @@
 
     <string name="settings_category_performance">Performance by console</string>
     <string name="settings_description_profiles">Speed lowers graphics load. Quality favors sharper images. Performance mode, battery saver and heat can limit automatic profiles.</string>
-    <string name="phone_scan_title">Tune ApexRGS for this phone</string>
-    <string name="phone_scan_active">Phone recommendations on</string>
+    <string name="optimize_game">Optimize this game</string>
+    <string name="optimize_hint">Scan this phone and choose a profile for this game</string>
+    <string name="optimize_current">%1$s · Saved profile · %2$s</string>
+    <string name="optimize_recommended">Recommended · %1$s</string>
+    <string name="optimize_speed">Recent game speed · %1$d%%</string>
+    <string name="optimize_next_launch">Choose a profile for the next launch. Battery saver and heat can limit quality.</string>
+    <string name="optimize_save">Save for this game</string>
+    <string name="optimize_saved">Profile saved. Close and reopen this game to apply it.</string>
     <string name="phone_scan_hardware">%1$.1f GiB RAM · %2$d CPU cores · OpenGL ES %3$d.%4$d</string>
-    <string name="phone_scan_summary">%1$d Speed · %2$d Balanced · %3$d Quality</string>
-    <string name="phone_scan_details">ApexRGS checks hardware on this phone only. Manual game and console profiles take priority. Changes apply the next time you open a game.</string>
-    <string name="phone_scan_apply">Apply recommendations for %1$d systems</string>
-    <string name="phone_scan_applied">Recommendations on. Manage them in Settings → Performance by console.</string>
     <string name="phone_scan_reading">Checking phone hardware…</string>
     <string name="phone_scan_failed">Could not read hardware details. Your settings are unchanged.</string>
-    <string name="phone_scan_later">Set up later in Settings</string>
-    <string name="phone_scan_disable">Turn off recommendations</string>
-    <string name="phone_scan_again">Scan phone again</string>
-    <string name="phone_scan_auto">Auto · %1$s</string>
-    <string name="phone_scan_all">Show all systems</string>
-    <string name="phone_scan_less">Show fewer systems</string>
     <string name="performance_profile_inherit">Use general settings</string>
     <string name="performance_profile_speed">Speed (up to 540p)</string>
     <string name="performance_profile_balanced">Balanced (up to 720p)</string>
@@ -85,12 +81,9 @@
     <string name="settings_gamepad_title_reset_bindings">Reset bindings</string>
     <string name="settings_gamepad_title_game_menu">Menu</string>
 
-    <string name="settings_title_open_cores_selection">Emulator Engines</string>
-    <string name="settings_description_open_cores_selection">Select which core is associated to a system</string>
-    <string name="settings_core_selection_ds_info">DeSmuME is deprecated and will be removed in one of the next updates. Save your progress inside the game, then switch to melonDS. In-game saves will load automatically in melonDS, but save states can only be used with the core that created them.</string>
 
     <string name="settings_title_display_bios_info">BIOS and firmware</string>
-    <string name="settings_description_display_bios_info">Check PlayStation firmware and supported BIOS files</string>
+    <string name="settings_description_display_bios_info">Import BIOS files and add ROMs by system</string>
     <string name="settings_bios_category_detected">Detected</string>
     <string name="settings_bios_category_not_detected">Supported</string>
 
@@ -149,17 +142,11 @@
     <string name="home_notification_message">Notifications are optional. Enable them to return to a running game or track background tasks.</string>
     <string name="home_notification_action">Enable</string>
 
-    <string name="home_microphone_title">Enable microphone</string>
-    <string name="home_microphone_message">Nintendo DS games can use the microphone to provide some functionalities.</string>
-    <string name="home_microphone_action">Enable</string>
 
     <string name="home_empty_title">Select ROMs directory</string>
     <string name="home_empty_message">ApexRGS needs to scan a directory containing ROM files.\nThis might take up to a few minutes.</string>
     <string name="home_empty_action">Select Directory</string>
 
-    <string name="home_notification_desmume_deprecated_title">DeSmuME is being retired</string>
-    <string name="home_notification_desmume_deprecated_message">Save in-game, then switch to melonDS to keep your progress. Save states won\’t transfer and will remain usable only in DeSmuME.</string>
-    <string name="home_notification_desmume_deprecated_action">Switch to melonDS</string>
 
     <string name="export_save">Export in-game save</string>
     <string name="import_save">Import in-game save</string>
@@ -273,7 +260,7 @@
         \n\nIf none of the above works, it might be possible that this Game/Core is not supported by this device.
     </string>
 
-    <string name="game_loader_error_missing_bios">This system needs BIOS to boot. Import your own BIOS in Settings &gt; BIOS and firmware, then launch again: %1$s</string>
+    <string name="game_loader_error_missing_bios">This system needs BIOS to boot. Import your own BIOS in Settings &gt; Add ROMs &gt; System BIOS, then launch again: %1$s</string>
 
     <string name="game_shortcut_error">Something bad happened while loading your game. Please make sure this game still exists in your library.</string>
 
@@ -430,12 +417,27 @@
     <string name="apex_menu_ff_unsupported">Not supported by this core</string>
     <string name="apex_menu_drag_controls">Collapse &amp; drag controls</string>
     <string name="apex_menu_drag_controls_hint">Drag a button to move it. Tap it to resize or hide it. Drag the toolbar up or down.</string>
+    <string name="menu_colors">In-game menu colors</string>
+    <string name="menu_color_navy">Navy</string>
+    <string name="menu_color_apex">Apex red</string>
+    <string name="menu_color_forest">Forest</string>
+    <string name="menu_color_violet">Violet</string>
     <string name="apex_menu_more">More</string>
     <string name="apex_menu_top">Top</string>
     <string name="apex_menu_applies_next_start">Applies next start</string>
     <string name="apex_menu_core_controller">Core controller options</string>
     <string name="apex_menu_size_hint">100% is the default pad size</string>
-    <string name="apex_edit_tap_select">Drag to move · Tap to edit</string>
+    <string name="apex_edit_group">Group</string>
+    <string name="apex_edit_swap">Swap</string>
+    <string name="apex_edit_group_hint">Draw a box or tap buttons</string>
+    <string name="apex_edit_group_count">%1$d selected</string>
+    <string name="apex_edit_clear_group">Clear</string>
+    <string name="apex_edit_swap_first">Tap two controls to swap positions</string>
+    <string name="apex_edit_swap_second">Tap the second control</string>
+    <string name="apex_edit_swap_blocked">Too close to the edge. Try another control.</string>
+    <string name="apex_edit_reset_title">Restore default layout?</string>
+    <string name="apex_edit_reset_description">Restore button positions and sizes and show hidden controls for this game in the current orientation. Your combos, style and stick settings will stay the same.</string>
+    <string name="apex_edit_reset_hint">Restore button positions, sizes and visibility</string>
     <string name="apex_edit_move_bar">Move toolbar to the other edge</string>
     <string name="apex_edit_panel">Panel</string>
     <string name="apex_edit_minimize">Hide bar</string>
@@ -510,7 +512,7 @@
     <string name="apex_menu_back">Back</string>
     <string name="apex_menu_auto_tuning">Automatic performance tuning</string>
     <string name="apex_menu_auto_tuning_hint">Balanced profile when no profile is chosen. Applies next start.</string>
-    <string name="apex_menu_profile">Performance profile</string>
+    <string name="apex_menu_profile">Profile for this game</string>
     <string name="apex_menu_profile_hint">Applies next time the game starts</string>
     <string name="apex_menu_profile_inherit">Auto</string>
     <string name="apex_menu_profile_speed">Speed</string>
@@ -618,18 +620,12 @@
     <string name="core_help_pak">Selects a virtual Nintendo 64 controller accessory, such as a memory or rumble pak. Choose the accessory the game needs.</string>
     <string name="core_help_auto_skip">Automatically skips drawing frames when the emulator falls behind. May help maintain game speed but can make motion uneven.</string>
     <string name="core_help_texture_scale">Makes textures look smoother or more detailed. Higher settings use more memory and processing; use the lowest value for speed.</string>
-    <string name="core_help_layout">Changes where the two handheld screens appear. Choose the arrangement that is easiest to see and touch.</string>
-    <string name="core_help_mic">Selects the virtual microphone input for games that use sound. Real microphone input may need Android permission.</string>
-    <string name="core_help_threaded">Uses a separate thread for graphics work. Can improve speed; turn off if a game has graphics or timing problems.</string>
     <string name="core_help_rotate">Rotates the emulated display to match games designed for a different screen orientation.</string>
-    <string name="core_help_citra_mul">Uses more accurate multiplication. Can fix calculation or rendering errors but may reduce speed.</string>
-    <string name="core_help_citra_geo">Uses more accurate geometry shaders for drawing 3D shapes. May fix missing or distorted objects, with a performance cost.</string>
     <string name="core_help_unknown">This option is provided by the emulator core. Keep the default unless a game requires a change. Reopen the game if changes do not take effect.</string>
     <string name="settings_help_display_filter">Changes the final image style. CRT imitates an old TV, LCD imitates a handheld screen, and Smooth softens pixels. Simple filters are usually lighter. Auto chooses for your device.</string>
     <string name="settings_help_alignment">Moves the game picture within the available screen space without changing the original console resolution.</string>
     <string name="settings_help_cache">Limits storage used for copied or extracted games. A larger cache can make repeat launches faster but uses more storage; it is not extra RAM.</string>
     <string name="settings_help_tilt">Adjusts how much phone movement is needed to move the virtual stick.</string>
-    <string name="settings_help_graphics">OpenGL ES is how ApexRGS asks your phone graphics chip to draw games. A compatible driver is required. Vulkan is a different graphics API and is not available as a frontend option in this build.</string>
     <string name="apex_menu_resume">Resume</string>
     <string name="apex_menu_resume_hint">Back to the game</string>
     <string name="apex_menu_autosave_progress">Automatic Save Progress</string>

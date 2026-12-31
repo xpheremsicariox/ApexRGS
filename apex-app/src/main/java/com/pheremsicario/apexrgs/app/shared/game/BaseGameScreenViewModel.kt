@@ -38,7 +38,6 @@ import com.pheremsicario.apexrgs.app.shared.input.InputDeviceManager
 import com.pheremsicario.apexrgs.app.shared.rumble.RumbleManager
 import com.pheremsicario.apexrgs.app.shared.settings.ControllerConfigsManager
 import com.pheremsicario.apexrgs.app.shared.settings.HapticFeedbackMode
-import com.pheremsicario.apexrgs.app.shared.settings.PerformanceProfile
 import com.pheremsicario.apexrgs.app.shared.settings.Ps2Graphics
 import com.pheremsicario.apexrgs.common.longAnimationDuration
 import com.pheremsicario.apexrgs.lib.controller.ControllerConfig
@@ -269,7 +268,6 @@ class BaseGameScreenViewModel(
                     null,
                 ),
             )
-    val menuPerformanceProfileKey: String get() = PerformanceProfile.preferenceKey(system.id)
 
     init {
         viewModelScope.launch {

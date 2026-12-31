@@ -51,7 +51,6 @@
     <string name="apexrgs_license_error">Unable to open this bundled notice.</string>
     <string name="apexrgs_game_diagnostics">Last game diagnostics</string>
     <string name="apexrgs_game_diagnostics_hint">View and copy the last game startup stage and recent Android process exits, even if no crash screen appeared.</string>
-    <string name="apexrgs_engine_selection_help">Choose an emulator engine. Save inside the game before switching; save states may not transfer. For Nintendo DS, melonDS is recommended.</string>
     <string name="controller_label_nes">NES controller</string>
     <string name="controller_label_snes">SNES controller</string>
     <string name="controller_label_genesis">Genesis 6-button pad</string>
@@ -61,7 +60,6 @@
     <string name="controller_label_n64">Nintendo 64 controller</string>
     <string name="controller_label_sms">Master System pad</string>
     <string name="controller_label_psp">PSP controls</string>
-    <string name="controller_label_nds">Nintendo DS controls</string>
     <string name="controller_label_gg">Game Gear controls</string>
     <string name="controller_label_atari2600">Atari 2600 joystick</string>
     <string name="controller_label_psx">DualShock (PS1)</string>
@@ -72,7 +70,6 @@
     <string name="controller_label_ngp">Neo Geo Pocket controls</string>
     <string name="controller_label_ws">WonderSwan controls</string>
     <string name="controller_label_dos">Keyboard / mouse</string>
-    <string name="controller_label_3ds">Nintendo 3DS controls</string>
     <string name="controller_label_gamecube">GameCube controller</string>
     <string name="controller_label_dreamcast">Dreamcast controller</string>
     <string name="controller_label_ps2_disc">DualShock 2 (PS2)</string>

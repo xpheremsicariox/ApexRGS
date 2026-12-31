@@ -42,7 +42,7 @@ class CheatMenuViewModel(
             val supportedGames =
                 withContext(Dispatchers.IO) {
                     apexDb.gameDao()
-                        .selectAll()
+                        .selectVisible()
                         .filter { CheatFormat.hasBrowser(it.systemId) }
                 }
             mutableState.value =

@@ -9,6 +9,7 @@ import androidx.leanback.widget.OnItemViewClickedListener
 import androidx.leanback.widget.VerticalGridPresenter
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
+import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
 import com.pheremsicario.apexrgs.R
 import com.pheremsicario.apexrgs.app.shared.GameInteractor
@@ -58,9 +59,12 @@ class TVGamesFragment : VerticalGridSupportFragment() {
                 .collect { pagingAdapter.submitData(lifecycle, it) }
         }
 
-        args.metaSystemId.let {
-            gamesViewModel.metaSystemId.value = MetaSystemID.valueOf(it)
+        val system = MetaSystemID.entries.firstOrNull { it.name == args.metaSystemId }
+        if (system == null) {
+            findNavController().popBackStack()
+            return
         }
+        gamesViewModel.metaSystemId.value = system
 
         onItemViewClickedListener =
             OnItemViewClickedListener { _, item, _, _ ->

@@ -15,7 +15,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -28,8 +27,6 @@ import com.pheremsicario.apexrgs.app.mobile.feature.main.MainRoute
 import com.pheremsicario.apexrgs.app.mobile.feature.main.navigateToRoute
 import com.pheremsicario.apexrgs.app.shared.library.LibraryIndexScheduler
 import com.pheremsicario.apexrgs.app.shared.library.LibraryMaintenanceManager
-import com.pheremsicario.apexrgs.app.shared.settings.PerformanceProfile
-import com.pheremsicario.apexrgs.app.shared.settings.PhoneTuning
 import com.pheremsicario.apexrgs.app.utils.android.settings.ApexCardSettingsGroup
 import com.pheremsicario.apexrgs.app.utils.android.settings.ApexSettingsList
 import com.pheremsicario.apexrgs.app.utils.android.settings.ApexSettingsMenuLink
@@ -40,7 +37,6 @@ import com.pheremsicario.apexrgs.app.utils.android.settings.booleanPreferenceSta
 import com.pheremsicario.apexrgs.app.utils.android.settings.indexPreferenceState
 import com.pheremsicario.apexrgs.app.utils.android.settings.intPreferenceState
 import com.pheremsicario.apexrgs.app.utils.android.stringListResource
-import com.pheremsicario.apexrgs.lib.library.GameSystem
 import kotlinx.coroutines.launch
 
 @Composable
@@ -68,12 +64,12 @@ fun SettingsScreen(
         RomsSettings(
             state = state,
             viewModel = viewModel,
+            onAddRoms = { navController.navigateToRoute(MainRoute.SETTINGS_BIOS) },
             onChangeFolder = { viewModel.changeLocalStorageFolder() },
             indexingInProgress = indexingInProgress,
             scanInProgress = scanInProgress,
         )
         GeneralSettings()
-        PerformanceSettings()
         InputSettings(navController = navController)
         MiscSettings(
             indexingInProgress = indexingInProgress,
@@ -110,25 +106,10 @@ private fun MiscSettings(
             onClick = { navController.navigateToRoute(MainRoute.CHEATS) },
         )
         ApexSettingsMenuLink(
-            title = { Text(text = stringResource(id = R.string.settings_title_open_cores_selection)) },
-            subtitle = {
-                Text(text = stringResource(id = R.string.settings_description_open_cores_selection))
-            },
-            onClick = { navController.navigateToRoute(MainRoute.SETTINGS_CORES_SELECTION) },
-        )
-        ApexSettingsMenuLink(
             title = { Text(stringResource(R.string.ps2_dashboard_title)) },
             subtitle = { Text(stringResource(R.string.ps2_dashboard_details)) },
             enabled = !indexingInProgress,
             onClick = { navController.navigateToRoute(MainRoute.SETTINGS_PS2) },
-        )
-        ApexSettingsMenuLink(
-            title = { Text(text = stringResource(id = R.string.settings_title_display_bios_info)) },
-            subtitle = {
-                Text(text = stringResource(id = R.string.settings_description_display_bios_info))
-            },
-            enabled = !indexingInProgress,
-            onClick = { navController.navigateToRoute(MainRoute.SETTINGS_BIOS) },
         )
         ApexSettingsMenuLink(
             title = { Text(text = stringResource(id = R.string.settings_title_advanced_settings)) },
@@ -169,48 +150,6 @@ private fun InputSettings(navController: NavController) {
             },
             onClick = { navController.navigateToRoute(MainRoute.SETTINGS_INPUT_DEVICES) },
         )
-    }
-}
-
-@Composable
-private fun PerformanceSettings() {
-    val selection = rememberPhoneSelection()
-    val active = PhoneTuning.fromKey(PhoneTuning.choices.getOrNull(selection.value))
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    val labels = PerformanceProfile.entries.map { stringResource(it.label) }
-    val values = PerformanceProfile.entries.map { it.key }
-    ApexCardSettingsGroup(
-        title = { Text(stringResource(R.string.settings_category_performance)) },
-    ) {
-        PhoneScanControls(selection)
-        val systems =
-            if (expanded) {
-                (PerformanceProfile.systems + GameSystem.all().map { it.id }).distinct()
-            } else {
-                PerformanceProfile.systems
-            }
-        systems.forEach { system ->
-            val choices =
-                if (active == null) {
-                    labels
-                } else {
-                    val preset = stringResource(active.profile(system).label)
-                    listOf(stringResource(R.string.phone_scan_auto, preset)) + labels.drop(1)
-                }
-            ApexSettingsList(
-                state =
-                    indexPreferenceState(
-                        PerformanceProfile.preferenceKey(system),
-                        PerformanceProfile.INHERIT.key,
-                        values,
-                    ),
-                title = { Text(stringResource(GameSystem.findById(system.dbname).titleResId)) },
-                items = choices,
-            )
-        }
-        TextButton(onClick = { expanded = !expanded }) {
-            Text(stringResource(if (expanded) R.string.phone_scan_less else R.string.phone_scan_all))
-        }
     }
 }
 
@@ -316,6 +255,7 @@ private fun GeneralSettings() {
 private fun RomsSettings(
     state: SettingsViewModel.State,
     viewModel: SettingsViewModel,
+    onAddRoms: () -> Unit,
     onChangeFolder: () -> Unit,
     indexingInProgress: Boolean,
     scanInProgress: Boolean,
@@ -339,7 +279,13 @@ private fun RomsSettings(
     var resultMessage by remember { mutableStateOf<String?>(null) }
     var scanReport by remember { mutableStateOf<String?>(null) }
 
-    ApexCardSettingsGroup(title = { Text(text = stringResource(id = R.string.roms)) }) {
+    ApexCardSettingsGroup(title = { Text(text = stringResource(id = R.string.rom_hub)) }) {
+        ApexSettingsMenuLink(
+            title = { Text(stringResource(R.string.rom_add)) },
+            subtitle = { Text(stringResource(R.string.rom_hub_hint)) },
+            onClick = onAddRoms,
+            enabled = !indexingInProgress && !maintenanceBusy,
+        )
         ApexSettingsMenuLink(
             title = { Text(text = stringResource(id = R.string.directory)) },
             subtitle = { Text(text = currentDirectoryName) },

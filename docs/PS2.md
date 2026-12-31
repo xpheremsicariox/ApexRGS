@@ -4,7 +4,7 @@ ApexRGS loads ARMSX2 inside its game process on ARM64 Android. The APK includes 
 
 ## Setup
 
-1. Open **Settings → PlayStation 2** on mobile, or tap **Manage PS2 engine and BIOS** in **BIOS and firmware**. Under **PS2 engine · ARMSX2**, tap **Install PS2 engine**. Wait for **Installed and verified**. The app downloads about 13 MB from Libretro and installs a 34 MB library in private storage.
+1. Open **Settings → PlayStation 2** on mobile. Under **PS2 engine · ARMSX2**, tap **Install PS2 engine**. Wait for **Installed and verified**. The app downloads about 13 MB from Libretro and installs a 34 MB library in private storage.
 2. Tap **Import PS2 BIOS**. Choose a supported 4 MiB dump from your PS2 console. If you import several versions, pick a fallback. Region matching defaults to on. Turn it off to force the selected BIOS. No firmware comes with the engine.
 3. Put one uncompressed ISO in a folder named `PS2` or `PlayStation 2` under your games directory and rescan. Choose the game under **PlayStation 2 (experimental)**. Keep PS1 and PSP in separate folders.
 4. Start with OpenGL ES. If a game has graphics problems, switch the PS2 renderer to Software and restart the game. Both modes require a working graphics context. Software can be slow.

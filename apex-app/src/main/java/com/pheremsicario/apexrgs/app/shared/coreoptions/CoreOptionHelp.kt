@@ -8,7 +8,6 @@ internal object CoreOptionHelp {
             "dolphin_efb_scale" -> R.string.core_help_resolution
             "mupen64plus-43screensize" -> R.string.core_help_resolution
             "ppsspp_internal_resolution" -> R.string.core_help_resolution
-            "citra_resolution_factor" -> R.string.core_help_resolution
             "dolphin_cpu_clock_rate" -> R.string.core_help_clock
             "fbneo-cpu-speed-adjust" -> R.string.core_help_clock
             "dolphin_shader_compilation_mode" -> R.string.core_help_shaders
@@ -36,25 +35,16 @@ internal object CoreOptionHelp {
             "pcsx_rearmed_frameskip" -> R.string.core_help_frameskip
             "ppsspp_frameskip" -> R.string.core_help_frameskip
             "fbneo-frameskip" -> R.string.core_help_frameskip
-            "desmume_frameskip" -> R.string.core_help_frameskip
             "mupen64plus-cpucore" -> R.string.core_help_cpu
             "ppsspp_cpu_core" -> R.string.core_help_cpu
             "pcsx_rearmed_drc" -> R.string.core_help_cpu
-            "melonds_jit_enable" -> R.string.core_help_cpu
             "mupen64plus-BilinearMode" -> R.string.core_help_bilinear
             "mupen64plus-pak1" -> R.string.core_help_pak
             "mupen64plus-pak2" -> R.string.core_help_pak
             "ppsspp_auto_frameskip" -> R.string.core_help_auto_skip
             "ppsspp_texture_scaling_level" -> R.string.core_help_texture_scale
-            "desmume_screens_layout" -> R.string.core_help_layout
-            "melonds_screen_layout1" -> R.string.core_help_layout
-            "citra_layout_option" -> R.string.core_help_layout
-            "melonds_mic_input" -> R.string.core_help_mic
-            "melonds_threaded_renderer" -> R.string.core_help_threaded
             "handy_rot" -> R.string.core_help_rotate
             "wswan_rotate_display" -> R.string.core_help_rotate
-            "citra_use_acc_mul" -> R.string.core_help_citra_mul
-            "citra_use_acc_geo_shaders" -> R.string.core_help_citra_geo
             else -> R.string.core_help_unknown
         }
 }

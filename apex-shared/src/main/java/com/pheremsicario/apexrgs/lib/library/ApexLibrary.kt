@@ -20,8 +20,10 @@
 package com.pheremsicario.apexrgs.lib.library
 
 import android.net.Uri
+import android.provider.DocumentsContract
 import com.pheremsicario.apexrgs.common.coroutines.batchWithSizeAndTime
 import com.pheremsicario.apexrgs.lib.bios.BiosManager
+import com.pheremsicario.apexrgs.lib.bios.MAX_FIRMWARE_BYTES
 import com.pheremsicario.apexrgs.lib.game.GameLoaderException
 import com.pheremsicario.apexrgs.lib.library.covers.CustomCoverManager
 import com.pheremsicario.apexrgs.lib.library.covers.LibretroArtwork
@@ -201,6 +203,22 @@ class ApexLibrary(
             customCoverManager.deleteCoversForGames(chunk)
         }
         currentCoroutineContext().ensureActive()
+        // Include previous scans and new rows from every provider. Keep all paths and per-game data.
+        val indexed = games.selectAll()
+        val context = currentCoroutineContext()
+        val copies =
+            LibraryDuplicates.find(indexed, scannedFileUris, ::documentKey, { context.ensureActive() }) { game ->
+                registry.getProvider(game).getInputStream(Uri.parse(game.fileUri))
+            }
+        val changed = indexed.filter { it.duplicateOf != copies[it.id] }
+        context.ensureActive()
+        if (changed.isNotEmpty()) {
+            apexdb.runInTransaction {
+                for (game in changed) games.markDuplicate(game.id, copies[game.id])
+            }
+        }
+        val grouped = copies.keys + copies.values
+        val selectedEntries = indexed.count { it.id in grouped && it.fileUri.startsWith("content:") }
         biosManager.deleteBiosBefore(startedAtMs)
         Timber.i("Library indexing completed in: ${System.currentTimeMillis() - startedAtMs} ms")
         return LibraryCleanupResult(
@@ -208,6 +226,9 @@ class ApexLibrary(
             orphanLinkedFileNames = orphanLinked,
             keptMissingCount = keptMissing,
             incompleteProviderIds = incompleteProviders,
+            duplicateCards = copies.size,
+            groupedSelectedEntries = selectedEntries,
+            groupedLocalEntries = grouped.size - selectedEntries,
             entriesChecked = initialIds.size,
             filesFound = scannedFileUris.size,
             missingFound = missingIds.size,
@@ -218,6 +239,20 @@ class ApexLibrary(
             brokenManifests = brokenManifests.distinct(),
             unsupportedDiscFiles = unsupportedDiscFiles.distinct(),
         )
+    }
+
+    private fun documentKey(uri: String): String {
+        if (!uri.startsWith("content:")) return uri
+        val parsed = Uri.parse(uri)
+        return try {
+            DocumentsContract.buildDocumentUri(
+                requireNotNull(parsed.authority),
+                DocumentsContract.getDocumentId(parsed),
+            )
+                .toString()
+        } catch (_: IllegalArgumentException) {
+            uri
+        }
     }
 
     private fun orphanLinkedFileNames(
@@ -272,7 +307,9 @@ class ApexLibrary(
             batch
                 .filter { group ->
                     val file = group.primaryFile
-                    !PlayStationFolders.isRetiredFolder(file.path) || Ps2DiscProbe.isCandidate(file.path)
+                    !PlayStationFolders.isRetiredFolder(file.path) ||
+                        Ps2DiscProbe.isCandidate(file.path) ||
+                        SystemFolders.isBiosPath(file.path)
                 }
                 .associateBy { it.primaryFile.uri.toString() }
         if (files.isEmpty()) return BatchResult(emptyList(), scannedUris)
@@ -297,7 +334,22 @@ class ApexLibrary(
         for ((uri, group) in files) {
             currentCoroutineContext().ensureActive()
             val file = group.primaryFile
+            if (SystemFolders.isRetiredHandheldImage(file.name)) continue
             val extension = file.extension.lowercase()
+            if (SystemFolders.isBiosPath(file.path)) {
+                // Firmware never enters disc detection or game metadata matching.
+                if (file.size <= MAX_FIRMWARE_BYTES) {
+                    try {
+                        provider.getStorageFile(file)?.let { importScannedBios(it, provider, startedAtMs) }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        reportIssue(file.name, "Could not check firmware.")
+                        Timber.w(e, "BIOS check failed; continuing scan")
+                    }
+                }
+                continue
+            }
             if (Ps2DiscProbe.isCandidate(file.path)) {
                 // This path is exclusive. Rejected PS2 discs must never reach PS1, PSP or GameCube matching.
                 val indexed = known[uri]
@@ -527,7 +579,7 @@ class ApexLibrary(
                     null
                 } ?: continue
             // A recognized unsupported disc must not fall back to a folder or title match.
-            if (storageFile.unsupported) return null
+            if (storageFile.unsupported || SystemFolders.isRetiredHandheldImage(storageFile.name)) return null
             val gameMetadata =
                 try {
                     metadata.retrieveMetadata(storageFile)
@@ -551,9 +603,7 @@ class ApexLibrary(
         // Reuse the parsed checksum. Only open a stream when a matching BIOS needs copying.
         for (file in parsed) {
             try {
-                biosManager.tryAddBiosAfter(file, startedAtMs) {
-                    provider.getInputStream(file.uri) ?: throw IOException("Cannot read BIOS")
-                }
+                importScannedBios(file, provider, startedAtMs)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -562,6 +612,16 @@ class ApexLibrary(
             }
         }
         return folderSystem?.let { gameFromFolder(group.primaryFile, it, startedAtMs) }
+    }
+
+    private fun importScannedBios(
+        file: StorageFile,
+        provider: StorageProvider,
+        startedAtMs: Long,
+    ) {
+        biosManager.tryAddBiosAfter(file, startedAtMs) {
+            provider.getInputStream(file.uri) ?: throw IOException("Cannot read BIOS")
+        }
     }
 
     private fun sortedFilesForScanning(groupedStorageFile: GroupedStorageFiles): List<BaseStorageFile> =

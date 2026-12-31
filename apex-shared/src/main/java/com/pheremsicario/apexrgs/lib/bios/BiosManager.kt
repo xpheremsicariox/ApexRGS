@@ -21,12 +21,12 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
         SUPPORTED_BIOS.flatMap { listOfNotNull(it.libretroFileName, it.externalName) }
             .map { it.lowercase() }.toSet()
 
-    suspend fun importFirmware(open: () -> InputStream?): Boolean =
+    suspend fun importOtherFirmware(open: () -> InputStream?): Boolean =
         withContext(Dispatchers.IO) {
             ensureBiosFolders()
             importKnownFirmware(
                 directoriesManager.getSystemDirectory(),
-                SUPPORTED_BIOS,
+                SUPPORTED_BIOS.filter { it.usesGeneralImporter },
                 open() ?: throw IOException("Cannot open firmware"),
                 manual = true,
             )
@@ -54,7 +54,6 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
             RequiredBiosSection(
                 systemID = systemID,
                 folderPath = "system/bios/${SystemFolders.folderName(systemID)}/",
-                romFolder = "${SystemFolders.folderName(systemID)}/",
                 requiredFileNames =
                     SUPPORTED_BIOS.filter { it.systemID == systemID }
                         .map { it.libretroFileName }.distinct(),
@@ -71,6 +70,13 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
         open: () -> InputStream?,
     ): Boolean =
         withContext(Dispatchers.IO) {
+            if (systemID == SystemID.PSX) {
+                return@withContext Ps1Bios.importFile(
+                    directoriesManager.getSystemDirectory(),
+                    SUPPORTED_BIOS,
+                    open() ?: throw IOException("Cannot open PS1 BIOS"),
+                )
+            }
             ensureBiosFolders()
             val catalog = SUPPORTED_BIOS.filter { it.systemID == systemID }
             if (catalog.isEmpty()) return@withContext false
@@ -86,15 +92,8 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
     data class RequiredBiosSection(
         val systemID: SystemID,
         val folderPath: String,
-        val romFolder: String,
         val requiredFileNames: List<String>,
     )
-
-    suspend fun importPs1Bios(open: () -> InputStream?): Boolean =
-        withContext(Dispatchers.IO) {
-            val system = directoriesManager.getSystemDirectory()
-            Ps1Bios.importFile(system, SUPPORTED_BIOS, open() ?: throw IOException("Cannot open PS1 BIOS"))
-        }
 
     suspend fun selectPs2Bios(bios: Bios): Boolean =
         withContext(Dispatchers.IO) {
@@ -203,13 +202,14 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
     }
 
     @Deprecated("Use the suspend variant")
-    fun getBiosInfo(): BiosInfo {
+    fun getBiosInfo(scope: BiosScope = BiosScope.ALL): BiosInfo {
         ensureBiosFolders()
         val system = directoriesManager.getSystemDirectory()
-        val activePs2 = Ps2BiosStore(system).active()
+        val activePs2 = if (scope.includes(SystemID.PS2_DISC)) Ps2BiosStore(system).active() else null
         val detected = mutableListOf<Bios>()
         val missing = mutableListOf<Bios>()
-        SUPPORTED_BIOS.groupBy { it.libretroFileName }.values.forEach { variants ->
+        val catalog = SUPPORTED_BIOS.filter { scope.includes(it.systemID) }
+        catalog.groupBy { it.libretroFileName }.values.forEach { variants ->
             val file = File(system, variants.first().libretroFileName)
             val match = activePs2?.takeIf { it in variants } ?: identifyFirmware(file, variants)
             if (match != null) {
@@ -221,9 +221,9 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
         return BiosInfo(detected, missing, activePs2)
     }
 
-    suspend fun getBiosInfoAsync(): BiosInfo =
+    suspend fun getBiosInfoAsync(scope: BiosScope = BiosScope.ALL): BiosInfo =
         withContext(Dispatchers.IO) {
-            getBiosInfo()
+            getBiosInfo(scope)
         }
 
     fun tryAddBiosAfter(
@@ -401,32 +401,10 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
                     "C6D10268",
                 ),
                 Bios(
-                    "bios7.bin",
-                    "DF692A80A5B1BC90728BC3DFC76CD948",
-                    "Nintendo DS ARM7",
-                    SystemID.NDS,
-                    "1280F0D5",
-                ),
-                Bios(
-                    "bios9.bin",
-                    "A392174EB3E572FED6447E956BDE4B25",
-                    "Nintendo DS ARM9",
-                    SystemID.NDS,
-                    "2AB23573",
-                ),
-                Bios(
                     "dc_boot.bin",
                     "E10C53C2F8B90BAB96EAD2D368858623",
                     "Dreamcast BIOS (optional, HLE built in)",
                     SystemID.DREAMCAST,
-                ),
-                Bios(
-                    "firmware.bin",
-                    "E45033D9B0FA6B0DE071292BBA7C9D13",
-                    "Nintendo DS Firmware",
-                    SystemID.NDS,
-                    "945F9DC9",
-                    "nds_firmware.bin",
                 ),
             )
     }

@@ -21,6 +21,9 @@ data class ApexControlBounds(
     val radiusDp: Float,
     val halfWidthDp: Float,
     val halfHeightDp: Float,
+    // Unclamped center before user offsets, including the console's built-in spacing.
+    val originXDp: Float,
+    val originYDp: Float,
 ) {
     val leftDp: Float get() = centerXDp - halfWidthDp
     val topDp: Float get() = centerYDp - halfHeightDp
@@ -120,7 +123,8 @@ object ApexLayoutMath {
             "⌨",
         )
 
-    fun isPill(control: ApexControl): Boolean = control.comboKeyCode != null || control.label in pillLabels
+    fun isPill(control: ApexControl): Boolean =
+        !control.compactN64 && (control.comboKeyCode != null || control.label in pillLabels)
 
     /**
      * Arm geometry for a D-pad whose rendered footprint radius is
@@ -305,21 +309,25 @@ object ApexLayoutMath {
         // Diamond/row spacing scales with the same fit factor as the
         // buttons, so spacing and diameter shrink together on small
         // screens instead of buttons collapsing onto each other.
+        // Keep the N64 cluster spacing proportional to the hand-size slider.
+        val spacing = fit * style.spacingScale * if (control.compactN64) padScaleFactor(padScale) else 1f
+        val originX = anchorX * widthDp + control.offsetXDp * spacing
+        val originY = anchorY * heightDp + control.offsetYDp * spacing
         val centerX =
-            ((anchorX + offsetX) * widthDp + control.offsetXDp * fit * style.spacingScale)
+            (originX + offsetX * widthDp)
                 .coerceIn(
                     halfWidth + EDGE_MARGIN_DP,
                     (widthDp - halfWidth - EDGE_MARGIN_DP)
                         .coerceAtLeast(halfWidth + EDGE_MARGIN_DP),
                 )
         val centerY =
-            ((anchorY + offsetY) * heightDp + control.offsetYDp * fit * style.spacingScale)
+            (originY + offsetY * heightDp)
                 .coerceIn(
                     halfHeight + EDGE_MARGIN_DP,
                     (heightDp - halfHeight - EDGE_MARGIN_DP)
                         .coerceAtLeast(halfHeight + EDGE_MARGIN_DP),
                 )
-        return ApexControlBounds(control, centerX, centerY, radius, halfWidth, halfHeight)
+        return ApexControlBounds(control, centerX, centerY, radius, halfWidth, halfHeight, originX, originY)
     }
 }
 

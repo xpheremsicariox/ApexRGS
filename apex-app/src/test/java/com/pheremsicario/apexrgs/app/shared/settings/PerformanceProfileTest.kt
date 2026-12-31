@@ -35,7 +35,7 @@ class PerformanceProfileTest {
         assertEquals(balanced, PerformanceProfile.resolve("balanced", false))
         val keys = PerformanceProfile.systems.map(PerformanceProfile::preferenceKey)
         assertEquals(
-            setOf("psx", "ps2_disc", "n64", "psp", "nds", "3ds", "gc", "dreamcast")
+            setOf("psx", "ps2_disc", "n64", "psp", "gc", "dreamcast")
                 .map { "performance_profile_$it" }.toSet(),
             keys.toSet(),
         )
@@ -94,30 +94,6 @@ class PerformanceProfileTest {
         assertEquals("320x240", fast.option("mupen64plus-43screensize"))
         assertEquals("640x480", quality.configure(n64).option("mupen64plus-43screensize"))
         assertNull(quality.configure(n64).option("mupen64plus-HybridFilter"))
-    }
-
-    @Test
-    fun dsDefaultsStaySpecificToTheSelectedEmulator() {
-        val ds =
-            config(
-                CoreID.DESMUME,
-                CoreVariable("desmume_frameskip", "1"),
-                CoreVariable("desmume_pointer_type", "touch"),
-            )
-        assertEquals("2", speed.configure(ds).option("desmume_frameskip"))
-        assertEquals("0", quality.configure(ds).option("desmume_frameskip"))
-        assertEquals("touch", speed.configure(ds).option("desmume_pointer_type"))
-        val melon = config(CoreID.MELONDS, CoreVariable("melonds_threaded_renderer", "enabled"))
-        assertSame(melon, speed.configure(melon))
-        assertSame(melon, quality.configure(melon))
-    }
-
-    @Test
-    fun citraPreservesTouchAndUsesSupportedResolutionValues() {
-        val citra = config(CoreID.CITRA, CoreVariable("citra_touch_touchscreen", "enabled"))
-        assertEquals("1x (Native)", speed.configure(citra).option("citra_resolution_factor"))
-        assertEquals("2x", quality.configure(citra).option("citra_resolution_factor"))
-        assertEquals("enabled", quality.configure(citra).option("citra_touch_touchscreen"))
     }
 
     @Test
@@ -192,8 +168,8 @@ class PerformanceProfileTest {
         val psp = quality.configure(config(CoreID.PPSSPP), batterySaver = true)
         assertEquals("480x272", psp.option("ppsspp_internal_resolution"))
         assertNull(psp.option("ppsspp_frame_duplication"))
-        val ds = config(CoreID.DESMUME)
-        assertSame(ds, PerformanceProfile.INHERIT.configure(ds, batterySaver = true))
+        val snes = config(CoreID.SNES9X)
+        assertSame(snes, PerformanceProfile.INHERIT.configure(snes, batterySaver = true))
     }
 
     @Test

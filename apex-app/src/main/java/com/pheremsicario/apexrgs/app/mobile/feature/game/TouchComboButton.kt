@@ -34,12 +34,7 @@ internal fun touchComboButtons(id: TouchControllerID): Map<Int, String> {
     return when (id) {
         TouchControllerID.GB, TouchControllerID.NES -> two
         TouchControllerID.GBA -> two + mapOf(l to "L", r to "R")
-        TouchControllerID.SNES,
-        TouchControllerID.MELONDS,
-        TouchControllerID.DESMUME,
-        -> four
-        TouchControllerID.NINTENDO_3DS ->
-            four + mapOf(l2 to "ZL", r2 to "ZR", KeyEvent.KEYCODE_BUTTON_THUMBL to "Home")
+        TouchControllerID.SNES -> four
         TouchControllerID.WS_LANDSCAPE ->
             mapOf(
                 a to "A",
@@ -96,7 +91,12 @@ internal fun touchLayoutControls(
     id: TouchControllerID,
     settings: Settings,
 ): List<ApexControl> {
-    val controls = ApexSpecs.controls(id)
+    val controls =
+        if (id == TouchControllerID.N64 && settings.classicN64Anchors) {
+            ApexSpecs.classicN64()
+        } else {
+            ApexSpecs.controls(id)
+        }
     if (settings.comboFirst == null && settings.extraComboFirst == null) return controls
     val labels = touchComboButtons(id)
     val center = id == TouchControllerID.GAMECUBE || id == TouchControllerID.N64
@@ -127,9 +127,10 @@ internal fun touchLayoutControls(
             anchorY = if (extra) 0.16f else 0.31f,
             portraitAnchor =
                 when {
+                    !extra && id == TouchControllerID.N64 && !settings.classicN64Anchors ->
+                        PortraitAnchor(0.50f, 0.60f)
                     !extra -> null
                     id == TouchControllerID.N64 -> PortraitAnchor(0.50f, 0.73f)
-                    id == TouchControllerID.NINTENDO_3DS -> PortraitAnchor(0.50f, 0.84f)
                     else -> PortraitAnchor(0.48f, 0.58f)
                 },
             sizeDp = 72f,

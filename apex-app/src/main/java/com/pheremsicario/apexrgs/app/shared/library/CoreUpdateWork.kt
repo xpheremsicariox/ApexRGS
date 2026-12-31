@@ -7,7 +7,6 @@ import androidx.work.WorkerParameters
 import com.pheremsicario.apexrgs.app.mobile.shared.NotificationsManager
 import com.pheremsicario.apexrgs.app.utils.android.createSyncForegroundInfo
 import com.pheremsicario.apexrgs.lib.core.CoreUpdater
-import com.pheremsicario.apexrgs.lib.core.CoresSelection
 import com.pheremsicario.apexrgs.lib.injection.AndroidWorkerInjection
 import com.pheremsicario.apexrgs.lib.injection.WorkerKey
 import com.pheremsicario.apexrgs.lib.library.GameSystem
@@ -30,9 +29,6 @@ class CoreUpdateWork(context: Context, workerParams: WorkerParameters) :
     @Inject
     lateinit var coreUpdater: CoreUpdater
 
-    @Inject
-    lateinit var coresSelection: CoresSelection
-
     override suspend fun doWork(): Result {
         AndroidWorkerInjection.inject(this)
 
@@ -53,7 +49,7 @@ class CoreUpdateWork(context: Context, workerParams: WorkerParameters) :
                 apexDatabase.gameDao().selectSystems()
                     .asFlow()
                     .map { GameSystem.findById(it) }
-                    .map { coresSelection.getCoreConfigForSystem(it) }
+                    .map { it.systemCoreConfigs.single() }
                     .map { it.coreID }
                     .filterNot { it.bundledInApp || it.optionalInstall }
                     .toList()

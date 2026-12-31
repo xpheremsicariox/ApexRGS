@@ -5,7 +5,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Process
 import android.provider.OpenableColumns
-import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -14,13 +13,16 @@ import com.pheremsicario.apexrgs.app.shared.game.GameProcessLock
 import com.pheremsicario.apexrgs.app.shared.library.LibraryIndexScheduler
 import com.pheremsicario.apexrgs.lib.bios.Bios
 import com.pheremsicario.apexrgs.lib.bios.BiosManager
+import com.pheremsicario.apexrgs.lib.bios.BiosScope
 import com.pheremsicario.apexrgs.lib.core.Ps2Engine
 import com.pheremsicario.apexrgs.lib.library.GameSystem
 import com.pheremsicario.apexrgs.lib.library.RomImport
+import com.pheremsicario.apexrgs.lib.library.RomImportBatch
 import com.pheremsicario.apexrgs.lib.library.SystemFolders
 import com.pheremsicario.apexrgs.lib.library.SystemID
-import com.pheremsicario.apexrgs.lib.preferences.SharedPreferencesHelper
+import com.pheremsicario.apexrgs.lib.storage.DirectoriesManager
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
@@ -29,19 +31,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
-import java.io.File
-import javax.inject.Inject
 
 class BiosSettingsViewModel(
     private val biosManager: BiosManager,
+    private val scope: BiosScope,
 ) : ViewModel() {
-    class Factory
-        @Inject
-        constructor(
-            private val biosManager: BiosManager,
-        ) : ViewModelProvider.Factory {
-            override fun <T : ViewModel> create(modelClass: Class<T>): T = BiosSettingsViewModel(biosManager) as T
-        }
+    class Factory(
+        private val biosManager: BiosManager,
+        private val scope: BiosScope,
+    ) : ViewModelProvider.Factory {
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = BiosSettingsViewModel(biosManager, scope) as T
+    }
 
     private val info = MutableStateFlow<BiosManager.BiosInfo?>(null)
     val uiState = info.asStateFlow()
@@ -54,13 +54,30 @@ class BiosSettingsViewModel(
     val romSections = romInfo.asStateFlow()
     private val romResult = MutableStateFlow<String?>(null)
     val romMessage = romResult.asStateFlow()
+    private val pendingReplacement = MutableStateFlow<String?>(null)
+    val replacement = pendingReplacement.asStateFlow()
+    private var decision: CompletableDeferred<Boolean>? = null
+
+    fun resolveReplacement(replace: Boolean) {
+        decision?.complete(replace)
+    }
+
+    private suspend fun approveReplacement(names: Set<String>): Boolean =
+        withContext(Dispatchers.Main.immediate) {
+            val reply = CompletableDeferred<Boolean>()
+            decision = reply
+            pendingReplacement.value = names.joinToString("\n")
+            try {
+                reply.await()
+            } finally {
+                pendingReplacement.value = null
+                decision = null
+            }
+        }
 
     data class RomSection(
         val systemID: SystemID,
-        val folderName: String,
         val extensions: String,
-        val destination: String,
-        val writable: Boolean,
     )
 
     val supported = Process.is64Bit() && Build.SUPPORTED_64_BIT_ABIS.firstOrNull() == "arm64-v8a"
@@ -116,12 +133,16 @@ class BiosSettingsViewModel(
         refreshJob?.cancel()
         refreshJob =
             viewModelScope.launch {
-                info.value = biosManager.getBiosInfoAsync()
-                romInfo.value = withContext(Dispatchers.IO) { buildRomSections(context) }
-                installed.value = supported &&
-                    withContext(Dispatchers.IO) {
-                        runCatching { Ps2Engine(context.noBackupFilesDir).verifiedFile() != null }.getOrDefault(false)
-                    }
+                info.value = biosManager.getBiosInfoAsync(scope)
+                if (scope == BiosScope.PS2) {
+                    installed.value = supported &&
+                        withContext(Dispatchers.IO) {
+                            val engine = Ps2Engine(context.noBackupFilesDir)
+                            runCatching { engine.verifiedFile() != null }.getOrDefault(false)
+                        }
+                } else {
+                    romInfo.value = withContext(Dispatchers.IO) { buildRomSections() }
+                }
             }
     }
 
@@ -139,7 +160,7 @@ class BiosSettingsViewModel(
             var failed = false
             uris.forEachIndexed { index, uri ->
                 try {
-                    if (biosManager.importFirmware { context.contentResolver.openInputStream(uri) }) accepted++
+                    if (biosManager.importOtherFirmware { context.contentResolver.openInputStream(uri) }) accepted++
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -183,60 +204,26 @@ class BiosSettingsViewModel(
                 }
                 progress((index + 1) * 100 / uris.size)
             }
-            if (accepted > 0) R.string.firmware_saved else R.string.firmware_invalid_any
-        }
-    }
-
-    /**
-     * In-app per-system ROM setup for every system (all need ROMs),
-     * like the PS2/BIOS sections: app creates each system's folder
-     * in the chosen ROM root where writable; a read-only SAF grant
-     * falls back to the app ROM folder and says so, never claims
-     * the granted folder was written.
-     */
-    private fun safRoot(context: Context): DocumentFile? {
-        val pref = context.getString(com.pheremsicario.apexrgs.lib.R.string.pref_key_extenral_folder)
-
-        @Suppress("DEPRECATION")
-        val uri =
-            SharedPreferencesHelper.getLegacySharedPreferences(context).getString(pref, null)
-                ?: return null
-        return runCatching { DocumentFile.fromTreeUri(context, Uri.parse(uri)) }.getOrNull()
-    }
-
-    private fun internalRoms(context: Context): File =
-        File(context.getExternalFilesDir(null), "roms").apply { mkdirs() }
-
-    private fun buildRomSections(context: Context): List<RomSection> {
-        val saf = safRoot(context)
-        val safWritable = saf?.canWrite() == true
-        if (safWritable && saf != null) {
-            for (name in SystemFolders.AUTO_ROM_FOLDERS) {
-                if (saf.findFile(name) == null) saf.createDirectory(name)
-            }
-        } else {
-            SystemFolders.ensureRomFolders(internalRoms(context))
-        }
-        val rootLabel =
             when {
-                safWritable -> saf?.name ?: "ROM folder"
-                saf != null -> "app ROM folder (granted folder is read-only)"
-                else -> "app ROM folder"
+                accepted == uris.size -> R.string.firmware_saved
+                accepted > 0 -> R.string.firmware_partial
+                systemID == SystemID.PSX -> R.string.firmware_invalid_ps1
+                else -> R.string.firmware_invalid_any
             }
-        return GameSystem.all().map { system ->
+        }
+    }
+
+    private fun buildRomSections(): List<RomSection> =
+        GameSystem.all().map { system ->
             RomSection(
                 systemID = system.id,
-                folderName = SystemFolders.folderName(system.id),
                 extensions =
                     RomImport
                         .allowedExtensions(system)
                         .sorted()
                         .joinToString(" ") { ".$it" },
-                destination = "$rootLabel/${SystemFolders.folderName(system.id)}/",
-                writable = true,
             )
         }
-    }
 
     fun importRomsForSystem(
         context: Context,
@@ -246,6 +233,7 @@ class BiosSettingsViewModel(
         if (uris.isEmpty() || worker != null) return
         val system = GameSystem.findById(systemID.dbname)
         refreshJob?.cancel()
+        result.value = null
         romResult.value = null
         percent.value = 0
         worker =
@@ -254,31 +242,42 @@ class BiosSettingsViewModel(
                 val rejected = mutableListOf<String>()
                 try {
                     withContext(Dispatchers.IO) {
-                        val saf = safRoot(context)
-                        val folderName = SystemFolders.folderName(systemID)
-                        val safDir =
-                            if (saf?.canWrite() == true) {
-                                saf.findFile(folderName) ?: saf.createDirectory(folderName)
-                            } else {
-                                null
-                            }
-                        uris.forEachIndexed { index, uri ->
-                            val name = displayName(context, uri) ?: "game"
-                            val ok =
-                                when {
-                                    !RomImport.isAllowed(system, name) -> false
-                                    safDir != null -> copyToSaf(context, safDir, name, uri)
-                                    else ->
-                                        RomImport.copyInto(
-                                            system,
-                                            File(internalRoms(context), folderName),
-                                            name,
-                                        ) { context.contentResolver.openInputStream(uri) } != null
+                        if (GameProcessLock.isHeldByAnotherProcess(context)) {
+                            romResult.value = context.getString(R.string.rom_import_busy)
+                            return@withContext
+                        }
+                        val appRoms = DirectoriesManager(context).getInternalRomsDirectory()
+                        RomImportBatch(system, appRoms) { ensureActive() }.use { batch ->
+                            uris.forEachIndexed { index, uri ->
+                                ensureActive()
+                                val name = displayName(context, uri) ?: "game"
+                                if (RomImport.isAllowed(system, name)) {
+                                    requireNotNull(context.contentResolver.openInputStream(uri)).use {
+                                        batch.add(name, it)
+                                    }
+                                    accepted++
+                                } else {
+                                    rejected += name
                                 }
-                            if (ok) accepted++ else rejected += name
-                            percent.value = (index + 1) * 100 / uris.size
+                                percent.value = (index + 1) * 100 / uris.size
+                            }
+                            if (accepted > 0) {
+                                val existing = batch.conflicts.toSet()
+                                if (existing.isNotEmpty() && !approveReplacement(existing)) {
+                                    romResult.value = context.getString(R.string.rom_kept)
+                                    return@withContext
+                                }
+                                ensureActive()
+                                if (GameProcessLock.isHeldByAnotherProcess(context)) {
+                                    romResult.value = context.getString(R.string.rom_import_busy)
+                                    return@withContext
+                                }
+                                batch.install(existing)
+                                LibraryIndexScheduler.scheduleLibrarySync(context.applicationContext)
+                            }
                         }
                     }
+                    if (romResult.value != null) return@launch
                     romResult.value =
                         when {
                             accepted > 0 && rejected.isEmpty() ->
@@ -301,9 +300,6 @@ class BiosSettingsViewModel(
                                     RomImport.allowedExtensions(system).sorted().joinToString(" ") { ".$it" },
                                 )
                         }
-                    if (accepted > 0) {
-                        LibraryIndexScheduler.scheduleLibrarySync(context.applicationContext)
-                    }
                 } catch (e: CancellationException) {
                     romResult.value = context.getString(R.string.firmware_cancelled)
                     throw e
@@ -327,45 +323,12 @@ class BiosSettingsViewModel(
             ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
             ?: uri.lastPathSegment
 
-    private fun copyToSaf(
-        context: Context,
-        directory: DocumentFile,
-        name: String,
-        uri: Uri,
-    ): Boolean {
-        val safeName = RomImport.safeFileName(name)
-        var candidate = safeName
-        var index = 2
-        while (directory.findFile(candidate) != null) {
-            val stem = safeName.substringBeforeLast('.', safeName)
-            val extension = safeName.substringAfterLast('.', "")
-            candidate = if (extension.isEmpty()) "$stem ($index)" else "$stem ($index).$extension"
-            index++
-        }
-        val target =
-            directory.createFile("application/octet-stream", candidate) ?: return false
-        val input = context.contentResolver.openInputStream(uri) ?: return false
-        val output = context.contentResolver.openOutputStream(target.uri) ?: return false
-        input.use { source -> output.use { sink -> source.copyTo(sink) } }
-        return true
-    }
-
     fun selectPs2Bios(
         context: Context,
         bios: Bios,
     ) {
         transfer(context) {
             if (biosManager.selectPs2Bios(bios)) R.string.firmware_ps2_selected else R.string.firmware_failed
-        }
-    }
-
-    fun importPs1(
-        context: Context,
-        uri: Uri,
-    ) {
-        transfer(context) {
-            val saved = biosManager.importPs1Bios { context.contentResolver.openInputStream(uri) }
-            if (saved) R.string.firmware_saved else R.string.firmware_invalid_ps1
         }
     }
 
@@ -384,6 +347,7 @@ class BiosSettingsViewModel(
     ) {
         if (worker != null) return
         refreshJob?.cancel()
+        romResult.value = null
         result.value = null
         percent.value = 0
         worker =

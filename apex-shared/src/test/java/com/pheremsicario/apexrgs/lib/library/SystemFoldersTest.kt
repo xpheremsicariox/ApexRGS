@@ -63,13 +63,36 @@ class SystemFoldersTest {
         assertEquals(SystemID.WS, detect("/ROMs/ws/Game.ws"))
         assertEquals(SystemID.WSC, detect("/ROMs/wsc/Game.wsc"))
         assertEquals(SystemID.DOS, detect("/ROMs/dos/Game.dosz"))
-        assertEquals(SystemID.NINTENDO_3DS, detect("/ROMs/3ds/Game.3ds"))
-        assertEquals(SystemID.NDS, detect("/ROMs/nds/Game.nds"))
         assertEquals(SystemID.FBNEO, detect("/ROMs/arcade/Game.zip"))
         // Nearest folder wins; partial names never match.
         assertEquals(SystemID.LYNX, detect("/ROMs/nes/lynx/Game.lnx"))
         assertNull(detect("/ROMs/lynx backups/Game.lnx"))
         assertNull(detect("/ROMs/Game.lnx"))
+    }
+
+    @Test
+    fun retiredHandheldsCannotBeSelectedOrScanned() {
+        for (id in listOf("nds", "dsi", "2ds", "3ds")) {
+            assertNull(GameSystem.findByIdOrNull(id))
+            assertNull(GameSystem.findByUniqueFileExtension(id))
+            assertNull(SystemFolders.systemForPath("/ROMs/$id/Game.zip"))
+        }
+        for (ext in listOf("NDS", "dsi", "3DS", "3dsx", "2ds", "cia", "cci", "cxi", "srl")) {
+            assertTrue(SystemFolders.isRetiredHandheldImage("folder/Game.$ext"))
+        }
+        for (ext in listOf("nes", "fds", "sfc", "gb", "gbc", "gba", "z64", "gcm", "rvz")) {
+            assertFalse(SystemFolders.isRetiredHandheldImage("Game.$ext"))
+        }
+    }
+
+    @Test
+    fun everyRemainingConsoleHasOneEngineAndNintendoSystemsArePreserved() {
+        for (system in GameSystem.all()) {
+            assertEquals(system.id.name, 1, system.systemCoreConfigs.size)
+        }
+        for (id in listOf("nes", "snes", "gb", "gbc", "gba", "n64", "gc")) {
+            assertEquals(id, GameSystem.findById(id).id.dbname)
+        }
     }
 
     @Test
@@ -94,30 +117,17 @@ class SystemFoldersTest {
     }
 
     @Test
-    fun appCreatesPerSystemRomAndBiosFoldersItself() {
-        val root =
-            java.nio.file.Files
-                .createTempDirectory("roms")
-                .toFile()
+    fun resolvingExistingFoldersDoesNotPopulateTheSelectedTree() {
+        val root = java.nio.file.Files.createTempDirectory("XGames").toFile()
         try {
-            assertTrue(SystemFolders.ensureRomFolders(root))
-            // ROM folder for every system; BIOS folders required-only.
-            assertEquals(
-                SystemID.entries.size,
-                SystemFolders.AUTO_ROM_FOLDERS.size,
-            )
-            for (system in SystemID.entries) {
-                val name = SystemFolders.folderName(system)
-                assertTrue(name, java.io.File(root, name).isDirectory)
-                assertEquals(
-                    name,
-                    system in SystemFolders.BIOS_REQUIRED_SYSTEMS,
-                    java.io.File(root, "bios/$name").isDirectory,
-                )
+            val psp = root.resolve("PSP").apply { mkdir() }
+            val game = psp.resolve("Game.iso").apply { writeText("existing game") }
+            repeat(2) {
+                assertEquals(SystemID.PSP, detect(game.path))
+                assertEquals(SystemID.PS2_DISC, SystemFolders.biosSystemForPath(root.resolve("BIOS/PS2/a.bin").path))
             }
-            // Idempotent on rescan.
-            assertTrue(SystemFolders.ensureRomFolders(root))
-            assertFalse(SystemFolders.ensureRomFolders(java.io.File(root, "missing")))
+            assertEquals(listOf("PSP"), root.list()?.toList())
+            assertEquals("existing game", game.readText())
         } finally {
             root.deleteRecursively()
         }

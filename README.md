@@ -28,13 +28,11 @@ Development/test builds only pending the corresponding-source and component-lice
 - PlayStation 2 ([optional ARMSX2 engine](docs/PS2.md) on ARM64)
 - PlayStation Portable (PSP) ([ppsspp](https://docs.libretro.com/library/ppsspp/))
 - FinalBurn Neo (Arcade) ([fbneo](https://github.com/libretro/FBNeo/))
-- Nintendo DS (NDS) ([desmume](https://docs.libretro.com/library/desmume/)/[MelonDS](https://docs.libretro.com/library/melonds/))
 - NEC PC Engine (PCE) ([beetle_pce_fast](https://docs.libretro.com/library/beetle_pce_fast/))
 - Neo Geo Pocket (NGP) ([mednafen_ngp](https://docs.libretro.com/library/beetle_neopop/))
 - Neo Geo Pocket Color (NGC) ([mednafen_ngp](https://docs.libretro.com/library/beetle_neopop/))
 - WonderSwan (WS) ([beetle_cygne](https://docs.libretro.com/library/beetle_cygne/))
 - WonderSwan Color (WSC) ([beetle_cygne](https://docs.libretro.com/library/beetle_cygne/))
-- Nintendo 3DS (3DS) ([citra](https://docs.libretro.com/library/citra/))
 
 ### Features:
 - Android TV support
@@ -96,18 +94,18 @@ Enable **Rumble** for games and cores that support it. **Device rumble** uses th
 phone when no enabled gamepad is connected. Controllers with fixed vibration
 strength respond to strong signals from either motor channel.
 
-### Performance by console
+### Optimize a game
 
-On your phone, tap **Apply recommendations** on Home to set a starting profile
-for every system. ApexRGS checks RAM, CPU core count, OpenGL ES support and
-whether the app runs in 64-bit mode. The check runs locally. Only the recommended
-performance tier is saved. It does not benchmark games or scan your files.
+On your phone, open a game and choose **Play → Optimize this game** in the
+in-game menu. ApexRGS checks RAM, CPU cores, OpenGL ES support and 64-bit
+support locally. It recommends a profile for that system. With the FPS
+display on, the Play menu also uses five seconds of recent game speed
+when available. Fast-forward samples are excluded.
 
-Open **Settings → Performance by console** to rescan, turn recommendations off
-or choose **Show all systems**. **Auto** uses the recommended profile.
-**Use general settings** follows the Performance mode switch when recommendations
-are off. Manual game and console profiles take priority. Battery and heat limits
-still apply. Close and reopen the game after a change.
+Keep the recommendation or pick a different profile, then tap **Save for
+this game**. Close and reopen the game to apply it. **Use general settings**
+restores the previous console or phone defaults for that game. Battery saver
+and heat limits still apply.
 
 On TV, choose a console under **Settings → Performance by console**.
 Options you set in the in-game core menu take priority over preset defaults.
@@ -123,10 +121,6 @@ Options you set in the in-game core menu take priority over preset defaults.
   Speed also lets the core skip up to one frame when it falls behind. If you
   set either frame-skip option in the game menu, your settings take priority
   over that automatic preset. Quality uses 960 × 544.
-- **Nintendo DS** keeps melonDS’s threaded rendering settings. With the older DeSmuME
-  core, Speed skips two frames per rendered frame and Quality skips none.
-- **Nintendo 3DS** uses native resolution in Speed and 2× in Quality. Citra still
-  requires a compatible 64-bit ARM device.
 
 Speed can make images softer or motion less smooth. The smaller surface reduces the
 work of drawing the final image. CPU-heavy games can still run slowly. If audio crackles,
@@ -146,13 +140,27 @@ All three switches are off by default.
 - **Mute during fast-forward** silences accelerated playback. When you return
   to normal speed, the game uses your latest in-game sound setting.
 
+In the in-game **Display** menu, choose **In-game menu colors** to switch between
+Navy, Apex red, Forest and Violet. The controller skin is set separately.
+
 ### Customizing controls
 
 - **Touch layout** — Hold the on-screen menu button, then choose **Edit Controls**.
   Select **Left**, **Right** or **Both** to adjust the size and margins of each control
   group. Some layouts also support rotation. Turn off **Allow D-pad diagonals** for
-  four-way movement. **Reset layout** restores both sides of the current controller
-  layout in the current orientation. Portrait and landscape settings are separate.
+  four-way movement. **More** opens **Show all** and **Panel**. On narrow screens,
+  it also contains **Snap to grid** and **Reset layout**.
+- **Reset layout** — Confirm to restore both sides to their original positions,
+  sizes and visibility for this game and orientation. Combos, button style, skin
+  and stick settings stay in place. To move just one button back, tap it and
+  choose **Reset position**.
+- **Group** — In Edit Controls, drag a box around the centers of the controls you
+  want together, or tap to add and remove individual controls. Drag inside the
+  box to move them. **Snap** aligns the group center to the grid. Use **−** and
+  **+** to resize the controls and their spacing together. **Clear** drops the
+  selection and keeps your changes.
+- **Swap** — Tap two controls to exchange positions. Each keeps its label,
+  size and action. Tap the first control again to cancel that selection.
 - **Quick actions** — On phones, turn on **Settings → Input → Show quick actions**.
   The top bar keeps the menu accessible with a controller connected. Supported games
   also show fast-forward, Quick Save and Quick Load. Quick Load becomes available
@@ -215,7 +223,7 @@ ISO files can belong to several consoles, so the folder decides which one to use
 | `PS2` or `PlayStation 2` | ISO, CSO, CISO, ZSO, CHD, single data track CUE/BIN, one disc per 7z, M3U disc sets | [Install ARMSX2 in Settings](docs/PS2.md) |
 
 - **PS1** works with the built-in BIOS replacement. For a console BIOS, open
-  **Settings → BIOS and firmware → Import PS1 BIOS** on mobile and select a
+  **Settings → Add ROMs → System BIOS → Import PS1 BIOS** on mobile and select a
   supported 512 KiB dump. The file is identified by its contents and survives
   library rescans. Supported versions are listed on that screen.
 - **PSP** uses built-in firmware support.
@@ -223,24 +231,29 @@ ISO files can belong to several consoles, so the folder decides which one to use
 
 ### Per-system folders and BIOS
 
-Every system has its own ROM folder inside your ROMs directory
-(`nes/`, `snes/`, `lynx/`, `segacd/`, `gamecube/`, ...), built into
-the app like PS2: open **Settings → BIOS and firmware → ROM folders**,
-find the system, and tap **Add ROMs**. ApexRGS creates the folder
-itself, copies your picked game files into it (wrong-system file
-types are rejected with the accepted list), and rescans. If your
-granted ROM folder is read-only, imports go to the app ROM folder
-instead and the screen says so. Folder names are case insensitive;
-for shared formats the folder decides the system.
+ApexRGS scans the folder you select, including existing XGames folders,
+without creating, renaming or deleting files or folders there. Rescan to
+play games already in that folder. Existing folders from earlier versions
+are left in place. System folder names are case insensitive.
 
-Only systems that cannot boot without BIOS get BIOS setup, built into
-the app like PS2: open **Settings → BIOS and firmware**, find the
-system's section (Atari Lynx, Sega CD, PlayStation 2), and tap
-**Import**. ApexRGS creates its own `system/bios/<system>/` folder and
-copies your file there — you never make folders by hand. The ROM
-folders below are also created on scan when your ROM folder allows
-writing. Dropping a BIOS in `bios/<system>/` inside the ROMs directory
-and rescanning still works as a bonus:
+Open **Settings → Add ROMs → Game ROMs**. Choose **Nintendo**, **PlayStation**
+or **Other**, then tap a system such as **N64** and pick your files. ApexRGS
+copies the files into its own system folder and rescans. Keep the originals
+because uninstalling the app removes imported copies.
+
+For PS1, PS2 and PSP you can pick unpacked images or import a ZIP or 7z archive.
+Keep each CUE with all its tracks. Archives unpack into the selected system
+folder, so filenames must be unique. A single-track ISO 9660 `.raw` file
+imports as an ISO for 2048-byte sectors or as a CUE/BIN pair for 2352-byte
+Mode 1 or Mode 2 data tracks on PS1 and PS2.
+
+When files already exist in the destination, **Replace** installs the selection.
+**Keep existing** cancels the entire import. The external folder remains read-only.
+
+Use **Settings → Add ROMs → System BIOS** for console firmware. **Manage PS2 BIOS**
+opens the same dashboard as **Settings → PlayStation 2**.
+Imported firmware stays in app storage.
+ApexRGS can also read existing BIOS folders during a scan.
 
 | ROMs folder | BIOS folder | BIOS file | Why |
 | --- | --- | --- | --- |
@@ -251,10 +264,8 @@ and rescanning still works as a bonus:
 If a required BIOS is missing, the game does not launch and ApexRGS
 points to the system's Import button in Settings instead of exiting. Systems with
 built-in HLE or optional BIOS (PS1, Game Boy family, Master System,
-Game Gear, Genesis, Nintendo DS, Dreamcast) need no BIOS folder.
-No other system needs keys or firmware files to boot: PSP and
-Dreamcast use built-in support, Nintendo DS/3DS firmware and keys
-are optional extras, not launch gates, so they get no setup section.
+Game Gear, Genesis, Dreamcast) need no BIOS folder.
+PSP and Dreamcast use built-in support.
 ROM and BIOS files are always your own; none are bundled or
 downloaded.
 

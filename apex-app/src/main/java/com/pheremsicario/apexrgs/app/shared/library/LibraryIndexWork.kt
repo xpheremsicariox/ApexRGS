@@ -172,6 +172,16 @@ class LibraryIndexWork(
                 cleanup.keptMissingCount,
             ),
         )
+        if (cleanup.duplicateCards > 0) {
+            lines.add(
+                applicationContext.getString(
+                    R.string.library_scan_duplicates,
+                    cleanup.duplicateCards,
+                    cleanup.groupedSelectedEntries,
+                    cleanup.groupedLocalEntries,
+                ),
+            )
+        }
         if (cleanup.removedGameNames.isNotEmpty()) {
             lines.add(
                 applicationContext.getString(

@@ -41,8 +41,6 @@
     <string name="settings_gamepad_category_general">一般設定</string>
     <string name="settings_gamepad_title_reset_bindings">重新綁定</string>
     <string name="settings_gamepad_title_game_menu">主選單</string>
-    <string name="settings_title_open_cores_selection">模擬器核心</string>
-    <string name="settings_description_open_cores_selection">選擇模擬器所要使用的核心</string>
     <string name="settings_title_display_bios_info">BIOS</string>
     <string name="settings_description_display_bios_info">顯示偵測到能支援的 BIOS 檔</string>
     <string name="settings_bios_category_detected">已偵測到</string>
@@ -78,9 +76,6 @@
     <string name="home_notification_title">啟用通知</string>
     <string name="home_notification_message">ApexRGS 使用通知來讓您知道遊戲或操作在背景中運行時的狀態。</string>
     <string name="home_notification_action">啟用</string>
-    <string name="home_microphone_title">啟用麥克風</string>
-    <string name="home_microphone_message">Nintendo DS 遊戲可以使用麥克風來提供一些功能。</string>
-    <string name="home_microphone_action">啟用</string>
     <string name="home_empty_title">選擇 ROMs 資料夾</string>
     <string name="home_empty_message">ApexRGS 需要掃描整個 ROM 檔案資料夾。\n這可能需要幾分鐘的時間。</string>
     <string name="home_empty_action">選擇資料夾</string>

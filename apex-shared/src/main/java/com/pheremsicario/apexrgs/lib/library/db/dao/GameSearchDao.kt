@@ -15,7 +15,7 @@ class GameSearchDao(private val internalDao: Internal) {
         override fun onOpen(db: SupportSQLiteDatabase) {
             super.onOpen(db)
             // Remove retired console entries only; user ROMs and save files stay on disk.
-            db.execSQL("DELETE FROM games WHERE systemId IN ('ps2', 'ps3', 'ps4')")
+            db.execSQL("DELETE FROM games WHERE systemId IN ('ps2', 'ps3', 'ps4', 'ds', 'nds', '3ds', '2ds', 'dsi')")
         }
 
         override fun onCreate(db: SupportSQLiteDatabase) {
@@ -125,7 +125,7 @@ class GameSearchDao(private val internalDao: Internal) {
                 SELECT games.*
                     FROM fts_games
                     JOIN games ON games.id = fts_games.docid
-                    WHERE fts_games MATCH ?
+                    WHERE fts_games MATCH ? AND $VISIBLE_GAME
                 """,
                 arrayOf(query),
             ),

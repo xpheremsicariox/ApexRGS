@@ -9,7 +9,6 @@ import com.pheremsicario.apexrgs.app.shared.main.GameLaunchTaskHandler
 import com.pheremsicario.apexrgs.app.tv.game.TVGameActivity
 import com.pheremsicario.apexrgs.app.tv.gamemenu.TVGameMenuActivity
 import com.pheremsicario.apexrgs.common.displayToast
-import com.pheremsicario.apexrgs.lib.core.CoresSelection
 import com.pheremsicario.apexrgs.lib.library.GameSystem
 import com.pheremsicario.apexrgs.lib.library.db.entity.Game
 import kotlinx.coroutines.DelicateCoroutinesApi
@@ -17,7 +16,6 @@ import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
 
 class GameLauncher(
-    private val coresSelection: CoresSelection,
     private val gameLaunchTaskHandler: GameLaunchTaskHandler,
 ) {
     @OptIn(DelicateCoroutinesApi::class)
@@ -43,7 +41,7 @@ class GameLauncher(
         }
 
         GlobalScope.launch {
-            val coreConfig = coresSelection.getCoreConfigForSystem(system)
+            val coreConfig = system.systemCoreConfigs.single()
             gameLaunchTaskHandler.handleGameStart(activity.applicationContext)
             BaseGameActivity.launchGame(activity, coreConfig, game, loadSave, leanback)
         }

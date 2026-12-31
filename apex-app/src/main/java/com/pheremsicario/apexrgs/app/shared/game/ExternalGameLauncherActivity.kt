@@ -17,7 +17,6 @@ import com.pheremsicario.apexrgs.common.animationDuration
 import com.pheremsicario.apexrgs.common.coroutines.launchOnState
 import com.pheremsicario.apexrgs.common.coroutines.safeLaunch
 import com.pheremsicario.apexrgs.common.longAnimationDuration
-import com.pheremsicario.apexrgs.lib.core.CoresSelection
 import com.pheremsicario.apexrgs.lib.library.db.ApexDatabase
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.GlobalScope
@@ -42,9 +41,6 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
 
     @Inject
     lateinit var gameLaunchTaskHandler: GameLaunchTaskHandler
-
-    @Inject
-    lateinit var coresSelection: CoresSelection
 
     @Inject
     lateinit var gameLauncher: GameLauncher

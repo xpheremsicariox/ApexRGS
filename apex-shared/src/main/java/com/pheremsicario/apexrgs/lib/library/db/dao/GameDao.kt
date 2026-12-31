@@ -27,6 +27,14 @@ import androidx.room.Query
 import com.pheremsicario.apexrgs.lib.library.db.entity.Game
 import kotlinx.coroutines.flow.Flow
 
+// Only presentation queries filter copies. If the primary is removed, show one backup until rescan.
+internal const val VISIBLE_GAME = """
+    (games.duplicateOf IS NULL OR (
+        games.duplicateOf NOT IN (SELECT id FROM games) AND
+        games.id = (SELECT min(other.id) FROM games AS other WHERE other.duplicateOf = games.duplicateOf)
+    ))
+"""
+
 @Dao
 interface GameDao {
     @Query("SELECT * FROM games WHERE id = :id")
@@ -44,44 +52,71 @@ interface GameDao {
     @Query("SELECT * FROM games ORDER BY COALESCE(customName, title) ASC, id DESC")
     fun selectAll(): List<Game>
 
+    @Query("SELECT * FROM games WHERE $VISIBLE_GAME ORDER BY COALESCE(customName, title) ASC, id DESC")
+    fun selectVisible(): List<Game>
+
+    @Query("UPDATE games SET duplicateOf = :primaryId WHERE id = :id")
+    fun markDuplicate(
+        id: Int,
+        primaryId: Int?,
+    )
+
     @Query("SELECT * FROM games WHERE fileUri IN (:uris)")
     fun selectByFileUris(uris: List<String>): List<Game>
 
-    @Query("SELECT * FROM games WHERE isFavorite = 1 ORDER BY COALESCE(customName, title) ASC")
+    @Query("SELECT * FROM games WHERE $VISIBLE_GAME AND isFavorite = 1 ORDER BY COALESCE(customName, title) ASC")
     fun selectFavorites(): PagingSource<Int, Game>
 
     @Query(
         """
-        SELECT * FROM games WHERE lastPlayedAt IS NOT NULL AND isFavorite = 0 ORDER BY lastPlayedAt DESC LIMIT :limit
+        SELECT * FROM games WHERE $VISIBLE_GAME AND lastPlayedAt IS NOT NULL AND isFavorite = 0
+        ORDER BY lastPlayedAt DESC LIMIT :limit
         """,
     )
     fun selectFirstUnfavoriteRecents(limit: Int): Flow<List<Game>>
 
-    @Query("SELECT * FROM games WHERE isFavorite = 1 ORDER BY lastPlayedAt DESC LIMIT :limit")
+    @Query("SELECT * FROM games WHERE $VISIBLE_GAME AND isFavorite = 1 ORDER BY lastPlayedAt DESC LIMIT :limit")
     fun selectFirstFavoritesRecents(limit: Int): Flow<List<Game>>
 
-    @Query("SELECT * FROM games WHERE lastPlayedAt IS NOT NULL ORDER BY lastPlayedAt DESC LIMIT :limit")
+    @Query(
+        "SELECT * FROM games WHERE $VISIBLE_GAME AND lastPlayedAt IS NOT NULL ORDER BY lastPlayedAt DESC LIMIT :limit",
+    )
     suspend fun asyncSelectFirstRecents(limit: Int): List<Game>
 
-    @Query("SELECT * FROM games WHERE lastPlayedAt IS NOT NULL ORDER BY lastPlayedAt DESC, id DESC LIMIT :limit")
+    @Query(
+        """
+        SELECT * FROM games WHERE $VISIBLE_GAME AND lastPlayedAt IS NOT NULL
+        ORDER BY lastPlayedAt DESC, id DESC LIMIT :limit
+        """,
+    )
     fun observeRecents(limit: Int): Flow<List<Game>>
 
-    @Query("SELECT * FROM games WHERE isFavorite = 1 ORDER BY lastPlayedAt DESC LIMIT :limit")
+    @Query("SELECT * FROM games WHERE $VISIBLE_GAME AND isFavorite = 1 ORDER BY lastPlayedAt DESC LIMIT :limit")
     fun selectFirstFavorites(limit: Int): Flow<List<Game>>
 
-    @Query("SELECT * FROM games WHERE lastPlayedAt IS NULL LIMIT :limit")
+    @Query("SELECT * FROM games WHERE $VISIBLE_GAME AND lastPlayedAt IS NULL LIMIT :limit")
     fun selectFirstNotPlayed(limit: Int): Flow<List<Game>>
 
-    @Query("SELECT * FROM games WHERE systemId = :systemId ORDER BY COALESCE(customName, title) ASC, id DESC")
+    @Query(
+        """
+        SELECT * FROM games WHERE $VISIBLE_GAME AND systemId = :systemId
+        ORDER BY COALESCE(customName, title) ASC, id DESC
+        """,
+    )
     fun selectBySystem(systemId: String): PagingSource<Int, Game>
 
-    @Query("SELECT * FROM games WHERE systemId IN (:systemIds) ORDER BY COALESCE(customName, title) ASC, id DESC")
+    @Query(
+        """
+        SELECT * FROM games WHERE $VISIBLE_GAME AND systemId IN (:systemIds)
+        ORDER BY COALESCE(customName, title) ASC, id DESC
+        """,
+    )
     fun selectBySystems(systemIds: List<String>): PagingSource<Int, Game>
 
     @Query("SELECT DISTINCT systemId FROM games ORDER BY systemId ASC")
     suspend fun selectSystems(): List<String>
 
-    @Query("SELECT count(*) count, systemId systemId FROM games GROUP BY systemId")
+    @Query("SELECT count(*) count, systemId systemId FROM games WHERE $VISIBLE_GAME GROUP BY systemId")
     fun selectSystemsWithCount(): Flow<List<SystemCount>>
 
     @Insert

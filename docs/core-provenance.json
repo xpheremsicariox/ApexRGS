@@ -120,24 +120,6 @@
       "origin": "LemuroidCores pinned binary collection; upstream update script uses mutable nightly downloads",
       "license_url": "https://github.com/libretro/mame2003-plus-libretro/blob/870e8ba3fa4e6635e2eb9d85c939589498659c32/LICENSE.md"
     },
-    "desmume": {
-      "candidate_source": "https://github.com/libretro/desmume",
-      "license_reference": "GPLv2 (reference)",
-      "commercial_restriction": false,
-      "source_revision": null,
-      "status": "unverified",
-      "origin": "LemuroidCores pinned binary collection; upstream update script uses mutable nightly downloads",
-      "license_url": "https://github.com/libretro/desmume/blob/7f05a8d447b00acd9e0798aee97b4f72eb505ef9/license.txt"
-    },
-    "melonds": {
-      "candidate_source": "https://github.com/JesseTG/melonds-ds",
-      "license_reference": "GPLv3 (reference; actual variant unverified)",
-      "commercial_restriction": false,
-      "source_revision": null,
-      "status": "unverified",
-      "origin": "LemuroidCores pinned binary collection; upstream update script uses mutable nightly downloads; ARM64 contains the melonDS DS name",
-      "license_url": "https://github.com/JesseTG/melonds-ds/blob/33c48260402865ef77667487528efd5ca7ce1233/LICENSE"
-    },
     "handy": {
       "candidate_source": "https://github.com/libretro/libretro-handy",
       "license_reference": "zlib (reference)",
@@ -182,15 +164,6 @@
       "status": "unverified",
       "origin": "LemuroidCores pinned binary collection; upstream update script uses mutable nightly downloads",
       "license_url": "https://github.com/libretro/beetle-wswan-libretro/blob/2aeb47d3a58bf0360c686f842d9bb5bd201306fe/COPYING"
-    },
-    "citra": {
-      "candidate_source": "https://github.com/libretro/citra",
-      "license_reference": "GPLv2 (reference)",
-      "commercial_restriction": false,
-      "source_revision": null,
-      "status": "unverified",
-      "origin": "LemuroidCores pinned binary collection; upstream update script uses mutable nightly downloads",
-      "license_url": "https://github.com/libretro/citra/blob/5263fae3344e5e9af43036e0e38bec2d10fb2407/license.txt"
     },
     "dosbox_pure": {
       "candidate_source": "https://github.com/schellingb/dosbox-pure",

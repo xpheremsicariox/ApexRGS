@@ -84,7 +84,7 @@ class GameCubeDiscTest {
 
     @Test
     fun nintendoSystemsExposeFrontendSpeedControls() {
-        for (system in listOf("gc", "nes", "snes", "gb", "gbc", "gba", "n64", "nds", "3ds")) {
+        for (system in listOf("gc", "nes", "snes", "gb", "gbc", "gba", "n64")) {
             assertTrue(system, GameSystem.findById(system).fastForwardSupport)
         }
     }

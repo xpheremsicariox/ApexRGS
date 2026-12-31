@@ -1,7 +1,24 @@
 package com.pheremsicario.apexrgs.lib.library
 
 import java.io.File
-import java.io.InputStream
+
+enum class RomFamily {
+    NINTENDO,
+    PLAYSTATION,
+    OTHER,
+    ;
+
+    companion object {
+        fun forSystem(id: SystemID): RomFamily =
+            when (id) {
+                SystemID.NES, SystemID.SNES, SystemID.N64, SystemID.GAMECUBE,
+                SystemID.GB, SystemID.GBC, SystemID.GBA,
+                -> NINTENDO
+                SystemID.PSX, SystemID.PS2_DISC, SystemID.PSP -> PLAYSTATION
+                else -> OTHER
+            }
+    }
+}
 
 /**
  * In-app per-system ROM import: the app owns a ROM folder for every
@@ -16,9 +33,9 @@ object RomImport {
     private val companionExtensions: Map<SystemID, Set<String>> =
         mapOf(
             SystemID.SEGACD to setOf("bin"),
-            SystemID.PSX to setOf("bin"),
+            SystemID.PSX to setOf("bin", "img"),
             SystemID.DREAMCAST to setOf("bin", "raw"),
-            SystemID.PS2_DISC to setOf("bin"),
+            SystemID.PS2_DISC to setOf("bin", "img"),
         )
 
     fun allowedExtensions(system: GameSystem): Set<String> {
@@ -27,11 +44,11 @@ object RomImport {
                 .map { it.lowercase() }
                 .toMutableSet()
         allowed += companionExtensions[system.id].orEmpty()
-        // Zipped ROMs scan for cartridge/disc systems alike; FBNeo
-        // and MAME already list zip as their only format. PS2 also
-        // accepts single-disc 7z in its folder (existing setup).
         allowed += "zip"
-        if (system.id == SystemID.PS2_DISC) allowed += "7z"
+        if (RomFamily.forSystem(system.id) == RomFamily.PLAYSTATION) {
+            allowed += "7z"
+            allowed += "raw"
+        }
         return allowed
     }
 
@@ -51,43 +68,14 @@ object RomImport {
             .trim()
             .ifEmpty { "game" }
 
-    /**
-     * Copy [open] into [directory] under a collision-free name.
-     * Returns the written file, or null when the extension does not
-     * belong to [system] (nothing is written then).
-     */
-    fun copyInto(
-        system: GameSystem,
-        directory: File,
-        fileName: String,
-        open: () -> InputStream?,
-    ): File? {
-        val safeName = safeFileName(fileName)
-        if (!isAllowed(system, safeName)) return null
-        if (!directory.mkdirs() && !directory.isDirectory) return null
-        val target = collisionFree(directory, safeName)
-        val input = open() ?: return null
-        input.use { source ->
-            target.outputStream().use { sink -> source.copyTo(sink) }
-        }
-        return target
-    }
-
-    fun collisionFree(
-        directory: File,
-        fileName: String,
-    ): File {
-        val safeName = safeFileName(fileName)
-        var candidate = File(directory, safeName)
-        if (!candidate.exists()) return candidate
-        val stem = safeName.substringBeforeLast('.', safeName)
-        val extension = safeName.substringAfterLast('.', "")
-        var index = 2
-        while (candidate.exists()) {
-            val name = if (extension.isEmpty()) "$stem ($index)" else "$stem ($index).$extension"
-            candidate = File(directory, name)
-            index++
-        }
-        return candidate
-    }
+    /** Only files in app storage may be removed, even with a legacy write grant. */
+    fun ownsFile(
+        appRoms: File,
+        file: File,
+    ): Boolean =
+        runCatching {
+            val root = appRoms.canonicalFile
+            val target = file.canonicalFile
+            target != root && target.startsWith(root)
+        }.getOrDefault(false)
 }

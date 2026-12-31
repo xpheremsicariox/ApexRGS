@@ -8,8 +8,6 @@ package com.pheremsicario.apexrgs.touchinput.radial.settings
 enum class TouchControllerID {
     GB,
     NES,
-    DESMUME,
-    MELONDS,
     PSX,
     PSX_DUALSHOCK,
     N64,
@@ -30,7 +28,6 @@ enum class TouchControllerID {
     DOS,
     WS_LANDSCAPE,
     WS_PORTRAIT,
-    NINTENDO_3DS,
     GAMECUBE,
     DREAMCAST,
     PS2_DISC,

@@ -294,7 +294,15 @@ private fun ContextActionContent(
         val plan = deletePlan
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
-            title = { Text(stringResource(R.string.library_delete_title)) },
+            title = {
+                Text(
+                    if (plan?.needsWritePermission == false) {
+                        stringResource(R.string.library_delete_title)
+                    } else {
+                        selectedGame.displayName()
+                    },
+                )
+            },
             text = {
                 Column(
                     modifier =
@@ -302,7 +310,6 @@ private fun ContextActionContent(
                             .heightIn(max = 440.dp)
                             .verticalScroll(rememberScrollState()),
                 ) {
-                    Text(stringResource(R.string.library_delete_confirm, selectedGame.displayName()))
                     when {
                         !planLoaded ->
                             Text(
@@ -314,7 +321,9 @@ private fun ContextActionContent(
                                 modifier = Modifier.padding(top = 12.dp),
                                 text = stringResource(R.string.library_delete_failed),
                             )
+                        plan.needsWritePermission -> Text(stringResource(R.string.library_delete_read_only))
                         else -> {
+                            Text(stringResource(R.string.library_delete_confirm, selectedGame.displayName()))
                             if (plan.filesToDelete.isNotEmpty()) {
                                 Text(
                                     modifier = Modifier.padding(top = 12.dp),
@@ -332,12 +341,6 @@ private fun ContextActionContent(
                                 plan.sharedFilesKept.forEach { file ->
                                     Text("• ${file.name} (${formatFileSize(file.sizeBytes)})")
                                 }
-                            }
-                            if (plan.needsWritePermission) {
-                                Text(
-                                    modifier = Modifier.padding(top = 12.dp),
-                                    text = stringResource(R.string.library_delete_read_only),
-                                )
                             }
                             Text(
                                 modifier = Modifier.padding(top = 12.dp),
@@ -363,14 +366,20 @@ private fun ContextActionContent(
             },
             confirmButton = {
                 TextButton(
-                    enabled = plan != null && !plan.needsWritePermission,
+                    enabled = plan != null,
                     onClick = {
                         showDeleteDialog = false
-                        onDeleteGame(selectedGame, true)
+                        onDeleteGame(selectedGame, plan?.needsWritePermission == false)
                         selectedGameState.value = null
                     },
                 ) {
-                    Text(stringResource(R.string.library_delete_game))
+                    val label =
+                        if (plan?.needsWritePermission == true) {
+                            R.string.library_remove_only
+                        } else {
+                            R.string.library_delete_game
+                        }
+                    Text(stringResource(label))
                 }
             },
             dismissButton = {

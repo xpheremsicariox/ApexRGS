@@ -50,6 +50,8 @@ data class ApexControl(
     val comboKeyCode: Int? = null,
     /** Screen fractions for controls that need a different arrangement in portrait. */
     val portraitAnchor: PortraitAnchor? = null,
+    /** N64 keys use round hit areas, including Start and the shoulders. */
+    val compactN64: Boolean = false,
 ) {
     val isMapped: Boolean
         get() =
@@ -89,16 +91,6 @@ object ApexSpecs {
             TouchControllerID.NES -> twoButton()
             TouchControllerID.GBA -> twoButton(shoulders = true)
             TouchControllerID.SNES -> diamond("A", "B", "X", "Y", shoulders = true)
-            TouchControllerID.DESMUME ->
-                ds(
-                    micKey = KeyEvent.KEYCODE_BUTTON_THUMBL,
-                    lidKey = KeyEvent.KEYCODE_BUTTON_L2,
-                )
-            TouchControllerID.MELONDS ->
-                ds(
-                    micKey = KeyEvent.KEYCODE_BUTTON_L2,
-                    lidKey = KeyEvent.KEYCODE_BUTTON_THUMBL,
-                )
             TouchControllerID.PSX -> playStation(dualShock = false)
             TouchControllerID.PSX_DUALSHOCK -> playStation(dualShock = true)
             TouchControllerID.PS2_DISC -> dualShock2()
@@ -106,7 +98,6 @@ object ApexSpecs {
             TouchControllerID.N64 -> n64()
             TouchControllerID.GAMECUBE -> gameCube()
             TouchControllerID.DREAMCAST -> dreamcast()
-            TouchControllerID.NINTENDO_3DS -> nintendo3ds()
             TouchControllerID.GENESIS_3 -> genesis(six = false)
             TouchControllerID.GENESIS_6 -> genesis(six = true)
             TouchControllerID.SMS -> sms(startLabel = "PAUSE")
@@ -278,20 +269,6 @@ object ApexSpecs {
             add(menu())
         }
 
-    private fun ds(
-        micKey: Int,
-        lidKey: Int,
-    ): List<ApexControl> =
-        buildList {
-            add(dpad())
-            addAll(faceDiamond("A", "B", "X", "Y", centerY = 0.66f, spacingDp = 56f, size = 54f))
-            addAll(shoulders())
-            add(btn("mic", "MIC", micKey, 0.07f, 0.30f, size = 46f))
-            add(btn("lid", "LID", lidKey, 0.07f, 0.44f, size = 46f))
-            addAll(selectStart())
-            add(menu())
-        }
-
     // Keep the same control IDs and mappings for saved layouts and shortcuts.
     // In landscape the sticks sit inboard of the D-pad and face buttons.
     // In portrait, stack the four center buttons between the stick wells.
@@ -406,7 +383,47 @@ object ApexSpecs {
             add(menu())
         }
 
-    private fun n64(): List<ApexControl> =
+    // Both orientations use one local coordinate system per hand. The lower
+    // stick and C buttons sit slightly inboard of the two larger clusters.
+    private fun n64(): List<ApexControl> {
+        fun place(
+            control: ApexControl,
+            x: Float,
+            y: Float,
+            size: Float,
+        ): ApexControl {
+            val left = control.anchorX < 0.5f
+            return control.copy(
+                anchorX = if (left) 0.10f else 0.90f,
+                anchorY = 0.43f,
+                portraitAnchor = PortraitAnchor(if (left) 0.20f else 0.80f, 0.715f),
+                offsetXDp = x,
+                offsetYDp = y,
+                sizeDp = size,
+                compactN64 = true,
+            )
+        }
+        return classicN64().map { control ->
+            when (control.id) {
+                "apex:dpad" -> place(control, 0f, 0f, 110f)
+                "apex:stick:analog" -> place(control, 18f, 118f, 92f)
+                "apex:btn:l" -> place(control, -42f, -81f, 40f)
+                "apex:btn:z-left" -> place(control, 42f, -81f, 40f)
+                "apex:btn:start" -> place(control, -42f, -81f, 40f)
+                "apex:btn:r" -> place(control, 42f, -81f, 40f)
+                "apex:btn:b" -> place(control, -29f, -16f, 45f)
+                "apex:btn:z-right" -> place(control, 29f, -16f, 45f)
+                "apex:btn:a" -> place(control, 0f, 32f, 48f)
+                "apex:cbuttons" -> place(control, -18f, 122f, 90f)
+                "apex:btn:menu" -> place(control, 52f, 84f, 40f)
+                else -> control
+            }
+        }
+    }
+
+    // Keep the original anchors for previously positioned layouts. Their
+    // stored offsets are relative to these positions, including in portrait.
+    fun classicN64(): List<ApexControl> =
         buildList {
             add(stick("analog", "Analog stick", ApexMotionSource.LEFT_STICK, 0.11f, 0.75f, size = 120f))
             add(dpad(y = 0.40f, size = 112f))
@@ -487,22 +504,6 @@ object ApexSpecs {
             add(btn("l", "L", KeyEvent.KEYCODE_BUTTON_L2, 0.07f, 0.13f, size = 56f))
             add(btn("r", "R", KeyEvent.KEYCODE_BUTTON_R2, 0.93f, 0.13f, size = 56f))
             add(btn("start", "START", KeyEvent.KEYCODE_BUTTON_START, 0.50f, 0.93f, size = 50f))
-            add(menu())
-        }
-
-    private fun nintendo3ds(): List<ApexControl> =
-        buildList {
-            add(stick("circle", "Circle Pad", ApexMotionSource.LEFT_STICK, 0.11f, 0.72f, size = 112f))
-            add(dpad(y = 0.38f, size = 108f))
-            addAll(faceDiamond("A", "B", "X", "Y", centerY = 0.52f, spacingDp = 56f, size = 54f))
-            add(stick("c", "C-stick", ApexMotionSource.RIGHT_STICK, 0.885f, 0.86f, size = 88f))
-            add(btn("l", "L", KeyEvent.KEYCODE_BUTTON_L1, 0.06f, 0.13f, size = 54f))
-            add(btn("zl", "ZL", KeyEvent.KEYCODE_BUTTON_L2, 0.165f, 0.13f, size = 54f))
-            add(btn("r", "R", KeyEvent.KEYCODE_BUTTON_R1, 0.94f, 0.13f, size = 54f))
-            add(btn("zr", "ZR", KeyEvent.KEYCODE_BUTTON_R2, 0.835f, 0.13f, size = 54f))
-            add(btn("home", "HOME", KeyEvent.KEYCODE_BUTTON_THUMBL, 0.50f, 0.93f, size = 46f))
-            add(btn("select", "SELECT", KeyEvent.KEYCODE_BUTTON_SELECT, 0.36f, 0.93f, size = 46f))
-            add(btn("start", "START", KeyEvent.KEYCODE_BUTTON_START, 0.64f, 0.93f, size = 46f))
             add(menu())
         }
 

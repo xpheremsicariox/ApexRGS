@@ -181,7 +181,6 @@ object CheatMatcher {
             "gbc" to "Nintendo - Game Boy Color",
             "gba" to "Nintendo - Game Boy Advance",
             "n64" to "Nintendo - Nintendo 64",
-            "nds" to "Nintendo - Nintendo DS",
             "dreamcast" to "Sega - Dreamcast",
             "psp" to "Sony - PlayStation Portable",
             "psx" to "Sony - PlayStation",
