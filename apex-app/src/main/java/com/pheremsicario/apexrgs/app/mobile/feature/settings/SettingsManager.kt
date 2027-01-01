@@ -78,6 +78,7 @@ class SettingsManager(
                         ),
                         keys?.let { prefs.getString(it.scale, null) },
                         keys?.let { prefs.getString(it.workers, null) },
+                        adaptiveOutput = keys?.let { prefs.getBoolean(it.adaptiveOutput, true) } ?: true,
                     )
                 } else {
                     null

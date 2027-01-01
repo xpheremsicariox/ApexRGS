@@ -66,4 +66,33 @@ int main() {
     assert(out[0] == 300 && out[383] == -300);
     play(0);
     assert(out[382] == 0);
+
+    // PS2 starts with the usual reserve. Startup silence is not an underrun.
+    audio.enablePs2Buffering();
+    audio.reset(fifo);
+    play();
+    play();
+    assert(audio.targetFraction() == 0.25);
+    push(1600, 900, -900);
+    play();
+    assert(out[382] == 900);
+    for (int i = 0; i < 8; ++i) play();
+    assert(out[382] == 0 && audio.targetFraction() == 0.375);
+    push(1600, 900, -900);
+    play();
+    assert(silent() && fifo.getFullFramesAvailable() == 3200);
+    push(800, 900, -900);
+    // Ten callbacks are 40 ms at 48 kHz. A two-frame queue would run dry.
+    for (int burst = 0; burst < 30; ++burst) {
+        for (int callback = 0; callback < 10; ++callback) {
+            play();
+            assert(out[382] == 900 && out[383] == -900);
+        }
+        push(1920, 900, -900);
+    }
+    assert(fifo.getFullFramesAvailable() == 4800);
+    audio.reset(fifo);
+    push(1600, 700, -700);
+    play();
+    assert(audio.targetFraction() == 0.25 && out[382] == 700);
 }

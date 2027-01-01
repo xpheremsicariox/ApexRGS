@@ -15,6 +15,11 @@ class GameAudio {
 public:
     inline static std::atomic<bool> boost{false};
 
+    // Set before starting the stream. Only the callback changes the reserve.
+    void enablePs2Buffering() { ps2 = true; }
+
+    double targetFraction() const { return extraReserve ? 0.375 : 0.25; }
+
     void reset(oboe::FifoBuffer &fifo) {
         discardThrough.store(fifo.getWriteCounter());
         resetPending.store(true);
@@ -25,6 +30,7 @@ public:
         const auto mark = discardThrough.load();
         if (mark > fifo.getReadCounter()) fifo.setReadCounter(mark);
         priming = true;
+        extraReserve = false;
         last[0] = last[1] = 0;
         return true;
     }
@@ -35,7 +41,7 @@ public:
         if (frames <= 0) return;
         const int capacity = static_cast<int>(fifo.getBufferCapacityInFrames() / 2);
         const int available = static_cast<int>(fifo.getFullFramesAvailable() / 2);
-        const int target = std::max(requested, capacity / 4);
+        const int target = std::max(requested, static_cast<int>(capacity * targetFraction()));
         const bool waiting = priming && normalSpeed && available < target;
         bool fadeIn = priming;
         if (normalSpeed && available > capacity * 3 / 4 && available > target) {
@@ -55,6 +61,10 @@ public:
             last[0] = output[played * 2 - 2];
             last[1] = output[played * 2 - 1];
         }
+        // ARMSX2 can deliver cutscene audio in bursts. After a real underrun,
+        // reserve one extra video frame (half in low latency mode) until reset.
+        if (ps2 && normalSpeed && !priming && requested > 0 && played < frames)
+            extraReserve = true;
         priming = played < frames;
         if (priming) {
             auto *tail = output + played * 2;
@@ -84,6 +94,8 @@ private:
     std::atomic<uint64_t> discardThrough{0};
     std::atomic<bool> resetPending{false};
     bool priming = true;
+    bool ps2 = false;
+    bool extraReserve = false;
     int16_t last[2]{};
 };
 

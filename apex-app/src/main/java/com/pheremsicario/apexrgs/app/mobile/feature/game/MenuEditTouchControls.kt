@@ -2836,6 +2836,7 @@ private fun Ps2GraphicsCard(
     val renderer = indexPreferenceState(keys.renderer, "inherit", Ps2Graphics.renderers)
     val scale = indexPreferenceState(keys.scale, "auto", Ps2Graphics.scales)
     val workers = indexPreferenceState(keys.workers, "auto", Ps2Graphics.threads)
+    val adaptiveOutput = booleanPreferenceState(keys.adaptiveOutput, true)
     val defaultRenderer = viewModel.ps2DefaultRenderer
     val selected = Ps2Graphics.rendererFor(Ps2Graphics.renderers.getOrNull(renderer.value), defaultRenderer)
     val limited = globalSaver || Ps2Graphics.profiles.getOrNull(preset.value) in listOf(Ps2Graphics.BATTERY, "speed")
@@ -2861,6 +2862,12 @@ private fun Ps2GraphicsCard(
             ),
             preset.value.coerceAtLeast(0),
         ) { preset.value = it }
+        SwitchRow(
+            stringResource(R.string.ps2_graphics_adaptive),
+            stringResource(R.string.ps2_graphics_adaptive_hint),
+            checked = adaptiveOutput.value,
+            toggleWholeRow = true,
+        ) { adaptiveOutput.value = it }
         ChipRow(
             stringResource(R.string.ps2_graphics_renderer),
             stringResource(R.string.ps2_graphics_renderer_hint),

@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.RectF
 import android.os.Build
 import android.os.PowerManager
+import android.os.SystemClock
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.View
@@ -24,6 +25,7 @@ import com.pheremsicario.apexrgs.app.shared.settings.BatteryHeatGuard
 import com.pheremsicario.apexrgs.app.shared.settings.GameVideoSettings
 import com.pheremsicario.apexrgs.app.shared.settings.GameViewport
 import com.pheremsicario.apexrgs.app.shared.settings.PerformanceProfile
+import com.pheremsicario.apexrgs.app.shared.settings.Ps2OutputGuard
 import com.pheremsicario.apexrgs.app.utils.android.getGLSLVersion
 import com.pheremsicario.apexrgs.common.coroutines.MutableStateProperty
 import com.pheremsicario.apexrgs.common.coroutines.launchOnState
@@ -168,14 +170,14 @@ class GameViewModelRetroGameView(
             lastViewport = RectF(viewport)
             lastViewportGeneration = generation
             pendingViewport = null
-            val startedAt = android.os.SystemClock.elapsedRealtime()
+            val startedAt = SystemClock.elapsedRealtime()
             try {
                 withContext(Dispatchers.IO) { view.viewport = viewport }
             } catch (e: IllegalStateException) {
                 if (e.message?.contains("session is closed") != true) throw e
                 Timber.w("Ignoring viewport update after emulator session closed")
             }
-            val tookMs = android.os.SystemClock.elapsedRealtime() - startedAt
+            val tookMs = SystemClock.elapsedRealtime() - startedAt
             if (tookMs > 250) Timber.w("Viewport update took ${tookMs}ms")
             val surface = surfaceGate.surfaceSize()
             GameExitDiagnostics.recordAction(
@@ -384,8 +386,11 @@ class GameViewModelRetroGameView(
         val monitorHeat =
             system.id == SystemID.PS2_DISC && !currentState.video.batterySaver &&
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
-        if (currentState.video.maxSurfaceHeight != null || monitorHeat) {
-            var video = currentState.video
+        val adaptive = currentState.video.adaptivePs2Output
+        if (currentState.video.maxSurfaceHeight != null || monitorHeat || adaptive) {
+            val guard = Ps2OutputGuard()
+            var hot = false
+            val reducedVideo = currentState.video.copy(batterySaver = true)
             // Dedupe: layout passes fire constantly (menu, OSD,
             // overlay); re-issuing setFixedSize for the same size
             // churns the EGL surface under a booting core.
@@ -393,6 +398,7 @@ class GameViewModelRetroGameView(
 
             fun updateSurfaceSize() {
                 if (result.width <= 0 || result.height <= 0) return
+                val video = if (hot || guard.reduced) reducedVideo else currentState.video
                 val size = video.fixedSurfaceSize(result.width, result.height)
                 if (size == null) {
                     if (appliedFixedSize != null) {
@@ -408,8 +414,32 @@ class GameViewModelRetroGameView(
             if (monitorHeat && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 observePs2Heat(result) { reduced ->
                     // Never reconfigure the engine or change audio timing mid-game.
-                    video = currentState.video.copy(batterySaver = reduced)
+                    hot = reduced
+                    guard.resetSamples()
                     updateSurfaceSize()
+                }
+            }
+            if (adaptive) {
+                // Sample independently of the optional FPS overlay, including on TV.
+                lifecycle.launchOnState(Lifecycle.State.RESUMED) {
+                    guard.resetSamples()
+                    while (true) {
+                        delay(1_000)
+                        if (retroGameViewFlow.value !== result) break
+                        if (hot || !result.isAttachedToWindow || result.frameSpeed != 1 ||
+                            LibretroDroid.getSubmittedVideoFrames() <= 0
+                        ) {
+                            guard.resetSamples()
+                            continue
+                        }
+                        val changed =
+                            guard.sample(
+                                SystemClock.elapsedRealtime(),
+                                LibretroDroid.getEmulatedFrames(),
+                                LibretroDroid.getNominalFps(),
+                            )
+                        if (changed) updateSurfaceSize()
+                    }
                 }
             }
         }

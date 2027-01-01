@@ -361,6 +361,10 @@
         [
           "    double inputSampleRate = system_av_info.timing.sample_rate * fpsSync->getTimeStretchFactor();",
           "    if (usePs2Timing)\n        usePs2Timing = fpsSync->setPs2Timing(system_av_info.timing.fps, system_av_info.timing.sample_rate);\n    double inputSampleRate = system_av_info.timing.sample_rate * fpsSync->getTimeStretchFactor();"
+        ],
+        [
+          "    updateAudioSampleRateMultiplier();\n\n    defaultAspectRatio = findDefaultAspectRatio(system_av_info);",
+          "    if (usePs2Timing) audio->enablePs2Buffering();\n    updateAudioSampleRateMultiplier();\n\n    defaultAspectRatio = findDefaultAspectRatio(system_av_info);"
         ]
       ]
     },
@@ -715,6 +719,10 @@
         [
           "    ~Audio() override = default;",
           "    ~Audio() override {\n        // Close before callback state is destroyed. Do not hold the lock across close.\n        oboe::ManagedStream closing;\n        std::lock_guard<std::mutex> lock(streamLock);\n        startRequested = false;\n        closing = std::move(stream);\n    }"
+        ],
+        [
+          "    void resetQueue() { output.reset(*fifoBuffer); }",
+          "    void resetQueue() { output.reset(*fifoBuffer); }\n    void enablePs2Buffering() { output.enablePs2Buffering(); }"
         ]
       ]
     },
@@ -816,6 +824,10 @@
         [
           "    if (initializeStream() && startRequested) stream->requestStart();",
           "    std::lock_guard<std::mutex> lock(streamLock);\n    if (stream.get() != oldStream) return;\n    if (initializeStream() && startRequested) stream->requestStart();"
+        ],
+        [
+          "    // Aim for two video frames of queued sound (one in low latency mode).\n    double errorMeasure = std::max(-1.0, 1.0 - 4.0 * framesAvailableInBuffer / framesCapacityInBuffer);",
+          "    // Match the callback's current priming target, including PS2 underrun recovery.\n    const double target = framesCapacityInBuffer * output.targetFraction();\n    double errorMeasure = std::max(-1.0, 1.0 - framesAvailableInBuffer / target);"
         ]
       ]
     },
