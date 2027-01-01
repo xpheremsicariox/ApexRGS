@@ -1,0 +1,43 @@
+name: Verify Android source builds
+on:
+  workflow_dispatch:
+  push:
+    branches: [release/rebuild-android-cores]
+    paths:
+      - .github/workflows/source-cores.yml
+      - config/core-sources.json
+      - tools/build-source-cores.py
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a, x86, x86_64]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare pinned Android toolchain
+        run: |
+          if [[ ! -x "$ANDROID_HOME/ndk/28.2.13676358/ndk-build" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358"
+          fi
+      - name: Compile and inspect isolated core candidates
+        run: |
+          python3 tools/build-source-cores.py --ndk "$ANDROID_HOME/ndk/28.2.13676358" \
+            --abi "${{ matrix.abi }}" --sources "$RUNNER_TEMP/archives" \
+            --output "$RUNNER_TEMP/candidates" --jobs 4
+      - name: Retain only build records
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: source-records-${{ matrix.abi }}
+          path: ${{ runner.temp }}/candidates/*.json
+          if-no-files-found: error
+          retention-days: 30

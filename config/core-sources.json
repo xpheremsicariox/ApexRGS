@@ -1,0 +1,62 @@
+{
+  "dosbox_pure": {
+    "repository": "schellingb/dosbox-pure",
+    "revision": "d743cfd9342c083ef6d3cecfc08c9af28a1481c8",
+    "sha256": "22bc51eb9cd7c846c2ae10e13b25707ee8ae24a33c11f822e82c9b70df260bfc",
+    "jni": "jni"
+  },
+  "fceumm": {
+    "repository": "libretro/libretro-fceumm",
+    "revision": "5cd4a43e16a7f3cd35628d481c347a0a98cfdfa2",
+    "sha256": "4e7b3c90f4823b58d37a670eea44f222f6da5a35b21e84a9c32033e73507ff37",
+    "jni": "jni"
+  },
+  "gambatte": {
+    "repository": "libretro/gambatte-libretro",
+    "revision": "b75225203ffea8b65124bb31acb598e91e7f22d9",
+    "sha256": "52352417d719221ae2813b3dec8277508319171fe74e35196a9765881fb109bd",
+    "jni": "libgambatte/libretro/jni"
+  },
+  "handy": {
+    "repository": "libretro/libretro-handy",
+    "revision": "fca239207e9c111da3e85d2faf0b1b9d7524e498",
+    "sha256": "0e73ed43f7a2768130e110ef6a84d7df8850976daa328405f5e89a2d6db4cb96",
+    "jni": "jni"
+  },
+  "mednafen_ngp": {
+    "repository": "libretro/beetle-ngp-libretro",
+    "revision": "139fe34c8dfc5585d6ee1793a7902bca79d544de",
+    "sha256": "5f0122405b18e0a95f4a5da2ef2f57b4bf1895a691370e65cc19fd5854a50412",
+    "jni": "jni"
+  },
+  "mednafen_pce_fast": {
+    "repository": "libretro/beetle-pce-fast-libretro",
+    "revision": "d5c2b28ee6931ae43a4a79455937693ae8ccc8a1",
+    "sha256": "3e2c410fba2abd46c62d5f43f4b8914e459a0927c8c56df48af440890ef403c4",
+    "jni": "jni"
+  },
+  "mednafen_wswan": {
+    "repository": "libretro/beetle-wswan-libretro",
+    "revision": "2aeb47d3a58bf0360c686f842d9bb5bd201306fe",
+    "sha256": "035c0ebdad6740511cc395199db134d20c29611b830cf11831d6ec8744a33d42",
+    "jni": "jni"
+  },
+  "mgba": {
+    "repository": "mgba-emu/mgba",
+    "revision": "c758314a639aa0066e7b65a8341448181b73c804",
+    "sha256": "2cb97ada9b75d23ef4838fb2c1b52335bf0bba867f98d790d4ec2cf4d3b9e050",
+    "jni": "libretro-build/jni"
+  },
+  "prosystem": {
+    "repository": "libretro/prosystem-libretro",
+    "revision": "acae250da8d98b8b9707cd499e2a0bf6d8500652",
+    "sha256": "5a376c6621678daff86977de12b1421f1599602683a8d7228f75281ab4274229",
+    "jni": "jni"
+  },
+  "stella": {
+    "repository": "stella-emu/stella",
+    "revision": "749a21f653cf85fcedf4fe514ac8df1ad308be8e",
+    "sha256": "57f641936267bebaf182147e60a1cf04c1cc6288cbfbc8e3b4ea80f81076f621",
+    "jni": "src/os/libretro/jni"
+  }
+}
