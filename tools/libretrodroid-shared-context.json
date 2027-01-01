@@ -14,10 +14,6 @@
           "        sharedcontext.h\n        sharedcontext.cpp\n        vulkan-frontend.h\n        vulkan-frontend.cpp\n"
         ],
         [
-          "                      GLESv3\n",
-          "                      GLESv3\n                      vulkan\n"
-        ],
-        [
           "        vulkan-frontend.h\n        vulkan-frontend.cpp\n",
           "        vulkan-frontend.h\n        vulkan-frontend.cpp\n        frame-cap.h\n"
         ]

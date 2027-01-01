@@ -8,6 +8,9 @@
 #include "log.h"
 
 #include <cstring>
+#include <dlfcn.h>
+#include <mutex>
+#include <type_traits>
 
 namespace apexvk {
 namespace {
@@ -18,18 +21,113 @@ bool fail(std::string *reason, const char *message) {
     return false;
 }
 
+// Vulkan is loaded dynamically: the NDK sysroot at this API level
+// provides no linkable libvulkan stub, and devices without a Vulkan
+// driver must fall back to OpenGL instead of failing to load this
+// library at all. Every entry point used below is resolved from
+// libvulkan.so at runtime; a missing library or symbol fails the
+// probe, and the game launches on OpenGL. The handle is never
+// closed: the core may hold proc addresses obtained from us.
+struct VulkanApi {
+    PFN_vkAllocateCommandBuffers vkAllocateCommandBuffers = nullptr;
+    PFN_vkAllocateMemory vkAllocateMemory = nullptr;
+    PFN_vkBeginCommandBuffer vkBeginCommandBuffer = nullptr;
+    PFN_vkBindBufferMemory vkBindBufferMemory = nullptr;
+    PFN_vkCmdCopyImageToBuffer vkCmdCopyImageToBuffer = nullptr;
+    PFN_vkCmdPipelineBarrier vkCmdPipelineBarrier = nullptr;
+    PFN_vkCreateBuffer vkCreateBuffer = nullptr;
+    PFN_vkCreateCommandPool vkCreateCommandPool = nullptr;
+    PFN_vkCreateDevice vkCreateDevice = nullptr;
+    PFN_vkCreateFence vkCreateFence = nullptr;
+    PFN_vkCreateInstance vkCreateInstance = nullptr;
+    PFN_vkDestroyBuffer vkDestroyBuffer = nullptr;
+    PFN_vkDestroyCommandPool vkDestroyCommandPool = nullptr;
+    PFN_vkDestroyDevice vkDestroyDevice = nullptr;
+    PFN_vkDestroyFence vkDestroyFence = nullptr;
+    PFN_vkDestroyInstance vkDestroyInstance = nullptr;
+    PFN_vkDeviceWaitIdle vkDeviceWaitIdle = nullptr;
+    PFN_vkEndCommandBuffer vkEndCommandBuffer = nullptr;
+    PFN_vkEnumeratePhysicalDevices vkEnumeratePhysicalDevices = nullptr;
+    PFN_vkFreeCommandBuffers vkFreeCommandBuffers = nullptr;
+    PFN_vkFreeMemory vkFreeMemory = nullptr;
+    PFN_vkGetBufferMemoryRequirements vkGetBufferMemoryRequirements = nullptr;
+    PFN_vkGetDeviceProcAddr vkGetDeviceProcAddr = nullptr;
+    PFN_vkGetDeviceQueue vkGetDeviceQueue = nullptr;
+    PFN_vkGetInstanceProcAddr vkGetInstanceProcAddr = nullptr;
+    PFN_vkGetPhysicalDeviceFeatures vkGetPhysicalDeviceFeatures = nullptr;
+    PFN_vkGetPhysicalDeviceMemoryProperties vkGetPhysicalDeviceMemoryProperties = nullptr;
+    PFN_vkGetPhysicalDeviceProperties vkGetPhysicalDeviceProperties = nullptr;
+    PFN_vkGetPhysicalDeviceQueueFamilyProperties vkGetPhysicalDeviceQueueFamilyProperties = nullptr;
+    PFN_vkMapMemory vkMapMemory = nullptr;
+    PFN_vkQueueSubmit vkQueueSubmit = nullptr;
+    PFN_vkUnmapMemory vkUnmapMemory = nullptr;
+    PFN_vkWaitForFences vkWaitForFences = nullptr;
+};
+
+VulkanApi api;
+bool apiLoaded = false;
+std::once_flag apiOnce;
+
+bool loadVulkanApi(std::string *reason) {
+    std::call_once(apiOnce, [] {
+        void *handle = dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL);
+        if (!handle) return;
+        bool ok = true;
+        auto load = [&](auto &slot, const char *name) {
+            slot = reinterpret_cast<std::decay_t<decltype(slot)>>(dlsym(handle, name));
+            if (!slot) ok = false;
+        };
+        load(api.vkAllocateCommandBuffers, "vkAllocateCommandBuffers");
+        load(api.vkAllocateMemory, "vkAllocateMemory");
+        load(api.vkBeginCommandBuffer, "vkBeginCommandBuffer");
+        load(api.vkBindBufferMemory, "vkBindBufferMemory");
+        load(api.vkCmdCopyImageToBuffer, "vkCmdCopyImageToBuffer");
+        load(api.vkCmdPipelineBarrier, "vkCmdPipelineBarrier");
+        load(api.vkCreateBuffer, "vkCreateBuffer");
+        load(api.vkCreateCommandPool, "vkCreateCommandPool");
+        load(api.vkCreateDevice, "vkCreateDevice");
+        load(api.vkCreateFence, "vkCreateFence");
+        load(api.vkCreateInstance, "vkCreateInstance");
+        load(api.vkDestroyBuffer, "vkDestroyBuffer");
+        load(api.vkDestroyCommandPool, "vkDestroyCommandPool");
+        load(api.vkDestroyDevice, "vkDestroyDevice");
+        load(api.vkDestroyFence, "vkDestroyFence");
+        load(api.vkDestroyInstance, "vkDestroyInstance");
+        load(api.vkDeviceWaitIdle, "vkDeviceWaitIdle");
+        load(api.vkEndCommandBuffer, "vkEndCommandBuffer");
+        load(api.vkEnumeratePhysicalDevices, "vkEnumeratePhysicalDevices");
+        load(api.vkFreeCommandBuffers, "vkFreeCommandBuffers");
+        load(api.vkFreeMemory, "vkFreeMemory");
+        load(api.vkGetBufferMemoryRequirements, "vkGetBufferMemoryRequirements");
+        load(api.vkGetDeviceProcAddr, "vkGetDeviceProcAddr");
+        load(api.vkGetDeviceQueue, "vkGetDeviceQueue");
+        load(api.vkGetInstanceProcAddr, "vkGetInstanceProcAddr");
+        load(api.vkGetPhysicalDeviceFeatures, "vkGetPhysicalDeviceFeatures");
+        load(api.vkGetPhysicalDeviceMemoryProperties, "vkGetPhysicalDeviceMemoryProperties");
+        load(api.vkGetPhysicalDeviceProperties, "vkGetPhysicalDeviceProperties");
+        load(api.vkGetPhysicalDeviceQueueFamilyProperties, "vkGetPhysicalDeviceQueueFamilyProperties");
+        load(api.vkMapMemory, "vkMapMemory");
+        load(api.vkQueueSubmit, "vkQueueSubmit");
+        load(api.vkUnmapMemory, "vkUnmapMemory");
+        load(api.vkWaitForFences, "vkWaitForFences");
+        apiLoaded = ok;
+    });
+    if (!apiLoaded) return fail(reason, "libvulkan.so unavailable on this device");
+    return true;
+}
+
 VkPhysicalDevice pickGpu(VkInstance instance, uint32_t *graphicsFamily) {
     uint32_t count = 0;
-    if (vkEnumeratePhysicalDevices(instance, &count, nullptr) != VK_SUCCESS || count == 0)
+    if (api.vkEnumeratePhysicalDevices(instance, &count, nullptr) != VK_SUCCESS || count == 0)
         return VK_NULL_HANDLE;
     std::vector<VkPhysicalDevice> devices(count);
-    if (vkEnumeratePhysicalDevices(instance, &count, devices.data()) != VK_SUCCESS)
+    if (api.vkEnumeratePhysicalDevices(instance, &count, devices.data()) != VK_SUCCESS)
         return VK_NULL_HANDLE;
     for (VkPhysicalDevice candidate : devices) {
         uint32_t families = 0;
-        vkGetPhysicalDeviceQueueFamilyProperties(candidate, &families, nullptr);
+        api.vkGetPhysicalDeviceQueueFamilyProperties(candidate, &families, nullptr);
         std::vector<VkQueueFamilyProperties> props(families);
-        vkGetPhysicalDeviceQueueFamilyProperties(candidate, &families, props.data());
+        api.vkGetPhysicalDeviceQueueFamilyProperties(candidate, &families, props.data());
         for (uint32_t i = 0; i < families; ++i) {
             if (props[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) {
                 *graphicsFamily = i;
@@ -50,18 +148,19 @@ VkInstance makeInstance(const VkApplicationInfo *appInfo) {
     info.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
     info.pApplicationInfo = appInfo ? appInfo : &fallback;
     VkInstance instance = VK_NULL_HANDLE;
-    if (vkCreateInstance(&info, nullptr, &instance) != VK_SUCCESS) return VK_NULL_HANDLE;
+    if (api.vkCreateInstance(&info, nullptr, &instance) != VK_SUCCESS) return VK_NULL_HANDLE;
     return instance;
 }
 
 } // namespace
 
 bool VulkanFrontend::probe(std::string *reason) {
+    if (!loadVulkanApi(reason)) return false;
     VkInstance instance = makeInstance(nullptr);
     if (instance == VK_NULL_HANDLE) return fail(reason, "vkCreateInstance failed");
     uint32_t family = 0;
     VkPhysicalDevice gpu = pickGpu(instance, &family);
-    vkDestroyInstance(instance, nullptr);
+    api.vkDestroyInstance(instance, nullptr);
     if (gpu == VK_NULL_HANDLE) return fail(reason, "no Vulkan graphics queue on this device");
     return true;
 }
@@ -75,7 +174,7 @@ bool VulkanFrontend::createInstance(const NegotiationInterface *negotiation, std
     gpu = pickGpu(instance, &queueFamily);
     if (gpu == VK_NULL_HANDLE) return fail(reason, "no Vulkan graphics queue on this device");
     VkPhysicalDeviceProperties props{};
-    vkGetPhysicalDeviceProperties(gpu, &props);
+    api.vkGetPhysicalDeviceProperties(gpu, &props);
     LOGI("Vulkan frontend: %s (API %u.%u.%u)", props.deviceName,
          VK_VERSION_MAJOR(props.apiVersion), VK_VERSION_MINOR(props.apiVersion),
          VK_VERSION_PATCH(props.apiVersion));
@@ -90,21 +189,22 @@ bool VulkanFrontend::createOwnDevice(std::string *reason) {
     queueInfo.queueCount = 1;
     queueInfo.pQueuePriorities = &priority;
     VkPhysicalDeviceFeatures features{};
-    vkGetPhysicalDeviceFeatures(gpu, &features);
+    api.vkGetPhysicalDeviceFeatures(gpu, &features);
     VkDeviceCreateInfo info{};
     info.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
     info.queueCreateInfoCount = 1;
     info.pQueueCreateInfos = &queueInfo;
     info.pEnabledFeatures = &features;
-    if (vkCreateDevice(gpu, &info, nullptr, &device) != VK_SUCCESS)
+    if (api.vkCreateDevice(gpu, &info, nullptr, &device) != VK_SUCCESS)
         return fail(reason, "vkCreateDevice failed");
-    vkGetDeviceQueue(device, queueFamily, 0, &queue);
+    api.vkGetDeviceQueue(device, queueFamily, 0, &queue);
     deviceFromCore = false;
     return true;
 }
 
 bool VulkanFrontend::initialize(const NegotiationInterface *negotiation, std::string *reason) {
     if (ready()) return true;
+    if (!loadVulkanApi(reason)) return false;
     if (!createInstance(negotiation, reason)) {
         shutdown(negotiation);
         return false;
@@ -117,9 +217,9 @@ bool VulkanFrontend::initialize(const NegotiationInterface *negotiation, std::st
         RetroVulkanContext context{};
         context.gpu = gpu;
         VkPhysicalDeviceFeatures features{};
-        vkGetPhysicalDeviceFeatures(gpu, &features);
+        api.vkGetPhysicalDeviceFeatures(gpu, &features);
         if (negotiation->create_device(&context, instance, gpu, VK_NULL_HANDLE,
-                                       &vkGetInstanceProcAddr, nullptr, 0, nullptr, 0,
+                                       api.vkGetInstanceProcAddr, nullptr, 0, nullptr, 0,
                                        &features) &&
             context.device != VK_NULL_HANDLE && context.queue != VK_NULL_HANDLE) {
             gpu = context.gpu != VK_NULL_HANDLE ? context.gpu : gpu;
@@ -140,7 +240,7 @@ bool VulkanFrontend::initialize(const NegotiationInterface *negotiation, std::st
     poolInfo.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
     poolInfo.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
     poolInfo.queueFamilyIndex = queueFamily;
-    if (vkCreateCommandPool(device, &poolInfo, nullptr, &commandPool) != VK_SUCCESS) {
+    if (api.vkCreateCommandPool(device, &poolInfo, nullptr, &commandPool) != VK_SUCCESS) {
         shutdown(negotiation);
         return fail(reason, "vkCreateCommandPool failed");
     }
@@ -151,7 +251,7 @@ bool VulkanFrontend::initialize(const NegotiationInterface *negotiation, std::st
     interface.instance = instance;
     interface.gpu = gpu;
     interface.device = device;
-    interface.get_device_proc_addr = &vkGetDeviceProcAddr;
+    interface.get_device_proc_addr = api.vkGetDeviceProcAddr;
     interface.queue = queue;
     interface.queue_family_index = queueFamily;
     interface.set_image = &VulkanFrontend::setImage;
@@ -166,21 +266,21 @@ bool VulkanFrontend::initialize(const NegotiationInterface *negotiation, std::st
 
 void VulkanFrontend::shutdown(const NegotiationInterface *negotiation) {
     if (device != VK_NULL_HANDLE) {
-        vkDeviceWaitIdle(device);
+        api.vkDeviceWaitIdle(device);
         destroyStaging();
-        if (commandPool != VK_NULL_HANDLE) vkDestroyCommandPool(device, commandPool, nullptr);
+        if (commandPool != VK_NULL_HANDLE) api.vkDestroyCommandPool(device, commandPool, nullptr);
         commandPool = VK_NULL_HANDLE;
         // The negotiated device is owned by the frontend per the
         // libretro contract; destroy_device frees the core's extra
         // resources first, then the device itself is ours to destroy.
         if (deviceFromCore && negotiation && negotiation->destroy_device)
             negotiation->destroy_device();
-        vkDestroyDevice(device, nullptr);
+        api.vkDestroyDevice(device, nullptr);
         device = VK_NULL_HANDLE;
         queue = VK_NULL_HANDLE;
         deviceFromCore = false;
     }
-    if (instance != VK_NULL_HANDLE) vkDestroyInstance(instance, nullptr);
+    if (instance != VK_NULL_HANDLE) api.vkDestroyInstance(instance, nullptr);
     instance = VK_NULL_HANDLE;
     gpu = VK_NULL_HANDLE;
     framePending = false;
@@ -230,11 +330,11 @@ bool VulkanFrontend::ensureStaging(VkDeviceSize size) {
     bufferInfo.size = size;
     bufferInfo.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
     bufferInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-    if (vkCreateBuffer(device, &bufferInfo, nullptr, &stagingBuffer) != VK_SUCCESS) return false;
+    if (api.vkCreateBuffer(device, &bufferInfo, nullptr, &stagingBuffer) != VK_SUCCESS) return false;
     VkMemoryRequirements requirements{};
-    vkGetBufferMemoryRequirements(device, stagingBuffer, &requirements);
+    api.vkGetBufferMemoryRequirements(device, stagingBuffer, &requirements);
     VkPhysicalDeviceMemoryProperties memoryProps{};
-    vkGetPhysicalDeviceMemoryProperties(gpu, &memoryProps);
+    api.vkGetPhysicalDeviceMemoryProperties(gpu, &memoryProps);
     uint32_t typeIndex = UINT32_MAX;
     for (uint32_t i = 0; i < memoryProps.memoryTypeCount; ++i) {
         const VkMemoryPropertyFlags wanted =
@@ -250,15 +350,15 @@ bool VulkanFrontend::ensureStaging(VkDeviceSize size) {
     allocInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
     allocInfo.allocationSize = requirements.size;
     allocInfo.memoryTypeIndex = typeIndex;
-    if (vkAllocateMemory(device, &allocInfo, nullptr, &stagingMemory) != VK_SUCCESS) return false;
-    if (vkBindBufferMemory(device, stagingBuffer, stagingMemory, 0) != VK_SUCCESS) return false;
+    if (api.vkAllocateMemory(device, &allocInfo, nullptr, &stagingMemory) != VK_SUCCESS) return false;
+    if (api.vkBindBufferMemory(device, stagingBuffer, stagingMemory, 0) != VK_SUCCESS) return false;
     stagingSize = size;
     return true;
 }
 
 void VulkanFrontend::destroyStaging() {
-    if (stagingBuffer != VK_NULL_HANDLE) vkDestroyBuffer(device, stagingBuffer, nullptr);
-    if (stagingMemory != VK_NULL_HANDLE) vkFreeMemory(device, stagingMemory, nullptr);
+    if (stagingBuffer != VK_NULL_HANDLE) api.vkDestroyBuffer(device, stagingBuffer, nullptr);
+    if (stagingMemory != VK_NULL_HANDLE) api.vkFreeMemory(device, stagingMemory, nullptr);
     stagingBuffer = VK_NULL_HANDLE;
     stagingMemory = VK_NULL_HANDLE;
     stagingSize = 0;
@@ -278,12 +378,12 @@ bool VulkanFrontend::readback(unsigned width, unsigned height, std::vector<uint8
     allocInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
     allocInfo.commandBufferCount = 1;
     VkCommandBuffer cmd = VK_NULL_HANDLE;
-    if (vkAllocateCommandBuffers(device, &allocInfo, &cmd) != VK_SUCCESS) return false;
+    if (api.vkAllocateCommandBuffers(device, &allocInfo, &cmd) != VK_SUCCESS) return false;
 
     VkCommandBufferBeginInfo beginInfo{};
     beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
     beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-    vkBeginCommandBuffer(cmd, &beginInfo);
+    api.vkBeginCommandBuffer(cmd, &beginInfo);
 
     auto barrier = [&](VkImageLayout from, VkImageLayout to, VkAccessFlags srcAccess,
                        VkAccessFlags dstAccess, VkPipelineStageFlags srcStage,
@@ -300,7 +400,7 @@ bool VulkanFrontend::readback(unsigned width, unsigned height, std::vector<uint8
         imageBarrier.subresourceRange.layerCount = 1;
         imageBarrier.srcAccessMask = srcAccess;
         imageBarrier.dstAccessMask = dstAccess;
-        vkCmdPipelineBarrier(cmd, srcStage, dstStage, 0, 0, nullptr, 0, nullptr, 1, &imageBarrier);
+        api.vkCmdPipelineBarrier(cmd, srcStage, dstStage, 0, 0, nullptr, 0, nullptr, 1, &imageBarrier);
     };
 
     const VkImageLayout sourceLayout = pendingLayout == VK_IMAGE_LAYOUT_UNDEFINED
@@ -315,13 +415,13 @@ bool VulkanFrontend::readback(unsigned width, unsigned height, std::vector<uint8
     region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
     region.imageSubresource.layerCount = 1;
     region.imageExtent = {width, height, 1};
-    vkCmdCopyImageToBuffer(cmd, pendingImage, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, stagingBuffer,
+    api.vkCmdCopyImageToBuffer(cmd, pendingImage, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, stagingBuffer,
                            1, &region);
     // Hand the image back in the layout the core left it in.
     barrier(VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, sourceLayout, VK_ACCESS_TRANSFER_READ_BIT,
             VK_ACCESS_SHADER_READ_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
             VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
-    vkEndCommandBuffer(cmd);
+    api.vkEndCommandBuffer(cmd);
 
     std::vector<VkCommandBuffer> submits = pendingCommandBuffers;
     submits.push_back(cmd);
@@ -338,23 +438,23 @@ bool VulkanFrontend::readback(unsigned width, unsigned height, std::vector<uint8
     VkFence fence = VK_NULL_HANDLE;
     VkFenceCreateInfo fenceInfo{};
     fenceInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
-    vkCreateFence(device, &fenceInfo, nullptr, &fence);
+    api.vkCreateFence(device, &fenceInfo, nullptr, &fence);
     VkResult result;
     {
         std::lock_guard<std::mutex> lock(queueMutex);
-        result = vkQueueSubmit(queue, 1, &submitInfo, fence);
+        result = api.vkQueueSubmit(queue, 1, &submitInfo, fence);
     }
     pendingSemaphores.clear();
     bool ok = result == VK_SUCCESS &&
-              vkWaitForFences(device, 1, &fence, VK_TRUE, UINT64_MAX) == VK_SUCCESS;
-    if (fence != VK_NULL_HANDLE) vkDestroyFence(device, fence, nullptr);
-    vkFreeCommandBuffers(device, commandPool, 1, &cmd);
+              api.vkWaitForFences(device, 1, &fence, VK_TRUE, UINT64_MAX) == VK_SUCCESS;
+    if (fence != VK_NULL_HANDLE) api.vkDestroyFence(device, fence, nullptr);
+    api.vkFreeCommandBuffers(device, commandPool, 1, &cmd);
     if (!ok) return fail(nullptr, "frame readback submit failed");
 
     void *mapped = nullptr;
-    if (vkMapMemory(device, stagingMemory, 0, size, 0, &mapped) != VK_SUCCESS) return false;
+    if (api.vkMapMemory(device, stagingMemory, 0, size, 0, &mapped) != VK_SUCCESS) return false;
     out.assign(static_cast<uint8_t *>(mapped), static_cast<uint8_t *>(mapped) + size);
-    vkUnmapMemory(device, stagingMemory);
+    api.vkUnmapMemory(device, stagingMemory);
     // The GLES image renderer expects BGRA memory order (XRGB8888).
     if (pendingFormat == VK_FORMAT_R8G8B8A8_UNORM || pendingFormat == VK_FORMAT_R8G8B8A8_SRGB) {
         for (size_t i = 0; i + 3 < out.size(); i += 4) std::swap(out[i], out[i + 2]);

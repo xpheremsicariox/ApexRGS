@@ -23,6 +23,12 @@
 #include <string>
 #include <vector>
 
+// No link-time Vulkan dependency: entry points are resolved from
+// libvulkan.so at runtime (see vulkan-frontend.cpp), so devices
+// without Vulkan still load the frontend and fall back to OpenGL.
+#ifndef VK_NO_PROTOTYPES
+#define VK_NO_PROTOTYPES
+#endif
 #include <vulkan/vulkan.h>
 
 // libretro.h environment commands for HW render interfaces; defined
