@@ -1,0 +1,28 @@
+name: Trace nested core licenses
+on:
+  push:
+    branches: [release/verify-source-apk]
+    paths: [.github/workflows/cmake-notices.yml]
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        core: [dolphin, flycast, ppsspp]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check the exact recursive checkout and collect license texts
+        run: |
+          python3 tools/collect-cmake-sources.py "${{ matrix.core }}" --checkout "$RUNNER_TEMP/source" --notices "$RUNNER_TEMP/notices"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: notices-${{ matrix.core }}
+          path: ${{ runner.temp }}/notices
+          if-no-files-found: error
+          retention-days: 30
