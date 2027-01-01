@@ -1840,7 +1840,6 @@ internal fun MenuEditTouchControls(
         }
     }
 
-
     /** Top tab chips, same tabs as the rail, reference layout language. */
     @Composable
     fun TopTabChips() {
