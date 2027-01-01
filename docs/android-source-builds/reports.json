@@ -1,0 +1,3613 @@
+{
+  "arm64-v8a/dolphin.json": {
+    "builder_sha256": "1ff12e02fb397f39468b595864de87337ec282043e3917b5525a50a02b7c27b0",
+    "flags": [
+      "-DLIBRETRO=ON",
+      "-DCMAKE_BUILD_TYPE=Release",
+      "-DANDROID_PLATFORM=android-21",
+      "-DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake",
+      "-DANDROID_STL=c++_static",
+      "-DANDROID_ABI=arm64-v8a",
+      "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
+      "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384",
+      "-DCMAKE_C_FLAGS=-ffile-prefix-map=$WORK=/src",
+      "-DCMAKE_CXX_FLAGS=-ffile-prefix-map=$WORK=/src",
+      "-DENABLE_LTO=ON"
+    ],
+    "library": {
+      "abi": "arm64-v8a",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "d911b2234e19c123bca12972c074794adf64adb5",
+        "ndk_build": "14206865",
+        "ndk_version": "r29"
+      },
+      "bytes": 15008520,
+      "elf_16k_aligned": true,
+      "file": "lib/arm64-v8a/libdolphin_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libOpenSLES.so",
+        "libdl.so",
+        "libm.so",
+        "libEGL.so",
+        "libandroid.so",
+        "liblog.so",
+        "libc.so"
+      ],
+      "sha256": "2e8e93395d6c37bb59382825dbd1cb6af3c5444b04a11926221a2e6f53a0f3d0"
+    },
+    "ndk": "29.0.14206865",
+    "source": {
+      "repository": "https://github.com/libretro/dolphin",
+      "revision": "d53ba41be239378f32b449d3afb28ce0bd1baf8b"
+    },
+    "status": "candidate",
+    "submodules": [
+      "9bc087fbca36ce5a85eb4fd73f0c73813593e5a2 Externals/FFmpeg-bin (heads/master)",
+      " 306289108d29a4b31a5460f7b55d28fde7b96d1b Externals/Qt (3062891)",
+      " fa2c02bb6e21974a89ea9824bc53c9932abe5f9c Externals/SDL/SDL (fa2c02b)",
+      " 0fa201c969e48ecc253581c5841ce73f44d42f49 Externals/SFML/SFML (0fa201c)",
+      " 39f924b810e561fd86b2558b6711ca68d4363f68 Externals/Vulkan-Headers (39f924b)",
+      " 3bab6924988e5f19bf36586a496156cf72f70d9f Externals/VulkanMemoryAllocator (3bab692)",
+      " 6a8690fc8d26c815e798c588f796eabe9d684cf0 Externals/bzip2/bzip2 (6a8690f)",
+      " b6cbbc940e25ff898f09a40b107781cef6027b13 Externals/cpp-ipc/cpp-ipc (b6cbbc9)",
+      " 2265d647232249a53a03b411099863ceca35f0d3 Externals/cpp-optparse/cpp-optparse (heads/main)",
+      " cfbfb65047e85e6b08af65fe9cdbcf68e9ad496a Externals/curl/curl (cfbfb65)",
+      " 2662c0de09e36f2a2030ccc2c528a3e4c9e8138a Externals/enet/enet (2662c0d)",
+      " e424e3f2e607da02742f73db84873b8084fc714c Externals/fmt/fmt (e424e3f)",
+      " a57276bf558f5cf94d3a9854ebdf5a2236849a5a Externals/glslang/glslang (a57276b)",
+      " eb2d85edd0bff7a712b6aff147cd9f789f0d7d0b Externals/gtest (eb2d85e)",
+      " d6b2a974608dec3b76fb1e36c189f22b9cf3650c Externals/hidapi/hidapi-src (d6b2a97)",
+      " 45acd5e0e82f4c954432533ae9985ff0e1aad6d5 Externals/imgui/imgui (45acd5e)",
+      " 3da8bd34299965d3b0ab124df743fe3e076fa222 Externals/implot/implot (3da8bd3)",
+      " 8fae8ce254dfc1344527e05301e43f37dea2df80 Externals/libadrenotools (heads/master)",
+      " aa3975893d83ef1bc84c321ec60c65fbf1287887 Externals/libadrenotools/lib/linkernsbypass (heads/master)",
+      " fb768002d4288590083a476af628e51c3f1d47cd Externals/libspng/libspng (fb76800)",
+      " 15a7ebb4d426c5ce196684347d2b7cafad862626 Externals/libusb/libusb (15a7ebb)",
+      " 5fc0630a0ed55e9755b0fe3990cd021ae1c3edc1 Externals/lz4/lz4 (5fc0630)",
+      " bf4215a7574f88aa55859db9db00e3ae58cf42d6 Externals/miniupnpc/miniupnp (bf4215a)",
+      " 55db144e03027b43263e5ebcb599bf0878ba58de Externals/minizip-ng/minizip-ng (55db144)",
+      " ee86beb30e4973f5feffe3ce63bfa4fbadf72f38 Externals/pugixml/pugixml (ee86beb)",
+      " 926e4608f8dca7989267c787bbefb3ab1c835ac5 Externals/rcheevos/rcheevos (926e460)",
+      " ebe2aa0cd80f5eb5cd8a605da604cacf72205f3b Externals/spirv_cross/SPIRV-Cross (ebe2aa0)",
+      " c5641f2c22d117da7971504591a8f6a41ece488b Externals/tinygltf/tinygltf (c5641f2)",
+      " b03bdcfc11549df595b77239cefe2643943a3e2f Externals/watcher/watcher (b03bdcf)",
+      " 7447d38337abf23a5c2286305b743506455aa9cc Externals/wil (7447d38)",
+      " e626a72bc2321cd320e953a0ccf1584cad60f363 Externals/xxhash/xxHash (e626a72)",
+      " ce01b1e41da298334f8214389cc9369540a7560f Externals/zlib-ng/zlib-ng (ce01b1e)",
+      " 711e17da98510a3567bf47f85a08a76f64811474 Externals/zstd/zstd (711e17d)"
+    ]
+  },
+  "arm64-v8a/dosbox_pure.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=arm64-v8a",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" d743cfd9342c\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0"
+    ],
+    "library": {
+      "abi": "arm64-v8a",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "2ff3db1331d6318d78a8dc44ca46dff5f362d662",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 3539896,
+      "elf_16k_aligned": true,
+      "file": "lib/arm64-v8a/libdosbox_pure_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "liblog.so",
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "12f39288f2cdb6b1f2d5d342c2d62a8607d09b323a4b3ac5c41a334e252ef6c7"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "jni",
+      "repository": "schellingb/dosbox-pure",
+      "revision": "d743cfd9342c083ef6d3cecfc08c9af28a1481c8",
+      "sha256": "22bc51eb9cd7c846c2ae10e13b25707ee8ae24a33c11f822e82c9b70df260bfc"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "arm64-v8a/fbneo.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=arm64-v8a",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" 56ab07bab7ba\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0"
+    ],
+    "library": {
+      "abi": "arm64-v8a",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "344087a897bf97c314a00472830cd1e4441b6327",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 63188168,
+      "elf_16k_aligned": true,
+      "file": "lib/arm64-v8a/libfbneo_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "f006f4ad6bf845ceac5075d06ef2e1ff4a748bf96622926a11eecea013951f78"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "src/burner/libretro/jni",
+      "repository": "libretro/FBNeo",
+      "revision": "56ab07bab7ba385d49e7da3324f68fc597a51e49",
+      "sha256": "6952c6e27505ba429f44eb4db8f76f69eab3bf69161544f8f05ce2024d87f6d8"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "arm64-v8a/fceumm.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=arm64-v8a",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" 5cd4a43e16a7\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0"
+    ],
+    "library": {
+      "abi": "arm64-v8a",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "042c88547d5c5ef29ab2c89b87cc46e976dfa013",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 2822008,
+      "elf_16k_aligned": true,
+      "file": "lib/arm64-v8a/libfceumm_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "1b46a0ad6d92cdd2c1372a9b42b08f999dab4be06611a0331c08776e13887191"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "jni",
+      "repository": "libretro/libretro-fceumm",
+      "revision": "5cd4a43e16a7f3cd35628d481c347a0a98cfdfa2",
+      "sha256": "4e7b3c90f4823b58d37a670eea44f222f6da5a35b21e84a9c32033e73507ff37"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "arm64-v8a/flycast.json": {
+    "builder_sha256": "1ff12e02fb397f39468b595864de87337ec282043e3917b5525a50a02b7c27b0",
+    "flags": [
+      "-DLIBRETRO=ON",
+      "-DCMAKE_BUILD_TYPE=Release",
+      "-DANDROID_PLATFORM=android-21",
+      "-DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake",
+      "-DANDROID_STL=c++_static",
+      "-DANDROID_ABI=arm64-v8a",
+      "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
+      "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384",
+      "-DCMAKE_C_FLAGS=-ffile-prefix-map=$WORK=/src",
+      "-DCMAKE_CXX_FLAGS=-ffile-prefix-map=$WORK=/src",
+      "-DUSE_OPENMP=OFF",
+      "-DANDROID_WEAK_API_DEFS=ON"
+    ],
+    "library": {
+      "abi": "arm64-v8a",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "afce0d6fe7fd4319993a2c8e76da82a83c3b3b37",
+        "ndk_build": "14206865",
+        "ndk_version": "r29"
+      },
+      "bytes": 19444672,
+      "elf_16k_aligned": true,
+      "file": "lib/arm64-v8a/libflycast_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libandroid.so",
+        "libm.so",
+        "libdl.so",
+        "libc.so"
+      ],
+      "sha256": "46e6d999e43fc1b156b61e99318ab61b03d741a61543628488cb30f8225f11b9"
+    },
+    "ndk": "29.0.14206865",
+    "source": {
+      "repository": "https://github.com/flyinghead/flycast",
+      "revision": "fca27f0acddac84e997ecf4bfb2e6e12a8df8ecc"
+    },
+    "status": "candidate",
+    "submodules": [
+      "99e45df785e37f75f204c4956f60eca32a38174a core/deps/DreamPicoPort-API (99e45df)",
+      " c8477c10ac2ac6b1718d4d498e102b9f18b776f5 core/deps/DreamPicoPort-API/ext/libusb-cmake (c8477c1)",
+      " 00d4f1c2c4ad2dc95d26b18743541f57b1dca56d core/deps/SDL (00d4f1c)",
+      " 2110a918e720688f3cb2118302fd153db8745ace core/deps/Spout (2110a91)",
+      " 53ec412a78b246c84cedcb4a2a5b92852704d61d core/deps/Syphon (heads/main)",
+      " b5c8f996196ba4aa6d8f97e52b5d3b6e70f7e4e2 core/deps/Vulkan-Headers (b5c8f99)",
+      " 1d8f600fd424278486eade7ed3e877c99f0846b1 core/deps/VulkanMemoryAllocator (1d8f600)",
+      " 3321a1a753230240528e1de63d513a5aa1150f05 core/deps/asio (3321a1a)",
+      " 9bebe16726b3a61c8c213eeee3b7cffb462ef34e core/deps/basis_universal (9bebe16)",
+      " 4d6f1af3cca4094b9ddc01b2713f3915c3b31d8e core/deps/breakpad (heads/main)",
+      " c62c34d37cd90b75187a1212e13ce4145bafbdd7 core/deps/discord-rpc (c62c34d)",
+      " 8261c1ddf43f10de00fd8c9a67811d1486b2c784 core/deps/discord-rpc/thirdparty/rapidjson (8261c1d)",
+      " ba96d0b1161f540656efdaed035b3c062b60e006 core/deps/discord-rpc/thirdparty/rapidjson/thirdparty/gtest (ba96d0b)",
+      " 0a0221a1347e2f1e07c395263540026e9a0aa7c7 core/deps/freetype (0a0221a)",
+      " 395ccad2c1e0daae535c4d20bb0a3f2424648e17 core/deps/freetype/subprojects/dlg (395ccad)",
+      " 4ac9952e6a5b3e0846003cb156b4a664178b7549 core/deps/gamesdk (heads/main)",
+      " e1b562a8bed273a02f30b59b66a5d499793cede5 core/deps/glslang (e1b562a)",
+      " e39786088138f2749d64e9e90e0f9902daa77c40 core/deps/googletest (e397860)",
+      " 8fae8ce254dfc1344527e05301e43f37dea2df80 core/deps/libadrenotools (heads/master)",
+      " aa3975893d83ef1bc84c321ec60c65fbf1287887 core/deps/libadrenotools/lib/linkernsbypass (heads/master)",
+      " 5f82799f2c8cad1e9cd26d39a0f8d36369a5534b core/deps/libchdr (5f82799)",
+      " 8f0918a716e4c6c4b931842d57914a852417369a core/deps/libjuice (heads/master)",
+      " 5d21e35633a1f87ed08af115b07d3386096f792b core/deps/luabridge (5d21e35)",
+      " 58f3f1005cffce8a9d005d0361d3471cd9947501 core/deps/luabridge/third_party/gtest (58f3f10)",
+      " b115f47593969fd67a21e9f63640ffef749b5067 core/deps/oboe (b115f47)",
+      " 1433173220a7eaede6a9ed7a18e94117be1821e0 core/deps/rcheevos (1433173)",
+      " 41572a67f96013691685a38f0032f3c97aa34f79 core/deps/tinygettext (heads/master)",
+      " 9a51e13802d930feb7261ba8876940659b258cb7 core/deps/tinygettext/external/tinycmmc (9a51e13)",
+      " 1b11fd301531e6df35a6107c1e8665b1e77a2d8e core/deps/websocketpp (1b11fd3)",
+      " 0d67fd1530016b7c56f3cd74b3fca920f4c3e2b4 core/deps/xbyak (0d67fd1)"
+    ]
+  },
+  "arm64-v8a/gambatte.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=arm64-v8a",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" b75225203ffe\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0",
+      "APP_CPPFLAGS=-std=c++14"
+    ],
+    "library": {
+      "abi": "arm64-v8a",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "8c16189d36f41b09480ce43353d3c9e1bfa8f366",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 3230472,
+      "elf_16k_aligned": true,
+      "file": "lib/arm64-v8a/libgambatte_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "61f886b4c080ed35731603496dd25fdb03fde0bb6b643cdcf1a2d6bea8c10f11"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "libgambatte/libretro/jni",
+      "repository": "libretro/gambatte-libretro",
+      "revision": "b75225203ffea8b65124bb31acb598e91e7f22d9",
+      "sha256": "52352417d719221ae2813b3dec8277508319171fe74e35196a9765881fb109bd"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "arm64-v8a/genesis_plus_gx.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=arm64-v8a",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" cecccacf767b\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0"
+    ],
+    "library": {
+      "abi": "arm64-v8a",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "1563c3ce78d1a79d8ae81b3c4539ba6e11373a26",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 11029656,
+      "elf_16k_aligned": true,
+      "file": "lib/arm64-v8a/libgenesis_plus_gx_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "273e324856120074898bde29fce82a3ca646200c9238ac2d2468295c2854ba96"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "libretro/jni",
+      "repository": "libretro/Genesis-Plus-GX",
+      "revision": "cecccacf767b1c8e86af3e315223b052a7f81b95",
+      "sha256": "8a3fa4dada19046a953f7ed65be9ff0f5eb47e169a917fe6e3616b5cf187acc7"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "arm64-v8a/handy.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=arm64-v8a",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" fca239207e9c\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0"
+    ],
+    "library": {
+      "abi": "arm64-v8a",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "6e88a03a5a1060e00c528fc918acc9abbf7f344a",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 730416,
+      "elf_16k_aligned": true,
+      "file": "lib/arm64-v8a/libhandy_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libz.so",
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "6936f0bf307b5a4e2608235b41022b5c83837a5e967ac9da7a9eb87ffc5401a5"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "jni",
+      "repository": "libretro/libretro-handy",
+      "revision": "fca239207e9c111da3e85d2faf0b1b9d7524e498",
+      "sha256": "0e73ed43f7a2768130e110ef6a84d7df8850976daa328405f5e89a2d6db4cb96"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "arm64-v8a/mame2003_plus.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=arm64-v8a",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" 870e8ba3fa4e\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0"
+    ],
+    "library": {
+      "abi": "arm64-v8a",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "893e8c367f08a65f48fcae9bc4a3141397d4b6eb",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 38853824,
+      "elf_16k_aligned": true,
+      "file": "lib/arm64-v8a/libmame2003_plus_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "61f7e2e9d2e2522324713e250bdd1e963e1deced82351e9f0105ff8ea0bcabb6"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "jni",
+      "repository": "libretro/mame2003-plus-libretro",
+      "revision": "870e8ba3fa4e6635e2eb9d85c939589498659c32",
+      "sha256": "1240e641302ec7941d4879c88e162afae3a7347b67e8b0f2c826f70b23ea5166"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "arm64-v8a/mednafen_ngp.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=arm64-v8a",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" 139fe34c8dfc\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0"
+    ],
+    "library": {
+      "abi": "arm64-v8a",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "2749ecae1a1b9738a11b16312d1cddc758141fda",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 502632,
+      "elf_16k_aligned": true,
+      "file": "lib/arm64-v8a/libmednafen_ngp_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "fe5038683ebaf4128c1aeed7e674bd1794a4002e1e90de6eb57d80197d079d47"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "jni",
+      "repository": "libretro/beetle-ngp-libretro",
+      "revision": "139fe34c8dfc5585d6ee1793a7902bca79d544de",
+      "sha256": "5f0122405b18e0a95f4a5da2ef2f57b4bf1895a691370e65cc19fd5854a50412"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "arm64-v8a/mednafen_pce_fast.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=arm64-v8a",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" d5c2b28ee693\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0"
+    ],
+    "library": {
+      "abi": "arm64-v8a",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "246b8d639464edd9063203275ba4502b0005b817",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 3277728,
+      "elf_16k_aligned": true,
+      "file": "lib/arm64-v8a/libmednafen_pce_fast_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "246d8f6d6294e77965f391686cd2e50ae11e937ea637c10366dee58f407cca55"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "jni",
+      "repository": "libretro/beetle-pce-fast-libretro",
+      "revision": "d5c2b28ee6931ae43a4a79455937693ae8ccc8a1",
+      "sha256": "3e2c410fba2abd46c62d5f43f4b8914e459a0927c8c56df48af440890ef403c4"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "arm64-v8a/mednafen_wswan.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=arm64-v8a",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" 2aeb47d3a58b\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0"
+    ],
+    "library": {
+      "abi": "arm64-v8a",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "9087cafac9de2707764385870d45768530bd52ad",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 1371544,
+      "elf_16k_aligned": true,
+      "file": "lib/arm64-v8a/libmednafen_wswan_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "0a601f55efb748906405d32bd6e375f13826b60ea3de8aac6db530a0ee9bd483"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "jni",
+      "repository": "libretro/beetle-wswan-libretro",
+      "revision": "2aeb47d3a58bf0360c686f842d9bb5bd201306fe",
+      "sha256": "035c0ebdad6740511cc395199db134d20c29611b830cf11831d6ec8744a33d42"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "arm64-v8a/mgba.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=arm64-v8a",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" c758314a639a\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0"
+    ],
+    "library": {
+      "abi": "arm64-v8a",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "4ba4dd9edf79178dca6fdaf0d1801d4132f0181f",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 2448200,
+      "elf_16k_aligned": true,
+      "file": "lib/arm64-v8a/libmgba_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "39d3578a5cfe01d8b2b50e3c8a053b15aa533eac0ace0da1983734f4f18aa6ff"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "libretro-build/jni",
+      "repository": "mgba-emu/mgba",
+      "revision": "c758314a639aa0066e7b65a8341448181b73c804",
+      "sha256": "2cb97ada9b75d23ef4838fb2c1b52335bf0bba867f98d790d4ec2cf4d3b9e050"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "arm64-v8a/mupen64plus_next_gles3.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=arm64-v8a",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" 222acbd3f983\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0",
+      "GLES3=1"
+    ],
+    "library": {
+      "abi": "arm64-v8a",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "2c5f7c2fac2660c6d34496ed8ff83c911a55c513",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 6178504,
+      "elf_16k_aligned": true,
+      "file": "lib/arm64-v8a/libmupen64plus_next_gles3_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "liblog.so",
+        "libEGL.so",
+        "libGLESv3.so",
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "2178001c246abae873ec07a9bea12616929a3f4286a13ad4dd011fbe61da5d41"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "libretro/jni",
+      "repository": "libretro/mupen64plus-libretro-nx",
+      "revision": "222acbd3f98391458a047874d0372fe78e14fe94",
+      "sha256": "9e55fa83f2313f9b80a369d77457ec216e5774ef2d486083ad8661aa94a4dbd1"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "arm64-v8a/pcsx_rearmed.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=arm64-v8a",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" 228c14e10e9a\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0"
+    ],
+    "library": {
+      "abi": "arm64-v8a",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "c1b86b3ec3e15bd8e278400a77163738c8a149e5",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 1485232,
+      "elf_16k_aligned": true,
+      "file": "lib/arm64-v8a/libpcsx_rearmed_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libz.so",
+        "liblog.so",
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "135585d13be81e5015d975ec5c8e74049ac683b67a5e8487cf6a0bf8a8f70672"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "jni",
+      "repository": "libretro/pcsx_rearmed",
+      "revision": "228c14e10e9a8fae0ead8adf30daad2cdd8655b9",
+      "sha256": "0530dc5772466c31900a5bb8b412b67f82a01d8cbf771e07fe25d5799c161f0a"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "arm64-v8a/ppsspp.json": {
+    "builder_sha256": "1ff12e02fb397f39468b595864de87337ec282043e3917b5525a50a02b7c27b0",
+    "flags": [
+      "-DLIBRETRO=ON",
+      "-DCMAKE_BUILD_TYPE=Release",
+      "-DANDROID_PLATFORM=android-21",
+      "-DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake",
+      "-DANDROID_STL=c++_static",
+      "-DANDROID_ABI=arm64-v8a",
+      "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
+      "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384",
+      "-DCMAKE_C_FLAGS=-ffile-prefix-map=$WORK=/src",
+      "-DCMAKE_CXX_FLAGS=-ffile-prefix-map=$WORK=/src",
+      "-DUSE_SYSTEM_LIBPNG=OFF"
+    ],
+    "library": {
+      "abi": "arm64-v8a",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "99be2f1724fe97de093a7d3c7818b6de0056d4a7",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 18576344,
+      "elf_16k_aligned": true,
+      "file": "lib/arm64-v8a/libppsspp_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "liblog.so",
+        "libOpenSLES.so",
+        "libandroid.so",
+        "libGLESv2.so",
+        "libEGL.so",
+        "libdl.so",
+        "libm.so",
+        "libc.so"
+      ],
+      "sha256": "a15c0bf82c879d4cf6e93e0ee76a803d34f128ec417f40dec0d66b2d8ee29336"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "repository": "https://github.com/hrydgard/ppsspp",
+      "revision": "eab2cc85bca530d47873c2015457cfa754a0115d"
+    },
+    "status": "candidate",
+    "submodules": [
+      "c387d93ab5910b5a6be78b4840a5bbbc452f3ac8 SDL/macOS (c387d93)",
+      " 9776332f720c854ef26f325a0cf9e32c02115a9c assets/debugger (9776332)",
+      " be392bf6949adeeabad5082aa79d12aacbda781f ext/OpenXR-SDK (be392bf)",
+      " 4212eef67ed0ca048cb726a6767185504e7695e5 ext/SPIRV-Cross (4212eef)",
+      " a8d71f0f279eb0d30ecf6af51473b66ae0cf8e8d ext/armips (a8d71f0)",
+      " 3f1c185ab414e764c694b8171d1c4d8c5c437517 ext/armips/ext/filesystem (heads/master)",
+      " fd4ffc1632db7b4e763bd28ffa6fc9d761cf3587 ext/cpu_features (fd4ffc1)",
+      " 963aa9f3e5ce81a4682c6ca3d136cddda614db33 ext/discord-rpc (heads/master)",
+      " 063ed27f481f0bcd3962fd468e1546739d7d285a ext/freetype (heads/master)",
+      " 395ccad2c1e0daae535c4d20bb0a3f2424648e17 ext/freetype/subprojects/dlg (395ccad)",
+      " 50e0708ec3a5c16020c4f845c654b80b8edb80bd ext/glslang (50e0708)",
+      " 8fae8ce254dfc1344527e05301e43f37dea2df80 ext/libadrenotools (heads/master)",
+      " aa3975893d83ef1bc84c321ec60c65fbf1287887 ext/libadrenotools/lib/linkernsbypass (heads/master)",
+      " 8bba7745d758627258b315997a860039244cedaf ext/libchdr (8bba774)",
+      " 7648485f14e8e5ee45e8e39b1eb4d3206dbd405a ext/lua (7648485)",
+      " 27d13ca9beeb5541f5fbf11959dced03dac39972 ext/miniupnp (27d13ca)",
+      " 5f695cfa9fcbf30668a4d3ac4b4abf1cd89a1302 ext/naett (v0.3.3)",
+      " 478dbb8f7ed11c3d9b20b3986a8ee2283f483ef7 ext/nanosvg (478dbb8)",
+      " 73063f5002612c6bf64fe24f851cd5cc0d83eef9 ext/rapidjson (73063f5)",
+      " 0a439623f75c029912728d80cb7f1b8b48739ca4 ext/rapidjson/thirdparty/gtest (0a43962)",
+      " b443902b1cdfee5a66b09fec20a94d2d2afaf2ec ext/rcheevos (b443902)",
+      " f8745da6ff1ad1e7bab384bd1f9d742439278e99 ext/zstd (f8745da)",
+      " 654c7da2ccffc7fd147abbe809aad7ba9e50b0a4 ffmpeg (654c7da)",
+      " cbe88474ec196370161032a3863ec65050f70ba4 ffmpeg/gas-preprocessor (cbe8847)",
+      " 0db7ea6fd95b59b60207e95d6ddd704cae5119bb ios/MoltenVK (0db7ea6)",
+      " 2a4b12d1a3aa69f521b8322ef48b23a4a585b38c libretro/libretro-common (2a4b12d)",
+      " 4374348477b425f48f99c8fd58a853c439f78acd pspautotests (4374348)",
+      " e47e674cd09583ff0503f0f6defd6d23d8b718d3 pspautotests/common/ext/zstd (e47e674)"
+    ]
+  },
+  "arm64-v8a/prosystem.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=arm64-v8a",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" acae250da8d9\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0"
+    ],
+    "library": {
+      "abi": "arm64-v8a",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "e9c2ffb69621c48ce4e681f8c4e0a4301df1eedb",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 160040,
+      "elf_16k_aligned": true,
+      "file": "lib/arm64-v8a/libprosystem_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libz.so",
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "dd88be6e548571fe22ec87c69f922227f0d505bd17cb466ac14962f74ce3c63f"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "jni",
+      "repository": "libretro/prosystem-libretro",
+      "revision": "acae250da8d98b8b9707cd499e2a0bf6d8500652",
+      "sha256": "5a376c6621678daff86977de12b1421f1599602683a8d7228f75281ab4274229"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "arm64-v8a/snes9x.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=arm64-v8a",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" 5a40cd5514e6\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0"
+    ],
+    "library": {
+      "abi": "arm64-v8a",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "dce21bf1f6315b0f156fa32828124457c5587b9e",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 2559952,
+      "elf_16k_aligned": true,
+      "file": "lib/arm64-v8a/libsnes9x_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "2f45c66a83de640061f01688fd49a4b12fd118648b3413dc6ad4bdbd7d4caaeb"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "libretro/jni",
+      "repository": "libretro/snes9x",
+      "revision": "5a40cd5514e63e691e39141d64267798357a1424",
+      "sha256": "ff2a451eb6bff8c9ea7bf4fe4d1d9d6254cbc6e922c15c32ac1b8d1a9b6ec3f7"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "arm64-v8a/stella.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=arm64-v8a",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" 749a21f653cf\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0"
+    ],
+    "library": {
+      "abi": "arm64-v8a",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "e864d3063a40846c50203060192bee3a3e5acaec",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 5780320,
+      "elf_16k_aligned": true,
+      "file": "lib/arm64-v8a/libstella_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "9ed98e9337b5d6604caed8cc693f3072f6a5f960a00880a25d0eefae352dcc5b"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "src/os/libretro/jni",
+      "repository": "stella-emu/stella",
+      "revision": "749a21f653cf85fcedf4fe514ac8df1ad308be8e",
+      "sha256": "57f641936267bebaf182147e60a1cf04c1cc6288cbfbc8e3b4ea80f81076f621"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "armeabi-v7a/dosbox_pure.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=armeabi-v7a",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" d743cfd9342c\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0",
+      "APP_LDFLAGS=-Wl,-z,max-page-size=16384"
+    ],
+    "library": {
+      "abi": "armeabi-v7a",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "82ebb42a30e76b428ad84681d99ee44e869a9476",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 3052452,
+      "elf_16k_aligned": true,
+      "file": "lib/armeabi-v7a/libdosbox_pure_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "liblog.so",
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "00f3e2ac5798f5e3217eab477417907e2aba0c93c7188dd1d21d295cbe42e7b3"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "jni",
+      "repository": "schellingb/dosbox-pure",
+      "revision": "d743cfd9342c083ef6d3cecfc08c9af28a1481c8",
+      "sha256": "22bc51eb9cd7c846c2ae10e13b25707ee8ae24a33c11f822e82c9b70df260bfc"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "armeabi-v7a/fbneo.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=armeabi-v7a",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" 56ab07bab7ba\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0",
+      "APP_LDFLAGS=-Wl,-z,max-page-size=16384"
+    ],
+    "library": {
+      "abi": "armeabi-v7a",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "66daa26f2034cf1c333224a2638e1c4ed1574a96",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 45163652,
+      "elf_16k_aligned": true,
+      "file": "lib/armeabi-v7a/libfbneo_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "f94bcd6fad0b625329ead79a7e2065d6142f41c2b9f3ae068eeca711bb0775a3"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "src/burner/libretro/jni",
+      "repository": "libretro/FBNeo",
+      "revision": "56ab07bab7ba385d49e7da3324f68fc597a51e49",
+      "sha256": "6952c6e27505ba429f44eb4db8f76f69eab3bf69161544f8f05ce2024d87f6d8"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "armeabi-v7a/fceumm.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=armeabi-v7a",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" 5cd4a43e16a7\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0",
+      "APP_LDFLAGS=-Wl,-z,max-page-size=16384"
+    ],
+    "library": {
+      "abi": "armeabi-v7a",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "656596997ad1db0d4eae6e4b1e523b56c3501147",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 1480080,
+      "elf_16k_aligned": true,
+      "file": "lib/armeabi-v7a/libfceumm_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "99520cef678138b217043f3043940309a202e7672ccd8861b2cf845683d6bc19"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "jni",
+      "repository": "libretro/libretro-fceumm",
+      "revision": "5cd4a43e16a7f3cd35628d481c347a0a98cfdfa2",
+      "sha256": "4e7b3c90f4823b58d37a670eea44f222f6da5a35b21e84a9c32033e73507ff37"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "armeabi-v7a/gambatte.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=armeabi-v7a",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" b75225203ffe\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0",
+      "APP_LDFLAGS=-Wl,-z,max-page-size=16384",
+      "APP_CPPFLAGS=-std=c++14"
+    ],
+    "library": {
+      "abi": "armeabi-v7a",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "82342b17cb52547915784bf1b2ae53e2b0a6e564",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 1662868,
+      "elf_16k_aligned": true,
+      "file": "lib/armeabi-v7a/libgambatte_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "88561dc00a7cd1675d93b78457661bd9796460d2aae52f610dea5cdd4ec10108"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "libgambatte/libretro/jni",
+      "repository": "libretro/gambatte-libretro",
+      "revision": "b75225203ffea8b65124bb31acb598e91e7f22d9",
+      "sha256": "52352417d719221ae2813b3dec8277508319171fe74e35196a9765881fb109bd"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "armeabi-v7a/genesis_plus_gx.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=armeabi-v7a",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" cecccacf767b\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0",
+      "APP_LDFLAGS=-Wl,-z,max-page-size=16384"
+    ],
+    "library": {
+      "abi": "armeabi-v7a",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "449c3ec087a49fc6d298dcd8cbcb69df600ef439",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 5986316,
+      "elf_16k_aligned": true,
+      "file": "lib/armeabi-v7a/libgenesis_plus_gx_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "1479a0c1428907e8ba1bb07ceb0a36c348aa2d81eb3d571d503f81336c22aa09"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "libretro/jni",
+      "repository": "libretro/Genesis-Plus-GX",
+      "revision": "cecccacf767b1c8e86af3e315223b052a7f81b95",
+      "sha256": "8a3fa4dada19046a953f7ed65be9ff0f5eb47e169a917fe6e3616b5cf187acc7"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "armeabi-v7a/handy.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=armeabi-v7a",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" fca239207e9c\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0",
+      "APP_LDFLAGS=-Wl,-z,max-page-size=16384"
+    ],
+    "library": {
+      "abi": "armeabi-v7a",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "c8c8a5af07683f6c66c0db0f943779be5ebcf5a3",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 403400,
+      "elf_16k_aligned": true,
+      "file": "lib/armeabi-v7a/libhandy_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libz.so",
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "6d939234a758efdb164752b726e75b731ce9f351b0b404abfac31b850fdb4d71"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "jni",
+      "repository": "libretro/libretro-handy",
+      "revision": "fca239207e9c111da3e85d2faf0b1b9d7524e498",
+      "sha256": "0e73ed43f7a2768130e110ef6a84d7df8850976daa328405f5e89a2d6db4cb96"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "armeabi-v7a/mame2003_plus.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=armeabi-v7a",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" 870e8ba3fa4e\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0",
+      "APP_LDFLAGS=-Wl,-z,max-page-size=16384"
+    ],
+    "library": {
+      "abi": "armeabi-v7a",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "e9a88d6793bfae6c1d0a79f3a7d9e7e01966a1c3",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 24388332,
+      "elf_16k_aligned": true,
+      "file": "lib/armeabi-v7a/libmame2003_plus_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "2a6622a7132d013225bcb94bd72a63045f662d44fa186b4062a0416a886e0b8c"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "jni",
+      "repository": "libretro/mame2003-plus-libretro",
+      "revision": "870e8ba3fa4e6635e2eb9d85c939589498659c32",
+      "sha256": "1240e641302ec7941d4879c88e162afae3a7347b67e8b0f2c826f70b23ea5166"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "armeabi-v7a/mednafen_ngp.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=armeabi-v7a",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" 139fe34c8dfc\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0",
+      "APP_LDFLAGS=-Wl,-z,max-page-size=16384"
+    ],
+    "library": {
+      "abi": "armeabi-v7a",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "42181bd54c2f1c27bbdd354fc5276372472ce0ef",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 294188,
+      "elf_16k_aligned": true,
+      "file": "lib/armeabi-v7a/libmednafen_ngp_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "e48b66155295802cc0efaef9995ac5b349243ac5bd6d4192957e21bb40b3d3e3"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "jni",
+      "repository": "libretro/beetle-ngp-libretro",
+      "revision": "139fe34c8dfc5585d6ee1793a7902bca79d544de",
+      "sha256": "5f0122405b18e0a95f4a5da2ef2f57b4bf1895a691370e65cc19fd5854a50412"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "armeabi-v7a/mednafen_pce_fast.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=armeabi-v7a",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" d5c2b28ee693\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0",
+      "APP_LDFLAGS=-Wl,-z,max-page-size=16384"
+    ],
+    "library": {
+      "abi": "armeabi-v7a",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "fb32c3a5131db9cf81810d53b6cbc24ca14ee6cc",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 1719068,
+      "elf_16k_aligned": true,
+      "file": "lib/armeabi-v7a/libmednafen_pce_fast_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "4ab36562227b346e2a5159fedfada41eb6f5462f1a25f379ff269a8bcc73d45b"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "jni",
+      "repository": "libretro/beetle-pce-fast-libretro",
+      "revision": "d5c2b28ee6931ae43a4a79455937693ae8ccc8a1",
+      "sha256": "3e2c410fba2abd46c62d5f43f4b8914e459a0927c8c56df48af440890ef403c4"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "armeabi-v7a/mednafen_wswan.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=armeabi-v7a",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" 2aeb47d3a58b\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0",
+      "APP_LDFLAGS=-Wl,-z,max-page-size=16384"
+    ],
+    "library": {
+      "abi": "armeabi-v7a",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "4690186de49087c6f45ae98671f453851837eb2d",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 777044,
+      "elf_16k_aligned": true,
+      "file": "lib/armeabi-v7a/libmednafen_wswan_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "1a893c70e74ba604860d2790cdeeb478a40c222dc8e6e004201ba9e04675d31d"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "jni",
+      "repository": "libretro/beetle-wswan-libretro",
+      "revision": "2aeb47d3a58bf0360c686f842d9bb5bd201306fe",
+      "sha256": "035c0ebdad6740511cc395199db134d20c29611b830cf11831d6ec8744a33d42"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "armeabi-v7a/mgba.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=armeabi-v7a",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" c758314a639a\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0",
+      "APP_LDFLAGS=-Wl,-z,max-page-size=16384"
+    ],
+    "library": {
+      "abi": "armeabi-v7a",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "0e24130dd1d287bd9619e1bff3187ca770b7ed12",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 1557108,
+      "elf_16k_aligned": true,
+      "file": "lib/armeabi-v7a/libmgba_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "ef24ebd00fa64c890bbee655fa2ce34a484b550d35aec3e03a3bf70677066401"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "libretro-build/jni",
+      "repository": "mgba-emu/mgba",
+      "revision": "c758314a639aa0066e7b65a8341448181b73c804",
+      "sha256": "2cb97ada9b75d23ef4838fb2c1b52335bf0bba867f98d790d4ec2cf4d3b9e050"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "armeabi-v7a/mupen64plus_next_gles3.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=armeabi-v7a",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" 222acbd3f983\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0",
+      "APP_LDFLAGS=-Wl,-z,max-page-size=16384",
+      "GLES3=1"
+    ],
+    "library": {
+      "abi": "armeabi-v7a",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "0fd9462dd3c5e6d741b61e7ec44f2ff6b647e98d",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 6039696,
+      "elf_16k_aligned": true,
+      "file": "lib/armeabi-v7a/libmupen64plus_next_gles3_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "liblog.so",
+        "libEGL.so",
+        "libGLESv3.so",
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "b6b6e4ece90684a208c81033191d0fb05cbff69b02e1beab283c23620b3dc3c9"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "libretro/jni",
+      "repository": "libretro/mupen64plus-libretro-nx",
+      "revision": "222acbd3f98391458a047874d0372fe78e14fe94",
+      "sha256": "9e55fa83f2313f9b80a369d77457ec216e5774ef2d486083ad8661aa94a4dbd1"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "armeabi-v7a/pcsx_rearmed.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=armeabi-v7a",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" 228c14e10e9a\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0",
+      "APP_LDFLAGS=-Wl,-z,max-page-size=16384"
+    ],
+    "library": {
+      "abi": "armeabi-v7a",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "a13e768ec7fa1e4ec1555751b6ff29f6e11587a4",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 1137348,
+      "elf_16k_aligned": true,
+      "file": "lib/armeabi-v7a/libpcsx_rearmed_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libz.so",
+        "liblog.so",
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "d54e9703549d9e5428fe421d15778cdb212129c50ec280ead08b0bf2cdb4a580"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "jni",
+      "repository": "libretro/pcsx_rearmed",
+      "revision": "228c14e10e9a8fae0ead8adf30daad2cdd8655b9",
+      "sha256": "0530dc5772466c31900a5bb8b412b67f82a01d8cbf771e07fe25d5799c161f0a"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "armeabi-v7a/ppsspp.json": {
+    "builder_sha256": "1ff12e02fb397f39468b595864de87337ec282043e3917b5525a50a02b7c27b0",
+    "flags": [
+      "-DLIBRETRO=ON",
+      "-DCMAKE_BUILD_TYPE=Release",
+      "-DANDROID_PLATFORM=android-21",
+      "-DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake",
+      "-DANDROID_STL=c++_static",
+      "-DANDROID_ABI=armeabi-v7a",
+      "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
+      "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384",
+      "-DCMAKE_C_FLAGS=-ffile-prefix-map=$WORK=/src",
+      "-DCMAKE_CXX_FLAGS=-ffile-prefix-map=$WORK=/src",
+      "-DUSE_SYSTEM_LIBPNG=OFF"
+    ],
+    "library": {
+      "abi": "armeabi-v7a",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "ddf17c032a228828a7b8ceca961e2dbf93cc7e61",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 14605516,
+      "elf_16k_aligned": true,
+      "file": "lib/armeabi-v7a/libppsspp_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "liblog.so",
+        "libOpenSLES.so",
+        "libandroid.so",
+        "libGLESv2.so",
+        "libEGL.so",
+        "libdl.so",
+        "libm.so",
+        "libc.so"
+      ],
+      "sha256": "14ea7348c29e2185cefa72377b7ec4af670424494d980c3e767a9abe4b55814a"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "repository": "https://github.com/hrydgard/ppsspp",
+      "revision": "eab2cc85bca530d47873c2015457cfa754a0115d"
+    },
+    "status": "candidate",
+    "submodules": [
+      "c387d93ab5910b5a6be78b4840a5bbbc452f3ac8 SDL/macOS (c387d93)",
+      " 9776332f720c854ef26f325a0cf9e32c02115a9c assets/debugger (9776332)",
+      " be392bf6949adeeabad5082aa79d12aacbda781f ext/OpenXR-SDK (be392bf)",
+      " 4212eef67ed0ca048cb726a6767185504e7695e5 ext/SPIRV-Cross (4212eef)",
+      " a8d71f0f279eb0d30ecf6af51473b66ae0cf8e8d ext/armips (a8d71f0)",
+      " 3f1c185ab414e764c694b8171d1c4d8c5c437517 ext/armips/ext/filesystem (heads/master)",
+      " fd4ffc1632db7b4e763bd28ffa6fc9d761cf3587 ext/cpu_features (fd4ffc1)",
+      " 963aa9f3e5ce81a4682c6ca3d136cddda614db33 ext/discord-rpc (heads/master)",
+      " 063ed27f481f0bcd3962fd468e1546739d7d285a ext/freetype (heads/master)",
+      " 395ccad2c1e0daae535c4d20bb0a3f2424648e17 ext/freetype/subprojects/dlg (395ccad)",
+      " 50e0708ec3a5c16020c4f845c654b80b8edb80bd ext/glslang (50e0708)",
+      " 8fae8ce254dfc1344527e05301e43f37dea2df80 ext/libadrenotools (heads/master)",
+      " aa3975893d83ef1bc84c321ec60c65fbf1287887 ext/libadrenotools/lib/linkernsbypass (heads/master)",
+      " 8bba7745d758627258b315997a860039244cedaf ext/libchdr (8bba774)",
+      " 7648485f14e8e5ee45e8e39b1eb4d3206dbd405a ext/lua (7648485)",
+      " 27d13ca9beeb5541f5fbf11959dced03dac39972 ext/miniupnp (27d13ca)",
+      " 5f695cfa9fcbf30668a4d3ac4b4abf1cd89a1302 ext/naett (v0.3.3)",
+      " 478dbb8f7ed11c3d9b20b3986a8ee2283f483ef7 ext/nanosvg (478dbb8)",
+      " 73063f5002612c6bf64fe24f851cd5cc0d83eef9 ext/rapidjson (73063f5)",
+      " 0a439623f75c029912728d80cb7f1b8b48739ca4 ext/rapidjson/thirdparty/gtest (0a43962)",
+      " b443902b1cdfee5a66b09fec20a94d2d2afaf2ec ext/rcheevos (b443902)",
+      " f8745da6ff1ad1e7bab384bd1f9d742439278e99 ext/zstd (f8745da)",
+      " 654c7da2ccffc7fd147abbe809aad7ba9e50b0a4 ffmpeg (654c7da)",
+      " cbe88474ec196370161032a3863ec65050f70ba4 ffmpeg/gas-preprocessor (cbe8847)",
+      " 0db7ea6fd95b59b60207e95d6ddd704cae5119bb ios/MoltenVK (0db7ea6)",
+      " 2a4b12d1a3aa69f521b8322ef48b23a4a585b38c libretro/libretro-common (2a4b12d)",
+      " 4374348477b425f48f99c8fd58a853c439f78acd pspautotests (4374348)",
+      " e47e674cd09583ff0503f0f6defd6d23d8b718d3 pspautotests/common/ext/zstd (e47e674)"
+    ]
+  },
+  "armeabi-v7a/prosystem.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=armeabi-v7a",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" acae250da8d9\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0",
+      "APP_LDFLAGS=-Wl,-z,max-page-size=16384"
+    ],
+    "library": {
+      "abi": "armeabi-v7a",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "e7ebcb38b7db2f78a2956c7a1cc0f7e1763eb994",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 123832,
+      "elf_16k_aligned": true,
+      "file": "lib/armeabi-v7a/libprosystem_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libz.so",
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "c11bcb0f4eed06fc7b068952de35771fe0cc31573ac1d835fc733659f3812d73"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "jni",
+      "repository": "libretro/prosystem-libretro",
+      "revision": "acae250da8d98b8b9707cd499e2a0bf6d8500652",
+      "sha256": "5a376c6621678daff86977de12b1421f1599602683a8d7228f75281ab4274229"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "armeabi-v7a/snes9x.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=armeabi-v7a",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" 5a40cd5514e6\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0",
+      "APP_LDFLAGS=-Wl,-z,max-page-size=16384"
+    ],
+    "library": {
+      "abi": "armeabi-v7a",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "31a52d4a4a3745b05db6f84f7c718529714e654d",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 1216344,
+      "elf_16k_aligned": true,
+      "file": "lib/armeabi-v7a/libsnes9x_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "858328d2490d7f9651f26c947b82a93b2bd734988d7c71e8a3b945ca7ada1d3e"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "libretro/jni",
+      "repository": "libretro/snes9x",
+      "revision": "5a40cd5514e63e691e39141d64267798357a1424",
+      "sha256": "ff2a451eb6bff8c9ea7bf4fe4d1d9d6254cbc6e922c15c32ac1b8d1a9b6ec3f7"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "armeabi-v7a/stella.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=armeabi-v7a",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" 749a21f653cf\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0",
+      "APP_LDFLAGS=-Wl,-z,max-page-size=16384"
+    ],
+    "library": {
+      "abi": "armeabi-v7a",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "263a193eee124b4208b92be155454ec02552326d",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 2729340,
+      "elf_16k_aligned": true,
+      "file": "lib/armeabi-v7a/libstella_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "e55ede4adc924178dcd8a80972ab1385ccd43225097924104ecf3c9e1ab94bdb"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "src/os/libretro/jni",
+      "repository": "stella-emu/stella",
+      "revision": "749a21f653cf85fcedf4fe514ac8df1ad308be8e",
+      "sha256": "57f641936267bebaf182147e60a1cf04c1cc6288cbfbc8e3b4ea80f81076f621"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "x86/dosbox_pure.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=x86",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" d743cfd9342c\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0",
+      "APP_LDFLAGS=-Wl,-z,max-page-size=16384"
+    ],
+    "library": {
+      "abi": "x86",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "c8844228a0a2203aa55245ad8cd05cc8d17ad489",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 3476380,
+      "elf_16k_aligned": true,
+      "file": "lib/x86/libdosbox_pure_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "liblog.so",
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "60520624aafc8079d2180dc92f50b875cd6e479397b7ac2a74055cd4161d1a65"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "jni",
+      "repository": "schellingb/dosbox-pure",
+      "revision": "d743cfd9342c083ef6d3cecfc08c9af28a1481c8",
+      "sha256": "22bc51eb9cd7c846c2ae10e13b25707ee8ae24a33c11f822e82c9b70df260bfc"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "x86/fbneo.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=x86",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" 56ab07bab7ba\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0",
+      "APP_LDFLAGS=-Wl,-z,max-page-size=16384"
+    ],
+    "library": {
+      "abi": "x86",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "a83052d12f8668c751898cbc8d7e7de1537cd191",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 47616256,
+      "elf_16k_aligned": true,
+      "file": "lib/x86/libfbneo_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "f5355bb1a08b4a8c91e3201d4a7431dacba4176b8c9175e40aa03728db7afc7f"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "src/burner/libretro/jni",
+      "repository": "libretro/FBNeo",
+      "revision": "56ab07bab7ba385d49e7da3324f68fc597a51e49",
+      "sha256": "6952c6e27505ba429f44eb4db8f76f69eab3bf69161544f8f05ce2024d87f6d8"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "x86/fceumm.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=x86",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" 5cd4a43e16a7\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0",
+      "APP_LDFLAGS=-Wl,-z,max-page-size=16384"
+    ],
+    "library": {
+      "abi": "x86",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "8bed0e42682760fac3cf15682c144a606c80ec4a",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 1941348,
+      "elf_16k_aligned": true,
+      "file": "lib/x86/libfceumm_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "35f9b65c886f38ecd4bdf03a7fd4bd62cad728141bb80e58adc67e0129801d81"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "jni",
+      "repository": "libretro/libretro-fceumm",
+      "revision": "5cd4a43e16a7f3cd35628d481c347a0a98cfdfa2",
+      "sha256": "4e7b3c90f4823b58d37a670eea44f222f6da5a35b21e84a9c32033e73507ff37"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "x86/gambatte.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=x86",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" b75225203ffe\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0",
+      "APP_LDFLAGS=-Wl,-z,max-page-size=16384",
+      "APP_CPPFLAGS=-std=c++14"
+    ],
+    "library": {
+      "abi": "x86",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "8e61088fad9bdead5bf0e99e0f6c177af45fea4b",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 1869628,
+      "elf_16k_aligned": true,
+      "file": "lib/x86/libgambatte_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "a7cc1519b24e31d0eb3e16336739a510bf10264ad750381217f017691ab17317"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "libgambatte/libretro/jni",
+      "repository": "libretro/gambatte-libretro",
+      "revision": "b75225203ffea8b65124bb31acb598e91e7f22d9",
+      "sha256": "52352417d719221ae2813b3dec8277508319171fe74e35196a9765881fb109bd"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "x86/genesis_plus_gx.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=x86",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" cecccacf767b\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0",
+      "APP_LDFLAGS=-Wl,-z,max-page-size=16384"
+    ],
+    "library": {
+      "abi": "x86",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "706b60373b0ba9dd2d30b3afa553df959bf44d59",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 6220508,
+      "elf_16k_aligned": true,
+      "file": "lib/x86/libgenesis_plus_gx_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "f40310c96415dc809d133ac16866342bc142ec96ec36ac2dfc2e32bd160ac0d2"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "libretro/jni",
+      "repository": "libretro/Genesis-Plus-GX",
+      "revision": "cecccacf767b1c8e86af3e315223b052a7f81b95",
+      "sha256": "8a3fa4dada19046a953f7ed65be9ff0f5eb47e169a917fe6e3616b5cf187acc7"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "x86/handy.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=x86",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" fca239207e9c\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0",
+      "APP_LDFLAGS=-Wl,-z,max-page-size=16384"
+    ],
+    "library": {
+      "abi": "x86",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "afec64cd83958f62de2e47ab9fcffbf4320b59af",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 514664,
+      "elf_16k_aligned": true,
+      "file": "lib/x86/libhandy_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libz.so",
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "9360df0d02814903072aa81041cc028099340ea07e0fee4e2b7675b37f320737"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "jni",
+      "repository": "libretro/libretro-handy",
+      "revision": "fca239207e9c111da3e85d2faf0b1b9d7524e498",
+      "sha256": "0e73ed43f7a2768130e110ef6a84d7df8850976daa328405f5e89a2d6db4cb96"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "x86/mame2003_plus.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=x86",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" 870e8ba3fa4e\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0",
+      "APP_LDFLAGS=-Wl,-z,max-page-size=16384"
+    ],
+    "library": {
+      "abi": "x86",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "343b5c892fdca8186991181680273879fdc5ae00",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 30055136,
+      "elf_16k_aligned": true,
+      "file": "lib/x86/libmame2003_plus_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "c8d13efcd74fa65b0e2582031b418303e4d53205c7969a9d90c8f60fc08c1a95"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "jni",
+      "repository": "libretro/mame2003-plus-libretro",
+      "revision": "870e8ba3fa4e6635e2eb9d85c939589498659c32",
+      "sha256": "1240e641302ec7941d4879c88e162afae3a7347b67e8b0f2c826f70b23ea5166"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "x86/mednafen_ngp.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=x86",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" 139fe34c8dfc\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0",
+      "APP_LDFLAGS=-Wl,-z,max-page-size=16384"
+    ],
+    "library": {
+      "abi": "x86",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "2b8960bbccc9deeb2ff43be77ffcfb2be9a8b0ff",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 428852,
+      "elf_16k_aligned": true,
+      "file": "lib/x86/libmednafen_ngp_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "56191f0c1fa1fe87045acbdfabc65fa5e4c5c3279f402ccb627ac79b8f3e862e"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "jni",
+      "repository": "libretro/beetle-ngp-libretro",
+      "revision": "139fe34c8dfc5585d6ee1793a7902bca79d544de",
+      "sha256": "5f0122405b18e0a95f4a5da2ef2f57b4bf1895a691370e65cc19fd5854a50412"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "x86/mednafen_pce_fast.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=x86",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" d5c2b28ee693\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0",
+      "APP_LDFLAGS=-Wl,-z,max-page-size=16384"
+    ],
+    "library": {
+      "abi": "x86",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "a7badbe9fcd12d3c5e0db1d1fea3db8ea042de5d",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 2005996,
+      "elf_16k_aligned": true,
+      "file": "lib/x86/libmednafen_pce_fast_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "86a89ce3075b24ae289d4ece2a08bc4ed3e7e6e88005ddd4cb1027d0d6ffa290"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "jni",
+      "repository": "libretro/beetle-pce-fast-libretro",
+      "revision": "d5c2b28ee6931ae43a4a79455937693ae8ccc8a1",
+      "sha256": "3e2c410fba2abd46c62d5f43f4b8914e459a0927c8c56df48af440890ef403c4"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "x86/mednafen_wswan.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=x86",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" 2aeb47d3a58b\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0",
+      "APP_LDFLAGS=-Wl,-z,max-page-size=16384"
+    ],
+    "library": {
+      "abi": "x86",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "93d01660d22aa64aea0ed2da9880dae7f80c3944",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 850696,
+      "elf_16k_aligned": true,
+      "file": "lib/x86/libmednafen_wswan_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "683469b6afc51f9c18df07d49ced1be7e70fe85a668297fc6bdd599a5c2a65f0"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "jni",
+      "repository": "libretro/beetle-wswan-libretro",
+      "revision": "2aeb47d3a58bf0360c686f842d9bb5bd201306fe",
+      "sha256": "035c0ebdad6740511cc395199db134d20c29611b830cf11831d6ec8744a33d42"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "x86/mgba.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=x86",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" c758314a639a\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0",
+      "APP_LDFLAGS=-Wl,-z,max-page-size=16384"
+    ],
+    "library": {
+      "abi": "x86",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "8818f99a9f92b535283fe3443ecd1174cd6400d1",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 1715808,
+      "elf_16k_aligned": true,
+      "file": "lib/x86/libmgba_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "74496ba9cf7f835d3195a7188bfb39a18082ca8d204cf14b6494b01c889008a1"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "libretro-build/jni",
+      "repository": "mgba-emu/mgba",
+      "revision": "c758314a639aa0066e7b65a8341448181b73c804",
+      "sha256": "2cb97ada9b75d23ef4838fb2c1b52335bf0bba867f98d790d4ec2cf4d3b9e050"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "x86/mupen64plus_next_gles3.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=x86",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" 222acbd3f983\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0",
+      "APP_LDFLAGS=-Wl,-z,max-page-size=16384",
+      "GLES3=1"
+    ],
+    "library": {
+      "abi": "x86",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "dad9c18a23acb9712d73ccea40c528ee3415e80f",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 3644736,
+      "elf_16k_aligned": true,
+      "file": "lib/x86/libmupen64plus_next_gles3_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "liblog.so",
+        "libEGL.so",
+        "libGLESv3.so",
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "d5ddf150d763e008d1731a6f16a421ffe17fe02b24e92816b75090c0e9615ad4"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "libretro/jni",
+      "repository": "libretro/mupen64plus-libretro-nx",
+      "revision": "222acbd3f98391458a047874d0372fe78e14fe94",
+      "sha256": "9e55fa83f2313f9b80a369d77457ec216e5774ef2d486083ad8661aa94a4dbd1"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "x86/pcsx_rearmed.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=x86",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" 228c14e10e9a\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0",
+      "APP_LDFLAGS=-Wl,-z,max-page-size=16384"
+    ],
+    "library": {
+      "abi": "x86",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "803e25a2abdc457e97956422583cfec0f627dc7a",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 1448516,
+      "elf_16k_aligned": true,
+      "file": "lib/x86/libpcsx_rearmed_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libz.so",
+        "liblog.so",
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "905663f943b481075945d739fed2bb0d13061b73c66448b52a38e3d357c36f95"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "jni",
+      "repository": "libretro/pcsx_rearmed",
+      "revision": "228c14e10e9a8fae0ead8adf30daad2cdd8655b9",
+      "sha256": "0530dc5772466c31900a5bb8b412b67f82a01d8cbf771e07fe25d5799c161f0a"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "x86/ppsspp.json": {
+    "builder_sha256": "1ff12e02fb397f39468b595864de87337ec282043e3917b5525a50a02b7c27b0",
+    "flags": [
+      "-DLIBRETRO=ON",
+      "-DCMAKE_BUILD_TYPE=Release",
+      "-DANDROID_PLATFORM=android-21",
+      "-DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake",
+      "-DANDROID_STL=c++_static",
+      "-DANDROID_ABI=x86",
+      "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
+      "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384",
+      "-DCMAKE_C_FLAGS=-ffile-prefix-map=$WORK=/src",
+      "-DCMAKE_CXX_FLAGS=-ffile-prefix-map=$WORK=/src",
+      "-DUSE_SYSTEM_LIBPNG=OFF"
+    ],
+    "library": {
+      "abi": "x86",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "8246241f8bb32e7ffb2f1806d381e8a2a863afa2",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 19314300,
+      "elf_16k_aligned": true,
+      "file": "lib/x86/libppsspp_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "liblog.so",
+        "libOpenSLES.so",
+        "libandroid.so",
+        "libGLESv2.so",
+        "libEGL.so",
+        "libdl.so",
+        "libm.so",
+        "libc.so"
+      ],
+      "sha256": "9af5b4036cbb2fea85be8bc9c0d855b5a9aa2475adb164852893eb92cab2747d"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "repository": "https://github.com/hrydgard/ppsspp",
+      "revision": "eab2cc85bca530d47873c2015457cfa754a0115d"
+    },
+    "status": "candidate",
+    "submodules": [
+      "c387d93ab5910b5a6be78b4840a5bbbc452f3ac8 SDL/macOS (c387d93)",
+      " 9776332f720c854ef26f325a0cf9e32c02115a9c assets/debugger (9776332)",
+      " be392bf6949adeeabad5082aa79d12aacbda781f ext/OpenXR-SDK (be392bf)",
+      " 4212eef67ed0ca048cb726a6767185504e7695e5 ext/SPIRV-Cross (4212eef)",
+      " a8d71f0f279eb0d30ecf6af51473b66ae0cf8e8d ext/armips (a8d71f0)",
+      " 3f1c185ab414e764c694b8171d1c4d8c5c437517 ext/armips/ext/filesystem (heads/master)",
+      " fd4ffc1632db7b4e763bd28ffa6fc9d761cf3587 ext/cpu_features (fd4ffc1)",
+      " 963aa9f3e5ce81a4682c6ca3d136cddda614db33 ext/discord-rpc (heads/master)",
+      " 063ed27f481f0bcd3962fd468e1546739d7d285a ext/freetype (heads/master)",
+      " 395ccad2c1e0daae535c4d20bb0a3f2424648e17 ext/freetype/subprojects/dlg (395ccad)",
+      " 50e0708ec3a5c16020c4f845c654b80b8edb80bd ext/glslang (50e0708)",
+      " 8fae8ce254dfc1344527e05301e43f37dea2df80 ext/libadrenotools (heads/master)",
+      " aa3975893d83ef1bc84c321ec60c65fbf1287887 ext/libadrenotools/lib/linkernsbypass (heads/master)",
+      " 8bba7745d758627258b315997a860039244cedaf ext/libchdr (8bba774)",
+      " 7648485f14e8e5ee45e8e39b1eb4d3206dbd405a ext/lua (7648485)",
+      " 27d13ca9beeb5541f5fbf11959dced03dac39972 ext/miniupnp (27d13ca)",
+      " 5f695cfa9fcbf30668a4d3ac4b4abf1cd89a1302 ext/naett (v0.3.3)",
+      " 478dbb8f7ed11c3d9b20b3986a8ee2283f483ef7 ext/nanosvg (478dbb8)",
+      " 73063f5002612c6bf64fe24f851cd5cc0d83eef9 ext/rapidjson (73063f5)",
+      " 0a439623f75c029912728d80cb7f1b8b48739ca4 ext/rapidjson/thirdparty/gtest (0a43962)",
+      " b443902b1cdfee5a66b09fec20a94d2d2afaf2ec ext/rcheevos (b443902)",
+      " f8745da6ff1ad1e7bab384bd1f9d742439278e99 ext/zstd (f8745da)",
+      " 654c7da2ccffc7fd147abbe809aad7ba9e50b0a4 ffmpeg (654c7da)",
+      " cbe88474ec196370161032a3863ec65050f70ba4 ffmpeg/gas-preprocessor (cbe8847)",
+      " 0db7ea6fd95b59b60207e95d6ddd704cae5119bb ios/MoltenVK (0db7ea6)",
+      " 2a4b12d1a3aa69f521b8322ef48b23a4a585b38c libretro/libretro-common (2a4b12d)",
+      " 4374348477b425f48f99c8fd58a853c439f78acd pspautotests (4374348)",
+      " e47e674cd09583ff0503f0f6defd6d23d8b718d3 pspautotests/common/ext/zstd (e47e674)"
+    ]
+  },
+  "x86/prosystem.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=x86",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" acae250da8d9\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0",
+      "APP_LDFLAGS=-Wl,-z,max-page-size=16384"
+    ],
+    "library": {
+      "abi": "x86",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "9553e21932d237ee6da845099a194dd311beea8d",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 156272,
+      "elf_16k_aligned": true,
+      "file": "lib/x86/libprosystem_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libz.so",
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "6ff10c1d022092b89d1a830c8f83d2add7c791c0e412a546839d9c0e510aacfd"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "jni",
+      "repository": "libretro/prosystem-libretro",
+      "revision": "acae250da8d98b8b9707cd499e2a0bf6d8500652",
+      "sha256": "5a376c6621678daff86977de12b1421f1599602683a8d7228f75281ab4274229"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "x86/snes9x.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=x86",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" 5a40cd5514e6\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0",
+      "APP_LDFLAGS=-Wl,-z,max-page-size=16384"
+    ],
+    "library": {
+      "abi": "x86",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "f39b55a27d5f00ccf66339481a0c51413c502067",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 2370632,
+      "elf_16k_aligned": true,
+      "file": "lib/x86/libsnes9x_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "961fc65c9a44967c490d946f68ced0994b80b415d3f470da63b9584f009728df"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "libretro/jni",
+      "repository": "libretro/snes9x",
+      "revision": "5a40cd5514e63e691e39141d64267798357a1424",
+      "sha256": "ff2a451eb6bff8c9ea7bf4fe4d1d9d6254cbc6e922c15c32ac1b8d1a9b6ec3f7"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "x86/stella.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=x86",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" 749a21f653cf\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0",
+      "APP_LDFLAGS=-Wl,-z,max-page-size=16384"
+    ],
+    "library": {
+      "abi": "x86",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "d032d5338dd0118dbe06b39f3335ac1fa5f83965",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 3788640,
+      "elf_16k_aligned": true,
+      "file": "lib/x86/libstella_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "8784452f2b84e0c4942579c73719f702fb6df2facabe6327452167449257174d"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "src/os/libretro/jni",
+      "repository": "stella-emu/stella",
+      "revision": "749a21f653cf85fcedf4fe514ac8df1ad308be8e",
+      "sha256": "57f641936267bebaf182147e60a1cf04c1cc6288cbfbc8e3b4ea80f81076f621"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "x86_64/dosbox_pure.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=x86_64",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" d743cfd9342c\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0"
+    ],
+    "library": {
+      "abi": "x86_64",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "e79a87f0d153f83df152b807c6bc2d9f710c6809",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 3666640,
+      "elf_16k_aligned": true,
+      "file": "lib/x86_64/libdosbox_pure_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "liblog.so",
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "84965c88e79249c42549e559032c4b8ee854baa158d8e4607f157c0d9dff0611"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "jni",
+      "repository": "schellingb/dosbox-pure",
+      "revision": "d743cfd9342c083ef6d3cecfc08c9af28a1481c8",
+      "sha256": "22bc51eb9cd7c846c2ae10e13b25707ee8ae24a33c11f822e82c9b70df260bfc"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "x86_64/fbneo.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=x86_64",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" 56ab07bab7ba\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0"
+    ],
+    "library": {
+      "abi": "x86_64",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "0ecda274eede4572cc716218480e346b06d724ee",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 62193000,
+      "elf_16k_aligned": true,
+      "file": "lib/x86_64/libfbneo_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "cd9410212ab11809c41e1fae4d0b7d9cc587c3f5f3ea80d55b6a37571552ede8"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "src/burner/libretro/jni",
+      "repository": "libretro/FBNeo",
+      "revision": "56ab07bab7ba385d49e7da3324f68fc597a51e49",
+      "sha256": "6952c6e27505ba429f44eb4db8f76f69eab3bf69161544f8f05ce2024d87f6d8"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "x86_64/fceumm.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=x86_64",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" 5cd4a43e16a7\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0"
+    ],
+    "library": {
+      "abi": "x86_64",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "fbe4cc2c8dfee010e7fa00c4c2574fe9a1e1786f",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 2815176,
+      "elf_16k_aligned": true,
+      "file": "lib/x86_64/libfceumm_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "b466e480c120a2478baf86f088dab407278d82a781a8cd5641ccf49887cd5f80"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "jni",
+      "repository": "libretro/libretro-fceumm",
+      "revision": "5cd4a43e16a7f3cd35628d481c347a0a98cfdfa2",
+      "sha256": "4e7b3c90f4823b58d37a670eea44f222f6da5a35b21e84a9c32033e73507ff37"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "x86_64/gambatte.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=x86_64",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" b75225203ffe\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0",
+      "APP_CPPFLAGS=-std=c++14"
+    ],
+    "library": {
+      "abi": "x86_64",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "6247bccd7e30c0d32c8781c29d76c07604850976",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 3252560,
+      "elf_16k_aligned": true,
+      "file": "lib/x86_64/libgambatte_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "9f660963ad09bed5388755d3e942cc50e862e066cb288c42bcf394042d1b2cc4"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "libgambatte/libretro/jni",
+      "repository": "libretro/gambatte-libretro",
+      "revision": "b75225203ffea8b65124bb31acb598e91e7f22d9",
+      "sha256": "52352417d719221ae2813b3dec8277508319171fe74e35196a9765881fb109bd"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "x86_64/genesis_plus_gx.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=x86_64",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" cecccacf767b\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0"
+    ],
+    "library": {
+      "abi": "x86_64",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "4e39af142306a0d8a152bee91c73bc16bbef59d4",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 11172296,
+      "elf_16k_aligned": true,
+      "file": "lib/x86_64/libgenesis_plus_gx_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "ac2d5097d09319ed023b6697de7187049d44893da620e45d9ee9dda0909c18d9"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "libretro/jni",
+      "repository": "libretro/Genesis-Plus-GX",
+      "revision": "cecccacf767b1c8e86af3e315223b052a7f81b95",
+      "sha256": "8a3fa4dada19046a953f7ed65be9ff0f5eb47e169a917fe6e3616b5cf187acc7"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "x86_64/handy.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=x86_64",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" fca239207e9c\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0"
+    ],
+    "library": {
+      "abi": "x86_64",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "a770ecc58d69e9806c54b21151ff6eb77f0b84ae",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 737696,
+      "elf_16k_aligned": true,
+      "file": "lib/x86_64/libhandy_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libz.so",
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "9e382334f7e5bc6d0d5f8db06176eba362a13515f9e66992881d800bbeb48459"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "jni",
+      "repository": "libretro/libretro-handy",
+      "revision": "fca239207e9c111da3e85d2faf0b1b9d7524e498",
+      "sha256": "0e73ed43f7a2768130e110ef6a84d7df8850976daa328405f5e89a2d6db4cb96"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "x86_64/mame2003_plus.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=x86_64",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" 870e8ba3fa4e\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0"
+    ],
+    "library": {
+      "abi": "x86_64",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "6e7f23d626d38df9837c4430f729456bad5f5d0e",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 38752776,
+      "elf_16k_aligned": true,
+      "file": "lib/x86_64/libmame2003_plus_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "dd4af67a509d764be806758993dad5bb2fb0e2cc7811d36c78141c6541638ce3"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "jni",
+      "repository": "libretro/mame2003-plus-libretro",
+      "revision": "870e8ba3fa4e6635e2eb9d85c939589498659c32",
+      "sha256": "1240e641302ec7941d4879c88e162afae3a7347b67e8b0f2c826f70b23ea5166"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "x86_64/mednafen_ngp.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=x86_64",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" 139fe34c8dfc\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0"
+    ],
+    "library": {
+      "abi": "x86_64",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "d8915f5a0118a794e3eea638673bdac19a65aa6e",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 492392,
+      "elf_16k_aligned": true,
+      "file": "lib/x86_64/libmednafen_ngp_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "b7726e27dba74698495b072e11ee5ed2dc5ee0ec0536e765c25cd1b649cfb0a2"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "jni",
+      "repository": "libretro/beetle-ngp-libretro",
+      "revision": "139fe34c8dfc5585d6ee1793a7902bca79d544de",
+      "sha256": "5f0122405b18e0a95f4a5da2ef2f57b4bf1895a691370e65cc19fd5854a50412"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "x86_64/mednafen_pce_fast.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=x86_64",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" d5c2b28ee693\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0"
+    ],
+    "library": {
+      "abi": "x86_64",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "af290408004072c5b74b2f74406b2355ff7e7725",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 3378184,
+      "elf_16k_aligned": true,
+      "file": "lib/x86_64/libmednafen_pce_fast_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "4274c3afed43dc360cc30427891748a26af4ced584fdf5afd87c8f8abbc3eee3"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "jni",
+      "repository": "libretro/beetle-pce-fast-libretro",
+      "revision": "d5c2b28ee6931ae43a4a79455937693ae8ccc8a1",
+      "sha256": "3e2c410fba2abd46c62d5f43f4b8914e459a0927c8c56df48af440890ef403c4"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "x86_64/mednafen_wswan.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=x86_64",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" 2aeb47d3a58b\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0"
+    ],
+    "library": {
+      "abi": "x86_64",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "e202d28cb4b1c1b0f98550ef7b53f7f152267534",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 1373224,
+      "elf_16k_aligned": true,
+      "file": "lib/x86_64/libmednafen_wswan_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "38d6c4045b35e4c41c8489f5bf75a4dee181b13b8281eac5edae09ac32f7d7c9"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "jni",
+      "repository": "libretro/beetle-wswan-libretro",
+      "revision": "2aeb47d3a58bf0360c686f842d9bb5bd201306fe",
+      "sha256": "035c0ebdad6740511cc395199db134d20c29611b830cf11831d6ec8744a33d42"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "x86_64/mgba.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=x86_64",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" c758314a639a\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0"
+    ],
+    "library": {
+      "abi": "x86_64",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "241772ee32076ae9155865590ea1430f7e50f8c5",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 2475648,
+      "elf_16k_aligned": true,
+      "file": "lib/x86_64/libmgba_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "b58c9794a0676638c1ce4b7a7a663623bd6447c7a81cb079be33606f1d0fd35b"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "libretro-build/jni",
+      "repository": "mgba-emu/mgba",
+      "revision": "c758314a639aa0066e7b65a8341448181b73c804",
+      "sha256": "2cb97ada9b75d23ef4838fb2c1b52335bf0bba867f98d790d4ec2cf4d3b9e050"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "x86_64/mupen64plus_next_gles3.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=x86_64",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" 222acbd3f983\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0",
+      "GLES3=1"
+    ],
+    "library": {
+      "abi": "x86_64",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "e44bcac692b726bc1cae37e5c9e2d17046c2711c",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 3667112,
+      "elf_16k_aligned": true,
+      "file": "lib/x86_64/libmupen64plus_next_gles3_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "liblog.so",
+        "libEGL.so",
+        "libGLESv3.so",
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "e7867b36aafaf4547c98fdca1025a812fb025b6f51cc4e6d2811d2333bab7aa1"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "libretro/jni",
+      "repository": "libretro/mupen64plus-libretro-nx",
+      "revision": "222acbd3f98391458a047874d0372fe78e14fe94",
+      "sha256": "9e55fa83f2313f9b80a369d77457ec216e5774ef2d486083ad8661aa94a4dbd1"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "x86_64/pcsx_rearmed.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=x86_64",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" 228c14e10e9a\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0"
+    ],
+    "library": {
+      "abi": "x86_64",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "245018ed6346775966c4479b2478b812954f9360",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 1863776,
+      "elf_16k_aligned": true,
+      "file": "lib/x86_64/libpcsx_rearmed_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libz.so",
+        "liblog.so",
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "954951ff8a9321d0d9c1e44cadeb1a71cd749fb493327922ff913e8f67491e4b"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "jni",
+      "repository": "libretro/pcsx_rearmed",
+      "revision": "228c14e10e9a8fae0ead8adf30daad2cdd8655b9",
+      "sha256": "0530dc5772466c31900a5bb8b412b67f82a01d8cbf771e07fe25d5799c161f0a"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "x86_64/prosystem.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=x86_64",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" acae250da8d9\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0"
+    ],
+    "library": {
+      "abi": "x86_64",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "e71a00109e3ce0e4842f68cd9bb986c3c7e12697",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 159664,
+      "elf_16k_aligned": true,
+      "file": "lib/x86_64/libprosystem_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libz.so",
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "f789134eecee0985ec090d82b6b6dbd63bdd1757e0e718a5b3f8f1d0594bebfe"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "jni",
+      "repository": "libretro/prosystem-libretro",
+      "revision": "acae250da8d98b8b9707cd499e2a0bf6d8500652",
+      "sha256": "5a376c6621678daff86977de12b1421f1599602683a8d7228f75281ab4274229"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "x86_64/snes9x.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=x86_64",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" 5a40cd5514e6\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0"
+    ],
+    "library": {
+      "abi": "x86_64",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "2fbba5a1879d43e4f0e4b2ac226b1c75a450476d",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 2563696,
+      "elf_16k_aligned": true,
+      "file": "lib/x86_64/libsnes9x_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "fd6a42fb2c83c2230dd90270792e7fb90d70fdc8be73c441bce47a85e16a50ae"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "libretro/jni",
+      "repository": "libretro/snes9x",
+      "revision": "5a40cd5514e63e691e39141d64267798357a1424",
+      "sha256": "ff2a451eb6bff8c9ea7bf4fe4d1d9d6254cbc6e922c15c32ac1b8d1a9b6ec3f7"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  },
+  "x86_64/stella.json": {
+    "builder_sha256": "8b1ef0b604bb8197f005ddb660ffa553566240091928904efb7be283f5e99715",
+    "flags": [
+      "NDK_PROJECT_PATH=..",
+      "APP_BUILD_SCRIPT=Android.mk",
+      "NDK_APPLICATION_MK=Application.mk",
+      "APP_ABI=x86_64",
+      "APP_PLATFORM=android-21",
+      "APP_OPTIM=release",
+      "NDK_DEBUG=0",
+      "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true",
+      "GIT_VERSION=\" 749a21f653cf\"",
+      "NDK_OUT=$WORK/obj",
+      "NDK_LIBS_OUT=$WORK/libs",
+      "APP_CFLAGS=-ffile-prefix-map=$WORK=/src -ffile-prefix-map=$NDK=/ndk -g0"
+    ],
+    "library": {
+      "abi": "x86_64",
+      "build_notes": {
+        "android_api": 21,
+        "gnu_build_id": "4cb265cb8201b343b664c231443e8997c37d2d41",
+        "ndk_build": "13676358",
+        "ndk_version": "r28c"
+      },
+      "bytes": 5827096,
+      "elf_16k_aligned": true,
+      "file": "lib/x86_64/libstella_libretro_android.so",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "e941b26f96460e64492c11c87ee2dd65ae706f719dbc520e073db29ab4fa2543"
+    },
+    "ndk": "28.2.13676358",
+    "source": {
+      "jni": "src/os/libretro/jni",
+      "repository": "stella-emu/stella",
+      "revision": "749a21f653cf85fcedf4fe514ac8df1ad308be8e",
+      "sha256": "57f641936267bebaf182147e60a1cf04c1cc6288cbfbc8e3b4ea80f81076f621"
+    },
+    "source_date_epoch": "1609459200",
+    "status": "candidate"
+  }
+}

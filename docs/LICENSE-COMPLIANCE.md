@@ -1,5 +1,7 @@
 # ApexRGS distribution compliance
 
+The [saved Android build comparison](android-source-builds/README.md) covers all 69 replacement candidates.
+
 See [Android core builds from source](SOURCE-BUILDS.md) for the replacement builds and notice index.
 
 See the [build 366 review](BUILD-366-REVIEW.md) for the latest binary and source checks. The [build 360 review](BUILD-360-REVIEW.md) covers licensing terms and outstanding requests. Older build notes below are historical.
