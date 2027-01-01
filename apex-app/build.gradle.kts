@@ -27,8 +27,8 @@ android {
     }
 
     defaultConfig {
-        versionCode = 255
-        versionName = "1.19.1"
+        versionCode = 256
+        versionName = "1.19.2"
         applicationId = "com.pheremsicario.apexrgs"
     }
     flavorDimensions += listOf("opensource", "cores")

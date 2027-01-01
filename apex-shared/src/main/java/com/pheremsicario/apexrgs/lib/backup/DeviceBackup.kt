@@ -173,9 +173,9 @@ class DeviceBackup(private val context: Context) {
         for (file in root.walkTopDown().filter { it.isFile }) {
             val id = SystemFolders.systemForPath(file.parent)?.dbname ?: continue
             val current = "$id|${Uri.fromFile(file)}"
-            val old = current.replace("/${context.packageName}/", "/com.swordfish.lemuroid.debug/")
-            if (old != current) {
-                result[TouchControllerSettingsManager.hashKey(old)] = TouchControllerSettingsManager.hashKey(current)
+            val target = TouchControllerSettingsManager.hashKey(current)
+            for (old in previousGameKeys(current, context.packageName)) {
+                result[TouchControllerSettingsManager.hashKey(old)] = target
             }
         }
         return result

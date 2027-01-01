@@ -1,4 +1,12 @@
-# ApexRGS 1.19.1
+# ApexRGS 1.19.2
+
+- Back up games, saves, BIOS files, PS2 memory cards and touch layouts from Settings → Backup and restore. Keep the old app until you verify the restored games.
+- Follow progress while importing ZIP and 7z games. You can restore a full backup without its games when space is tight.
+- PS2 games can temporarily lower display resolution during sustained slowdowns. Change Adaptive display resolution under Display → PS2 graphics · This game.
+- The PS2 meter shows picture rate and emulation speed separately. Audio can recover from brief gaps with a larger buffer.
+- Keep your installed ARMSX2 engine when updating the same app. When moving from the test app to the release app, follow INSTALL.txt.
+
+## ApexRGS 1.19.1
 
 - ApexRGS now has its own Android package ID. Keep your old installation until you transfer and verify your saves. See INSTALL.txt for steps.
 - Home shows GameCube once a GameCube game is in your library.

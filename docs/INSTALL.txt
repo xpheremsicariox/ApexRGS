@@ -4,6 +4,18 @@ Keep the old app installed. Removing it can delete its saves, BIOS files and imp
 Android gives the new package separate storage. On mobile, check Settings > About ApexRGS.
 Release builds use com.pheremsicario.apexrgs and test builds use com.pheremsicario.apexrgs.debug.
 
+Moving from the current test app (com.pheremsicario.apexrgs.debug) to the release app
+
+1. Save in each game and quit. In the test app, open Settings > Backup and restore.
+   Choose Back up with imported games. Save the ZIP to Documents and wait for Backup verified.
+   Keep this unencrypted ZIP private. Leave the test app installed.
+2. Install the release APK alongside the test app. Check the ID in Settings > About ApexRGS.
+   Before playing, select Settings > Backup and restore > Restore backup and choose your ZIP.
+   Existing data takes priority. If space is tight, choose Restore without games.
+3. Select any shared game folders again, then rescan. Install ARMSX2 in the release app
+   for PS2 games. Check your games, touch layouts, saves and both PS2 card slots before
+   removing the test app. You do not need ApexRGS-Export.apk for this transfer.
+
 For the old GitHub test build only (com.swordfish.lemuroid.debug)
 
 1. Keep both apps installed. Save in each game and quit. Install ApexRGS-Export.apk
