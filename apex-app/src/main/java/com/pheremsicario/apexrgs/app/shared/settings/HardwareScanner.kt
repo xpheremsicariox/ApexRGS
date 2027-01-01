@@ -20,9 +20,7 @@ import android.view.Display
 /**
  * Reads [HardwareScan] from the device itself: Build fields, activity /
  * display / audio / power managers, PackageManager feature flags and a
- * throwaway EGL pbuffer context for the GPU strings. Vulkan presence
- * and version come from PackageManager features only — libvulkan is
- * never loaded, and no Vulkan renderer exists to feed.
+ * throwaway EGL pbuffer context for the GPU strings.
  */
 object HardwareScanner {
     private const val CACHE_KEY = "hardware_scan_cache_v1"
@@ -68,7 +66,6 @@ object HardwareScanner {
         val memory = ActivityManager.MemoryInfo()
         activityManager?.getMemoryInfo(memory)
         val gpu = gpuInfo()
-        val (vulkanPresent, vulkanVersion) = vulkanFeature(context)
         val display = primaryDisplay(context)
         val modes =
             display
@@ -96,8 +93,6 @@ object HardwareScanner {
             glExtensionsCount = gpu?.extensionsCount ?: 0,
             maxTextureSize = gpu?.maxTextureSize ?: 0,
             glesVersion = activityManager?.deviceConfigurationInfo?.reqGlEsVersion ?: 0,
-            vulkanPresent = vulkanPresent,
-            vulkanVersion = vulkanVersion,
             displayRefreshHz = display?.refreshRate ?: modes.firstOrNull()?.third ?: 0f,
             displayModes = modes.map { "${it.first} x ${it.second} @ ${it.third.toInt()} Hz" },
             audioSampleRate =
@@ -131,24 +126,6 @@ object HardwareScanner {
                 .getSystemService(DisplayManager::class.java)
                 ?.getDisplay(Display.DEFAULT_DISPLAY)
         }.getOrNull()
-
-    /** Feature-flag detection only; the version is the packed Vulkan version. */
-    private fun vulkanFeature(context: Context): Pair<Boolean, Int> {
-        val packageManager = context.packageManager
-        val present =
-            packageManager.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_LEVEL) ||
-                packageManager.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_VERSION)
-        if (!present) return false to 0
-        val version =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                packageManager.systemAvailableFeatures
-                    .firstOrNull { it.name == PackageManager.FEATURE_VULKAN_HARDWARE_VERSION }
-                    ?.version ?: 0
-            } else {
-                0
-            }
-        return true to version
-    }
 
     private fun thermalHeadroom(context: Context): Float? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null

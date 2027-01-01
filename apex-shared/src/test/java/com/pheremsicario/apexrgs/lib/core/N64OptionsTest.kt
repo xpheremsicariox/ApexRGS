@@ -5,7 +5,7 @@ import org.junit.Test
 
 class N64OptionsTest {
     @Test
-    fun defaultAndUnsupportedVulkanSelectionsUseGles() {
+    fun defaultAndUnsupportedSelectionsUseGles() {
         assertEquals("gliden64", N64Options.forLaunch(emptyMap())[N64Options.RENDERER])
         val saved = mapOf(N64Options.RENDERER to "parallel", "mupen64plus-pak1" to "rumble")
         assertEquals(saved + (N64Options.RENDERER to "gliden64"), N64Options.forLaunch(saved))

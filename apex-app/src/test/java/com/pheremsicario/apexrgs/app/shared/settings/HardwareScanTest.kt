@@ -12,7 +12,6 @@ class HardwareScanTest {
         ramMiB: Long = 12288,
         cores: Int = 8,
         gles: Int = 0x30002,
-        vulkanVersion: Int = (1 shl 22) or (3 shl 12),
         refresh: Float = 120f,
         lowRam: Boolean = false,
         abis: List<String> = listOf("arm64-v8a"),
@@ -33,8 +32,6 @@ class HardwareScanTest {
         glExtensionsCount = 180,
         maxTextureSize = 16384,
         glesVersion = gles,
-        vulkanPresent = vulkanVersion > 0,
-        vulkanVersion = vulkanVersion,
         displayRefreshHz = refresh,
         displayModes = listOf("1440 x 3120 @ 120 Hz"),
         audioSampleRate = 48000,
@@ -50,13 +47,12 @@ class HardwareScanTest {
         assertEquals(PhoneTuning.HIGH, flagship.tier())
         assertEquals(PerformanceProfile.BALANCED, flagship.autoProfile(SystemID.PS2_DISC))
         assertEquals(PerformanceProfile.QUALITY, flagship.autoProfile(SystemID.PSP))
-        assertEquals("1.3", flagship.vulkanLabel)
         assertTrue(flagship.reasonFactors().any { "Adreno" in it })
     }
 
     @Test
     fun budgetHardwareScoresLightOrStandardAndPs2AutoIsSpeed() {
-        // 4 GiB class phone: modest GPU, GLES 3.2, Vulkan present.
+        // 4 GiB class phone: modest GPU, GLES 3.2.
         val budget =
             scan(
                 gpu = "Mali-G57 MC2",
@@ -71,7 +67,6 @@ class HardwareScanTest {
                 ramMiB = 3072,
                 cores = 4,
                 gles = 0x30000,
-                vulkanVersion = 0,
                 refresh = 60f,
             )
         assertEquals(PhoneTuning.LIGHT, weak.tier())

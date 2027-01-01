@@ -3,13 +3,15 @@ package com.pheremsicario.apexrgs.app.shared.settings
 import com.pheremsicario.apexrgs.lib.controller.ControllerTypePrefs
 
 /**
- * First-launch optimizing screen bookkeeping. The screen only shows
- * when real work happens: a game with no saved settings gets the Auto
- * preset for the detected hardware applied and written; a material
- * preset or hardware change since the last recorded launch re-shows
- * it with the reason. Games that already had settings before this
- * existed are recorded silently — never overwritten, never shown a
- * fake optimizing pass.
+ * First-launch optimizing screen bookkeeping. The versioned flag
+ * means every game — including ones with settings saved before this
+ * screen existed — gets the screen once after the update: hardware
+ * scan, preset choice (Auto/Balanced/Speed/Quality, scan pick
+ * preselected), Start applies the choice and writes the rows before
+ * the game loads. Later launches go straight to Preparing unless the
+ * preset or hardware materially changed, which re-shows the screen
+ * with the reason. Nothing is recorded silently and no preset is
+ * applied without the Start tap.
  */
 data class FirstLoadRecord(
     val presetLabel: String,
@@ -45,42 +47,46 @@ enum class FirstLoadReason {
 data class FirstLoadDecision(
     val show: Boolean,
     val reason: FirstLoadReason? = null,
-    /** Apply the Auto preset for the detected hardware as part of this launch. */
-    val autoApply: Boolean = false,
-    /** Persist the record even when the screen does not show. */
-    val recordSilently: Boolean = false,
 )
 
 object FirstLoadLogic {
-    fun preferenceKey(gameKey: String): String = "first_load_done_${ControllerTypePrefs.hashKey(gameKey)}"
+    // Versioned: v1 silently recorded pre-existing games, so those
+    // games never saw the screen. v2 shows it once for every game.
+    fun preferenceKey(gameKey: String): String = "first_load_v2_done_${ControllerTypePrefs.hashKey(gameKey)}"
+
+    /** Preset chips on the optimizing screen, Auto first. */
+    val choiceKeys = listOf(Ps2Graphics.INHERIT, "balanced", "speed", "quality")
+
+    /** Keep-current chip key, offered when the saved setup is Battery/Custom. */
+    const val KEEP_CURRENT = "keep_current"
+
+    /**
+     * Chips for one game: the four choices, plus Keep current when
+     * the saved label is not one of them (Battery/Custom rows must
+     * never be overwritten by a preselected Auto). Returns chips to
+     * the preselected key: scan recommendation (Auto) normally,
+     * Keep current for Battery/Custom.
+     */
+    fun choicesFor(currentLabel: String): Pair<List<String>, String> =
+        if (currentLabel == Ps2Graphics.BATTERY || currentLabel == Ps2Graphics.CUSTOM) {
+            (listOf(KEEP_CURRENT) + choiceKeys) to KEEP_CURRENT
+        } else {
+            choiceKeys to Ps2Graphics.INHERIT
+        }
 
     fun decide(
         record: FirstLoadRecord?,
-        hasExistingSettings: Boolean,
         presetLabel: String,
         tier: String,
         fingerprint: String,
     ): FirstLoadDecision =
         when {
-            record == null && !hasExistingSettings ->
-                FirstLoadDecision(
-                    show = true,
-                    reason = FirstLoadReason.FIRST_LAUNCH,
-                    autoApply = true,
-                )
+            // No v2 record: first launch after the update, whether
+            // or not the game already has saved settings.
             record == null ->
-                FirstLoadDecision(show = false, recordSilently = true)
+                FirstLoadDecision(show = true, reason = FirstLoadReason.FIRST_LAUNCH)
             record.fingerprint != fingerprint || record.tier != tier ->
-                FirstLoadDecision(
-                    show = true,
-                    reason = FirstLoadReason.HARDWARE_CHANGED,
-                    // Only re-apply Auto while the preset in effect is
-                    // still the one Auto applied; a player's own
-                    // preset or Custom setup is never overwritten.
-                    autoApply =
-                        record.autoAppliedProfile != null &&
-                            presetLabel == record.autoAppliedProfile,
-                )
+                FirstLoadDecision(show = true, reason = FirstLoadReason.HARDWARE_CHANGED)
             record.presetLabel != presetLabel ->
                 FirstLoadDecision(show = true, reason = FirstLoadReason.PRESET_CHANGED)
             else -> FirstLoadDecision(show = false)
@@ -134,6 +140,7 @@ object FirstLoadLogic {
             "balanced" -> "Balanced"
             "quality" -> "Quality"
             Ps2Graphics.CUSTOM -> "Custom"
+            KEEP_CURRENT -> "Keep current"
             else -> "Auto"
         }
 }

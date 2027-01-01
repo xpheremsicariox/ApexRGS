@@ -55,6 +55,7 @@ import com.swordfish.libretrodroid.ImmersiveMode
 import com.swordfish.libretrodroid.LibretroDroid
 import com.swordfish.libretrodroid.Variable
 import com.swordfish.libretrodroid.ViewportAlignment
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -102,7 +103,13 @@ class GameViewModelRetroGameView(
         data object Ready : GameState
     }
 
-    /** First-launch optimizing screen state; progress counts finished steps only. */
+    /**
+     * First-launch optimizing screen state. [changes] is the ticker:
+     * one plain line per finished step/setting, in the order they
+     * actually happened. [progress] counts finished steps only.
+     * While [awaitingChoice] the launch is parked on the preset
+     * chips + Start button; nothing is applied before that tap.
+     */
     data class FirstLoadUiState(
         val title: String,
         val heading: String,
@@ -110,7 +117,22 @@ class GameViewModelRetroGameView(
         val progress: Float,
         val reason: String?,
         val changes: List<String>,
-    )
+        val choices: List<Choice> = emptyList(),
+        val defaultChoice: String? = null,
+        val awaitingChoice: Boolean = false,
+    ) {
+        data class Choice(
+            val key: String,
+            val label: String,
+        )
+    }
+
+    private var firstLoadChoice: CompletableDeferred<String>? = null
+
+    /** Start tap on the optimizing screen, with the chosen preset key. */
+    fun confirmFirstLoadChoice(key: String) {
+        firstLoadChoice?.complete(key)
+    }
 
     private var cheats: CheatCodes? = null
     private var createdGameData: GameLoader.GameData? = null
@@ -254,15 +276,6 @@ class GameViewModelRetroGameView(
         val firstLoadKey = gameKey?.let { FirstLoadLogic.preferenceKey(it) }
         val record = firstLoadKey?.let { FirstLoadRecord.decode(prefs.getString(it, null)) }
         val ps2Keys = if (system.id == SystemID.PS2_DISC && gameKey != null) Ps2Graphics.Keys(gameKey) else null
-        val hasExistingSettings =
-            if (ps2Keys != null) {
-                prefs.contains(ps2Keys.profile) ||
-                    ps2Keys.ownedKeys().any { prefs.contains(it) }
-            } else if (gameKey != null) {
-                prefs.contains(PerformanceProfile.forGameKey(system.id, gameKey))
-            } else {
-                true
-            }
 
         fun presetLabel(): String =
             if (ps2Keys != null) {
@@ -275,21 +288,27 @@ class GameViewModelRetroGameView(
                 PerformanceProfile.INHERIT.key
             }
         var firstLoadUi: FirstLoadUiState? = null
+        val ticker = mutableListOf<String>()
 
         fun emitFirstLoad(
             stepRes: Int,
-            completedSteps: Int,
+            progress: Float,
             reason: String?,
-            changes: List<String>,
+            choices: List<FirstLoadUiState.Choice> = emptyList(),
+            defaultChoice: String? = null,
+            awaitingChoice: Boolean = false,
         ) {
             firstLoadUi =
                 FirstLoadUiState(
                     title = title,
                     heading = appContext.getString(R.string.first_load_heading),
                     step = appContext.getString(stepRes),
-                    progress = completedSteps / 4f,
+                    progress = progress,
                     reason = reason,
-                    changes = changes,
+                    changes = ticker.toList(),
+                    choices = choices,
+                    defaultChoice = defaultChoice,
+                    awaitingChoice = awaitingChoice,
                 )
             gameState.value =
                 GameState.Loading(
@@ -297,9 +316,12 @@ class GameViewModelRetroGameView(
                     firstLoadUi,
                 )
         }
-        // Step 1: hardware scan (cached after the first read).
-        if (firstLoadKey != null && record == null && !hasExistingSettings) {
-            emitFirstLoad(R.string.first_load_step_scan, 0, null, emptyList())
+        // Step 1: hardware scan (cached after the first read). The
+        // screen shows from the start whenever this launch may need
+        // it: no v2 record yet, or a record that could be stale.
+        val mayShow = firstLoadKey != null
+        if (mayShow && record == null) {
+            emitFirstLoad(R.string.first_load_step_scan, 0f, null)
         }
         val scan =
             if (firstLoadKey != null) {
@@ -313,7 +335,7 @@ class GameViewModelRetroGameView(
         val fingerprint = scan?.fingerprint ?: Build.FINGERPRINT.orEmpty()
         val decision =
             if (firstLoadKey != null) {
-                FirstLoadLogic.decide(record, hasExistingSettings, presetLabel(), tier, fingerprint)
+                FirstLoadLogic.decide(record, presetLabel(), tier, fingerprint)
             } else {
                 null
             }
@@ -324,28 +346,89 @@ class GameViewModelRetroGameView(
                 FirstLoadReason.HARDWARE_CHANGED -> appContext.getString(R.string.first_load_reason_hardware)
                 null -> null
             }
-        if (decision?.show == true && firstLoadUi == null) {
-            emitFirstLoad(R.string.first_load_step_scan, 1, reasonText, emptyList())
-        }
-        // Step 2: preset applied. Auto only ever writes for a game
-        // with no settings of its own, or while its own earlier
-        // Auto-applied preset is still in effect.
         var autoAppliedProfile: String? = record?.autoAppliedProfile
-        if (decision?.autoApply == true && scan != null && gameKey != null) {
-            if (decision.show) {
-                emitFirstLoad(R.string.first_load_step_preset, 1, reasonText, emptyList())
+        if (decision?.show == true && gameKey != null) {
+            // Ticker line 1: what the scan actually found.
+            val scanLine =
+                scan?.let {
+                    "Hardware: " +
+                        (it.reasonFactors().joinToString(" · ").ifEmpty { "scan unavailable" }) +
+                        " · ${tier.replaceFirstChar { c -> c.uppercase() }} tier"
+                } ?: "Hardware scan unavailable; using Balanced"
+            ticker += scanLine
+            val recommended = scan?.autoProfile(system.id) ?: PerformanceProfile.BALANCED
+            ticker +=
+                "Recommended for this phone: " +
+                FirstLoadLogic.presetDisplayName(recommended.key)
+            ticker += "Current preset: " + FirstLoadLogic.presetDisplayName(presetLabel())
+            val (choiceKeys, defaultChoice) = FirstLoadLogic.choicesFor(presetLabel())
+            val choices =
+                choiceKeys.map { key ->
+                    FirstLoadUiState.Choice(
+                        key = key,
+                        label =
+                            when (key) {
+                                Ps2Graphics.INHERIT ->
+                                    appContext.getString(
+                                        R.string.first_load_auto_chip,
+                                        FirstLoadLogic.presetDisplayName(recommended.key),
+                                    )
+                                FirstLoadLogic.KEEP_CURRENT ->
+                                    appContext.getString(R.string.first_load_keep_current)
+                                else -> FirstLoadLogic.presetDisplayName(key)
+                            },
+                    )
+                }
+            // Step 2: preset choice. Launch parks here until Start;
+            // the bar and ticker stay on screen while he picks.
+            val deferred = CompletableDeferred<String>()
+            firstLoadChoice = deferred
+            emitFirstLoad(
+                R.string.first_load_step_choose,
+                0.25f,
+                reasonText,
+                choices = choices,
+                defaultChoice = defaultChoice,
+                awaitingChoice = true,
+            )
+            val chosen = deferred.await()
+            firstLoadChoice = null
+            // Step 3: apply the choice and commit it BEFORE any
+            // launch snapshot reads the rows, so the preset that
+            // launches is the preset that was picked — never a
+            // label written after the variables were taken.
+            emitFirstLoad(R.string.first_load_step_preset, 0.5f, reasonText)
+            val appliedKey =
+                when {
+                    chosen == FirstLoadLogic.KEEP_CURRENT -> presetLabel()
+                    chosen == Ps2Graphics.INHERIT && ps2Keys != null -> recommended.key
+                    else -> chosen
+                }
+            if (chosen != FirstLoadLogic.KEEP_CURRENT) {
+                if (ps2Keys != null) {
+                    Ps2PresetStore.apply(prefs, ps2Keys, appliedKey)
+                } else {
+                    prefs
+                        .edit()
+                        .putString(
+                            PerformanceProfile.forGameKey(system.id, gameKey),
+                            if (chosen == Ps2Graphics.INHERIT) {
+                                PerformanceProfile.INHERIT.key
+                            } else {
+                                appliedKey
+                            },
+                        ).commit()
+                }
             }
-            val autoKey = scan.autoProfile(system.id).key
-            if (ps2Keys != null) {
-                Ps2PresetStore.apply(prefs, ps2Keys, autoKey)
-            } else {
-                prefs
-                    .edit()
-                    .putString(PerformanceProfile.forGameKey(system.id, gameKey), autoKey)
-                    .apply()
-            }
-            autoAppliedProfile = autoKey
+            autoAppliedProfile =
+                if (chosen == Ps2Graphics.INHERIT && ps2Keys != null) appliedKey else null
+            ticker +=
+                "Preset applied: " + FirstLoadLogic.presetDisplayName(appliedKey) +
+                if (chosen == Ps2Graphics.INHERIT && ps2Keys != null) " (Auto)" else ""
+            emitFirstLoad(R.string.first_load_step_settings, 0.5f, reasonText)
         }
+        // Launch snapshot reads the rows only after the choice above
+        // has been written and committed.
         val video =
             settingsManager
                 .gameVideoSettings(system.id, gameKey, lowRamDevice)
@@ -359,13 +442,25 @@ class GameViewModelRetroGameView(
                         it
                     }
                 }
-        // Step 3: settings written (the first-load record itself,
-        // plus the preset rows above when Auto applied).
-        if (firstLoadKey != null && decision != null && (decision.show || decision.recordSilently)) {
-            if (decision.show) {
-                emitFirstLoad(R.string.first_load_step_settings, 2, reasonText, emptyList())
-            }
+        if (decision?.show == true && firstLoadKey != null) {
+            // Step 4: ticker every applied setting, then write the
+            // v2 record so later launches skip straight to Preparing.
             val labelAfter = presetLabel()
+            val appliedChanges =
+                video.ps2Graphics?.let { FirstLoadLogic.ps2Changes(labelAfter, it) }
+                    ?: FirstLoadLogic.profileChanges(
+                        labelAfter,
+                        video.maxSurfaceHeight,
+                        video.profile
+                            .configure(systemCoreConfig, video.batterySaver)
+                            .defaultSettings
+                            .filter { seeded ->
+                                systemCoreConfig.defaultSettings.none {
+                                    it.key == seeded.key && it.value == seeded.value
+                                }
+                            }.map { it.key to it.value },
+                    )
+            ticker += appliedChanges
             if (autoAppliedProfile != null && labelAfter != autoAppliedProfile) {
                 autoAppliedProfile = null
             }
@@ -374,25 +469,23 @@ class GameViewModelRetroGameView(
                 .putString(
                     firstLoadKey,
                     FirstLoadRecord(labelAfter, tier, fingerprint, autoAppliedProfile).encode(),
-                ).apply()
-            if (decision.show) {
-                val changes =
-                    video.ps2Graphics?.let { FirstLoadLogic.ps2Changes(labelAfter, it) }
-                        ?: FirstLoadLogic.profileChanges(
-                            labelAfter,
-                            video.maxSurfaceHeight,
-                            video.profile
-                                .configure(systemCoreConfig, video.batterySaver)
-                                .defaultSettings
-                                .filter { seeded ->
-                                    systemCoreConfig.defaultSettings.none {
-                                        it.key == seeded.key && it.value == seeded.value
-                                    }
-                                }.map { it.key to it.value },
-                        )
-                emitFirstLoad(R.string.first_load_step_load, 3, reasonText, changes)
-            }
+                ).commit()
+            ticker += "Settings written for this game"
+            emitFirstLoad(R.string.first_load_step_load, 0.75f, reasonText)
         }
+        // Applied preset + rows, logged every launch so a report
+        // shows what actually ran, not what a chip claimed.
+        val appliedLog =
+            "preset label=${presetLabel()} profile=${video.profile.key} " +
+                "batterySaver=${video.batterySaver} " +
+                (
+                    video.ps2Graphics
+                        ?.variables(video.batterySaver)
+                        ?.joinToString(",") { "${it.key}=${it.value}" }
+                        ?: "surfaceCap=${video.maxSurfaceHeight ?: "native"}"
+                )
+        Timber.i(appliedLog)
+        GameExitDiagnostics.recordAction(appContext, appliedLog)
         // Keep the same defaults when returning from the in-game options menu.
         sessionCoreConfig = video.ps2Graphics?.let { graphics ->
             val options = graphics.variables(video.batterySaver)

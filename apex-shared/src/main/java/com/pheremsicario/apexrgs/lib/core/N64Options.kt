@@ -14,7 +14,7 @@ object N64Options {
             else -> false
         }
 
-    // A previous raw menu could select ParaLLEl-RDP, which requires a Vulkan frontend.
+    // A previous raw menu could select ParaLLEl-RDP, which needs a frontend this app is not.
     fun forLaunch(options: Map<String, String>): Map<String, String> =
         when (options[RENDERER]) {
             HARDWARE, SOFTWARE -> options

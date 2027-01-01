@@ -290,16 +290,40 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
         val fullPos = fullScreenPosition.value
         val viewPos = viewportPosition.value
 
-        LaunchedEffect(fullPos, viewPos) {
-            if (fullPos == null || viewPos == null) return@LaunchedEffect
-            if (fullPos.isEmpty || viewPos.isEmpty) return@LaunchedEffect
+        LaunchedEffect(fullPos, viewPos, isLandscape) {
+            if (fullPos == null || fullPos.isEmpty) return@LaunchedEffect
+            // A collapsed game-view box (portrait layout before the
+            // controls settle) must never reach native as a tiny or
+            // zero viewport — that is a black game area with live
+            // controls. Fall back to the portrait game area (full
+            // width, top 48%) or the full screen in landscape.
+            val measured =
+                viewPos?.takeIf { !it.isEmpty }?.let {
+                    RectF(
+                        (it.left - fullPos.left) / fullPos.width,
+                        (it.top - fullPos.top) / fullPos.height,
+                        (it.right - fullPos.left) / fullPos.width,
+                        (it.bottom - fullPos.top) / fullPos.height,
+                    )
+                }
+            val usable =
+                measured != null &&
+                    measured.width() >= 0.5f &&
+                    measured.height() >= 0.2f
             val viewport =
-                RectF(
-                    (viewPos.left - fullPos.left) / fullPos.width,
-                    (viewPos.top - fullPos.top) / fullPos.height,
-                    (viewPos.right - fullPos.left) / fullPos.width,
-                    (viewPos.bottom - fullPos.top) / fullPos.height,
-                )
+                if (usable) {
+                    measured!!
+                } else {
+                    GameExitDiagnostics.recordAction(
+                        screenContext,
+                        "viewport fallback landscape=$isLandscape measured=" +
+                            (
+                                measured?.let { "%.3f,%.3f-%.3f,%.3f".format(it.left, it.top, it.right, it.bottom) }
+                                    ?: "none"
+                            ),
+                    )
+                    if (isLandscape) RectF(0f, 0f, 1f, 1f) else RectF(0f, 0f, 1f, 0.48f)
+                }
             viewModel.retroGameView.updateViewport(viewport)
         }
 

@@ -54,7 +54,6 @@
     <string name="hardware_gpu">GPU · %1$s · %2$s · %3$d extensions · max texture %4$d</string>
     <string name="hardware_memory">Memory · %1$.1f GiB RAM · %2$d MiB app class · %3$d CPU cores · %4$s</string>
     <string name="hardware_display">Display · %1$s</string>
-    <string name="hardware_vulkan">Vulkan · %1$s detected (PS2 renders with OpenGL)</string>
     <string name="hardware_audio">Audio · %1$d Hz · %2$d frames per buffer · %3$s</string>
     <string name="hardware_audio_low_latency">low-latency feature</string>
     <string name="hardware_audio_standard">standard audio path</string>
@@ -243,9 +242,14 @@
     <string name="first_load_step_preset">Applying preset…</string>
     <string name="first_load_step_settings">Writing settings…</string>
     <string name="first_load_step_load">Loading game…</string>
-    <string name="first_load_reason_first">First launch: Auto preset for this phone, applied below. Change it any time in the game menu.</string>
-    <string name="first_load_reason_preset">Preset changed since last launch. What is applied now:</string>
-    <string name="first_load_reason_hardware">Hardware changed since last launch. What is applied now:</string>
+    <string name="first_load_reason_first">First launch after the update. Pick a preset, then Start — it is applied and written before the game loads.</string>
+    <string name="first_load_reason_preset">Preset changed since last launch. Pick a preset, then Start.</string>
+    <string name="first_load_reason_hardware">Hardware changed since last launch. Pick a preset, then Start.</string>
+    <string name="first_load_step_choose">Choose a preset…</string>
+    <string name="first_load_choose">Preset for this game</string>
+    <string name="first_load_auto_chip">Auto (%1$s)</string>
+    <string name="first_load_keep_current">Keep current</string>
+    <string name="first_load_start">Start game</string>
 
     <string name="game_toast_settings_button_using_gamepad">Gamepad detected. Access settings menu with %1$s.</string>
     <string name="game_toast_load_state_failed">Cannot load this state</string>

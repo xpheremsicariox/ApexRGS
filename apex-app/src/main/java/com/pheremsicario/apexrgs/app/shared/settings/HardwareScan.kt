@@ -11,8 +11,8 @@ import java.net.URLEncoder
  * Thermal headroom is momentary, so it is refreshed on every read and
  * never served from the cache.
  *
- * Vulkan is detected for information and Auto tier scoring only. The
- * PS2 renderer is OpenGL; nothing here reintroduces a Vulkan path.
+ * Auto tier scoring uses GPU family, RAM, cores, GLES version and
+ * refresh rate only — the same OpenGL path the games render with.
  */
 data class HardwareScan(
     val socManufacturer: String? = null,
@@ -32,9 +32,6 @@ data class HardwareScan(
     val maxTextureSize: Int = 0,
     /** Packed reqGlEsVersion, e.g. 0x30002 for OpenGL ES 3.2. */
     val glesVersion: Int = 0,
-    val vulkanPresent: Boolean = false,
-    /** Packed Vulkan version (major shl 22, minor shl 12), 0 when absent. */
-    val vulkanVersion: Int = 0,
     val displayRefreshHz: Float = 0f,
     /** Supported modes as "width x height @ refreshHz", best first. */
     val displayModes: List<String> = emptyList(),
@@ -50,16 +47,8 @@ data class HardwareScan(
 
     val glesLabel: String get() = "${glesVersion ushr 16}.${glesVersion and 0xffff}"
 
-    val vulkanLabel: String?
-        get() =
-            if (!vulkanPresent) {
-                null
-            } else {
-                "${(vulkanVersion ushr 22) and 0x3ff}.${(vulkanVersion ushr 12) and 0x3ff}"
-            }
-
     /**
-     * Tier score from GPU family, RAM, cores, GLES, Vulkan version and
+     * Tier score from GPU family, RAM, cores, GLES version and
      * refresh rate. Points are deliberately coarse: this picks a sane
      * Auto starting preset, it is not a benchmark.
      */
@@ -68,7 +57,6 @@ data class HardwareScan(
             ramPoints() +
             corePoints() +
             glesPoints() +
-            vulkanPoints() +
             refreshPoints()
 
     fun tier(): PhoneTuning =
@@ -103,7 +91,6 @@ data class HardwareScan(
             if (ramTotalMiB > 0) add("%.1f GiB RAM".format(ramTotalMiB / 1024.0))
             if (cpuCores > 0) add("$cpuCores CPU cores")
             if (glesVersion > 0) add("OpenGL ES $glesLabel")
-            vulkanLabel?.let { add("Vulkan $it") }
             if (displayRefreshHz > 0) add("${displayRefreshHz.toInt()} Hz display")
         }
 
@@ -130,14 +117,6 @@ data class HardwareScan(
             glesVersion >= 0x30001 -> 7
             glesVersion >= 0x30000 -> 4
             else -> 0
-        }
-
-    private fun vulkanPoints(): Int =
-        when {
-            !vulkanPresent -> 0
-            vulkanVersion >= (1 shl 22) or (3 shl 12) -> 8
-            vulkanVersion >= (1 shl 22) or (1 shl 12) -> 5
-            else -> 3
         }
 
     private fun refreshPoints(): Int =
@@ -167,8 +146,6 @@ data class HardwareScan(
                 "glExtensionsCount" to glExtensionsCount.toString(),
                 "maxTextureSize" to maxTextureSize.toString(),
                 "glesVersion" to glesVersion.toString(),
-                "vulkanPresent" to vulkanPresent.toString(),
-                "vulkanVersion" to vulkanVersion.toString(),
                 "displayRefreshHz" to displayRefreshHz.toString(),
                 "displayModes" to displayModes.joinToString(";"),
                 "audioSampleRate" to audioSampleRate.toString(),
@@ -183,8 +160,8 @@ data class HardwareScan(
     }
 
     companion object {
-        const val HIGH_SCORE = 66
-        const val STANDARD_SCORE = 42
+        const val HIGH_SCORE = 58
+        const val STANDARD_SCORE = 36
 
         fun decode(encoded: String): HardwareScan? =
             runCatching {
@@ -215,8 +192,6 @@ data class HardwareScan(
                     glExtensionsCount = fields["glExtensionsCount"]?.toIntOrNull() ?: 0,
                     maxTextureSize = fields["maxTextureSize"]?.toIntOrNull() ?: 0,
                     glesVersion = fields["glesVersion"]?.toIntOrNull() ?: 0,
-                    vulkanPresent = fields["vulkanPresent"] == "true",
-                    vulkanVersion = fields["vulkanVersion"]?.toIntOrNull() ?: 0,
                     displayRefreshHz = fields["displayRefreshHz"]?.toFloatOrNull() ?: 0f,
                     displayModes =
                         text("displayModes")?.split(";")?.filter { it.isNotEmpty() }

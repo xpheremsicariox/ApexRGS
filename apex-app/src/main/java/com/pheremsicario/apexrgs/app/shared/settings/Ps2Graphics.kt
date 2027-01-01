@@ -524,7 +524,10 @@ object Ps2PresetStore {
             }
             else -> return false
         }
-        editor.apply()
+        // Commit, not apply: the launch snapshot reads these rows
+        // immediately after a preset tap on the optimizing screen,
+        // and the rows on disk must be the rows that launch.
+        editor.commit()
         return true
     }
 

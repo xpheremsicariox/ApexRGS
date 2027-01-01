@@ -331,6 +331,9 @@ class BaseGameScreenViewModel(
 
     fun getGameState(): Flow<GameViewModelRetroGameView.GameState> = retroGameView.getGameState()
 
+    /** Start tap on the first-launch optimizing screen. */
+    fun confirmFirstLoadChoice(key: String) = retroGameView.confirmFirstLoadChoice(key)
+
     fun getSideEffects(): Flow<GameViewModelSideEffects.UiEffect> = sideEffects.getUiEffects()
 
     fun getTiltConfiguration(): Flow<TiltConfiguration> = tilt.getTiltConfiguration()

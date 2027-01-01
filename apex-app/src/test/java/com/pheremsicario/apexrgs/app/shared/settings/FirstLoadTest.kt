@@ -8,68 +8,53 @@ import org.junit.Test
 
 class FirstLoadTest {
     @Test
-    fun firstLaunchOfNewGameShowsAndAutoApplies() {
-        val decision =
-            FirstLoadLogic.decide(
-                record = null,
-                hasExistingSettings = false,
-                presetLabel = "inherit",
-                tier = "standard",
-                fingerprint = "fp1",
-            )
-        assertTrue(decision.show)
-        assertEquals(FirstLoadReason.FIRST_LAUNCH, decision.reason)
-        assertTrue(decision.autoApply)
-    }
-
-    @Test
-    fun existingGameIsRecordedSilentlyNeverShownOrOverwritten() {
-        val decision =
-            FirstLoadLogic.decide(
-                record = null,
-                hasExistingSettings = true,
-                presetLabel = "quality",
-                tier = "high",
-                fingerprint = "fp1",
-            )
-        assertFalse(decision.show)
-        assertFalse(decision.autoApply)
-        assertTrue(decision.recordSilently)
+    fun firstLaunchShowsChoiceForNewAndExistingGamesAlike() {
+        // No v2 record: screen shows whether the game is brand new
+        // or already had settings before the update. Nothing is
+        // recorded silently anymore.
+        for (label in listOf("inherit", "speed", "quality", "custom", "battery")) {
+            val decision =
+                FirstLoadLogic.decide(
+                    record = null,
+                    presetLabel = label,
+                    tier = "standard",
+                    fingerprint = "fp1",
+                )
+            assertTrue(label, decision.show)
+            assertEquals(FirstLoadReason.FIRST_LAUNCH, decision.reason)
+        }
     }
 
     @Test
     fun laterLaunchesWithNothingChangedDoNotShow() {
         val record = FirstLoadRecord("balanced", "high", "fp1", "balanced")
-        val decision = FirstLoadLogic.decide(record, true, "balanced", "high", "fp1")
+        val decision = FirstLoadLogic.decide(record, "balanced", "high", "fp1")
         assertFalse(decision.show)
         assertNull(decision.reason)
-        assertFalse(decision.autoApply)
-        assertFalse(decision.recordSilently)
     }
 
     @Test
-    fun presetChangeReshowsWithReasonAndNeverAutoApplies() {
+    fun presetOrHardwareChangeReshowsWithReason() {
         val record = FirstLoadRecord("balanced", "high", "fp1", "balanced")
-        val decision = FirstLoadLogic.decide(record, true, "quality", "high", "fp1")
-        assertTrue(decision.show)
-        assertEquals(FirstLoadReason.PRESET_CHANGED, decision.reason)
-        assertFalse(decision.autoApply)
+        val preset = FirstLoadLogic.decide(record, "quality", "high", "fp1")
+        assertTrue(preset.show)
+        assertEquals(FirstLoadReason.PRESET_CHANGED, preset.reason)
+        val hardware = FirstLoadLogic.decide(record, "balanced", "standard", "fp2")
+        assertTrue(hardware.show)
+        assertEquals(FirstLoadReason.HARDWARE_CHANGED, hardware.reason)
     }
 
     @Test
-    fun hardwareChangeReshowsAndReappliesOnlyWhileAutoPresetInEffect() {
-        val autoRecord = FirstLoadRecord("speed", "standard", "fp1", "speed")
-        val reapplied = FirstLoadLogic.decide(autoRecord, true, "speed", "high", "fp2")
-        assertTrue(reapplied.show)
-        assertEquals(FirstLoadReason.HARDWARE_CHANGED, reapplied.reason)
-        assertTrue(reapplied.autoApply)
-
-        // Player moved to their own preset: show the reason, touch nothing.
-        val ownRecord = FirstLoadRecord("quality", "standard", "fp1", null)
-        val untouched = FirstLoadLogic.decide(ownRecord, true, "quality", "high", "fp2")
-        assertTrue(untouched.show)
-        assertEquals(FirstLoadReason.HARDWARE_CHANGED, untouched.reason)
-        assertFalse(untouched.autoApply)
+    fun choicesDefaultToAutoExceptBatteryAndCustomKeepCurrent() {
+        val (chips, default) = FirstLoadLogic.choicesFor("speed")
+        assertEquals(listOf("inherit", "balanced", "speed", "quality"), chips)
+        assertEquals("inherit", default)
+        for (label in listOf("battery", "custom")) {
+            val (keepChips, keepDefault) = FirstLoadLogic.choicesFor(label)
+            assertEquals(FirstLoadLogic.KEEP_CURRENT, keepChips.first())
+            assertEquals(FirstLoadLogic.KEEP_CURRENT, keepDefault)
+            assertTrue(keepChips.containsAll(FirstLoadLogic.choiceKeys))
+        }
     }
 
     @Test

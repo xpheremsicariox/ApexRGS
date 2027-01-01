@@ -241,7 +241,6 @@ private fun DetectedHardwareLines(scan: HardwareScan) {
             if (scan.displayModes.isNotEmpty()) {
                 add(stringResource(R.string.hardware_display, scan.displayModes.joinToString(", ")))
             }
-            scan.vulkanLabel?.let { add(stringResource(R.string.hardware_vulkan, it)) }
             if (scan.audioSampleRate > 0) {
                 add(
                     stringResource(
