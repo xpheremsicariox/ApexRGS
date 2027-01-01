@@ -1,8 +1,5 @@
 package com.pheremsicario.apexrgs.app.mobile.feature.game
 
-import android.app.ActivityManager
-import android.content.Context
-import android.os.Process
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,28 +33,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.alorma.compose.settings.storage.base.SettingValueState
 import com.pheremsicario.apexrgs.R
+import com.pheremsicario.apexrgs.app.shared.settings.HardwareScan
+import com.pheremsicario.apexrgs.app.shared.settings.HardwareScanner
 import com.pheremsicario.apexrgs.app.shared.settings.PerformanceProfile
-import com.pheremsicario.apexrgs.app.shared.settings.PhoneHardware
 import com.pheremsicario.apexrgs.app.shared.settings.Ps2Graphics
+import com.pheremsicario.apexrgs.app.shared.settings.Ps2PresetStore
 import com.pheremsicario.apexrgs.app.utils.android.settings.indexPreferenceState
 import com.pheremsicario.apexrgs.lib.library.GameSystem
 import com.pheremsicario.apexrgs.lib.library.SystemID
 import com.pheremsicario.apexrgs.lib.library.db.entity.Game
+import com.pheremsicario.apexrgs.lib.preferences.SharedPreferencesHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-
-private fun readPhone(context: Context): PhoneHardware? {
-    val manager = context.getSystemService(ActivityManager::class.java) ?: return null
-    val memory = ActivityManager.MemoryInfo()
-    manager.getMemoryInfo(memory)
-    return PhoneHardware(
-        ramMiB = memory.totalMem / (1024 * 1024),
-        cores = Runtime.getRuntime().availableProcessors(),
-        gles = manager.deviceConfigurationInfo.reqGlEsVersion,
-        lowRam = manager.isLowRamDevice,
-        is64Bit = Process.is64Bit(),
-    ).takeIf { it.ramMiB > 0 && it.gles >= 0x10000 }
-}
 
 private fun profileKeys(system: SystemID): List<String> =
     if (system == SystemID.PS2_DISC) Ps2Graphics.profiles else PerformanceProfile.entries.map { it.key }
@@ -79,23 +66,40 @@ internal fun GameOptimizerDialog(
     game: Game,
     profile: SettingValueState<Int>,
     recentSpeed: Int?,
+    onApplyPs2Preset: ((String) -> Unit)? = null,
     dismiss: () -> Unit,
 ) {
     val context = LocalContext.current.applicationContext
     val system = GameSystem.findById(game.systemId)
-    val choices = profileKeys(system.id)
-    val current = choices.getOrNull(profile.value) ?: PerformanceProfile.INHERIT.key
-    val result by produceState<Result<PhoneHardware?>?>(null, game.fileUri) {
-        value = withContext(Dispatchers.IO) { runCatching { readPhone(context) } }
+    val isPs2 = system.id == SystemID.PS2_DISC
+    // Custom is a derived label, never a choice to apply.
+    val choices = profileKeys(system.id) - Ps2Graphics.CUSTOM
+    val current = profileKeys(system.id).getOrNull(profile.value) ?: PerformanceProfile.INHERIT.key
+    val result by produceState<Result<HardwareScan?>?>(null, game.fileUri) {
+        value =
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    HardwareScanner.get(
+                        context,
+                        SharedPreferencesHelper.getSharedPreferences(context),
+                    )
+                }
+            }
     }
-    val phone = result?.getOrNull()
-    val recommendation = phone?.forGame(system.id, recentSpeed)
+    val scan = result?.getOrNull()
+    val recommendation = scan?.forGame(system.id, recentSpeed)
     // Keep edits local until Save, including when the scan finishes or the phone rotates.
     var manual by rememberSaveable(game.systemId, game.fileUri) { mutableStateOf<String?>(null) }
-    val selected = manual ?: recommendation?.key ?: current
+    // A hand-tuned Custom setup is never pre-selected for overwrite:
+    // the recommendation only becomes the selection once tapped.
+    val selected =
+        manual ?: if (current == Ps2Graphics.CUSTOM) current else recommendation?.key ?: current
     val labels =
         PerformanceProfile.entries.associate { it.key to it.label } +
-            (Ps2Graphics.BATTERY to R.string.ps2_graphics_saver)
+            mapOf(
+                Ps2Graphics.BATTERY to R.string.ps2_graphics_saver,
+                Ps2Graphics.CUSTOM to R.string.ps2_graphics_custom,
+            )
     AlertDialog(
         onDismissRequest = dismiss,
         title = {
@@ -119,7 +123,7 @@ internal fun GameOptimizerDialog(
                     ),
                     style = MaterialTheme.typography.bodySmall,
                 )
-                if (phone != null && recommendation != null) {
+                if (scan != null && recommendation != null) {
                     Text(
                         stringResource(R.string.optimize_recommended, stringResource(recommendation.label)),
                         style = MaterialTheme.typography.titleSmall,
@@ -127,14 +131,13 @@ internal fun GameOptimizerDialog(
                     )
                     Text(
                         stringResource(
-                            R.string.phone_scan_hardware,
-                            phone.ramMiB / 1024.0,
-                            phone.cores,
-                            phone.gles ushr 16,
-                            phone.gles and 0xffff,
+                            R.string.optimize_auto_reason,
+                            scan.tier().key.replaceFirstChar { it.uppercase() },
+                            scan.reasonFactors().joinToString(" · "),
                         ),
                         style = MaterialTheme.typography.bodySmall,
                     )
+                    DetectedHardwareLines(scan)
                     if (recentSpeed != null) {
                         Text(
                             stringResource(R.string.optimize_speed, recentSpeed),
@@ -146,7 +149,12 @@ internal fun GameOptimizerDialog(
                         stringResource(if (result == null) R.string.phone_scan_reading else R.string.phone_scan_failed),
                     )
                 }
-                Text(stringResource(R.string.optimize_next_launch), style = MaterialTheme.typography.bodySmall)
+                Text(
+                    stringResource(
+                        if (isPs2) R.string.optimize_next_launch_ps2 else R.string.optimize_next_launch,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                )
                 Column(Modifier.selectableGroup()) {
                     choices.forEach { choice ->
                         Row(
@@ -171,9 +179,24 @@ internal fun GameOptimizerDialog(
         },
         confirmButton = {
             Button(
-                enabled = manual != null || recommendation != null,
+                enabled = manual != null || (recommendation != null && current != Ps2Graphics.CUSTOM),
                 onClick = {
-                    profile.value = choices.indexOf(selected)
+                    if (isPs2 && selected != Ps2Graphics.CUSTOM) {
+                        // Materialize the whole bundle, not just the
+                        // label. In-game, the hoisted rows move too.
+                        if (onApplyPs2Preset != null) {
+                            onApplyPs2Preset(selected)
+                        } else {
+                            Ps2PresetStore.apply(
+                                SharedPreferencesHelper.getSharedPreferences(context),
+                                Ps2Graphics.Keys("${game.systemId}|${game.fileUri}"),
+                                selected,
+                            )
+                            profile.value = profileKeys(system.id).indexOf(selected)
+                        }
+                    } else {
+                        profile.value = choices.indexOf(selected)
+                    }
                     Toast.makeText(context, R.string.optimize_saved, Toast.LENGTH_SHORT).show()
                     dismiss()
                 },
@@ -183,4 +206,63 @@ internal fun GameOptimizerDialog(
             TextButton(onClick = dismiss) { Text(stringResource(R.string.cancel)) }
         },
     )
+}
+
+/** Detected hardware, plainly: chip, GPU, memory, display, audio. */
+@Composable
+private fun DetectedHardwareLines(scan: HardwareScan) {
+    val lines =
+        buildList {
+            val chip =
+                listOfNotNull(scan.socManufacturer, scan.socModel)
+                    .joinToString(" ")
+                    .ifEmpty { listOfNotNull(scan.board, scan.hardware).joinToString(" · ") }
+            if (chip.isNotEmpty()) add(stringResource(R.string.hardware_chip, chip))
+            scan.gpuRenderer?.let {
+                add(
+                    stringResource(
+                        R.string.hardware_gpu,
+                        it,
+                        scan.glVersion ?: "OpenGL ES ${scan.glesLabel}",
+                        scan.glExtensionsCount,
+                        scan.maxTextureSize,
+                    ),
+                )
+            }
+            add(
+                stringResource(
+                    R.string.hardware_memory,
+                    scan.ramTotalMiB / 1024.0,
+                    scan.memoryClassMiB,
+                    scan.cpuCores,
+                    scan.abis.firstOrNull() ?: "",
+                ),
+            )
+            if (scan.displayModes.isNotEmpty()) {
+                add(stringResource(R.string.hardware_display, scan.displayModes.joinToString(", ")))
+            }
+            scan.vulkanLabel?.let { add(stringResource(R.string.hardware_vulkan, it)) }
+            if (scan.audioSampleRate > 0) {
+                add(
+                    stringResource(
+                        R.string.hardware_audio,
+                        scan.audioSampleRate,
+                        scan.audioFramesPerBuffer,
+                        stringResource(
+                            if (scan.lowLatencyAudioFeature) {
+                                R.string.hardware_audio_low_latency
+                            } else {
+                                R.string.hardware_audio_standard
+                            },
+                        ),
+                    ),
+                )
+            }
+            scan.thermalHeadroom?.let {
+                add(stringResource(R.string.hardware_thermal, (it * 100).toInt()))
+            }
+        }
+    lines.forEach { line ->
+        Text(line, style = MaterialTheme.typography.bodySmall)
+    }
 }

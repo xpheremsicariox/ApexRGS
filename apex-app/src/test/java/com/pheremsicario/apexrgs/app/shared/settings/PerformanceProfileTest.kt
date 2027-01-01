@@ -36,7 +36,8 @@ class PerformanceProfileTest {
         val keys = PerformanceProfile.systems.map(PerformanceProfile::preferenceKey)
         assertEquals(
             setOf("psx", "ps2_disc", "n64", "psp", "gc", "dreamcast")
-                .map { "performance_profile_$it" }.toSet(),
+                .map { "performance_profile_$it" }
+                .toSet(),
             keys.toSet(),
         )
     }
@@ -81,7 +82,7 @@ class PerformanceProfileTest {
         assertEquals(1, fast.defaultSettings.count { it.key == "ppsspp_frame_duplication" })
         assertEquals("960x544", quality.configure(psp).option("ppsspp_internal_resolution"))
         assertEquals("enabled", psp.option("ppsspp_frame_duplication"))
-        assertSame(psp, balanced.configure(psp))
+        assertEquals("720x408", balanced.configure(psp).option("ppsspp_internal_resolution"))
         assertSame(psp, PerformanceProfile.INHERIT.configure(psp))
     }
 
@@ -92,6 +93,8 @@ class PerformanceProfileTest {
         assertEquals("True", fast.option("mupen64plus-FrameDuping"))
         assertEquals("False", fast.option("mupen64plus-HybridFilter"))
         assertEquals("320x240", fast.option("mupen64plus-43screensize"))
+        assertEquals("640x480", balanced.configure(n64).option("mupen64plus-43screensize"))
+        assertEquals("True", balanced.configure(n64).option("mupen64plus-HybridFilter"))
         assertEquals("640x480", quality.configure(n64).option("mupen64plus-43screensize"))
         assertNull(quality.configure(n64).option("mupen64plus-HybridFilter"))
     }
@@ -100,6 +103,7 @@ class PerformanceProfileTest {
     fun dolphinProfilesUseSeparateResolutionSettings() {
         val dolphin = config(CoreID.DOLPHIN, CoreVariable("dolphin_efb_scale", "1"))
         assertEquals("1", speed.configure(dolphin).option("dolphin_efb_scale"))
+        assertEquals("1.5", balanced.configure(dolphin).option("dolphin_efb_scale"))
         assertEquals("2", quality.configure(dolphin).option("dolphin_efb_scale"))
         assertEquals("0.80", speed.configure(dolphin).option("dolphin_cpu_clock_rate"))
         assertEquals("3", speed.configure(dolphin).option("dolphin_shader_compilation_mode"))

@@ -6,11 +6,13 @@ import com.pheremsicario.apexrgs.R
 import com.pheremsicario.apexrgs.app.mobile.feature.game.GameActivity
 import com.pheremsicario.apexrgs.app.mobile.feature.gamemenu.GameMenuActivity
 import com.pheremsicario.apexrgs.app.shared.main.GameLaunchTaskHandler
+import com.pheremsicario.apexrgs.app.shared.settings.LaunchCrashFlag
 import com.pheremsicario.apexrgs.app.tv.game.TVGameActivity
 import com.pheremsicario.apexrgs.app.tv.gamemenu.TVGameMenuActivity
 import com.pheremsicario.apexrgs.common.displayToast
 import com.pheremsicario.apexrgs.lib.library.GameSystem
 import com.pheremsicario.apexrgs.lib.library.db.entity.Game
+import com.pheremsicario.apexrgs.lib.preferences.SharedPreferencesHelper
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
@@ -42,6 +44,12 @@ class GameLauncher(
 
         GlobalScope.launch {
             val coreConfig = system.systemCoreConfigs.single()
+            // Committed synchronously: if the game process crashes,
+            // this flag is what the sheet reads next time.
+            LaunchCrashFlag.markStarted(
+                SharedPreferencesHelper.getSharedPreferences(activity.applicationContext),
+                "${game.systemId}|${game.fileUri}",
+            )
             gameLaunchTaskHandler.handleGameStart(activity.applicationContext)
             BaseGameActivity.launchGame(activity, coreConfig, game, loadSave, leanback)
         }

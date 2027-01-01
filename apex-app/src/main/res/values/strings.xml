@@ -37,11 +37,28 @@
     <string name="settings_category_performance">Performance by console</string>
     <string name="settings_description_profiles">Speed lowers graphics load. Quality favors sharper images. Performance mode, battery saver and heat can limit automatic profiles.</string>
     <string name="optimize_game">Optimize this game</string>
+    <string name="game_settings_title">Settings</string>
+    <string name="game_settings_hint">For this game only. Changes apply next launch; no need to start the game first.</string>
+    <string name="game_settings_crashed">Last launch did not exit cleanly. Resetting this game's settings to defaults can fix a bad preset or row.</string>
+    <string name="game_settings_reset">Reset game settings to defaults</string>
+    <string name="game_settings_reset_confirm">Remove the preset and every per-game setting for %1$s? Saves, cheats, name and cover stay.</string>
+    <string name="game_settings_done">Done</string>
     <string name="optimize_hint">Scan this phone and choose a profile for this game</string>
     <string name="optimize_current">%1$s · Saved profile · %2$s</string>
     <string name="optimize_recommended">Recommended · %1$s</string>
     <string name="optimize_speed">Recent game speed · %1$d%%</string>
-    <string name="optimize_next_launch">Choose a profile for the next launch. Battery saver and heat can limit quality.</string>
+    <string name="optimize_next_launch">Choose a profile for the next launch. It only seeds launch defaults: core options you saved yourself always win. Battery saver and heat can limit quality.</string>
+    <string name="optimize_next_launch_ps2">Choose a preset for the next launch. It writes this game's graphics and performance rows; aspect ratio and patches stay yours. Battery saver and heat can limit quality.</string>
+    <string name="optimize_auto_reason">Auto · %1$s tier · %2$s</string>
+    <string name="hardware_chip">Chip · %1$s</string>
+    <string name="hardware_gpu">GPU · %1$s · %2$s · %3$d extensions · max texture %4$d</string>
+    <string name="hardware_memory">Memory · %1$.1f GiB RAM · %2$d MiB app class · %3$d CPU cores · %4$s</string>
+    <string name="hardware_display">Display · %1$s</string>
+    <string name="hardware_vulkan">Vulkan · %1$s detected (PS2 renders with OpenGL)</string>
+    <string name="hardware_audio">Audio · %1$d Hz · %2$d frames per buffer · %3$s</string>
+    <string name="hardware_audio_low_latency">low-latency feature</string>
+    <string name="hardware_audio_standard">standard audio path</string>
+    <string name="hardware_thermal">Thermal headroom · %1$d%%</string>
     <string name="optimize_save">Save for this game</string>
     <string name="optimize_saved">Profile saved. Close and reopen this game to apply it.</string>
     <string name="phone_scan_hardware">%1$.1f GiB RAM · %2$d CPU cores · OpenGL ES %3$d.%4$d</string>
@@ -220,6 +237,15 @@
     <string name="game_menu_tilt_sensor">Tilt Sensor</string>
 
     <string name="game_loading_preparing_game">Preparing game…</string>
+    <string name="game_loading_preparing_title">Preparing %1$s…</string>
+    <string name="first_load_heading">Optimizing game for performance</string>
+    <string name="first_load_step_scan">Scanning hardware…</string>
+    <string name="first_load_step_preset">Applying preset…</string>
+    <string name="first_load_step_settings">Writing settings…</string>
+    <string name="first_load_step_load">Loading game…</string>
+    <string name="first_load_reason_first">First launch: Auto preset for this phone, applied below. Change it any time in the game menu.</string>
+    <string name="first_load_reason_preset">Preset changed since last launch. What is applied now:</string>
+    <string name="first_load_reason_hardware">Hardware changed since last launch. What is applied now:</string>
 
     <string name="game_toast_settings_button_using_gamepad">Gamepad detected. Access settings menu with %1$s.</string>
     <string name="game_toast_load_state_failed">Cannot load this state</string>
@@ -371,7 +397,7 @@
     <string name="apex_menu_save_states">Save states</string>
     <string name="apex_menu_renderer">Renderer</string>
     <string name="apex_menu_psx_renderer">Core renderer (NEON / software GPU)</string>
-    <string name="apex_menu_psx_renderer_hint">PCSX ReARMed renders inside the core; there is no frontend Vulkan/OpenGL switch. Use Enhanced resolution in Display (slow, applies next start).</string>
+    <string name="apex_menu_psx_renderer_hint">PCSX ReARMed renders inside the core; there is no frontend renderer switch. Use Enhanced resolution in Display (slow, applies next start).</string>
     <string name="apex_menu_gpu_frontend">GPU (frontend OpenGL, not PSX GPU)</string>
     <string name="apex_menu_psx_bios_card">PS1 BIOS &amp; memory card</string>
     <string name="apex_menu_psx_bios_loading">Checking BIOS…</string>
@@ -390,9 +416,6 @@
     <string name="apex_menu_pad_restart_now_hint">Reboots the game polling the live pad from boot. Unsaved progress may be lost.</string>
     <string name="apex_menu_touch_analog_diagnostics">Touch sent to core: buttons %1$s (last %2$s) · stick %3$s (last %4$s)</string>
     <string name="apex_menu_renderer_opengl">OpenGL</string>
-    <string name="apex_menu_renderer_vulkan">Vulkan</string>
-    <string name="apex_menu_renderer_software">Software</string>
-    <string name="apex_menu_not_in_core">Auto uses OpenGL. Vulkan and Software are not in this core</string>
     <string name="apex_menu_renderer_auto">Auto</string>
     <string name="apex_menu_database_marker">Set by the game database</string>
     <string name="apex_menu_multitap">Multitap (up to 8 players)</string>
@@ -515,7 +538,7 @@
     <string name="apex_menu_auto_tuning">Automatic performance tuning</string>
     <string name="apex_menu_auto_tuning_hint">Balanced profile when no profile is chosen. Applies next start.</string>
     <string name="apex_menu_profile">Profile for this game</string>
-    <string name="apex_menu_profile_hint">Applies next time the game starts</string>
+    <string name="apex_menu_profile_hint">Seeds launch defaults next start. Core options you saved always win.</string>
     <string name="apex_menu_profile_inherit">Auto</string>
     <string name="apex_menu_profile_speed">Speed</string>
     <string name="apex_menu_profile_balanced">Balanced</string>

@@ -17,9 +17,22 @@ class CoreVariablesManager(
         systemCoreConfig: SystemCoreConfig,
         gameKey: String? = null,
     ): List<CoreVariable> {
-        // ARMSX2 gets a validated session config, including its per-game renderer and staged BIOS.
+        // ARMSX2 gets a validated session config, including its staged BIOS.
         // System-wide raw options must never override this snapshot.
-        if (systemCoreConfig.coreID == CoreID.ARMSX2) return systemCoreConfig.defaultSettings
+        // OpenGL is the only PS2 renderer: force it here too so a
+        // stale saved choice can never reach the core, and never
+        // send the software-worker option.
+        if (systemCoreConfig.coreID == CoreID.ARMSX2) {
+            val session =
+                systemCoreConfig.defaultSettings
+                    .filter { it.key != "armsx2_sw_threads" }
+                    .map { if (it.key == "armsx2_renderer") CoreVariable(it.key, "OpenGL") else it }
+            return if (session.any { it.key == "armsx2_renderer" }) {
+                session
+            } else {
+                session + CoreVariable("armsx2_renderer", "OpenGL")
+            }
+        }
         val defaultMap = convertCoreVariablesToMap(systemCoreConfig.defaultSettings)
         val custom = convertCoreVariablesToMap(retrieveCustomCoreVariables(systemID, systemCoreConfig))
         // PPSSPP uses the same number for a fixed skip and the automatic limit. A saved

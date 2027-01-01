@@ -75,5 +75,5 @@
     <string name="controller_label_dreamcast">Dreamcast controller</string>
     <string name="controller_label_ps2_disc">DualShock 2 (PS2)</string>
     <string name="apexps2_disc_error">PS2 game could not start. %1$s</string>
-    <string name="armsx2_load_error">ARMSX2 could not start. Check the disc and selected BIOS. If using OpenGL, try Software and restart.</string>
+    <string name="armsx2_load_error">ARMSX2 could not start. Check the disc and selected BIOS, then restart.</string>
 </resources>

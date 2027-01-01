@@ -7,10 +7,6 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 object Ps2Extras {
-    val ratings = listOf("Unrated", "Playable", "Issues", "Does not boot")
-
-    fun ratingKey(uri: String) = "ps2_rating_${ControllerTypePrefs.hashKey(uri)}"
-
     fun releaseKey(uri: String) = "ps2_release_${ControllerTypePrefs.hashKey(uri)}"
 
     const val AUTO_BIOS = "ps2_auto_region"

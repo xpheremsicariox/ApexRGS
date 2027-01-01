@@ -19,10 +19,13 @@ data class GameVideoSettings(
                 else -> profile.maxHeight
             }
 
+    // The materialized adaptive row decides; the profile label no
+    // longer forces it. Quality's bundle simply writes it off.
     val adaptivePs2Output: Boolean
         get() =
-            ps2Graphics != null && ps2Graphics.adaptiveOutput && !batterySaver &&
-                profile != PerformanceProfile.QUALITY &&
+            ps2Graphics != null &&
+                ps2Graphics.adaptiveOutput &&
+                !batterySaver &&
                 (ps2Graphics.scale == null || ps2Graphics.scale == "auto" || ps2Graphics.scale == "1x")
 
     fun resolve(

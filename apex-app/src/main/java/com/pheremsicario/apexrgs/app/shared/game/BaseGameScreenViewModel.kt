@@ -4,12 +4,6 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Bitmap
-import android.opengl.EGL14
-import android.opengl.EGLConfig
-import android.opengl.EGLContext
-import android.opengl.EGLDisplay
-import android.opengl.EGLSurface
-import android.opengl.GLES20
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
@@ -38,6 +32,7 @@ import com.pheremsicario.apexrgs.app.shared.input.InputDeviceManager
 import com.pheremsicario.apexrgs.app.shared.rumble.RumbleManager
 import com.pheremsicario.apexrgs.app.shared.settings.ControllerConfigsManager
 import com.pheremsicario.apexrgs.app.shared.settings.HapticFeedbackMode
+import com.pheremsicario.apexrgs.app.shared.settings.HardwareScanner
 import com.pheremsicario.apexrgs.app.shared.settings.Ps2Graphics
 import com.pheremsicario.apexrgs.common.longAnimationDuration
 import com.pheremsicario.apexrgs.lib.controller.ControllerConfig
@@ -271,15 +266,6 @@ class BaseGameScreenViewModel(
             )
     val hasMultiDisk: Boolean get() = system.hasMultiDiskSupport
     val ps2Keys = if (system.id == SystemID.PS2_DISC) Ps2Graphics.Keys("${game.systemId}|${game.fileUri}") else null
-    val ps2DefaultRenderer: String
-        get() =
-            Ps2Graphics.rendererFor(
-                null,
-                sharedPreferences.getString(
-                    CoreVariablesManager.computeSharedPreferenceKey(Ps2Graphics.RENDERER, system.id.dbname),
-                    null,
-                ),
-            )
 
     init {
         viewModelScope.launch {
@@ -814,75 +800,8 @@ class BaseGameScreenViewModel(
             }
         }
 
-    private fun queryGpuRenderer(): String? =
-        runCatching {
-            val display: EGLDisplay = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
-            if (display == EGL14.EGL_NO_DISPLAY) return null
-            val version = IntArray(2)
-            if (!EGL14.eglInitialize(display, version, 0, version, 1)) return null
-            try {
-                val configAttribs =
-                    intArrayOf(
-                        EGL14.EGL_RENDERABLE_TYPE,
-                        EGL14.EGL_OPENGL_ES2_BIT,
-                        EGL14.EGL_SURFACE_TYPE,
-                        EGL14.EGL_PBUFFER_BIT,
-                        EGL14.EGL_NONE,
-                    )
-                val configs = arrayOfNulls<EGLConfig>(1)
-                val numConfigs = IntArray(1)
-                if (!EGL14.eglChooseConfig(
-                        display,
-                        configAttribs,
-                        0,
-                        configs,
-                        0,
-                        1,
-                        numConfigs,
-                        0,
-                    ) ||
-                    numConfigs[0] == 0
-                ) {
-                    return null
-                }
-                val contextAttribs =
-                    intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE)
-                val context: EGLContext =
-                    EGL14.eglCreateContext(
-                        display,
-                        configs[0],
-                        EGL14.EGL_NO_CONTEXT,
-                        contextAttribs,
-                        0,
-                    )
-                if (context == EGL14.EGL_NO_CONTEXT) return null
-                try {
-                    val surfaceAttribs =
-                        intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE)
-                    val surface: EGLSurface =
-                        EGL14.eglCreatePbufferSurface(display, configs[0], surfaceAttribs, 0)
-                    if (surface == EGL14.EGL_NO_SURFACE) return null
-                    try {
-                        if (!EGL14.eglMakeCurrent(display, surface, surface, context)) {
-                            return null
-                        }
-                        GLES20.glGetString(GLES20.GL_RENDERER)
-                    } finally {
-                        EGL14.eglMakeCurrent(
-                            display,
-                            EGL14.EGL_NO_SURFACE,
-                            EGL14.EGL_NO_SURFACE,
-                            EGL14.EGL_NO_CONTEXT,
-                        )
-                        EGL14.eglDestroySurface(display, surface)
-                    }
-                } finally {
-                    EGL14.eglDestroyContext(display, context)
-                }
-            } finally {
-                EGL14.eglTerminate(display)
-            }
-        }.getOrNull()
+    // Shared with the hardware scan: one EGL probe implementation.
+    private fun queryGpuRenderer(): String? = HardwareScanner.gpuInfo()?.renderer
 
     /**
      * Old game-menu dialog, demoted to core-options surface only

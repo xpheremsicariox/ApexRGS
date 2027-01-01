@@ -919,17 +919,6 @@ data class GameSystem(
                                     CoreVariable("armsx2_bios", "selected.bin"),
                                     CoreVariable("armsx2_renderer", "OpenGL"),
                                 ),
-                            exposedSettings =
-                                listOf(
-                                    ExposedSetting(
-                                        "armsx2_renderer",
-                                        R.string.setting_armsx2_renderer,
-                                        arrayListOf(
-                                            ExposedSetting.Value("Software", R.string.setting_armsx2_software),
-                                            ExposedSetting.Value("OpenGL", R.string.setting_armsx2_gl),
-                                        ),
-                                    ),
-                                ),
                             supportedOnlyArchitectures = setOf("arm64-v8a"),
                             statesSupported = true,
                             statesVersion = 1,

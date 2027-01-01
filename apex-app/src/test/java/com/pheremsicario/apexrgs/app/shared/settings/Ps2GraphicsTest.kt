@@ -13,7 +13,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class Ps2GraphicsTest {
-    private val gl = Ps2Graphics("OpenGL", "auto", "auto")
+    private val gl = Ps2Graphics("auto")
 
     @Test
     fun lowRamAutoHonorsExplicitChoices() {
@@ -28,70 +28,51 @@ class Ps2GraphicsTest {
     }
 
     @Test
-    fun perGameChoicesStaySeparateAndInvalidRendererFallsBack() {
+    fun perGameChoicesStaySeparateAndRendererIsAlwaysOpenGl() {
         val keys = Ps2Graphics.Keys("ps2_disc|content://Games/A-B.iso")
         val other = Ps2Graphics.Keys("ps2_disc|content://Games/A_B.iso")
         assertNotEquals(keys.profile, other.profile)
-        assertNotEquals(keys.renderer, other.renderer)
         assertNotEquals(keys.scale, other.scale)
-        assertNotEquals(keys.workers, other.workers)
-        assertEquals("Software", Ps2Graphics.rendererFor("inherit", "Software"))
-        assertEquals("OpenGL", Ps2Graphics.rendererFor("OpenGL", "Software"))
-        assertEquals("Vulkan", Ps2Graphics.rendererFor("Vulkan", "unknown"))
-        assertEquals("OpenGL", Ps2Graphics.rendererFor("inherit", "Vulkan"))
-        val vulkan =
-            Ps2Graphics("Vulkan", "auto", "auto")
-                .variables(PerformanceProfile.BALANCED, false, 8).associate { it.key to it.value }
-        assertEquals("Vulkan", vulkan["armsx2_renderer"])
-        assertEquals("1x", vulkan["armsx2_upscale"])
+        // OpenGL only: no renderer or software-worker choice exists
+        // to save, and the launch variables always say OpenGL with
+        // no software-thread option.
+        val vars = gl.variables(false).associate { it.key to it.value }
+        assertEquals("OpenGL", vars["armsx2_renderer"])
+        assertFalse("armsx2_sw_threads" in vars)
+        val saver = gl.variables(true).associate { it.key to it.value }
+        assertEquals("OpenGL", saver["armsx2_renderer"])
+        assertFalse("armsx2_sw_threads" in saver)
     }
 
     @Test
-    fun scaleAndFilteringFollowPresetAndCapsWithoutChangingClocks() {
+    fun materializedRowsLaunchAsSavedAndOnlySafetyOverlayCaps() {
         fun options(
             scale: String,
-            profile: PerformanceProfile,
             saver: Boolean = false,
-        ) = gl.copy(scale = scale).variables(profile, saver, 8).associate { it.key to it.value }
-        val quality = PerformanceProfile.QUALITY
-        assertEquals("2x", options("auto", quality)["armsx2_upscale"])
-        assertEquals("2x", options("8x", quality)["armsx2_upscale"])
-        assertEquals("1x", options("auto", PerformanceProfile.BALANCED)["armsx2_upscale"])
+        ) = gl.copy(scale = scale).variables(saver).associate { it.key to it.value }
+        // No profile forcing: the saved scale is the launch scale.
         for (scale in listOf("1x", "2x", "3x", "4x")) {
-            assertEquals(scale, options(scale, quality)["armsx2_upscale"])
-            assertEquals("1x", options(scale, PerformanceProfile.SPEED)["armsx2_upscale"])
-            val limited = options(scale, quality, true)
+            assertEquals(scale, options(scale)["armsx2_upscale"])
+            val limited = options(scale, true)
             assertEquals("1x", limited["armsx2_upscale"])
             assertEquals("disabled", limited["armsx2_anisotropic_filtering"])
             assertFalse(limited.keys.any { "audio" in it || "sw_threads" in it })
         }
-    }
-
-    @Test
-    fun softwareStaysNativeAndReservesCpuTime() {
-        fun workers(
-            request: String,
-            cores: Int,
-            saver: Boolean = false,
-        ): String? {
-            val vars =
-                Ps2Graphics("Software", "4x", request)
-                    .variables(PerformanceProfile.QUALITY, saver, cores).associate { it.key to it.value }
-            assertEquals("1x", vars["armsx2_upscale"])
-            assertFalse("armsx2_anisotropic_filtering" in vars)
-            return vars["armsx2_sw_threads"]
-        }
-        assertEquals("1", workers("4", 2))
-        assertEquals("2", workers("4", 4))
-        assertEquals("4", workers("4", 8))
-        assertEquals("2", workers("auto", 8))
-        assertEquals("2", workers("99", 8))
-        assertEquals("1", workers("4", 8, true))
+        assertEquals("1x", options("auto")["armsx2_upscale"])
+        assertEquals("1x", options("8x")["armsx2_upscale"])
+        // Legacy auto rows keep the old profile-driven outcome in
+        // memory only, until a preset or row tap materializes them.
+        assertEquals("2x", Ps2Graphics.legacyScale("quality", "auto"))
+        assertEquals("1x", Ps2Graphics.legacyScale("speed", null))
+        assertEquals("3x", Ps2Graphics.legacyScale("speed", "3x"))
+        assertEquals("2x", Ps2Graphics.legacyAnisotropic("quality", "auto"))
+        assertEquals("disabled", Ps2Graphics.legacyAnisotropic("balanced", null))
+        assertEquals("4x", Ps2Graphics.legacyAnisotropic("speed", "4x"))
     }
 
     @Test
     fun defaultsMatchCoreDefaultsAndExplicitChoicesWin() {
-        val defaults = gl.variables(PerformanceProfile.BALANCED, false, 8).associate { it.key to it.value }
+        val defaults = gl.variables(false).associate { it.key to it.value }
         assertEquals("Auto (4:3 / 3:2 progressive)", defaults["armsx2_aspect_ratio"])
         assertEquals("Automatic", defaults["armsx2_deinterlacing"])
         assertEquals("Bilinear (PS2)", defaults["armsx2_texture_filtering"])
@@ -106,26 +87,25 @@ class Ps2GraphicsTest {
         assertEquals("enabled", defaults["armsx2_mtvu"])
         assertEquals("enabled", defaults["armsx2_instant_vu1"])
         assertEquals("Accurate", defaults["armsx2_hw_download_mode"])
-        // Quality preset drives anisotropic with the value spelling the core accepts.
-        val quality = gl.variables(PerformanceProfile.QUALITY, false, 8).associate { it.key to it.value }
-        assertEquals("2x", quality["armsx2_anisotropic_filtering"])
         val custom =
-            gl.copy(
-                aspectRatio = "16:9",
-                deinterlacing = "Bob TFF",
-                textureFiltering = "Bilinear (Forced)",
-                trilinearFiltering = "Trilinear (Forced)",
-                blendingAccuracy = "Minimum",
-                anisotropicFiltering = "4x",
-                fxaa = true,
-                dithering = "Off",
-                mipmapping = false,
-                eeCycleRate = "75%",
-                eeCycleSkip = "mild",
-                mtvu = false,
-                instantVu1 = false,
-                hwDownloadMode = "Disable Readbacks",
-            ).variables(PerformanceProfile.BALANCED, false, 8).associate { it.key to it.value }
+            gl
+                .copy(
+                    aspectRatio = "16:9",
+                    deinterlacing = "Bob TFF",
+                    textureFiltering = "Bilinear (Forced)",
+                    trilinearFiltering = "Trilinear (Forced)",
+                    blendingAccuracy = "Minimum",
+                    anisotropicFiltering = "4x",
+                    fxaa = true,
+                    dithering = "Off",
+                    mipmapping = false,
+                    eeCycleRate = "75%",
+                    eeCycleSkip = "mild",
+                    mtvu = false,
+                    instantVu1 = false,
+                    hwDownloadMode = "Disable Readbacks",
+                ).variables(false)
+                .associate { it.key to it.value }
         assertEquals("16:9", custom["armsx2_aspect_ratio"])
         assertEquals("Bob TFF", custom["armsx2_deinterlacing"])
         assertEquals("Bilinear (Forced)", custom["armsx2_texture_filtering"])
@@ -142,8 +122,10 @@ class Ps2GraphicsTest {
         assertEquals("Disable Readbacks", custom["armsx2_hw_download_mode"])
         // Invalid saved values fall back to core defaults, never reach the core raw.
         val invalid =
-            gl.copy(aspectRatio = "21:9", eeCycleRate = "42%", hwDownloadMode = "Fast")
-                .variables(PerformanceProfile.BALANCED, false, 8).associate { it.key to it.value }
+            gl
+                .copy(aspectRatio = "21:9", eeCycleRate = "42%", hwDownloadMode = "Fast")
+                .variables(false)
+                .associate { it.key to it.value }
         assertEquals("Auto (4:3 / 3:2 progressive)", invalid["armsx2_aspect_ratio"])
         assertEquals("100% (default)", invalid["armsx2_ee_cycle_rate"])
         assertEquals("Accurate", invalid["armsx2_hw_download_mode"])
@@ -179,12 +161,295 @@ class Ps2GraphicsTest {
     }
 
     @Test
-    fun sessionVariablesKeepSelectedBiosAndPerGameRenderer() =
+    fun sessionVariablesKeepSelectedBiosAndForceOpenGl() =
         runBlocking {
-            val options = gl.variables(PerformanceProfile.BALANCED, false, 8)
+            val options = gl.variables(false)
             val defaults = options + CoreVariable("armsx2_bios", "selected.bin")
             val config = SystemCoreConfig(CoreID.ARMSX2, hashMapOf(), defaultSettings = defaults)
             val manager = CoreVariablesManager { error("Must not load raw system overrides") }
             assertEquals(defaults, manager.getOptionsForCore(SystemID.PS2_DISC, config))
+            // A stale saved renderer or software-worker value in the
+            // session config is migrated to OpenGL / dropped, never
+            // sent to the core as-is.
+            for (stale in listOf("Vulkan", "Software")) {
+                val staleConfig =
+                    SystemCoreConfig(
+                        CoreID.ARMSX2,
+                        hashMapOf(),
+                        defaultSettings =
+                            listOf(
+                                CoreVariable("armsx2_renderer", stale),
+                                CoreVariable("armsx2_sw_threads", "4"),
+                                CoreVariable("armsx2_bios", "selected.bin"),
+                            ),
+                    )
+                val migrated = manager.getOptionsForCore(SystemID.PS2_DISC, staleConfig)
+                assertEquals("OpenGL", migrated.single { it.key == "armsx2_renderer" }.value)
+                assertFalse(migrated.any { it.key == "armsx2_sw_threads" })
+                assertEquals("selected.bin", migrated.single { it.key == "armsx2_bios" }.value)
+            }
+            // No renderer in the config still launches on OpenGL.
+            val bare =
+                SystemCoreConfig(
+                    CoreID.ARMSX2,
+                    hashMapOf(),
+                    defaultSettings = listOf(CoreVariable("armsx2_bios", "selected.bin")),
+                )
+            val bareOptions = manager.getOptionsForCore(SystemID.PS2_DISC, bare)
+            assertEquals("OpenGL", bareOptions.single { it.key == "armsx2_renderer" }.value)
         }
+
+    @Test
+    fun presetTableMatchesTheAgreedBundles() {
+        val battery = Ps2Graphics.bundles.getValue(Ps2Graphics.BATTERY)
+        assertEquals("1x", battery.scale)
+        assertEquals("Minimum", battery.blendingAccuracy)
+        assertEquals("disabled", battery.anisotropicFiltering)
+        assertEquals("75%", battery.eeCycleRate)
+        assertEquals("mild", battery.eeCycleSkip)
+        assertEquals("Disable Readbacks", battery.hwDownloadMode)
+        assertEquals("30", battery.frameCap)
+        assertEquals("Bilinear (PS2)", battery.textureFiltering)
+        assertEquals("Off", battery.trilinearFiltering)
+        assertFalse(battery.fxaa)
+        assertEquals("Off", battery.dithering)
+        assertTrue(battery.mipmapping)
+        assertFalse(battery.adaptiveOutput)
+        assertEquals("large", battery.audioBuffer)
+
+        val speed = Ps2Graphics.bundles.getValue("speed")
+        assertEquals("Unsynchronized", speed.hwDownloadMode)
+        assertTrue(speed.adaptiveOutput)
+        assertEquals("large", speed.audioBuffer)
+        assertEquals(battery.copy(hwDownloadMode = "Unsynchronized", adaptiveOutput = true), speed)
+
+        val balanced = Ps2Graphics.bundles.getValue("balanced")
+        assertEquals("1x", balanced.scale)
+        assertEquals("Basic", balanced.blendingAccuracy)
+        assertEquals("2x", balanced.anisotropicFiltering)
+        assertEquals("100% (default)", balanced.eeCycleRate)
+        assertEquals("disabled", balanced.eeCycleSkip)
+        assertEquals("Accurate", balanced.hwDownloadMode)
+        assertEquals("native", balanced.frameCap)
+        assertEquals("Automatic", balanced.trilinearFiltering)
+        assertFalse(balanced.fxaa)
+        assertEquals("Unscaled", balanced.dithering)
+        assertTrue(balanced.adaptiveOutput)
+        assertEquals("standard", balanced.audioBuffer)
+
+        val quality = Ps2Graphics.bundles.getValue("quality")
+        assertEquals("2x", quality.scale)
+        assertEquals("Medium", quality.blendingAccuracy)
+        assertEquals("4x", quality.anisotropicFiltering)
+        assertTrue(quality.fxaa)
+        assertFalse(quality.adaptiveOutput)
+        assertEquals("low", quality.audioBuffer)
+
+        for (bundle in Ps2Graphics.bundles.values) {
+            assertTrue(bundle.mtvu)
+            assertTrue(bundle.instantVu1)
+            assertTrue(bundle.mipmapping)
+            assertEquals("Bilinear (PS2)", bundle.textureFiltering)
+        }
+        // Renderer/aspect/widescreen are never preset-owned.
+        assertFalse(Ps2Graphics.bundles.values.any { "aspect" in it.fieldMap().keys.joinToString() })
+    }
+
+    @Test
+    fun manualTweakDerivesCustomAndMatchingBundleRestoresLabel() {
+        val balanced = Ps2Graphics.bundles.getValue("balanced").fieldMap()
+        assertEquals(
+            "balanced",
+            Ps2Graphics.deriveLabel("balanced", balanced, balanced.keys),
+        )
+        val tweaked = balanced + ("scale" to "2x")
+        assertEquals(
+            Ps2Graphics.CUSTOM,
+            Ps2Graphics.deriveLabel("balanced", tweaked, tweaked.keys),
+        )
+        assertEquals(
+            "balanced",
+            Ps2Graphics.deriveBase("balanced", "balanced", Ps2Graphics.CUSTOM),
+        )
+        // Tweaking back onto a bundle restores its label, even a
+        // different preset than the base.
+        val quality = Ps2Graphics.bundles.getValue("quality").fieldMap()
+        assertEquals(
+            "quality",
+            Ps2Graphics.deriveLabel(Ps2Graphics.CUSTOM, quality, quality.keys),
+        )
+        // Tuning from Auto is Custom based on inherit, so surface
+        // caps stay Auto.
+        assertEquals(
+            Ps2Graphics.CUSTOM,
+            Ps2Graphics.deriveLabel("inherit", tweaked, tweaked.keys),
+        )
+        assertEquals(
+            "inherit",
+            Ps2Graphics.deriveBase("inherit", "inherit", Ps2Graphics.CUSTOM),
+        )
+        assertEquals(
+            "inherit",
+            Ps2Graphics.surfaceProfileKey(Ps2Graphics.CUSTOM, "inherit"),
+        )
+        assertEquals(
+            Ps2Graphics.BATTERY,
+            Ps2Graphics.surfaceProfileKey(Ps2Graphics.CUSTOM, Ps2Graphics.BATTERY),
+        )
+    }
+
+    @Test
+    fun legacyGamesAreNotRelabeledOrOverwrittenOnUpgrade() {
+        // No owned rows saved: label stays whatever it was.
+        val defaults = Ps2PresetStore.snapshot(FakePrefs(), Ps2Graphics.Keys("g")).first
+        assertEquals(
+            "balanced",
+            Ps2Graphics.deriveLabel("balanced", defaults, emptySet()),
+        )
+        assertEquals(
+            "inherit",
+            Ps2Graphics.deriveLabel("inherit", defaults, emptySet()),
+        )
+        // A saved row that differs derives Custom; one that matches
+        // the stored preset does not.
+        val differing = defaults + ("eeCycleRate" to "75%")
+        assertEquals(
+            Ps2Graphics.CUSTOM,
+            Ps2Graphics.deriveLabel("balanced", differing, setOf("eeCycleRate")),
+        )
+        val matching = defaults + ("scale" to "1x")
+        assertEquals(
+            "balanced",
+            Ps2Graphics.deriveLabel("balanced", matching, setOf("scale")),
+        )
+    }
+
+    @Test
+    fun applyingPresetBatchWritesProfileBaseAndEveryOwnedRow() {
+        val prefs = FakePrefs()
+        val keys = Ps2Graphics.Keys("ps2_disc|content://Games/A.iso")
+        assertTrue(Ps2PresetStore.apply(prefs, keys, "quality"))
+        assertEquals("quality", prefs.getString(keys.profile, null))
+        assertEquals("quality", prefs.getString(keys.presetBase, null))
+        for (key in keys.ownedKeys()) {
+            assertTrue("missing $key", prefs.contains(key))
+        }
+        val (values, present) = Ps2PresetStore.snapshot(prefs, keys)
+        assertEquals(Ps2Graphics.bundles.getValue("quality").fieldMap(), values)
+        assertEquals(values.keys, present)
+        // Aspect ratio is not preset-owned and stays untouched.
+        assertFalse(prefs.contains(keys.aspectRatio))
+        // Auto writes only the label/base, rows stay as saved.
+        assertTrue(Ps2PresetStore.apply(prefs, keys, "inherit"))
+        assertEquals("inherit", prefs.getString(keys.profile, null))
+        assertEquals("2x", prefs.getString(keys.scale, null))
+        // Custom is derived, never applied.
+        assertFalse(Ps2PresetStore.apply(prefs, keys, Ps2Graphics.CUSTOM))
+    }
+
+    @Test
+    fun audioBufferMapsOntoLowLatencySwitchHonestly() {
+        assertFalse(Ps2Graphics.audioLowLatency("large", globalLowLatency = true))
+        assertFalse(Ps2Graphics.audioLowLatency("large", globalLowLatency = false))
+        assertTrue(Ps2Graphics.audioLowLatency("low", globalLowLatency = false))
+        assertTrue(Ps2Graphics.audioLowLatency("standard", globalLowLatency = true))
+        assertFalse(Ps2Graphics.audioLowLatency("standard", globalLowLatency = false))
+        assertTrue(Ps2Graphics.audioLowLatency(null, globalLowLatency = true))
+        assertEquals(
+            "large",
+            Ps2Graphics.bundles.getValue(Ps2Graphics.BATTERY).audioBuffer,
+        )
+        assertEquals("large", Ps2Graphics.bundles.getValue("speed").audioBuffer)
+        assertEquals("standard", Ps2Graphics.bundles.getValue("balanced").audioBuffer)
+        assertEquals("low", Ps2Graphics.bundles.getValue("quality").audioBuffer)
+    }
+}
+
+/** In-memory SharedPreferences for preset store tests. */
+private class FakePrefs : android.content.SharedPreferences {
+    private val map = mutableMapOf<String, Any?>()
+
+    override fun getAll(): MutableMap<String, *> = map.toMutableMap()
+
+    override fun getString(
+        key: String,
+        defValue: String?,
+    ): String? = map[key] as? String ?: defValue
+
+    override fun getStringSet(
+        key: String,
+        defValues: MutableSet<String>?,
+    ): MutableSet<String>? = defValues
+
+    override fun getInt(
+        key: String,
+        defValue: Int,
+    ): Int = map[key] as? Int ?: defValue
+
+    override fun getLong(
+        key: String,
+        defValue: Long,
+    ): Long = map[key] as? Long ?: defValue
+
+    override fun getFloat(
+        key: String,
+        defValue: Float,
+    ): Float = map[key] as? Float ?: defValue
+
+    override fun getBoolean(
+        key: String,
+        defValue: Boolean,
+    ): Boolean = map[key] as? Boolean ?: defValue
+
+    override fun contains(key: String): Boolean = key in map
+
+    override fun edit(): android.content.SharedPreferences.Editor = Editor()
+
+    override fun registerOnSharedPreferenceChangeListener(
+        listener: android.content.SharedPreferences.OnSharedPreferenceChangeListener?,
+    ) = Unit
+
+    override fun unregisterOnSharedPreferenceChangeListener(
+        listener: android.content.SharedPreferences.OnSharedPreferenceChangeListener?,
+    ) = Unit
+
+    private inner class Editor : android.content.SharedPreferences.Editor {
+        override fun putString(
+            key: String,
+            value: String?,
+        ) = apply { map[key] = value }
+
+        override fun putStringSet(
+            key: String,
+            values: MutableSet<String>?,
+        ) = apply { map[key] = values }
+
+        override fun putInt(
+            key: String,
+            value: Int,
+        ) = apply { map[key] = value }
+
+        override fun putLong(
+            key: String,
+            value: Long,
+        ) = apply { map[key] = value }
+
+        override fun putFloat(
+            key: String,
+            value: Float,
+        ) = apply { map[key] = value }
+
+        override fun putBoolean(
+            key: String,
+            value: Boolean,
+        ) = apply { map[key] = value }
+
+        override fun remove(key: String) = apply { map.remove(key) }
+
+        override fun clear() = apply { map.clear() }
+
+        override fun commit(): Boolean = true
+
+        override fun apply() = Unit
+    }
 }

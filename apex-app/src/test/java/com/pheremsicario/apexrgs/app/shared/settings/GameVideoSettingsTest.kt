@@ -85,7 +85,7 @@ class GameVideoSettingsTest {
 
     @Test
     fun adaptiveOutputRespectsManualGraphicsAndBatterySettings() {
-        val graphics = Ps2Graphics("OpenGL", "auto", "auto")
+        val graphics = Ps2Graphics("auto")
         val ps2 = auto.copy(ps2Graphics = graphics)
         assertEquals(false, auto.adaptivePs2Output)
         assertEquals(true, ps2.adaptivePs2Output)

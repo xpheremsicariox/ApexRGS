@@ -65,16 +65,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.pheremsicario.apexrgs.R
-import com.pheremsicario.apexrgs.app.mobile.feature.game.Ps2GameTools
+import com.pheremsicario.apexrgs.app.mobile.feature.game.PerGameSettingsDialog
 import com.pheremsicario.apexrgs.app.mobile.feature.game.Ps2MemoryCardsActivity
 import com.pheremsicario.apexrgs.app.mobile.feature.gamemenu.CheatDialog
 import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexGameTexts
 import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexSmallGameImage
 import com.pheremsicario.apexrgs.app.shared.game.CheatFormat
+import com.pheremsicario.apexrgs.app.shared.settings.GameSettingsReset
+import com.pheremsicario.apexrgs.app.shared.settings.LaunchCrashFlag
 import com.pheremsicario.apexrgs.lib.library.GameDeletePlan
 import com.pheremsicario.apexrgs.lib.library.GameSystem
 import com.pheremsicario.apexrgs.lib.library.db.entity.Game
 import com.pheremsicario.apexrgs.lib.library.formatFileSize
+import com.pheremsicario.apexrgs.lib.preferences.SharedPreferencesHelper
 import com.pheremsicario.apexrgs.lib.saves.SavesManager
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -219,13 +222,47 @@ private fun ContextActionContent(
                 icon = Icons.Default.Save,
                 onClick = { context.startActivity(Intent(context, Ps2MemoryCardsActivity::class.java)) },
             )
-            var ps2Tools by rememberSaveable(selectedGame) { mutableStateOf(false) }
-            ContextActionEntry(
-                label = "PS2 compatibility and patches",
-                icon = Icons.Default.Settings,
-                onClick = { ps2Tools = true },
-            )
-            if (ps2Tools) Ps2GameTools(selectedGame) { ps2Tools = false }
+        }
+        // Per-game settings before launching: same preset/display/
+        // performance/frame cap/audio rows the in-game menu edits.
+        val sheetContext = LocalContext.current
+        val sheetPrefs =
+            remember(selectedGame.fileUri) {
+                SharedPreferencesHelper.getSharedPreferences(sheetContext)
+            }
+        val sheetGameKey = "${selectedGame.systemId}|${selectedGame.fileUri}"
+        var lastLaunchCrashed by remember(selectedGame.fileUri) {
+            mutableStateOf(LaunchCrashFlag.lastLaunchCrashed(sheetPrefs, sheetGameKey))
+        }
+        if (lastLaunchCrashed) {
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Text(
+                    text = stringResource(R.string.game_settings_crashed),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                TextButton(
+                    onClick = {
+                        GameSettingsReset.reset(
+                            sheetPrefs,
+                            GameSystem.findById(selectedGame.systemId).id,
+                            sheetGameKey,
+                        )
+                        lastLaunchCrashed = false
+                    },
+                ) {
+                    Text(stringResource(R.string.game_settings_reset))
+                }
+            }
+        }
+        var showGameSettings by rememberSaveable(selectedGame.fileUri) { mutableStateOf(false) }
+        ContextActionEntry(
+            label = stringResource(R.string.game_settings_title),
+            icon = Icons.Default.Settings,
+            onClick = { showGameSettings = true },
+        )
+        if (showGameSettings) {
+            PerGameSettingsDialog(selectedGame) { showGameSettings = false }
         }
         if (CheatFormat.hasBrowser(selectedGame.systemId)) {
             var showCheats by rememberSaveable(selectedGame) { mutableStateOf(false) }

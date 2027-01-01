@@ -13,11 +13,13 @@ import com.pheremsicario.apexrgs.app.shared.gamecrash.GameCrashActivity
 import com.pheremsicario.apexrgs.app.shared.gamecrash.GameExitDiagnostics
 import com.pheremsicario.apexrgs.app.shared.gamecrash.NativeCrashTrace
 import com.pheremsicario.apexrgs.app.shared.savesync.SaveSyncWork
+import com.pheremsicario.apexrgs.app.shared.settings.LaunchCrashFlag
 import com.pheremsicario.apexrgs.app.shared.storage.cache.CacheCleanerWork
 import com.pheremsicario.apexrgs.ext.feature.review.ReviewManager
 import com.pheremsicario.apexrgs.lib.library.SystemID
 import com.pheremsicario.apexrgs.lib.library.db.ApexDatabase
 import com.pheremsicario.apexrgs.lib.library.db.entity.Game
+import com.pheremsicario.apexrgs.lib.preferences.SharedPreferencesHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -45,7 +47,18 @@ class GameLaunchTaskHandler(
         launchTime = 0L
         runCatching { rescheduleBackgroundWork(activity.applicationContext) }
         when (resultCode) {
-            Activity.RESULT_OK -> handleSuccessfulGameFinish(activity, enableRatingFlow, data)
+            Activity.RESULT_OK -> {
+                // Only a clean finish clears the launch flag; crash,
+                // error and canceled returns leave it reading started.
+                @Suppress("DEPRECATION")
+                (data?.getSerializableExtra(BaseGameActivity.PLAY_GAME_RESULT_GAME) as? Game)?.let { game ->
+                    LaunchCrashFlag.markCleanExit(
+                        SharedPreferencesHelper.getSharedPreferences(activity.applicationContext),
+                        "${game.systemId}|${game.fileUri}",
+                    )
+                }
+                handleSuccessfulGameFinish(activity, enableRatingFlow, data)
+            }
             Activity.RESULT_CANCELED -> reportNativeExit(activity, startedAt)
             BaseGameActivity.RESULT_ERROR ->
                 handleUnsuccessfulGameFinish(
@@ -82,7 +95,8 @@ class GameLaunchTaskHandler(
                     val exit =
                         withContext(Dispatchers.IO) {
                             runCatching {
-                                manager.getHistoricalProcessExitReasons(activity.packageName, 0, 20)
+                                manager
+                                    .getHistoricalProcessExitReasons(activity.packageName, 0, 20)
                                     .filter { info ->
                                         info.processName == "${activity.packageName}:game" &&
                                             info.timestamp >= startedAt

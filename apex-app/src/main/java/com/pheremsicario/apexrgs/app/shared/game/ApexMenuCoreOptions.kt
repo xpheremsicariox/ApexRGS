@@ -50,10 +50,11 @@ enum class ApexControllerSection {
 }
 
 /**
- * Pure grouping heuristics for core options. Display/Performance tabs
- * take their primary group; every option also lands in exactly one
- * Fixes submenu so nothing a core exposes is hidden. Uncategorized
- * options go to GameDB Fixes rather than being dropped.
+ * Pure grouping heuristics for core options. Display, Performance and
+ * Controller each take their primary group; Fixes is the catch-all
+ * for everything left over, so no option shows in two tabs and
+ * nothing a core exposes is hidden. Uncategorized options go to
+ * GameDB Fixes rather than being dropped.
  */
 object ApexMenuCoreOptions {
     private val displayWords =
@@ -368,10 +369,18 @@ object ApexMenuCoreOptions {
     fun controllerOptions(options: List<ApexMenuCoreOption>): List<ApexMenuCoreOption> =
         options.filter { isController(it) }
 
+    /**
+     * Catch-all only: options already shown in Display, Performance
+     * or Controller never repeat under Fixes. Counts taken from
+     * this list are post-filter, so empty groups can hide.
+     */
     fun fixOptions(
         options: List<ApexMenuCoreOption>,
         group: ApexFixGroup,
-    ): List<ApexMenuCoreOption> = options.filter { fixGroup(it) == group }
+    ): List<ApexMenuCoreOption> =
+        options.filter {
+            fixGroup(it) == group && !isDisplay(it) && !isPerformance(it) && !isController(it)
+        }
 
     /** Options changed away from the core default, for the header dot. */
     fun changedCount(

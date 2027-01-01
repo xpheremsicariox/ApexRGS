@@ -37,6 +37,9 @@ enum class PerformanceProfile(
         return config.copy(defaultSettings = (defaults + config.defaultSettings).distinctBy { it.key })
     }
 
+    // Non-PS2 profiles only seed launch defaults; they do not rewrite
+    // the player's rows. Saved core options always win over these in
+    // CoreVariablesManager, and the menu copy says so plainly.
     private fun balancedDefaults(core: CoreID): List<CoreVariable> =
         when (core) {
             // PSX profile row used to do nothing core-side. Balanced
@@ -46,6 +49,15 @@ enum class PerformanceProfile(
                 PcsxRearmedOptions.profileDefaults(PcsxRearmedOptions.Profile.BALANCED)
             CoreID.FLYCAST ->
                 FlycastOptions.profileDefaults(FlycastOptions.Profile.BALANCED)
+            // 1.5x internal resolution: above native Speed, below
+            // 2x Quality, for the cores that expose a scale row.
+            CoreID.PPSSPP -> listOf(CoreVariable("ppsspp_internal_resolution", "720x408"))
+            CoreID.DOLPHIN -> listOf(CoreVariable("dolphin_efb_scale", "1.5"))
+            CoreID.MUPEN64_PLUS_NEXT ->
+                listOf(
+                    CoreVariable("mupen64plus-43screensize", "640x480"),
+                    CoreVariable("mupen64plus-HybridFilter", "True"),
+                )
             else -> emptyList()
         }
 

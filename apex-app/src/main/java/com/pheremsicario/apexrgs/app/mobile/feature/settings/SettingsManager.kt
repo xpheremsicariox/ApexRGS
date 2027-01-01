@@ -8,14 +8,13 @@ import com.pheremsicario.apexrgs.R
 import com.pheremsicario.apexrgs.app.shared.settings.BatteryHeatGuard
 import com.pheremsicario.apexrgs.app.shared.settings.GameVideoSettings
 import com.pheremsicario.apexrgs.app.shared.settings.HDModeQuality
+import com.pheremsicario.apexrgs.app.shared.settings.HardwareScanner
 import com.pheremsicario.apexrgs.app.shared.settings.PerformanceProfile
 import com.pheremsicario.apexrgs.app.shared.settings.PhoneTuning
 import com.pheremsicario.apexrgs.app.shared.settings.Ps2Graphics
 import com.pheremsicario.apexrgs.common.math.Fraction
-import com.pheremsicario.apexrgs.lib.core.CoreVariablesManager
 import com.pheremsicario.apexrgs.lib.library.SystemID
 import com.pheremsicario.apexrgs.lib.storage.cache.CacheCleaner
-import com.swordfish.libretrodroid.LibretroDroid
 import dagger.Lazy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -48,55 +47,70 @@ class SettingsManager(
                 prefs.getString(keys?.profile ?: PerformanceProfile.forGameKey(system, it), null)
             }
         val systemProfile = prefs.getString(PerformanceProfile.preferenceKey(system), null)
-        val tuning = PhoneTuning.fromKey(prefs.getString(PhoneTuning.PREFERENCE, null))
+        val tuningPref = prefs.getString(PhoneTuning.PREFERENCE, null)
+        val tuning = PhoneTuning.fromKey(tuningPref)
         val thermal = thermalStatus()
         val powerSave = powerSaveMode()
+        // Custom keeps its base preset for surface derivation; the
+        // materialized rows themselves launch exactly as saved.
+        val presetBase = keys?.let { prefs.getString(it.presetBase, null) }
+        val surfaceKey =
+            if (ps2) Ps2Graphics.surfaceProfileKey(gameProfile, presetBase) else gameProfile
+        // Auto follows the detected hardware tier unless the player
+        // pinned a tuning tier or turned recommendations off. The
+        // scan is cached; PS2 Auto is capped at Balanced.
+        val recommendation =
+            tuning?.profile(system)
+                ?: if (tuningPref == PhoneTuning.OFF) {
+                    null
+                } else {
+                    runCatching { HardwareScanner.get(context, prefs) }
+                        .getOrNull()
+                        ?.autoProfile(system)
+                }
         val profile =
             PerformanceProfile.resolveForGame(
-                gameProfile,
+                if (surfaceKey == Ps2Graphics.BATTERY) "speed" else surfaceKey,
                 systemProfile,
                 prefs.getBoolean(getString(R.string.pref_key_performance_mode), false),
                 lowEndDefault = ps2 && lowRam,
-                recommendation = tuning?.profile(system),
+                recommendation = recommendation,
             )
+        // Battery preset (or Custom based on it), power-save mode and
+        // heat are the safety overlay: 480p surface and launch-time
+        // 1x/anisotropic-off, saved rows never rewritten.
         val ps2Saver =
             ps2 &&
-                (gameProfile == Ps2Graphics.BATTERY || powerSave || thermal >= BatteryHeatGuard.THERMAL_MODERATE)
+                (surfaceKey == Ps2Graphics.BATTERY || powerSave || thermal >= BatteryHeatGuard.THERMAL_MODERATE)
         GameVideoSettings(
             batterySaver = ps2Saver || prefs.getBoolean(getString(R.string.pref_key_battery_saver), false),
             profile = BatteryHeatGuard.cap(profile, thermal, powerSave),
             ps2Graphics =
                 if (ps2) {
-                    val rendererKey =
-                        CoreVariablesManager.computeSharedPreferenceKey(
-                            Ps2Graphics.RENDERER,
-                            system.dbname,
-                        )
-                    // Vulkan only reaches the core when this phone
-                    // passes the native probe; otherwise the game
-                    // launches on OpenGL instead of a dead context.
-                    val requestedRenderer =
-                        Ps2Graphics.rendererFor(
-                            keys?.let { prefs.getString(it.renderer, null) },
-                            prefs.getString(rendererKey, null),
-                        )
-                    val renderer =
-                        if (requestedRenderer == Ps2Graphics.VULKAN && !vulkanUsable()) {
-                            Ps2Graphics.OPENGL
-                        } else {
-                            requestedRenderer
-                        }
+                    // Games from before presets materialized keep
+                    // their exact old launch outcome in memory; the
+                    // stored rows are not overwritten on upgrade.
+                    val legacy = presetBase == null
                     Ps2Graphics(
-                        renderer,
-                        keys?.let { prefs.getString(it.scale, null) },
-                        keys?.let { prefs.getString(it.workers, null) },
+                        keys?.let {
+                            val saved = prefs.getString(it.scale, null)
+                            if (legacy) Ps2Graphics.legacyScale(gameProfile, saved) else saved
+                        },
                         adaptiveOutput = keys?.let { prefs.getBoolean(it.adaptiveOutput, true) } ?: true,
                         aspectRatio = keys?.let { prefs.getString(it.aspectRatio, null) },
                         deinterlacing = keys?.let { prefs.getString(it.deinterlacing, null) },
                         textureFiltering = keys?.let { prefs.getString(it.textureFiltering, null) },
                         trilinearFiltering = keys?.let { prefs.getString(it.trilinearFiltering, null) },
                         blendingAccuracy = keys?.let { prefs.getString(it.blendingAccuracy, null) },
-                        anisotropicFiltering = keys?.let { prefs.getString(it.anisotropicFiltering, null) },
+                        anisotropicFiltering =
+                            keys?.let {
+                                val saved = prefs.getString(it.anisotropicFiltering, null)
+                                if (legacy) {
+                                    Ps2Graphics.legacyAnisotropic(gameProfile, saved)
+                                } else {
+                                    saved
+                                }
+                            },
                         fxaa = keys?.let { prefs.getBoolean(it.fxaa, false) } ?: false,
                         dithering = keys?.let { prefs.getString(it.dithering, null) },
                         mipmapping = keys?.let { prefs.getBoolean(it.mipmapping, true) } ?: true,
@@ -105,6 +119,8 @@ class SettingsManager(
                         mtvu = keys?.let { prefs.getBoolean(it.mtvu, true) } ?: true,
                         instantVu1 = keys?.let { prefs.getBoolean(it.instantVu1, true) } ?: true,
                         hwDownloadMode = keys?.let { prefs.getString(it.hwDownloadMode, null) },
+                        frameCap = keys?.let { prefs.getString(it.frameCap, null) },
+                        audioBuffer = keys?.let { prefs.getString(it.audioBuffer, null) },
                     )
                 } else {
                     null
@@ -119,13 +135,6 @@ class SettingsManager(
             immersiveMode = prefs.getBoolean(getString(R.string.pref_key_enable_immersive_mode), false),
         )
     }
-
-    private fun vulkanUsable(): Boolean =
-        try {
-            LibretroDroid.probeVulkan()
-        } catch (error: Throwable) {
-            false
-        }
 
     private fun powerManager() = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
 

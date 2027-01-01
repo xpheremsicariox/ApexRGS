@@ -22,10 +22,16 @@ import com.pheremsicario.apexrgs.app.shared.game.ShaderChooser
 import com.pheremsicario.apexrgs.app.shared.gamecrash.GameExitDiagnostics
 import com.pheremsicario.apexrgs.app.shared.rumble.RumbleManager
 import com.pheremsicario.apexrgs.app.shared.settings.BatteryHeatGuard
+import com.pheremsicario.apexrgs.app.shared.settings.FirstLoadLogic
+import com.pheremsicario.apexrgs.app.shared.settings.FirstLoadReason
+import com.pheremsicario.apexrgs.app.shared.settings.FirstLoadRecord
 import com.pheremsicario.apexrgs.app.shared.settings.GameVideoSettings
 import com.pheremsicario.apexrgs.app.shared.settings.GameViewport
+import com.pheremsicario.apexrgs.app.shared.settings.HardwareScanner
+import com.pheremsicario.apexrgs.app.shared.settings.PerformanceProfile
 import com.pheremsicario.apexrgs.app.shared.settings.Ps2Graphics
 import com.pheremsicario.apexrgs.app.shared.settings.Ps2OutputGuard
+import com.pheremsicario.apexrgs.app.shared.settings.Ps2PresetStore
 import com.pheremsicario.apexrgs.app.utils.android.getGLSLVersion
 import com.pheremsicario.apexrgs.common.coroutines.MutableStateProperty
 import com.pheremsicario.apexrgs.common.coroutines.launchOnState
@@ -84,6 +90,7 @@ class GameViewModelRetroGameView(
 
         data class Loading(
             val message: String,
+            val firstLoad: FirstLoadUiState? = null,
         ) : GameState
 
         data class Loaded(
@@ -94,6 +101,16 @@ class GameViewModelRetroGameView(
 
         data object Ready : GameState
     }
+
+    /** First-launch optimizing screen state; progress counts finished steps only. */
+    data class FirstLoadUiState(
+        val title: String,
+        val heading: String,
+        val step: String,
+        val progress: Float,
+        val reason: String?,
+        val changes: List<String>,
+    )
 
     private var cheats: CheatCodes? = null
     private var createdGameData: GameLoader.GameData? = null
@@ -225,6 +242,110 @@ class GameViewModelRetroGameView(
         val autoSaveEnabled = settingsManager.autoSave()
         val activityManager = appContext.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val lowRamDevice = activityManager.isLowRamDevice
+        val title = game.displayName()
+        gameState.value =
+            GameState.Loading(
+                appContext.getString(R.string.game_loading_preparing_title, title),
+            )
+        // First-launch optimizing: real steps only (hardware scan,
+        // preset applied, settings written), no timer or delay. The
+        // bar advances as each step actually finishes.
+        val prefs = SharedPreferencesHelper.getSharedPreferences(appContext)
+        val firstLoadKey = gameKey?.let { FirstLoadLogic.preferenceKey(it) }
+        val record = firstLoadKey?.let { FirstLoadRecord.decode(prefs.getString(it, null)) }
+        val ps2Keys = if (system.id == SystemID.PS2_DISC && gameKey != null) Ps2Graphics.Keys(gameKey) else null
+        val hasExistingSettings =
+            if (ps2Keys != null) {
+                prefs.contains(ps2Keys.profile) ||
+                    ps2Keys.ownedKeys().any { prefs.contains(it) }
+            } else if (gameKey != null) {
+                prefs.contains(PerformanceProfile.forGameKey(system.id, gameKey))
+            } else {
+                true
+            }
+
+        fun presetLabel(): String =
+            if (ps2Keys != null) {
+                val (values, present) = Ps2PresetStore.snapshot(prefs, ps2Keys)
+                Ps2Graphics.deriveLabel(prefs.getString(ps2Keys.profile, null), values, present)
+            } else if (gameKey != null) {
+                prefs.getString(PerformanceProfile.forGameKey(system.id, gameKey), null)
+                    ?: PerformanceProfile.INHERIT.key
+            } else {
+                PerformanceProfile.INHERIT.key
+            }
+        var firstLoadUi: FirstLoadUiState? = null
+
+        fun emitFirstLoad(
+            stepRes: Int,
+            completedSteps: Int,
+            reason: String?,
+            changes: List<String>,
+        ) {
+            firstLoadUi =
+                FirstLoadUiState(
+                    title = title,
+                    heading = appContext.getString(R.string.first_load_heading),
+                    step = appContext.getString(stepRes),
+                    progress = completedSteps / 4f,
+                    reason = reason,
+                    changes = changes,
+                )
+            gameState.value =
+                GameState.Loading(
+                    appContext.getString(R.string.game_loading_preparing_title, title),
+                    firstLoadUi,
+                )
+        }
+        // Step 1: hardware scan (cached after the first read).
+        if (firstLoadKey != null && record == null && !hasExistingSettings) {
+            emitFirstLoad(R.string.first_load_step_scan, 0, null, emptyList())
+        }
+        val scan =
+            if (firstLoadKey != null) {
+                withContext(Dispatchers.IO) {
+                    runCatching { HardwareScanner.get(appContext, prefs) }.getOrNull()
+                }
+            } else {
+                null
+            }
+        val tier = scan?.tier()?.key ?: "standard"
+        val fingerprint = scan?.fingerprint ?: Build.FINGERPRINT.orEmpty()
+        val decision =
+            if (firstLoadKey != null) {
+                FirstLoadLogic.decide(record, hasExistingSettings, presetLabel(), tier, fingerprint)
+            } else {
+                null
+            }
+        val reasonText =
+            when (decision?.reason) {
+                FirstLoadReason.FIRST_LAUNCH -> appContext.getString(R.string.first_load_reason_first)
+                FirstLoadReason.PRESET_CHANGED -> appContext.getString(R.string.first_load_reason_preset)
+                FirstLoadReason.HARDWARE_CHANGED -> appContext.getString(R.string.first_load_reason_hardware)
+                null -> null
+            }
+        if (decision?.show == true && firstLoadUi == null) {
+            emitFirstLoad(R.string.first_load_step_scan, 1, reasonText, emptyList())
+        }
+        // Step 2: preset applied. Auto only ever writes for a game
+        // with no settings of its own, or while its own earlier
+        // Auto-applied preset is still in effect.
+        var autoAppliedProfile: String? = record?.autoAppliedProfile
+        if (decision?.autoApply == true && scan != null && gameKey != null) {
+            if (decision.show) {
+                emitFirstLoad(R.string.first_load_step_preset, 1, reasonText, emptyList())
+            }
+            val autoKey = scan.autoProfile(system.id).key
+            if (ps2Keys != null) {
+                Ps2PresetStore.apply(prefs, ps2Keys, autoKey)
+            } else {
+                prefs
+                    .edit()
+                    .putString(PerformanceProfile.forGameKey(system.id, gameKey), autoKey)
+                    .apply()
+            }
+            autoAppliedProfile = autoKey
+        }
         val video =
             settingsManager
                 .gameVideoSettings(system.id, gameKey, lowRamDevice)
@@ -238,22 +359,62 @@ class GameViewModelRetroGameView(
                         it
                     }
                 }
+        // Step 3: settings written (the first-load record itself,
+        // plus the preset rows above when Auto applied).
+        if (firstLoadKey != null && decision != null && (decision.show || decision.recordSilently)) {
+            if (decision.show) {
+                emitFirstLoad(R.string.first_load_step_settings, 2, reasonText, emptyList())
+            }
+            val labelAfter = presetLabel()
+            if (autoAppliedProfile != null && labelAfter != autoAppliedProfile) {
+                autoAppliedProfile = null
+            }
+            prefs
+                .edit()
+                .putString(
+                    firstLoadKey,
+                    FirstLoadRecord(labelAfter, tier, fingerprint, autoAppliedProfile).encode(),
+                ).apply()
+            if (decision.show) {
+                val changes =
+                    video.ps2Graphics?.let { FirstLoadLogic.ps2Changes(labelAfter, it) }
+                        ?: FirstLoadLogic.profileChanges(
+                            labelAfter,
+                            video.maxSurfaceHeight,
+                            video.profile
+                                .configure(systemCoreConfig, video.batterySaver)
+                                .defaultSettings
+                                .filter { seeded ->
+                                    systemCoreConfig.defaultSettings.none {
+                                        it.key == seeded.key && it.value == seeded.value
+                                    }
+                                }.map { it.key to it.value },
+                        )
+                emitFirstLoad(R.string.first_load_step_load, 3, reasonText, changes)
+            }
+        }
         // Keep the same defaults when returning from the in-game options menu.
         sessionCoreConfig = video.ps2Graphics?.let { graphics ->
-            val processors = Runtime.getRuntime().availableProcessors()
-            val options = graphics.variables(video.profile, video.batterySaver, processors)
+            val options = graphics.variables(video.batterySaver)
             systemCoreConfig.copy(defaultSettings = (options + systemCoreConfig.defaultSettings).distinctBy { it.key })
         } ?: video.profile.configure(systemCoreConfig, batterySaver = video.batterySaver)
         alignment = settingsManager.viewportAlignment()
         gameSize = settingsManager.gameSize()
         // The explicit setting is respected on every system/profile;
-        // see GameplaySmoothness. Log the applied audio config so a
+        // see GameplaySmoothness. A PS2 game's materialized audio
+        // buffer row maps onto that same switch: large forces the
+        // stable buffer, low forces low-latency, standard follows
+        // the global setting. Log the applied audio config so a
         // crackle/delay report shows what actually ran, not the toggle.
-        val lowLatencyAudio =
+        val globalLowLatency =
             GameplaySmoothness.resolveLowLatencyAudio(settingsManager.lowLatencyAudio())
+        val lowLatencyAudio =
+            video.ps2Graphics?.let {
+                Ps2Graphics.audioLowLatency(it.audioBuffer, globalLowLatency)
+            } ?: globalLowLatency
         val audioPreferences = SharedPreferencesHelper.getSharedPreferences(appContext)
         val audioConfig =
-            "audio lowLatency=$lowLatencyAudio " +
+            "audio lowLatency=$lowLatencyAudio ps2Buffer=${video.ps2Graphics?.audioBuffer} " +
                 "soundEnabled=" +
                 audioPreferences.getBoolean(
                     appContext.getString(R.string.pref_key_game_sound_enabled),
@@ -305,6 +466,14 @@ class GameViewModelRetroGameView(
                 sideEffects.requestFailureFinish(message)
             }.debounce(200)
             .collect { loadingState ->
+                if (loadingState is GameLoader.LoadingState.Ready && firstLoadUi != null) {
+                    // Step 4 finished: the game itself is loaded.
+                    gameState.value =
+                        GameState.Loading(
+                            appContext.getString(R.string.game_loading_preparing_title, title),
+                            firstLoadUi?.copy(progress = 1f),
+                        )
+                }
                 gameState.value =
                     if (loadingState is GameLoader.LoadingState.Ready) {
                         Timber.i("Setting state to loaded")
@@ -324,7 +493,7 @@ class GameViewModelRetroGameView(
                             video = video,
                         )
                     } else {
-                        GameState.Loading(getLoadingMessage(loadingState))
+                        GameState.Loading(getLoadingMessage(loadingState, title), firstLoadUi)
                     }
             }
     }
@@ -415,7 +584,8 @@ class GameViewModelRetroGameView(
                 }
 
         val monitorHeat =
-            system.id == SystemID.PS2_DISC && !currentState.video.batterySaver &&
+            system.id == SystemID.PS2_DISC &&
+                !currentState.video.batterySaver &&
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
         val adaptive = currentState.video.adaptivePs2Output
         if (currentState.video.maxSurfaceHeight != null || monitorHeat || adaptive) {
@@ -457,7 +627,9 @@ class GameViewModelRetroGameView(
                     while (true) {
                         delay(1_000)
                         if (retroGameViewFlow.value !== result) break
-                        if (hot || !result.isAttachedToWindow || result.frameSpeed != 1 ||
+                        if (hot ||
+                            !result.isAttachedToWindow ||
+                            result.frameSpeed != 1 ||
                             LibretroDroid.getSubmittedVideoFrames() <= 0
                         ) {
                             guard.resetSamples()
@@ -730,14 +902,17 @@ class GameViewModelRetroGameView(
             null
         }
 
-    private fun getLoadingMessage(loadingState: GameLoader.LoadingState): String =
+    private fun getLoadingMessage(
+        loadingState: GameLoader.LoadingState,
+        title: String,
+    ): String =
         when (loadingState) {
             is GameLoader.LoadingState.LoadingCore -> {
                 appContext.getString(com.pheremsicario.apexrgs.ext.R.string.game_loading_download_core)
             }
 
             is GameLoader.LoadingState.LoadingGame -> {
-                appContext.getString(R.string.game_loading_preparing_game)
+                appContext.getString(R.string.game_loading_preparing_title, title)
             }
 
             else -> ""
