@@ -14,7 +14,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -30,9 +30,15 @@ jobs:
           fi
       - name: Compile and inspect isolated core candidates
         run: |
+          # This branch already tested the first ten projects. Manual runs check the full lock.
+          filter=()
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            filter=(--core genesis_plus_gx --core pcsx_rearmed --core snes9x
+                    --core mupen64plus_next_gles3 --core fbneo --core mame2003_plus)
+          fi
           python3 tools/build-source-cores.py --ndk "$ANDROID_HOME/ndk/28.2.13676358" \
             --abi "${{ matrix.abi }}" --sources "$RUNNER_TEMP/archives" \
-            --output "$RUNNER_TEMP/candidates" --jobs 4
+            --output "$RUNNER_TEMP/candidates" --jobs 4 "${filter[@]}"
       - name: Retain only build records
         if: always()
         uses: actions/upload-artifact@v4

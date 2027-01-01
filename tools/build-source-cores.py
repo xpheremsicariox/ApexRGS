@@ -50,9 +50,15 @@ def prepare(name, spec, inventory, sources):
 
 def extract(archive, work, spec, record):
     with tarfile.open(archive) as bundle:
-        if any(not (member.isfile() or member.isdir()) for member in bundle):
-            raise ValueError("Unsupported source link or special entry")
-        bundle.extractall(work, filter="data")
+        members = []
+        for member in bundle:
+            # FBNeo includes Mac framework links that the Android target never uses.
+            if member.issym() and "/projectfiles/xcode/Sparkle.framework/" in member.name:
+                continue
+            if not (member.isfile() or member.isdir()):
+                raise ValueError("Unsupported source link or special entry")
+            members.append(member)
+        bundle.extractall(work, members=members, filter="data")
     source, = work.iterdir()
     license_path = record["license_url"].split("/blob/" + spec["revision"] + "/")[1]
     data = (source / license_path).read_bytes()
@@ -75,6 +81,8 @@ def build(name, spec, record, archive, args, work):
     ]
     if name == "gambatte":  # Uses std::auto_ptr, removed in C++17.
         flags.append("APP_CPPFLAGS=-std=c++14")
+    if name == "mupen64plus_next_gles3":
+        flags.append("GLES3=1")
     env = {"HOME": str(work), "PATH": "/usr/bin:/bin", "LANG": "C", "TMPDIR": str(work),
            "SOURCE_DATE_EPOCH": EPOCH, "GIT_CEILING_DIRECTORIES": str(work)}
     command = [str(args.ndk / "ndk-build"), "-j" + str(args.jobs), *flags]
@@ -86,7 +94,12 @@ def build(name, spec, record, archive, args, work):
     notes = info["build_notes"]
     if not info["elf_16k_aligned"] or notes["android_api"] != 21 or notes["ndk_build"] != NDK.split(".")[-1]:
         raise ValueError("Unexpected Android binary metadata: " + name)
-    if set(info["needed"]) - {"libc.so", "libz.so", "libdl.so", "liblog.so", "libm.so", "libandroid.so"}:
+    allowed = {"libc.so", "libz.so", "libdl.so", "liblog.so", "libm.so", "libandroid.so"}
+    if name == "mupen64plus_next_gles3":
+        allowed.update({"libGLESv3.so", "libEGL.so"})
+        if "libGLESv3.so" not in info["needed"]:
+            raise ValueError("Expected the GLES3 variant")
+    if set(info["needed"]) - allowed:
         raise ValueError("Inspect additional runtime dependencies: " + repr(info["needed"]))
     result = {"status": "candidate", "source": spec, "ndk": NDK, "source_date_epoch": EPOCH,
               "flags": [s.replace(str(work), "$WORK") for s in flags], "library": info,

@@ -5,6 +5,12 @@
     "sha256": "22bc51eb9cd7c846c2ae10e13b25707ee8ae24a33c11f822e82c9b70df260bfc",
     "jni": "jni"
   },
+  "fbneo": {
+    "repository": "libretro/FBNeo",
+    "revision": "56ab07bab7ba385d49e7da3324f68fc597a51e49",
+    "sha256": "6952c6e27505ba429f44eb4db8f76f69eab3bf69161544f8f05ce2024d87f6d8",
+    "jni": "src/burner/libretro/jni"
+  },
   "fceumm": {
     "repository": "libretro/libretro-fceumm",
     "revision": "5cd4a43e16a7f3cd35628d481c347a0a98cfdfa2",
@@ -17,10 +23,22 @@
     "sha256": "52352417d719221ae2813b3dec8277508319171fe74e35196a9765881fb109bd",
     "jni": "libgambatte/libretro/jni"
   },
+  "genesis_plus_gx": {
+    "repository": "libretro/Genesis-Plus-GX",
+    "revision": "cecccacf767b1c8e86af3e315223b052a7f81b95",
+    "sha256": "8a3fa4dada19046a953f7ed65be9ff0f5eb47e169a917fe6e3616b5cf187acc7",
+    "jni": "libretro/jni"
+  },
   "handy": {
     "repository": "libretro/libretro-handy",
     "revision": "fca239207e9c111da3e85d2faf0b1b9d7524e498",
     "sha256": "0e73ed43f7a2768130e110ef6a84d7df8850976daa328405f5e89a2d6db4cb96",
+    "jni": "jni"
+  },
+  "mame2003_plus": {
+    "repository": "libretro/mame2003-plus-libretro",
+    "revision": "870e8ba3fa4e6635e2eb9d85c939589498659c32",
+    "sha256": "1240e641302ec7941d4879c88e162afae3a7347b67e8b0f2c826f70b23ea5166",
     "jni": "jni"
   },
   "mednafen_ngp": {
@@ -47,11 +65,29 @@
     "sha256": "2cb97ada9b75d23ef4838fb2c1b52335bf0bba867f98d790d4ec2cf4d3b9e050",
     "jni": "libretro-build/jni"
   },
+  "mupen64plus_next_gles3": {
+    "repository": "libretro/mupen64plus-libretro-nx",
+    "revision": "222acbd3f98391458a047874d0372fe78e14fe94",
+    "sha256": "9e55fa83f2313f9b80a369d77457ec216e5774ef2d486083ad8661aa94a4dbd1",
+    "jni": "libretro/jni"
+  },
+  "pcsx_rearmed": {
+    "repository": "libretro/pcsx_rearmed",
+    "revision": "228c14e10e9a8fae0ead8adf30daad2cdd8655b9",
+    "sha256": "0530dc5772466c31900a5bb8b412b67f82a01d8cbf771e07fe25d5799c161f0a",
+    "jni": "jni"
+  },
   "prosystem": {
     "repository": "libretro/prosystem-libretro",
     "revision": "acae250da8d98b8b9707cd499e2a0bf6d8500652",
     "sha256": "5a376c6621678daff86977de12b1421f1599602683a8d7228f75281ab4274229",
     "jni": "jni"
+  },
+  "snes9x": {
+    "repository": "libretro/snes9x",
+    "revision": "5a40cd5514e63e691e39141d64267798357a1424",
+    "sha256": "ff2a451eb6bff8c9ea7bf4fe4d1d9d6254cbc6e922c15c32ac1b8d1a9b6ec3f7",
+    "jni": "libretro/jni"
   },
   "stella": {
     "repository": "stella-emu/stella",
