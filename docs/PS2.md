@@ -14,7 +14,11 @@ ApexRGS loads ARMSX2 inside its game process on ARM64 Android. The APK includes 
 
 ARMSX2 starts at 59.94 Hz and can announce a new video rate after boot or during a game. ApexRGS schedules PS2 frames from elapsed time, including PAL 50 Hz and progressive modes. It preserves the 48 kHz audio stream and catches up at most one missed game tick per draw at normal speed. Sustained CPU or graphics overload can still cause slowdown.
 
-For a device check, keep the same installed engine and normal speed. Open **Game → On-screen → FPS / speed OSD**. The overlay counts completed ARMSX2 calls per second. Repeating the last picture on an extra display refresh adds no tick. Around 100% means ApexRGS is calling the core at its requested rate, which may be 50 or 59.94 Hz. A movie can contain fewer distinct pictures. The counter cannot measure whether the engine itself kept up internally.
+For a device check, keep the same installed engine and normal speed. Enable **Game → On-screen → FPS / speed OSD**, then close the menu. Dashes appear until the first one-second sample. The display stays visible at zero during a stall.
+
+- **FPS** counts pictures submitted by ARMSX2. Requests to show the previous picture again do not count.
+- **Speed** compares completed emulation calls with the requested game rate. A 30 FPS cutscene can run at 100% speed. When the rate changes, the percentage briefly shows a dash while a new sample is collected.
+- If the picture freezes while speed stays near 100%, check whether the engine is submitting pictures. A low percentage means the frontend is completing fewer calls than requested. These readings alone cannot identify the cause of audio glitches.
 
 Replay the same scene through the return to gameplay. Check dialogue, lip sync and the speed percentage. If speed drops, keep **Game size** unchanged and try **Display → PS2 graphics · This game → Low-end** with **OpenGL ES**. Save in-game, close and reopen the game. Low-end uses 1× internal resolution and caps output at 540p. Game size only changes the area used to draw the picture. Record the game, region and installed engine revision for comparisons.
 

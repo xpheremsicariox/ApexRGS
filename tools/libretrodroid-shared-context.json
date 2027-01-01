@@ -228,7 +228,7 @@
         ],
         [
           "            if (useDolphinGpuFences) emulatedFrames.fetch_add(1, std::memory_order_relaxed);",
-          "            // Count completed core ticks, including catch-up ticks, never display-only redraws.\n            if (useDolphinGpuFences || isFlycastCore || usePs2Timing)\n                emulatedFrames.fetch_add(1, std::memory_order_relaxed);"
+          "            // Count completed core ticks, including catch-up ticks, never display-only redraws.\n            emulatedFrames.fetch_add(1, std::memory_order_relaxed);"
         ],
         [
           "            sharedFrameAvailable = true;\n        }\n        // GLSurfaceView swaps",
