@@ -3,19 +3,15 @@ package com.pheremsicario.apexrgs.app.shared.game
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -129,18 +125,15 @@ fun BaseGameScreen(
                         var selected by remember(firstLoad.title, firstLoad.defaultChoice) {
                             mutableStateOf(firstLoad.defaultChoice)
                         }
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            firstLoad.choices.forEach { choice ->
-                                FilterChip(
-                                    selected = selected == choice.key,
-                                    onClick = { selected = choice.key },
-                                    label = { Text(choice.label) },
-                                )
-                            }
-                        }
+                        PerformancePresetPicker(
+                            options =
+                                firstLoad.choices.mapNotNull {
+                                    PerformancePresetOptions.byKey(it.key)
+                                },
+                            selectedKey = selected,
+                            onSelect = { selected = it },
+                            dark = true,
+                        )
                         Button(
                             onClick = {
                                 selected?.let { viewModel.confirmFirstLoadChoice(it) }

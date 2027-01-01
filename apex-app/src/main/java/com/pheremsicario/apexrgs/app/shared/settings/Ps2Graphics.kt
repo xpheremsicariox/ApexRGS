@@ -236,11 +236,11 @@ data class Ps2Graphics(
                 BATTERY to
                     Ps2PresetBundle(
                         scale = "1x",
-                        blendingAccuracy = "Minimum",
+                        blendingAccuracy = "Basic",
                         anisotropicFiltering = "disabled",
-                        eeCycleRate = "75%",
-                        eeCycleSkip = "mild",
-                        hwDownloadMode = "Disable Readbacks",
+                        eeCycleRate = "100% (default)",
+                        eeCycleSkip = "disabled",
+                        hwDownloadMode = "Accurate",
                         frameCap = "30",
                         textureFiltering = "Bilinear (PS2)",
                         trilinearFiltering = "Automatic",
@@ -253,11 +253,11 @@ data class Ps2Graphics(
                 "speed" to
                     Ps2PresetBundle(
                         scale = "1x",
-                        blendingAccuracy = "Minimum",
+                        blendingAccuracy = "Basic",
                         anisotropicFiltering = "disabled",
-                        eeCycleRate = "75%",
-                        eeCycleSkip = "mild",
-                        hwDownloadMode = "Disable Readbacks",
+                        eeCycleRate = "100% (default)",
+                        eeCycleSkip = "disabled",
+                        hwDownloadMode = "Accurate",
                         frameCap = "30",
                         textureFiltering = "Bilinear (PS2)",
                         trilinearFiltering = "Automatic",
@@ -550,15 +550,25 @@ object Ps2PresetStore {
         if (profile != "speed" && profile != Ps2Graphics.BATTERY) return false
         val bundle = Ps2Graphics.bundles.getValue(profile).fieldMap()
         val (values, present) = snapshot(prefs, keys)
+        // Old Speed/Battery bundles also wrote EE 75%/mild skip,
+        // Minimum blending and Disable Readbacks. Those bought
+        // warning boxes and crash risk on Mali for little gain;
+        // the current bundles keep proven-safe defaults and get
+        // their speed from the frame cap and adaptive output.
         val legacy =
             mapOf(
                 "trilinearFiltering" to "Off",
                 "dithering" to "Off",
                 "hwDownloadMode" to "Unsynchronized",
+                "eeCycleRate" to "75%",
+                "eeCycleSkip" to "mild",
+                "blendingAccuracy" to "Minimum",
             )
         val matchesOldBundle =
             present.all { field ->
-                values[field] == bundle[field] || values[field] == legacy[field]
+                values[field] == bundle[field] ||
+                    values[field] == legacy[field] ||
+                    (field == "hwDownloadMode" && values[field] == "Disable Readbacks")
             }
         if (!matchesOldBundle) return false
         val editor = prefs.edit()
@@ -573,6 +583,22 @@ object Ps2PresetStore {
         }
         if (values["hwDownloadMode"] == "Unsynchronized") {
             editor.putString(keys.hwDownloadMode, bundle.getValue("hwDownloadMode"))
+            changed = true
+        }
+        if (values["hwDownloadMode"] == "Disable Readbacks") {
+            editor.putString(keys.hwDownloadMode, bundle.getValue("hwDownloadMode"))
+            changed = true
+        }
+        if (values["eeCycleRate"] == "75%") {
+            editor.putString(keys.eeCycleRate, bundle.getValue("eeCycleRate"))
+            changed = true
+        }
+        if (values["eeCycleSkip"] == "mild") {
+            editor.putString(keys.eeCycleSkip, bundle.getValue("eeCycleSkip"))
+            changed = true
+        }
+        if (values["blendingAccuracy"] == "Minimum") {
+            editor.putString(keys.blendingAccuracy, bundle.getValue("blendingAccuracy"))
             changed = true
         }
         if (changed) editor.commit()

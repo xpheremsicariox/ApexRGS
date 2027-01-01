@@ -4,18 +4,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class BatteryHeatGuardTest {
-    @Test fun coolDeviceKeepsChoice() {
-        assertEquals(PerformanceProfile.QUALITY, BatteryHeatGuard.cap(PerformanceProfile.QUALITY, 0, false))
-    }
-
-    @Test fun severeHeatForcesSpeed() {
-        assertEquals(PerformanceProfile.SPEED, BatteryHeatGuard.cap(PerformanceProfile.QUALITY, 3, false))
-        assertEquals(PerformanceProfile.SPEED, BatteryHeatGuard.cap(PerformanceProfile.BALANCED, 4, false))
-    }
-
-    @Test fun moderateHeatAndBatterySaverCapAtBalanced() {
-        assertEquals(PerformanceProfile.BALANCED, BatteryHeatGuard.cap(PerformanceProfile.QUALITY, 2, false))
-        assertEquals(PerformanceProfile.BALANCED, BatteryHeatGuard.cap(PerformanceProfile.INHERIT, 0, true))
-        assertEquals(PerformanceProfile.SPEED, BatteryHeatGuard.cap(PerformanceProfile.SPEED, 2, true))
+    @Test fun userChoiceAlwaysWins() {
+        for (profile in PerformanceProfile.entries) {
+            assertEquals(profile, BatteryHeatGuard.cap(profile, 0, false))
+            // Heat and Android power-save never silently force Speed.
+            assertEquals(profile, BatteryHeatGuard.cap(profile, 3, false))
+            assertEquals(profile, BatteryHeatGuard.cap(profile, 4, true))
+            assertEquals(profile, BatteryHeatGuard.cap(profile, 2, true))
+        }
     }
 }

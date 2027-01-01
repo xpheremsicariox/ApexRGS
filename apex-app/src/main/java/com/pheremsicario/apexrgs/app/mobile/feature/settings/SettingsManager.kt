@@ -73,15 +73,15 @@ class SettingsManager(
                 if (surfaceKey == Ps2Graphics.BATTERY) "speed" else surfaceKey,
                 systemProfile,
                 prefs.getBoolean(getString(R.string.pref_key_performance_mode), false),
-                lowEndDefault = ps2 && lowRam,
+                // Never force Speed for low-RAM either: Auto's
+                // internal recommendation already accounts for it.
+                lowEndDefault = false,
                 recommendation = recommendation,
             )
-        // Battery preset (or Custom based on it), power-save mode and
-        // heat are the safety overlay: 480p surface and launch-time
-        // 1x/anisotropic-off, saved rows never rewritten.
-        val ps2Saver =
-            ps2 &&
-                (surfaceKey == Ps2Graphics.BATTERY || powerSave || thermal >= BatteryHeatGuard.THERMAL_MODERATE)
+        // Only the player's own Battery preset (or Custom based
+        // on it) is the saver overlay. Android power-save mode
+        // and heat never silently change the chosen preset.
+        val ps2Saver = ps2 && surfaceKey == Ps2Graphics.BATTERY
         GameVideoSettings(
             batterySaver = ps2Saver || prefs.getBoolean(getString(R.string.pref_key_battery_saver), false),
             profile = BatteryHeatGuard.cap(profile, thermal, powerSave),

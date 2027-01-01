@@ -233,11 +233,11 @@ class Ps2GraphicsTest {
     fun presetTableMatchesTheAgreedBundles() {
         val battery = Ps2Graphics.bundles.getValue(Ps2Graphics.BATTERY)
         assertEquals("1x", battery.scale)
-        assertEquals("Minimum", battery.blendingAccuracy)
+        assertEquals("Basic", battery.blendingAccuracy)
         assertEquals("disabled", battery.anisotropicFiltering)
-        assertEquals("75%", battery.eeCycleRate)
-        assertEquals("mild", battery.eeCycleSkip)
-        assertEquals("Disable Readbacks", battery.hwDownloadMode)
+        assertEquals("100% (default)", battery.eeCycleRate)
+        assertEquals("disabled", battery.eeCycleSkip)
+        assertEquals("Accurate", battery.hwDownloadMode)
         assertEquals("30", battery.frameCap)
         assertEquals("Bilinear (PS2)", battery.textureFiltering)
         assertEquals("Automatic", battery.trilinearFiltering)
@@ -248,9 +248,14 @@ class Ps2GraphicsTest {
         assertEquals("large", battery.audioBuffer)
 
         val speed = Ps2Graphics.bundles.getValue("speed")
-        // Disable Readbacks, not Unsynchronized: the latter races
-        // the GS thread on Mali and crashed at launch.
-        assertEquals("Disable Readbacks", speed.hwDownloadMode)
+        // Proven-safe defaults only: no EE underclock/skip, no
+        // Minimum blending, no readback shortcuts. Speed comes
+        // from the frame cap and adaptive output, so Xenosaga-
+        // class games do not crash or trip warning boxes.
+        assertEquals("Accurate", speed.hwDownloadMode)
+        assertEquals("Basic", speed.blendingAccuracy)
+        assertEquals("100% (default)", speed.eeCycleRate)
+        assertEquals("disabled", speed.eeCycleSkip)
         assertTrue(speed.adaptiveOutput)
         assertEquals("large", speed.audioBuffer)
         assertEquals(battery.copy(adaptiveOutput = true), speed)
@@ -397,12 +402,18 @@ class Ps2GraphicsTest {
             .edit()
             .putString(keys.trilinearFiltering, "Off")
             .putString(keys.dithering, "Off")
-            .putString(keys.hwDownloadMode, "Unsynchronized")
+            .putString(keys.hwDownloadMode, "Disable Readbacks")
+            .putString(keys.eeCycleRate, "75%")
+            .putString(keys.eeCycleSkip, "mild")
+            .putString(keys.blendingAccuracy, "Minimum")
             .commit()
         assertTrue(Ps2PresetStore.migrateLegacyPresetRows(prefs, keys))
         assertEquals("Automatic", prefs.getString(keys.trilinearFiltering, null))
         assertEquals("Unscaled", prefs.getString(keys.dithering, null))
-        assertEquals("Disable Readbacks", prefs.getString(keys.hwDownloadMode, null))
+        assertEquals("Accurate", prefs.getString(keys.hwDownloadMode, null))
+        assertEquals("100% (default)", prefs.getString(keys.eeCycleRate, null))
+        assertEquals("disabled", prefs.getString(keys.eeCycleSkip, null))
+        assertEquals("Basic", prefs.getString(keys.blendingAccuracy, null))
         assertFalse(Ps2PresetStore.migrateLegacyPresetRows(prefs, keys))
 
         // Hand-tuned rows are never migrated.

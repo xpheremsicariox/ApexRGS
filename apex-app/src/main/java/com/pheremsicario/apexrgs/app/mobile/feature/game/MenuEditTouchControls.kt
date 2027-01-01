@@ -117,8 +117,9 @@ import com.pheremsicario.apexrgs.app.shared.game.ApexMenuCoreOptions
 import com.pheremsicario.apexrgs.app.shared.game.BaseGameScreenViewModel
 import com.pheremsicario.apexrgs.app.shared.game.CheatFormat
 import com.pheremsicario.apexrgs.app.shared.game.GamePlayback
+import com.pheremsicario.apexrgs.app.shared.game.PerformancePresetOptions
+import com.pheremsicario.apexrgs.app.shared.game.PerformancePresetPicker
 import com.pheremsicario.apexrgs.app.shared.game.viewmodel.ApexRailTab
-import com.pheremsicario.apexrgs.app.shared.settings.HardwareScan
 import com.pheremsicario.apexrgs.app.shared.settings.HardwareScanner
 import com.pheremsicario.apexrgs.app.shared.settings.PerformanceProfile
 import com.pheremsicario.apexrgs.app.shared.settings.Ps2Graphics
@@ -2825,36 +2826,51 @@ internal fun Ps2GraphicsCard(
             )
         }
         Text(stringResource(R.string.ps2_graphics_restart), color = ApexSecondaryText, fontSize = 13.sp)
-        // Tapping a preset batch-writes every owned row; the chips
-        // below (and in Performance) move to the bundle values.
-        // Custom appears only when hand-tuned rows earn it.
-        val presetKeys =
-            if (rows.label == Ps2Graphics.CUSTOM) {
-                Ps2Graphics.profiles
-            } else {
-                Ps2Graphics.profiles - Ps2Graphics.CUSTOM
-            }
-        ChipRow(
-            stringResource(R.string.ps2_graphics_preset),
-            stringResource(R.string.ps2_graphics_preset_hint),
-            presetKeys.map { key ->
-                stringResource(
-                    when (key) {
-                        Ps2Graphics.BATTERY -> R.string.ps2_graphics_saver
-                        "speed" -> R.string.ps2_graphics_low
-                        "balanced" -> R.string.ps2_graphics_balanced
-                        "quality" -> R.string.ps2_graphics_quality
-                        Ps2Graphics.CUSTOM -> R.string.ps2_graphics_custom
-                        else -> R.string.ps2_graphics_auto
-                    },
-                )
-            },
-            presetKeys.indexOf(rows.label).coerceAtLeast(0),
-        ) { index ->
-            val key = presetKeys[index]
-            if (key != Ps2Graphics.CUSTOM) rows.applyPreset(key)
+        // One simple picker everywhere. Auto applies what this
+        // phone recommends (detection internal, no spec readout);
+        // tapping a preset batch-writes every owned row and the
+        // chips below move to the bundle values.
+        val cardContext = LocalContext.current.applicationContext
+        val recommended by produceState(PerformanceProfile.BALANCED, gameFileUri) {
+            value =
+                withContext(Dispatchers.IO) {
+                    val scan =
+                        runCatching {
+                            HardwareScanner.get(
+                                cardContext,
+                                SharedPreferencesHelper.getSharedPreferences(cardContext),
+                            )
+                        }.getOrNull()
+                    scan?.autoProfile(SystemID.PS2_DISC) ?: PerformanceProfile.BALANCED
+                }
         }
-        Ps2HardwareLine()
+        var autoChosen by remember(rows.label) { mutableStateOf(false) }
+        if (rows.label == Ps2Graphics.CUSTOM) {
+            Text(
+                stringResource(R.string.perf_preset_custom_note),
+                color = ApexSecondaryText,
+                fontSize = 12.sp,
+            )
+        }
+        PerformancePresetPicker(
+            options = PerformancePresetOptions.forSystem(isPs2 = true),
+            selectedKey =
+                when {
+                    autoChosen -> Ps2Graphics.INHERIT
+                    rows.label == Ps2Graphics.CUSTOM -> null
+                    else -> rows.label
+                },
+            onSelect = { key ->
+                if (key == Ps2Graphics.INHERIT) {
+                    autoChosen = true
+                    rows.applyPreset(recommended.key)
+                } else {
+                    autoChosen = false
+                    rows.applyPreset(key)
+                }
+            },
+            dark = true,
+        )
         SwitchRow(
             stringResource(R.string.ps2_graphics_adaptive),
             stringResource(R.string.ps2_graphics_adaptive_hint),
@@ -2986,39 +3002,6 @@ internal fun Ps2GraphicsCard(
         }
         Text(stringResource(R.string.ps2_graphics_limited), color = ApexSecondaryText, fontSize = 12.sp)
     }
-}
-
-/** Detected hardware and what Auto picks for PS2, read from the cached scan. */
-@Composable
-private fun Ps2HardwareLine() {
-    val context = LocalContext.current.applicationContext
-    val scan by produceState<HardwareScan?>(null) {
-        value =
-            withContext(Dispatchers.IO) {
-                runCatching {
-                    HardwareScanner.get(
-                        context,
-                        SharedPreferencesHelper.getSharedPreferences(context),
-                    )
-                }.getOrNull()
-            }
-    }
-    val detected = scan ?: return
-    Text(
-        stringResource(
-            R.string.ps2_hardware_detected,
-            detected.reasonFactors().joinToString(" · "),
-            detected.tier().key.replaceFirstChar { it.uppercase() },
-            stringResource(
-                when (detected.autoProfile(SystemID.PS2_DISC)) {
-                    PerformanceProfile.BALANCED -> R.string.ps2_graphics_balanced
-                    else -> R.string.ps2_graphics_low
-                },
-            ),
-        ),
-        color = ApexSecondaryText,
-        fontSize = 12.sp,
-    )
 }
 
 @Composable

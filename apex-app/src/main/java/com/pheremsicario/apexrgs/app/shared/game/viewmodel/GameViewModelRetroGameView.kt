@@ -387,24 +387,11 @@ class GameViewModelRetroGameView(
             }
         var autoAppliedProfile: String? = record?.autoAppliedProfile
         if (decision?.show == true && gameKey != null) {
-            // Ticker line 1: what the scan actually found.
-            val scanLine =
-                scan?.let {
-                    "Hardware: " +
-                        (
-                            it
-                                .reasonFactors()
-                                .take(3)
-                                .joinToString(" · ")
-                                .ifEmpty { "scan unavailable" }
-                        ) +
-                        " · ${tier.replaceFirstChar { c -> c.uppercase() }}"
-                } ?: "Hardware scan unavailable; using Balanced"
-            ticker += scanLine
+            // Detection stays internal: the ticker only says the
+            // phone was checked and what Auto recommends, plainly.
+            ticker += "Checked this phone"
             val recommended = scan?.autoProfile(system.id) ?: PerformanceProfile.BALANCED
-            ticker +=
-                "Recommended: " +
-                FirstLoadLogic.presetDisplayName(recommended.key)
+            ticker += "Auto picks " + FirstLoadLogic.presetDisplayName(recommended.key) + " for this phone"
             val (choiceKeys, defaultChoice) = FirstLoadLogic.choicesFor(presetLabel())
             val choices =
                 choiceKeys.map { key ->

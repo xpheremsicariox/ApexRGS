@@ -54,21 +54,20 @@ object FirstLoadLogic {
     // games never saw the screen. v2 shows it once for every game.
     fun preferenceKey(gameKey: String): String = "first_load_v2_done_${ControllerTypePrefs.hashKey(gameKey)}"
 
-    /** Preset chips on the optimizing screen, Auto first. */
-    val choiceKeys = listOf(Ps2Graphics.INHERIT, "balanced", "speed", "quality")
+    /** Preset choices on the optimizing screen, Auto first. */
+    val choiceKeys = listOf(Ps2Graphics.INHERIT, "speed", "balanced", "quality", Ps2Graphics.BATTERY)
 
     /** Keep-current chip key, offered when the saved setup is Battery/Custom. */
     const val KEEP_CURRENT = "keep_current"
 
     /**
-     * Chips for one game: the four choices, plus Keep current when
-     * the saved label is not one of them (Battery/Custom rows must
-     * never be overwritten by a preselected Auto). Returns chips to
-     * the preselected key: scan recommendation (Auto) normally,
-     * Keep current for Battery/Custom.
+     * Choices for one game: the five presets, plus Keep current
+     * when the saved setup is Custom (hand-tuned rows must never
+     * be overwritten by a preselected Auto). Returns choices to
+     * the preselected key: Auto normally, Keep current for Custom.
      */
     fun choicesFor(currentLabel: String): Pair<List<String>, String> =
-        if (currentLabel == Ps2Graphics.BATTERY || currentLabel == Ps2Graphics.CUSTOM) {
+        if (currentLabel == Ps2Graphics.CUSTOM) {
             (listOf(KEEP_CURRENT) + choiceKeys) to KEEP_CURRENT
         } else {
             choiceKeys to Ps2Graphics.INHERIT
@@ -102,12 +101,17 @@ object FirstLoadLogic {
         graphics: Ps2Graphics,
     ): List<String> =
         listOf(
-            "Renderer: OpenGL",
-            "${graphics.scale ?: "1x"} · frame cap ${graphics.frameCap ?: "native"}" +
-                " · blending ${graphics.blendingAccuracy ?: "Basic"}",
-            "EE ${graphics.eeCycleRate ?: "100% (default)"}" +
-                " · skip ${graphics.eeCycleSkip ?: "disabled"}" +
-                " · download ${graphics.hwDownloadMode ?: "Accurate"}",
+            "Preset: ${presetDisplayName(presetLabel)}",
+            if ((graphics.scale ?: "1x") == "1x") {
+                "Picture: standard"
+            } else {
+                "Picture: sharper"
+            },
+            if ((graphics.frameCap ?: "native") == "30") {
+                "Smoother, steadier frame rate"
+            } else {
+                "Full frame rate"
+            },
         )
 
     /** Short plain summary for other systems. */
@@ -118,9 +122,7 @@ object FirstLoadLogic {
     ): List<String> =
         listOf(
             "Preset: ${presetDisplayName(presetLabel)}",
-            "Display cap: " +
-                (maxSurfaceHeight?.let { "${it}p" } ?: "full display resolution"),
-            "Saved core options still win over these defaults",
+            if (maxSurfaceHeight != null) "Softer picture for smoother play" else "Full picture quality",
         )
 
     fun presetDisplayName(label: String): String =

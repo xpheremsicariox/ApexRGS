@@ -1,10 +1,14 @@
 package com.pheremsicario.apexrgs.app.shared.settings
 
 /**
- * Phase 12: keep long sessions cool. Caps the resolved profile when the
- * device reports heat or battery saver, so the core does less work instead
- * of throttling mid-game. Player choices below the cap are untouched.
- * Thermal values mirror PowerManager.THERMAL_STATUS_* (API 29+).
+ * Heat protection for long sessions. Thermal values mirror
+ * PowerManager.THERMAL_STATUS_* (API 29+).
+ *
+ * The player's preset choice always wins: battery saver and heat
+ * never silently force Speed or any other profile. Saving battery
+ * is the explicit Battery preset / global battery-saver switch,
+ * labelled as such. Only the in-session surface may shrink when
+ * the phone is genuinely hot, which cannot crash a game.
  */
 object BatteryHeatGuard {
     const val THERMAL_MODERATE = 2
@@ -20,15 +24,5 @@ object BatteryHeatGuard {
         profile: PerformanceProfile,
         thermalStatus: Int,
         powerSaveMode: Boolean,
-    ): PerformanceProfile =
-        when {
-            thermalStatus >= THERMAL_SEVERE -> PerformanceProfile.SPEED
-            thermalStatus >= THERMAL_MODERATE || powerSaveMode ->
-                if (profile == PerformanceProfile.QUALITY || profile == PerformanceProfile.INHERIT) {
-                    PerformanceProfile.BALANCED
-                } else {
-                    profile
-                }
-            else -> profile
-        }
+    ): PerformanceProfile = profile
 }

@@ -45,11 +45,11 @@ class FirstLoadTest {
     }
 
     @Test
-    fun choicesDefaultToAutoExceptBatteryAndCustomKeepCurrent() {
+    fun choicesDefaultToAutoExceptCustomKeepCurrent() {
         val (chips, default) = FirstLoadLogic.choicesFor("speed")
-        assertEquals(listOf("inherit", "balanced", "speed", "quality"), chips)
+        assertEquals(listOf("inherit", "speed", "balanced", "quality", "battery"), chips)
         assertEquals("inherit", default)
-        for (label in listOf("battery", "custom")) {
+        for (label in listOf("custom")) {
             val (keepChips, keepDefault) = FirstLoadLogic.choicesFor(label)
             assertEquals(FirstLoadLogic.KEEP_CURRENT, keepChips.first())
             assertEquals(FirstLoadLogic.KEEP_CURRENT, keepDefault)
@@ -94,15 +94,13 @@ class FirstLoadTest {
         val changes = FirstLoadLogic.ps2Changes("speed", graphics)
         // Short ticker: three plain lines, no settings dump.
         assertEquals(3, changes.size)
-        assertTrue(changes[0].contains("OpenGL"))
-        assertTrue(changes[1].contains("1x"))
-        assertTrue(changes[1].contains("frame cap 30"))
-        assertTrue(changes[2].contains("EE 75%"))
-        assertTrue(changes[2].contains("skip mild"))
+        // Plain outcomes only: no spec or settings jargon.
+        assertTrue(changes[0].contains("Speed"))
+        assertTrue(changes.none { "EE" in it || "OpenGL" in it || "blending" in it })
     }
 
     @Test
-    fun profileChangeListIsHonestAboutSavedOptionsWinning() {
+    fun profileChangeListIsPlainOutcomesOnly() {
         val changes =
             FirstLoadLogic.profileChanges(
                 "balanced",
@@ -111,8 +109,6 @@ class FirstLoadTest {
             )
         assertTrue(changes.contains("Preset: Balanced"))
         assertTrue(changes.size <= 3)
-        assertTrue(changes.contains("Display cap: 720p"))
-        assertTrue(changes.contains("ppsspp_internal_resolution: 720x408"))
-        assertTrue(changes.any { "Saved core options still win" in it })
+        assertTrue(changes.none { "720p" in it || "ppsspp" in it })
     }
 }
