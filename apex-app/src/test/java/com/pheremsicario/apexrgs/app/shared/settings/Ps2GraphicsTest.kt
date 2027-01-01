@@ -56,8 +56,8 @@ class Ps2GraphicsTest {
             assertEquals("1x", options(scale, PerformanceProfile.SPEED)["armsx2_upscale"])
             val limited = options(scale, quality, true)
             assertEquals("1x", limited["armsx2_upscale"])
-            assertEquals("0", limited["armsx2_anisotropic_filtering"])
-            assertFalse(limited.keys.any { "cycle" in it || "audio" in it || "sw_threads" in it })
+            assertEquals("disabled", limited["armsx2_anisotropic_filtering"])
+            assertFalse(limited.keys.any { "audio" in it || "sw_threads" in it })
         }
     }
 
@@ -81,6 +81,72 @@ class Ps2GraphicsTest {
         assertEquals("2", workers("auto", 8))
         assertEquals("2", workers("99", 8))
         assertEquals("1", workers("4", 8, true))
+    }
+
+    @Test
+    fun defaultsMatchCoreDefaultsAndExplicitChoicesWin() {
+        val defaults = gl.variables(PerformanceProfile.BALANCED, false, 8).associate { it.key to it.value }
+        assertEquals("Auto (4:3 / 3:2 progressive)", defaults["armsx2_aspect_ratio"])
+        assertEquals("Automatic", defaults["armsx2_deinterlacing"])
+        assertEquals("Bilinear (PS2)", defaults["armsx2_texture_filtering"])
+        assertEquals("Automatic", defaults["armsx2_trilinear_filtering"])
+        assertEquals("Basic", defaults["armsx2_blending_accuracy"])
+        assertEquals("disabled", defaults["armsx2_anisotropic_filtering"])
+        assertEquals("disabled", defaults["armsx2_fxaa"])
+        assertEquals("Unscaled", defaults["armsx2_dithering"])
+        assertEquals("enabled", defaults["armsx2_mipmapping"])
+        assertEquals("100% (default)", defaults["armsx2_ee_cycle_rate"])
+        assertEquals("disabled", defaults["armsx2_ee_cycle_skip"])
+        assertEquals("enabled", defaults["armsx2_mtvu"])
+        assertEquals("enabled", defaults["armsx2_instant_vu1"])
+        assertEquals("Accurate", defaults["armsx2_hw_download_mode"])
+        // Quality preset drives anisotropic with the value spelling the core accepts.
+        val quality = gl.variables(PerformanceProfile.QUALITY, false, 8).associate { it.key to it.value }
+        assertEquals("2x", quality["armsx2_anisotropic_filtering"])
+        val custom =
+            gl.copy(
+                aspectRatio = "16:9",
+                deinterlacing = "Bob TFF",
+                textureFiltering = "Bilinear (Forced)",
+                trilinearFiltering = "Trilinear (Forced)",
+                blendingAccuracy = "Minimum",
+                anisotropicFiltering = "4x",
+                fxaa = true,
+                dithering = "Off",
+                mipmapping = false,
+                eeCycleRate = "75%",
+                eeCycleSkip = "mild",
+                mtvu = false,
+                instantVu1 = false,
+                hwDownloadMode = "Disable Readbacks",
+            ).variables(PerformanceProfile.BALANCED, false, 8).associate { it.key to it.value }
+        assertEquals("16:9", custom["armsx2_aspect_ratio"])
+        assertEquals("Bob TFF", custom["armsx2_deinterlacing"])
+        assertEquals("Bilinear (Forced)", custom["armsx2_texture_filtering"])
+        assertEquals("Trilinear (Forced)", custom["armsx2_trilinear_filtering"])
+        assertEquals("Minimum", custom["armsx2_blending_accuracy"])
+        assertEquals("4x", custom["armsx2_anisotropic_filtering"])
+        assertEquals("enabled", custom["armsx2_fxaa"])
+        assertEquals("Off", custom["armsx2_dithering"])
+        assertEquals("disabled", custom["armsx2_mipmapping"])
+        assertEquals("75%", custom["armsx2_ee_cycle_rate"])
+        assertEquals("mild", custom["armsx2_ee_cycle_skip"])
+        assertEquals("disabled", custom["armsx2_mtvu"])
+        assertEquals("disabled", custom["armsx2_instant_vu1"])
+        assertEquals("Disable Readbacks", custom["armsx2_hw_download_mode"])
+        // Invalid saved values fall back to core defaults, never reach the core raw.
+        val invalid =
+            gl.copy(aspectRatio = "21:9", eeCycleRate = "42%", hwDownloadMode = "Fast")
+                .variables(PerformanceProfile.BALANCED, false, 8).associate { it.key to it.value }
+        assertEquals("Auto (4:3 / 3:2 progressive)", invalid["armsx2_aspect_ratio"])
+        assertEquals("100% (default)", invalid["armsx2_ee_cycle_rate"])
+        assertEquals("Accurate", invalid["armsx2_hw_download_mode"])
+        // Per-game keys stay separate for the new options too.
+        val keys = Ps2Graphics.Keys("ps2_disc|content://Games/A.iso")
+        val other = Ps2Graphics.Keys("ps2_disc|content://Games/B.iso")
+        assertNotEquals(keys.eeCycleRate, other.eeCycleRate)
+        assertNotEquals(keys.aspectRatio, other.aspectRatio)
+        assertNotEquals(keys.hwDownloadMode, other.hwDownloadMode)
     }
 
     @Test

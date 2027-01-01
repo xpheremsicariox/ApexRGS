@@ -580,7 +580,7 @@
         ],
         [
           "JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_setAudioEnabled(",
-          "JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_setQuietGameBoost(\n    JNIEnv*, jclass, jboolean enabled\n) {\n    GameAudio::boost.store(enabled == JNI_TRUE);\n}\n\nJNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_setAudioEnabled("
+          "JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_setQuietGameBoost(\n    JNIEnv*, jclass, jboolean enabled\n) {\n    GameAudio::boost.store(enabled == JNI_TRUE);\n}\n\nJNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_setGameVolume(\n    JNIEnv*, jclass, jint percent\n) {\n    GameAudio::volumePercent.store(percent < 0 ? 0 : percent > 100 ? 100 : percent);\n}\n\nJNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_setAudioEnabled("
         ]
       ]
     },
@@ -614,7 +614,7 @@
         ],
         [
           "    public static native void setAudioEnabled(boolean enabled);",
-          "    public static native void setAudioEnabled(boolean enabled);\n    public static native void setQuietGameBoost(boolean enabled);"
+          "    public static native void setAudioEnabled(boolean enabled);\n    public static native void setQuietGameBoost(boolean enabled);\n    public static native void setGameVolume(int percent);"
         ]
       ]
     },

@@ -17,6 +17,7 @@ internal class GamePlayback(
     private val muteOnFastForward: Boolean,
     savedMultiplier: Int = 2,
     savedSoundEnabled: Boolean = true,
+    savedVolumePercent: Int = 100,
 ) {
     companion object {
         val multipliers = listOf(2, 3, 4, 8)
@@ -28,6 +29,10 @@ internal class GamePlayback(
     // The player's mute choice persists across sessions (the caller
     // saves it); temporary mutes below never overwrite it.
     var soundEnabled = savedSoundEnabled
+
+    // Frontend volume percent. Independent of mute/boost/focus:
+    // outputEnabled still gates whether anything is heard at all.
+    var volumePercent = savedVolumePercent.coerceIn(0, 100)
 
     // Temporary mute while another app/call holds audio focus.
     var focusMuted = false

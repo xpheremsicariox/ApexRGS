@@ -79,6 +79,20 @@ class SettingsManager(
                         keys?.let { prefs.getString(it.scale, null) },
                         keys?.let { prefs.getString(it.workers, null) },
                         adaptiveOutput = keys?.let { prefs.getBoolean(it.adaptiveOutput, true) } ?: true,
+                        aspectRatio = keys?.let { prefs.getString(it.aspectRatio, null) },
+                        deinterlacing = keys?.let { prefs.getString(it.deinterlacing, null) },
+                        textureFiltering = keys?.let { prefs.getString(it.textureFiltering, null) },
+                        trilinearFiltering = keys?.let { prefs.getString(it.trilinearFiltering, null) },
+                        blendingAccuracy = keys?.let { prefs.getString(it.blendingAccuracy, null) },
+                        anisotropicFiltering = keys?.let { prefs.getString(it.anisotropicFiltering, null) },
+                        fxaa = keys?.let { prefs.getBoolean(it.fxaa, false) } ?: false,
+                        dithering = keys?.let { prefs.getString(it.dithering, null) },
+                        mipmapping = keys?.let { prefs.getBoolean(it.mipmapping, true) } ?: true,
+                        eeCycleRate = keys?.let { prefs.getString(it.eeCycleRate, null) },
+                        eeCycleSkip = keys?.let { prefs.getString(it.eeCycleSkip, null) },
+                        mtvu = keys?.let { prefs.getBoolean(it.mtvu, true) } ?: true,
+                        instantVu1 = keys?.let { prefs.getBoolean(it.instantVu1, true) } ?: true,
+                        hwDownloadMode = keys?.let { prefs.getString(it.hwDownloadMode, null) },
                     )
                 } else {
                     null

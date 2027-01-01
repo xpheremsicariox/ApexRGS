@@ -862,14 +862,6 @@ internal fun MenuEditTouchControls(
     @Composable
     fun PlayOnScreenCard() {
         MenuCard(stringResource(R.string.apex_menu_on_screen)) {
-            DisabledRow(
-                stringResource(R.string.apex_menu_tap_pause),
-                stringResource(R.string.apex_menu_tap_pause_hint),
-            )
-            DisabledRow(
-                stringResource(R.string.apex_menu_second_screen),
-                stringResource(R.string.apex_menu_second_screen_hint),
-            )
             OsdRows()
             ChipRow(
                 stringResource(R.string.apex_menu_quick_side),
@@ -1294,6 +1286,17 @@ internal fun MenuEditTouchControls(
             ) {
                 muted = it
                 viewModel.setGameAudio(!it)
+            }
+            var volume by remember { mutableIntStateOf(viewModel.gameVolumePercent) }
+            SliderRow(
+                stringResource(R.string.apex_menu_volume),
+                volume.toFloat(),
+                0f..100f,
+                valueLabel = "$volume%",
+                subtitle = stringResource(R.string.apex_menu_volume_hint),
+            ) {
+                volume = it.toInt()
+                viewModel.setGameVolume(volume)
             }
         }
     }
@@ -1798,18 +1801,6 @@ internal fun MenuEditTouchControls(
                                     }
                                 }
                             }
-                            DisabledRow(
-                                stringResource(R.string.apex_menu_multitap),
-                                stringResource(R.string.apex_menu_multitap_hint),
-                            )
-                            DisabledRow(
-                                stringResource(R.string.apex_menu_usb_keyboard),
-                                stringResource(R.string.apex_menu_not_in_apexrgs),
-                            )
-                            DisabledRow(
-                                stringResource(R.string.apex_menu_gesture),
-                                stringResource(R.string.apex_menu_not_in_apexrgs),
-                            )
                         }
                     }
                 ApexControllerSection.RUMBLE ->
@@ -1993,7 +1984,22 @@ internal fun MenuEditTouchControls(
                                 }
                                 ApexRailTab.FIXES -> {
                                     val group = fixGroup
-                                    if (group == null) {
+                                    if (ps2Keys != null) {
+                                        item(key = "fixes-ps2") {
+                                            MenuCard(stringResource(R.string.ps2_fixes_title)) {
+                                                Text(
+                                                    stringResource(R.string.ps2_fixes_hint),
+                                                    color = ApexSecondaryText,
+                                                    fontSize = 13.sp,
+                                                )
+                                                ActionRow(
+                                                    "Compatibility and patches",
+                                                    viewModel.retroGameView.ps2DiscInfo ?: headerTitle,
+                                                    chevron = true,
+                                                ) { showPs2Tools = true }
+                                            }
+                                        }
+                                    } else if (group == null) {
                                         item(key = "fixes-list") {
                                             Column(
                                                 verticalArrangement =
@@ -2030,6 +2036,11 @@ internal fun MenuEditTouchControls(
                                     }
                                 }
                                 ApexRailTab.PERFORMANCE -> {
+                                    if (ps2Keys != null) {
+                                        item(key = "performance-ps2") {
+                                            Ps2PerformanceCard(ps2Keys)
+                                        }
+                                    }
                                     item(key = "performance-tuning") {
                                         if (ps2Keys != null) {
                                             Ps2GraphicsCard(viewModel, ps2Keys, batterySaverState.value, profileState)
@@ -2895,7 +2906,124 @@ private fun Ps2GraphicsCard(
                 enabled = !limited,
             ) { scale.value = it }
         }
+        val aspect = indexPreferenceState(keys.aspectRatio, Ps2Graphics.aspectRatios.first(), Ps2Graphics.aspectRatios)
+        ChipRow(
+            stringResource(R.string.ps2_aspect),
+            stringResource(R.string.ps2_aspect_hint),
+            listOf("Auto", "4:3", "16:9", "Stretch"),
+            aspect.value.coerceAtLeast(0),
+        ) { aspect.value = it }
+        val deinterlacing =
+            indexPreferenceState(keys.deinterlacing, Ps2Graphics.deinterlacings.first(), Ps2Graphics.deinterlacings)
+        ChipRow(
+            stringResource(R.string.ps2_deinterlacing),
+            stringResource(R.string.ps2_deinterlacing_hint),
+            Ps2Graphics.deinterlacings,
+            deinterlacing.value.coerceAtLeast(0),
+        ) { deinterlacing.value = it }
+        if (selected != Ps2Graphics.SOFTWARE) {
+            val texture =
+                indexPreferenceState(keys.textureFiltering, "Bilinear (PS2)", Ps2Graphics.textureFilters)
+            ChipRow(
+                stringResource(R.string.ps2_texture_filtering),
+                stringResource(R.string.ps2_texture_filtering_hint),
+                Ps2Graphics.textureFilters,
+                texture.value.coerceAtLeast(0),
+            ) { texture.value = it }
+            val trilinear =
+                indexPreferenceState(
+                    keys.trilinearFiltering,
+                    Ps2Graphics.trilinearFilters.first(),
+                    Ps2Graphics.trilinearFilters,
+                )
+            ChipRow(
+                stringResource(R.string.ps2_trilinear),
+                null,
+                Ps2Graphics.trilinearFilters,
+                trilinear.value.coerceAtLeast(0),
+            ) { trilinear.value = it }
+            val blending = indexPreferenceState(keys.blendingAccuracy, "Basic", Ps2Graphics.blendingLevels)
+            ChipRow(
+                stringResource(R.string.ps2_blending),
+                stringResource(R.string.ps2_blending_hint),
+                Ps2Graphics.blendingLevels,
+                blending.value.coerceAtLeast(0),
+            ) { blending.value = it }
+            val anisotropic =
+                indexPreferenceState(keys.anisotropicFiltering, "auto", Ps2Graphics.anisotropicLevels)
+            ChipRow(
+                stringResource(R.string.ps2_anisotropic),
+                stringResource(R.string.ps2_anisotropic_hint),
+                listOf(auto, "Off", "2×", "4×"),
+                anisotropic.value.coerceAtLeast(0),
+            ) { anisotropic.value = it }
+            val fxaa = booleanPreferenceState(keys.fxaa, false)
+            SwitchRow(
+                stringResource(R.string.ps2_fxaa),
+                stringResource(R.string.ps2_fxaa_hint),
+                checked = fxaa.value,
+                toggleWholeRow = true,
+            ) { fxaa.value = it }
+            val dithering = indexPreferenceState(keys.dithering, Ps2Graphics.ditherings.first(), Ps2Graphics.ditherings)
+            ChipRow(
+                stringResource(R.string.ps2_dithering),
+                null,
+                Ps2Graphics.ditherings,
+                dithering.value.coerceAtLeast(0),
+            ) { dithering.value = it }
+            val mipmapping = booleanPreferenceState(keys.mipmapping, true)
+            SwitchRow(
+                stringResource(R.string.ps2_mipmapping),
+                null,
+                checked = mipmapping.value,
+                toggleWholeRow = true,
+            ) { mipmapping.value = it }
+        }
+        Text(stringResource(R.string.ps2_vulkan_note), color = ApexSecondaryText, fontSize = 12.sp)
         Text(stringResource(R.string.ps2_graphics_limited), color = ApexSecondaryText, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun Ps2PerformanceCard(keys: Ps2Graphics.Keys) {
+    MenuCard(stringResource(R.string.ps2_perf_title)) {
+        Text(stringResource(R.string.ps2_perf_restart), color = ApexSecondaryText, fontSize = 13.sp)
+        val eeRate = indexPreferenceState(keys.eeCycleRate, "100% (default)", Ps2Graphics.eeCycleRates)
+        ChipRow(
+            stringResource(R.string.ps2_ee_cycle_rate),
+            stringResource(R.string.ps2_ee_cycle_rate_hint),
+            listOf("50%", "60%", "75%", "100%", "130%", "180%", "300%"),
+            eeRate.value.coerceAtLeast(0),
+        ) { eeRate.value = it }
+        val eeSkip = indexPreferenceState(keys.eeCycleSkip, Ps2Graphics.eeCycleSkips.first(), Ps2Graphics.eeCycleSkips)
+        ChipRow(
+            stringResource(R.string.ps2_ee_cycle_skip),
+            stringResource(R.string.ps2_ee_cycle_skip_hint),
+            listOf("Off", "Mild", "Moderate", "Maximum"),
+            eeSkip.value.coerceAtLeast(0),
+        ) { eeSkip.value = it }
+        val mtvu = booleanPreferenceState(keys.mtvu, true)
+        SwitchRow(
+            stringResource(R.string.ps2_mtvu),
+            stringResource(R.string.ps2_mtvu_hint),
+            checked = mtvu.value,
+            toggleWholeRow = true,
+        ) { mtvu.value = it }
+        val instantVu1 = booleanPreferenceState(keys.instantVu1, true)
+        SwitchRow(
+            stringResource(R.string.ps2_instant_vu1),
+            stringResource(R.string.ps2_instant_vu1_hint),
+            checked = instantVu1.value,
+            toggleWholeRow = true,
+        ) { instantVu1.value = it }
+        val hwDownload =
+            indexPreferenceState(keys.hwDownloadMode, Ps2Graphics.hwDownloadModes.first(), Ps2Graphics.hwDownloadModes)
+        ChipRow(
+            stringResource(R.string.ps2_hw_download),
+            stringResource(R.string.ps2_hw_download_hint),
+            Ps2Graphics.hwDownloadModes,
+            hwDownload.value.coerceAtLeast(0),
+        ) { hwDownload.value = it }
     }
 }
 

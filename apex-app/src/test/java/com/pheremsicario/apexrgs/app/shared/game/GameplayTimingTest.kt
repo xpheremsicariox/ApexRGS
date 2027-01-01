@@ -127,4 +127,17 @@ class GameplayTimingTest {
             assertEquals(enabled, playback.outputEnabled)
         }
     }
+
+    @Test
+    fun volumeClampsAndStaysIndependentOfMute() {
+        assertEquals(100, GamePlayback(false).volumePercent)
+        assertEquals(0, GamePlayback(false, savedVolumePercent = -5).volumePercent)
+        assertEquals(100, GamePlayback(false, savedVolumePercent = 250).volumePercent)
+        val playback = GamePlayback(false, savedSoundEnabled = false, savedVolumePercent = 40)
+        assertEquals(40, playback.volumePercent)
+        assertFalse(playback.outputEnabled)
+        playback.soundEnabled = true
+        assertTrue(playback.outputEnabled)
+        assertEquals(40, playback.volumePercent)
+    }
 }

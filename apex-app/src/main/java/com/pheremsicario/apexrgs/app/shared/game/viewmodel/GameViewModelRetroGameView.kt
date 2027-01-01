@@ -263,6 +263,8 @@ class GameViewModelRetroGameView(
                     appContext.getString(R.string.pref_key_quiet_game_boost),
                     false,
                 ) +
+                " volume=" +
+                audioPreferences.getInt(appContext.getString(R.string.pref_key_game_volume), 100) +
                 " profile=${video.profile.key} lowRam=$lowRamDevice"
         Timber.i(audioConfig)
         GameExitDiagnostics.recordAction(appContext, audioConfig)
@@ -385,6 +387,9 @@ class GameViewModelRetroGameView(
         val preferences = SharedPreferencesHelper.getSharedPreferences(appContext)
         LibretroDroid.setQuietGameBoost(
             preferences.getBoolean(appContext.getString(R.string.pref_key_quiet_game_boost), false),
+        )
+        LibretroDroid.setGameVolume(
+            preferences.getInt(appContext.getString(R.string.pref_key_game_volume), 100).coerceIn(0, 100),
         )
         val result =
             GLRetroView(context, currentState.retroViewData)

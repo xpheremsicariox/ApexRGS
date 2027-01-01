@@ -203,7 +203,7 @@ class DeviceBackup(private val context: Context) {
             "quiet_game_boost", "game_sound_enabled", "enable_device_rumble",
             "show_fps_osd", "quick_actions", "ps2_auto_region",
             -> "bool"
-            "apex_game_menu_colors", "apex_vibration_strength", "hd_mode_quality" -> "int"
+            "apex_game_menu_colors", "apex_vibration_strength", "hd_mode_quality", "game_volume" -> "int"
             "game_display_size", "game_layout_mode", "viewport_alignment", "haptic_feedback_mode",
             "shader_filter_0", "apex_quick_menu_side",
             -> "text"

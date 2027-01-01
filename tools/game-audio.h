@@ -14,6 +14,9 @@ namespace libretrodroid {
 class GameAudio {
 public:
     inline static std::atomic<bool> boost{false};
+    // Frontend volume, percent 0-100. Live: the callback reads it
+    // every render, so the menu slider applies without a restart.
+    inline static std::atomic<int> volumePercent{100};
 
     // Set before starting the stream. Only the callback changes the reserve.
     void enablePs2Buffering() { ps2 = true; }
@@ -56,6 +59,11 @@ public:
             resampler.resample(scratch, received, output, played);
             if (boost.load(std::memory_order_relaxed)) {
                 for (int i = 0; i < played * 2; ++i) output[i] = amplify(output[i]);
+            }
+            const int volume = std::clamp(volumePercent.load(std::memory_order_relaxed), 0, 100);
+            if (volume != 100) {
+                for (int i = 0; i < played * 2; ++i)
+                    output[i] = static_cast<int16_t>(output[i] * volume / 100);
             }
             if (fadeIn) ramp(output, std::min(played, std::max(1, outputRate / 500)));
             last[0] = output[played * 2 - 2];

@@ -57,6 +57,7 @@ import com.pheremsicario.apexrgs.touchinput.radial.sensors.ApexTiltState
 import com.pheremsicario.apexrgs.touchinput.radial.sensors.TiltConfiguration
 import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControllerSettingsManager
 import com.swordfish.libretrodroid.GLRetroView
+import com.swordfish.libretrodroid.LibretroDroid
 import com.swordfish.libretrodroid.Variable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -184,10 +185,16 @@ class BaseGameScreenViewModel(
                     appContext.getString(R.string.pref_key_game_sound_enabled),
                     true,
                 ),
+            savedVolumePercent =
+                sharedPreferences.getInt(
+                    appContext.getString(R.string.pref_key_game_volume),
+                    100,
+                ),
         )
     val fastForward = playback.fastForward.asStateFlow()
     val fastForwardSpeed = playback.fastForwardSpeed.asStateFlow()
     val soundEnabled get() = playback.soundEnabled
+    val gameVolumePercent get() = playback.volumePercent
     val loadingState = MutableStateFlow(false)
 
     // Rail-menu state: real core options, discs, slots, physical pads.
@@ -900,6 +907,17 @@ class BaseGameScreenViewModel(
         editor.putBoolean(appContext.getString(R.string.pref_key_game_sound_enabled), enabled)
         editor.apply()
         syncAudioOutput()
+    }
+
+    /** Live frontend volume; persists like the mute choice. */
+    fun setGameVolume(percent: Int) {
+        val clamped = percent.coerceIn(0, 100)
+        playback.volumePercent = clamped
+        sharedPreferences
+            .edit()
+            .putInt(appContext.getString(R.string.pref_key_game_volume), clamped)
+            .apply()
+        LibretroDroid.setGameVolume(clamped)
     }
 
     /**
