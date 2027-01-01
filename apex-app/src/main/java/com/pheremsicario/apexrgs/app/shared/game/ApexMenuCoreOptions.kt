@@ -210,6 +210,9 @@ object ApexMenuCoreOptions {
             "ppsspp_internal_resolution",
             "ppsspp_texture_scaling_level",
             "dolphin_efb_scale",
+            // Beetle PCE Fast CPU overclock is restart-only upstream;
+            // a live push would silently do nothing until relaunch.
+            "pce_ocmultiplier",
         )
     private val restartRequiredWords =
         listOf(

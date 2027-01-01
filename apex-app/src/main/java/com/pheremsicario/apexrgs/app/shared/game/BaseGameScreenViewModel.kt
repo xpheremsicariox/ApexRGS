@@ -20,6 +20,7 @@ import com.pheremsicario.apexrgs.R
 import com.pheremsicario.apexrgs.app.mobile.feature.game.GameService
 import com.pheremsicario.apexrgs.app.mobile.feature.settings.SettingsManager
 import com.pheremsicario.apexrgs.app.shared.coreoptions.CoreOption
+import com.pheremsicario.apexrgs.app.shared.coreoptions.CoreOptionHelp
 import com.pheremsicario.apexrgs.app.shared.game.viewmodel.ApexRailTab
 import com.pheremsicario.apexrgs.app.shared.game.viewmodel.GameViewModelInput
 import com.pheremsicario.apexrgs.app.shared.game.viewmodel.GameViewModelRetroGameView
@@ -589,9 +590,7 @@ class BaseGameScreenViewModel(
                                     systemCoreConfig.defaultSettings
                                         .firstOrNull { it.key == setting.key }
                                         ?.value,
-                                helpText =
-                                    PcsxRearmedOptions.helpText(setting.key)
-                                        ?: FlycastOptions.helpText(setting.key),
+                                helpText = coreOptionHelpText(setting.key),
                                 disabledReason = multitapDisabledReason(setting.key),
                             )
                         }
@@ -637,9 +636,7 @@ class BaseGameScreenViewModel(
                                         systemCoreConfig.defaultSettings
                                             .firstOrNull { it.key == coreOption.variable.key }
                                             ?.value,
-                                    helpText =
-                                        PcsxRearmedOptions.helpText(coreOption.variable.key)
-                                            ?: FlycastOptions.helpText(coreOption.variable.key),
+                                    helpText = coreOptionHelpText(coreOption.variable.key),
                                     disabledReason =
                                         multitapDisabledReason(coreOption.variable.key),
                                 )
@@ -651,6 +648,12 @@ class BaseGameScreenViewModel(
             }
         }
     }
+
+    /** Curated help first, then the shared plain-language help. */
+    private fun coreOptionHelpText(key: String): String? =
+        PcsxRearmedOptions.helpText(key)
+            ?: FlycastOptions.helpText(key)
+            ?: CoreOptionHelp.descriptionOrNull(key)?.let { appContext.getString(it) }
 
     private fun curatedCoreOptionTitle(key: String): String? =
         PcsxRearmedOptions.curatedTitle(key) ?: FlycastOptions.curatedTitle(key)

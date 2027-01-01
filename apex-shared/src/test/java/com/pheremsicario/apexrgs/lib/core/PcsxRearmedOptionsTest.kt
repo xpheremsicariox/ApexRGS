@@ -98,6 +98,35 @@ class PcsxRearmedOptionsTest {
     }
 
     @Test
+    fun psxClockAcceptedSetIsAutoPlus30To100AndProfilesNeverOverclock() {
+        // docs.libretro.com/library/pcsx_rearmed: Auto | 30..100.
+        for (value in listOf("auto", "30", "57", "100")) {
+            assertTrue(value, PcsxRearmedOptions.isValidValue(PcsxRearmedOptions.PSXCLOCK, value))
+        }
+        for (value in listOf("Auto", "29", "101", "999", "")) {
+            assertFalse(value, PcsxRearmedOptions.isValidValue(PcsxRearmedOptions.PSXCLOCK, value))
+        }
+        // Every profile seeds Auto (or stock 57 on a numeric-only
+        // core): always inside the accepted set, never an overclock.
+        for (profile in PcsxRearmedOptions.Profile.entries) {
+            val clock =
+                PcsxRearmedOptions
+                    .profileDefaults(profile)
+                    .single { it.key == PcsxRearmedOptions.PSXCLOCK }
+            assertEquals("auto", clock.value)
+            val numeric =
+                PcsxRearmedOptions
+                    .profileDefaults(
+                        profile,
+                        mapOf(PcsxRearmedOptions.PSXCLOCK to (30..100).map { it.toString() }),
+                    ).single { it.key == PcsxRearmedOptions.PSXCLOCK }
+            assertEquals("57", numeric.value)
+        }
+        assertTrue(PcsxRearmedOptions.helpText(PcsxRearmedOptions.PSXCLOCK) != null)
+        assertEquals("PSX CPU clock", PcsxRearmedOptions.curatedTitle(PcsxRearmedOptions.PSXCLOCK))
+    }
+
+    @Test
     fun biosStatusHleDetectedAndRegionMismatch() {
         val hle = PcsxRearmedOptions.biosStatusText(emptyList(), "Game (USA)")
         assertTrue(hle.startsWith("HLE mode"))

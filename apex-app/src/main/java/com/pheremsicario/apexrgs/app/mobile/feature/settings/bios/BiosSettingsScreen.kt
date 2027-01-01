@@ -450,6 +450,7 @@ private fun FirmwarePage(
     val progress by viewModel.progress.collectAsState()
     val rom by viewModel.romProgress.collectAsState()
     val message by viewModel.message.collectAsState()
+    val detailMessage by viewModel.detailMessage.collectAsState()
     val conflict by viewModel.replacement.collectAsState()
     val pending = conflict
     if (pending != null) {
@@ -491,6 +492,7 @@ private fun FirmwarePage(
     key(pageKey) {
         ApexSettingsPage(modifier = modifier.fillMaxSize()) {
             message?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.primary) }
+            detailMessage?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
             content(progress == null && rom == null)
         }
     }

@@ -3,6 +3,7 @@ package com.pheremsicario.apexrgs.lib.backup
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -121,6 +122,83 @@ class TransferArchiveTest {
         assertEquals("Unpacking roms", archive.step)
         assertEquals(0, dir.listFiles()!!.size)
         assertEquals(1, archive.restore(data.inputStream(), includeGames = false).omittedGames)
+    }
+
+    @Test
+    fun harmfulFilesAreBlockedOnWriteAndRestore() {
+        val source = roots(tmp.newFolder())
+        File(source.getValue("saves"), "good.srm").apply {
+            parentFile!!.mkdirs()
+            writeText("save")
+        }
+        File(source.getValue("saves"), "evil.exe").writeText("nope")
+        File(source.getValue("saves"), "script.sh").writeText("nope")
+        val sink = ByteArrayOutputStream()
+        val written = TransferArchive(source).write(sink)
+        assertEquals(1, written.files)
+        assertEquals(2, written.blocked)
+        val dest = roots(tmp.newFolder())
+        val restored = TransferArchive(dest).restore(sink.toByteArray().inputStream())
+        assertEquals(0, restored.blocked)
+        assertEquals("save", File(dest.getValue("saves"), "good.srm").readText())
+        assertFalse(File(dest.getValue("saves"), "evil.exe").exists())
+
+        // A hand-made backup carrying a harmful entry restores the rest
+        // and reports the blocked file instead of publishing it.
+        val entries =
+            listOf(
+                "saves/good.srm" to "save".toByteArray(),
+                "saves/evil.exe" to "nope".toByteArray(),
+            )
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        for ((path, bytes) in entries) {
+            digest.update(path.toByteArray())
+            digest.update(0.toByte())
+            digest.update(
+                java.security.MessageDigest
+                    .getInstance("SHA-256")
+                    .digest(bytes),
+            )
+        }
+        val crafted = ByteArrayOutputStream()
+        ZipOutputStream(crafted).use { zip ->
+            for ((path, bytes) in entries) {
+                zip.putNextEntry(ZipEntry("ApexRGS-v1/$path"))
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+            zip.putNextEntry(ZipEntry("ApexRGS-complete.sha256"))
+            zip.write(
+                digest.digest().joinToString("") { "%02x".format(it) }.toByteArray(),
+            )
+            zip.closeEntry()
+        }
+        val target = roots(tmp.newFolder())
+        val result = TransferArchive(target).restore(crafted.toByteArray().inputStream())
+        assertEquals(2, result.files)
+        assertEquals(1, result.blocked)
+        assertEquals("save", File(target.getValue("saves"), "good.srm").readText())
+        assertFalse(File(target.getValue("saves"), "evil.exe").exists())
+    }
+
+    @Test
+    fun cancellingDuringPublishRollsBackCreatedFiles() {
+        val bytes = export()
+        val dest = tmp.newFolder()
+        lateinit var archive: TransferArchive
+        archive =
+            TransferArchive(
+                roots(dest),
+                checkActive = {
+                    if (archive.step.startsWith("Installing")) {
+                        throw java.util.concurrent.CancellationException()
+                    }
+                },
+            )
+        assertThrows(java.util.concurrent.CancellationException::class.java) {
+            archive.restore(bytes.inputStream())
+        }
+        assertTrue(dest.walkTopDown().none { it.isFile })
     }
 
     @Test

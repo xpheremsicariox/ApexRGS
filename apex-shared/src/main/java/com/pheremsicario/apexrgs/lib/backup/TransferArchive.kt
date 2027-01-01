@@ -1,6 +1,7 @@
 package com.pheremsicario.apexrgs.lib.backup
 
 import com.pheremsicario.apexrgs.common.kotlin.toHexString
+import com.pheremsicario.apexrgs.lib.storage.ArchiveSafety
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -15,6 +16,7 @@ import java.util.zip.ZipOutputStream
 class TransferArchive(
     private val roots: Map<String, File>,
     private val validate: (String, File) -> Unit = { _, _ -> },
+    private val checkActive: () -> Unit = {},
     private val progress: (Long) -> Unit = {},
 ) {
     data class Result(
@@ -23,6 +25,7 @@ class TransferArchive(
         val bytes: Long,
         val checksum: String,
         val omittedGames: Int = 0,
+        val blocked: Int = 0,
     )
 
     class NoSpace : IOException()
@@ -55,6 +58,7 @@ class TransferArchive(
             val hash = MessageDigest.getInstance("SHA-256")
             var size = 0L
             while (true) {
+                checkActive()
                 val count = input.read(buffer)
                 if (count < 0) break
                 require(count > 0)
@@ -78,7 +82,10 @@ class TransferArchive(
             return size
         }
 
-        fun finish(skipped: Int) = Result(paths.size, skipped, bytes, digest.digest().toHexString())
+        fun finish(
+            skipped: Int,
+            blocked: Int = 0,
+        ) = Result(paths.size, skipped, bytes, digest.digest().toHexString(), blocked = blocked)
     }
 
     private fun destination(path: String): File {
@@ -93,18 +100,26 @@ class TransferArchive(
 
     fun write(output: OutputStream): Result {
         val inventory = Inventory()
+        var blocked = 0
         ZipOutputStream(output.buffered()).use { zip ->
             zip.setLevel(1)
             for ((name, directory) in roots) {
                 if (!directory.exists()) continue
                 val root = directory.canonicalFile
-                root.walkTopDown()
+                root
+                    .walkTopDown()
                     .onEnter { it.canonicalFile == it && (it == root || !it.name.startsWith(".import-")) }
                     .onFail { _, error -> throw error }
                     .filter { it.isFile && it.canonicalFile == it }
                     .forEach { file ->
+                        checkActive()
                         val path = name + "/" + file.relativeTo(root).invariantSeparatorsPath
                         require(destination(path) == file)
+                        // Executables/scripts never ride along in a backup.
+                        if (ArchiveSafety.isHarmful(path)) {
+                            blocked++
+                            return@forEach
+                        }
                         validate(path, file)
                         val length = file.length()
                         zip.putNextEntry(ZipEntry(prefix + path))
@@ -113,7 +128,7 @@ class TransferArchive(
                         zip.closeEntry()
                     }
             }
-            val result = inventory.finish(0)
+            val result = inventory.finish(0, blocked)
             zip.putNextEntry(ZipEntry(footer))
             zip.write(result.checksum.toByteArray())
             zip.closeEntry()
@@ -136,6 +151,7 @@ class TransferArchive(
         val inventory = Inventory()
         step = "Opening ApexRGS ZIP"
         var skipped = 0
+        var blocked = 0
         var omittedGames = 0
         val staged = linkedMapOf<String, File>()
         val stageName = ".apex-restore-" + UUID.randomUUID()
@@ -143,6 +159,7 @@ class TransferArchive(
         try {
             ZipInputStream(input.buffered()).use { zip ->
                 while (true) {
+                    checkActive()
                     val entry = zip.nextEntry ?: throw InvalidBackup()
                     if (entry.name == footer) break
                     if (!entry.name.startsWith(prefix) || entry.isDirectory) throw InvalidBackup()
@@ -150,6 +167,17 @@ class TransferArchive(
                     val target = destination(path)
                     val group = path.substringBefore('/')
                     step = "Checking $group"
+                    // Harmful or bomb-shaped entries are hashed for the digest
+                    // check but never staged or published.
+                    val bomb =
+                        entry.size > 0 &&
+                            entry.compressedSize > 0 &&
+                            ArchiveSafety.exceedsRatio(entry.size, entry.compressedSize)
+                    if (ArchiveSafety.isHarmful(path) || bomb) {
+                        blocked++
+                        inventory.transfer(path, zip, null)
+                        continue
+                    }
                     // Still hash every skipped byte. No existing file or omitted game needs a second copy.
                     val omit = !includeGames && group == "roms"
                     if (!restore || omit || target.isFile) {
@@ -158,7 +186,17 @@ class TransferArchive(
                         } else if (restore) {
                             skipped++
                         }
-                        inventory.transfer(path, zip, null)
+                        val size = inventory.transfer(path, zip, null)
+                        if (entry.compressedSize > 0 &&
+                            ArchiveSafety.exceedsRatio(size, entry.compressedSize)
+                        ) {
+                            blocked++
+                            if (omit) {
+                                omittedGames--
+                            } else if (restore) {
+                                skipped--
+                            }
+                        }
                     } else {
                         val root = roots.getValue(group)
                         val stage = File(requireNotNull(root.parentFile), stageName)
@@ -166,14 +204,24 @@ class TransferArchive(
                         val file = File(stage, staged.size.toString())
                         staged[path] = file
                         step = "Unpacking $group"
-                        file.outputStream().use { inventory.transfer(path, zip, it, stage) }
+                        val size = file.outputStream().use { inventory.transfer(path, zip, it, stage) }
+                        // Sizes unknown in the local header are known once read.
+                        if (entry.compressedSize > 0 &&
+                            ArchiveSafety.exceedsRatio(size, entry.compressedSize)
+                        ) {
+                            staged.remove(path)
+                            file.delete()
+                            blocked++
+                            continue
+                        }
                         step = "Validating $group"
                         validate(path, file)
                     }
                 }
                 step = "Verifying backup"
-                val result = inventory.finish(0)
+                val result = inventory.finish(0, blocked)
                 for (byte in result.checksum.toByteArray()) {
+                    checkActive()
                     if (zip.read() != byte.toInt()) throw InvalidBackup()
                 }
                 if (zip.read() != -1 || zip.nextEntry != null) throw InvalidBackup()
@@ -190,23 +238,27 @@ class TransferArchive(
         val created = mutableListOf<File>()
         try {
             for ((path, file) in staged) {
+                checkActive()
                 step = "Installing ${path.substringBefore('/')}"
                 val target = destination(path)
                 val parent = requireNotNull(target.parentFile)
                 check(parent.isDirectory || parent.mkdirs())
                 if (target.isFile) continue
+                val stagedSize = file.length()
                 check(target.createNewFile())
                 created.add(target)
                 if (!file.renameTo(target)) {
                     // Some Android storage providers refuse a rename onto our reserved empty file.
                     file.inputStream().use { source ->
                         target.outputStream().use { output ->
-                            check(source.copyTo(output, buffer.size) == file.length())
+                            check(source.copyTo(output, buffer.size) == stagedSize)
                             output.fd.sync()
                         }
                     }
                     check(file.delete())
                 }
+                // Published bytes must match what was staged and digested.
+                check(target.length() == stagedSize) { "Restored file size mismatch: $path" }
             }
             return staged.size - created.size
         } catch (failure: Exception) {

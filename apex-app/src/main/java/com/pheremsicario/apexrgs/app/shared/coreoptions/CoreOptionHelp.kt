@@ -3,13 +3,32 @@ package com.pheremsicario.apexrgs.app.shared.coreoptions
 import com.pheremsicario.apexrgs.R
 
 internal object CoreOptionHelp {
-    fun description(key: String): Int =
+    fun description(key: String): Int = mapped(key) ?: R.string.core_help_unknown
+
+    /** Null for unmapped keys, so callers can leave the row bare. */
+    fun descriptionOrNull(key: String): Int? = mapped(key)
+
+    private fun mapped(key: String): Int? =
         when (key) {
             "dolphin_efb_scale" -> R.string.core_help_resolution
             "mupen64plus-43screensize" -> R.string.core_help_resolution
             "ppsspp_internal_resolution" -> R.string.core_help_resolution
-            "dolphin_cpu_clock_rate" -> R.string.core_help_clock
-            "fbneo-cpu-speed-adjust" -> R.string.core_help_clock
+            // Every emulated-CPU clock / overclock row, curated or
+            // surfaced as a core extra, gets the same plain help.
+            "dolphin_cpu_clock_rate",
+            "fbneo-cpu-speed-adjust",
+            "pcsx_rearmed_psxclock",
+            "armsx2_ee_cycle_rate",
+            "armsx2_ee_cycle_skip",
+            "ppsspp_locked_cpu_speed",
+            "snes9x_overclock",
+            "snes9x_overclock_cycles",
+            "genesis_plus_gx_overclock",
+            "reicast_sh4clock",
+            "mupen64plus-virefresh",
+            "mame2003-plus_cpu_clock_scale",
+            "pce_ocmultiplier",
+            -> R.string.core_help_clock
             "dolphin_shader_compilation_mode" -> R.string.core_help_shaders
             "dolphin_main_cpu_thread" -> R.string.core_help_dual_core
             "dolphin_sync_gpu" -> R.string.core_help_sync_gpu
@@ -45,6 +64,6 @@ internal object CoreOptionHelp {
             "ppsspp_texture_scaling_level" -> R.string.core_help_texture_scale
             "handy_rot" -> R.string.core_help_rotate
             "wswan_rotate_display" -> R.string.core_help_rotate
-            else -> R.string.core_help_unknown
+            else -> null
         }
 }

@@ -76,7 +76,13 @@ class RomImportTest {
         val systems = GameSystem.all().groupBy { RomFamily.forSystem(it.id) }
         assertEquals(7, systems.getValue(RomFamily.NINTENDO).size)
         assertEquals(3, systems.getValue(RomFamily.PLAYSTATION).size)
-        assertEquals(SystemID.entries.toSet(), systems.values.flatten().map { it.id }.toSet())
+        assertEquals(
+            SystemID.entries.toSet(),
+            systems.values
+                .flatten()
+                .map { it.id }
+                .toSet(),
+        )
     }
 
     @Test
@@ -258,6 +264,8 @@ class RomImportTest {
 
     @Test
     fun archivePathsAndDuplicateFilenamesCannotOverwriteFiles() {
+        // An archive with only a blocked/unnecessary entry still fails,
+        // and the escaping entry never lands anywhere.
         for (archive in listOf(zip("../escape.iso"), zip("a/Game.iso", "b/game.ISO"), zip("other.nes"))) {
             batch("psx").use {
                 assertThrows(IllegalArgumentException::class.java) { it.add("Bad.zip", archive.inputStream()) }
@@ -265,6 +273,80 @@ class RomImportTest {
         }
         assertTrue(File(app, "ps1").listFiles()!!.isEmpty())
         assertFalse(File(app, "escape.iso").exists())
+    }
+
+    @Test
+    fun harmfulAndUnnecessaryEntriesAreReportedNotFatal() {
+        batch("psx").use { batch ->
+            batch.add(
+                "Mixed.zip",
+                zip(
+                    "../escape.iso",
+                    "evil.exe",
+                    "script.sh",
+                    "Readme.txt",
+                    "game/Game.iso",
+                    "game/Game.cue",
+                    "game/Game.sbi",
+                ).inputStream(),
+            )
+            val report = batch.report
+            assertEquals(listOf("Game.iso", "Game.cue", "Game.sbi"), report.kept)
+            assertEquals(listOf("Readme.txt"), report.removedUnnecessary)
+            assertEquals(3, report.blockedCount)
+            batch.install()
+        }
+        assertEquals(
+            setOf("Game.iso", "Game.cue", "Game.sbi"),
+            File(app, "ps1").list()?.toSet(),
+        )
+        assertFalse(File(app, "escape.iso").exists())
+    }
+
+    @Test
+    fun arcadeRepackExcludesHarmfulEntries() {
+        val archive = temp.newFile("set.7z")
+        SevenZOutputFile(archive).use {
+            for (name in listOf("part.bin", "evil.exe", "../escape.bin")) {
+                it.putArchiveEntry(SevenZArchiveEntry().apply { this.name = name })
+                it.write("chip".toByteArray())
+                it.closeArchiveEntry()
+            }
+        }
+        batch("fbneo").use { batch ->
+            archive.inputStream().use { batch.add("set.7z", it) }
+            assertEquals(2, batch.report.blockedCount)
+            batch.install()
+        }
+        java.util.zip.ZipFile(File(app, "fbneo/set.zip")).use { zip ->
+            assertEquals(listOf("part.bin"), zip.entries().toList().map { it.name })
+        }
+        // A packaged arcade ZIP is cleaned the same way.
+        batch("fbneo").use { batch ->
+            batch.add("pack.zip", zip("part.bin", "evil.sh").inputStream())
+            assertEquals(listOf("evil.sh"), batch.report.blockedHarmful)
+            batch.install()
+        }
+        java.util.zip.ZipFile(File(app, "fbneo/pack.zip")).use { zip ->
+            assertEquals(listOf("part.bin"), zip.entries().toList().map { it.name })
+        }
+    }
+
+    @Test
+    fun sevenZipBombRatioIsRefused() {
+        val archive = temp.newFile("bomb.7z")
+        SevenZOutputFile(archive).use {
+            it.putArchiveEntry(SevenZArchiveEntry().apply { name = "Game.iso" })
+            val zeros = ByteArray(1024 * 1024)
+            repeat(101) { _ -> it.write(zeros) }
+            it.closeArchiveEntry()
+        }
+        batch("psp").use { batch ->
+            assertThrows(IllegalArgumentException::class.java) {
+                archive.inputStream().use { batch.add("bomb.7z", it, archive.length()) }
+            }
+        }
+        assertTrue(File(app, "psp").listFiles()!!.isEmpty())
     }
 
     @Test

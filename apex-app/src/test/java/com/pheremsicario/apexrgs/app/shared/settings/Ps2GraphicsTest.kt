@@ -138,6 +138,36 @@ class Ps2GraphicsTest {
     }
 
     @Test
+    fun eeClockValuesAreExactlyTheCoreAcceptedSetsAndAllMapThrough() {
+        // docs.libretro.com/library/armsx2 option values, verbatim.
+        assertEquals(
+            listOf("50%", "60%", "75%", "100% (default)", "130%", "180%", "300%"),
+            Ps2Graphics.eeCycleRates,
+        )
+        assertEquals(
+            listOf("disabled", "mild", "moderate", "maximum"),
+            Ps2Graphics.eeCycleSkips,
+        )
+        for (rate in Ps2Graphics.eeCycleRates) {
+            val vars = gl.copy(eeCycleRate = rate).variables(false).associate { it.key to it.value }
+            assertEquals(rate, vars["armsx2_ee_cycle_rate"])
+        }
+        for (skip in Ps2Graphics.eeCycleSkips) {
+            val vars = gl.copy(eeCycleSkip = skip).variables(false).associate { it.key to it.value }
+            assertEquals(skip, vars["armsx2_ee_cycle_skip"])
+        }
+        // Every preset bundle stays inside the core-accepted sets,
+        // and an invalid saved skip falls back, never reaches raw.
+        for (bundle in Ps2Graphics.bundles.values) {
+            assertTrue(bundle.eeCycleRate in Ps2Graphics.eeCycleRates)
+            assertTrue(bundle.eeCycleSkip in Ps2Graphics.eeCycleSkips)
+        }
+        val invalid =
+            gl.copy(eeCycleSkip = "extreme").variables(false).associate { it.key to it.value }
+        assertEquals("disabled", invalid["armsx2_ee_cycle_skip"])
+    }
+
+    @Test
     fun frameCapDefaultsNativeAndParsesOnly30Or60() {
         assertEquals(0, Ps2Graphics.frameCapFps(null))
         assertEquals(0, Ps2Graphics.frameCapFps("native"))

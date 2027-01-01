@@ -33,6 +33,7 @@ object FlycastOptions {
     const val TRIGGER_DEADZONE = "reicast_trigger_deadzone"
     const val DIGITAL_TRIGGERS = "reicast_digital_triggers"
     const val PORT1_SLOT2 = "reicast_device_port1_slot2"
+    const val SH4_CLOCK = "reicast_sh4clock"
 
     /** VMU screen overlay keys: reicast_vmu{1..4}_screen_*. */
     fun isVmuScreenKey(key: String): Boolean = Regex("reicast_vmu[1-4]_screen_.*").matches(key)
@@ -86,6 +87,7 @@ object FlycastOptions {
             TRIGGER_DEADZONE to "Trigger deadzone",
             DIGITAL_TRIGGERS to "Digital triggers (touch L/R)",
             PORT1_SLOT2 to "Controller 1 accessory (slot 2)",
+            SH4_CLOCK to "SH4 CPU clock (200MHz is stock)",
         )
 
     fun curatedTitle(key: String): String? =
@@ -125,6 +127,10 @@ object FlycastOptions {
                 "Touch L/R send full trigger pulls. Racing games cannot feather " +
                     "the triggers with touch controls yet."
             key == PORT1_SLOT2 -> "Choose Purupuru for rumble, VMU for memory or None. Applies next start."
+            key == SH4_CLOCK ->
+                "Changes the emulated Dreamcast processor speed, not your phone clock. " +
+                    "Lower may help slow games; higher can smooth internal slowdown. " +
+                    "Restore 200MHz if a game misbehaves."
             isVmuScreenKey(key) -> "Shows the VMU LCD on screen. Off by default."
             isRestartRequired(key) -> "Applies next start."
             else -> null

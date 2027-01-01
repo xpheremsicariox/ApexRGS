@@ -188,6 +188,32 @@ class ApexMenuCoreOptionsTest {
     }
 
     @Test
+    fun clockExtrasLandInPerformanceAndPceOverclockIsRestartOnly() {
+        // Clock rows cores surface as extras (not curated exposed
+        // settings) still land in Performance, never Display/Fixes.
+        val clocks =
+            listOf(
+                option("ppsspp_locked_cpu_speed", "Locked CPU Speed", "disabled"),
+                option("snes9x_overclock", "SuperFX Frequency", "100%"),
+                option("snes9x_overclock_cycles", "Reduce Slowdown (Hack, Unsafe)", "disabled"),
+                option("genesis_plus_gx_overclock", "CPU Speed", "100%"),
+                option("reicast_sh4clock", "SH4 CPU under/overclock", "200MHz"),
+                option("mupen64plus-virefresh", "VI Refresh (Overclock)", "auto"),
+                option("mame2003-plus_cpu_clock_scale", "CPU Clock Scale", "100"),
+                option("fbneo-cpu-speed-adjust", "CPU speed", "100%"),
+            )
+        for (clock in clocks) {
+            assertTrue(clock.key, ApexMenuCoreOptions.isPerformance(clock))
+            assertFalse(clock.key, ApexMenuCoreOptions.isDisplay(clock))
+        }
+        // Beetle PCE Fast overclock is restart-only upstream: it
+        // persists and labels next-start instead of live-pushing.
+        val pce = option("pce_ocmultiplier", "CPU Overclock Multiplier", "1")
+        assertTrue(ApexMenuCoreOptions.isPerformance(pce))
+        assertTrue(ApexMenuCoreOptions.isRestartRequired(pce))
+    }
+
+    @Test
     fun psxOptionsClassifyAndRestartCorrectly() {
         val drc = option("pcsx_rearmed_drc", "Dynamic recompiler (fast CPU)", "enabled")
         val bios = option("pcsx_rearmed_bios", "BIOS", "auto")
