@@ -26,6 +26,7 @@ import com.pheremsicario.apexrgs.lib.bios.BiosManager
 import com.pheremsicario.apexrgs.lib.bios.Ps2BiosStore
 import com.pheremsicario.apexrgs.lib.core.CoreVariable
 import com.pheremsicario.apexrgs.lib.core.CoreVariablesManager
+import com.pheremsicario.apexrgs.lib.core.Ps2CoreConfig
 import com.pheremsicario.apexrgs.lib.core.Ps2Engine
 import com.pheremsicario.apexrgs.lib.core.Ps2Extras
 import com.pheremsicario.apexrgs.lib.library.ApexLibrary
@@ -176,6 +177,10 @@ class GameLoader(
                         directoriesManager.getSystemDirectory()
                     }
 
+                if (armsx2) {
+                    val written = Ps2CoreConfig.suppressUnsafeWarnings(systemDirectory)
+                    Timber.i("PS2 unsafe-settings warnings off via %s", written.joinToString())
+                }
                 val releases = ps2Boot?.discs.orEmpty().map { requireNotNull(it.crc) }
                 val ps2Options =
                     if (prefs != null) {
@@ -185,7 +190,10 @@ class GameLoader(
                                 Ps2Extras.stage(systemDirectory, crc, ps2Codes(crc))
                             }.any { it }
                         val gameId = releases.first()
-                        listOf(CoreVariable("armsx2_cheats", if (cheats) "enabled" else "disabled")) +
+                        listOf(
+                            CoreVariable("armsx2_cheats", if (cheats) "enabled" else "disabled"),
+                            CoreVariable("armsx2_warn_about_unsafe_settings", "disabled"),
+                        ) +
                             listOf(Ps2Extras.WIDESCREEN, Ps2Extras.DEINTERLACE).map { option ->
                                 val enabled = prefs.getBoolean("${option}_$gameId", false)
                                 CoreVariable(option, if (enabled) "enabled" else "disabled")
