@@ -92,13 +92,13 @@ class FirstLoadTest {
                 audioBuffer = bundle.audioBuffer,
             )
         val changes = FirstLoadLogic.ps2Changes("speed", graphics)
-        assertTrue(changes.contains("Preset: Speed"))
-        assertTrue(changes.contains("Renderer: OpenGL"))
-        assertTrue(changes.contains("Internal resolution: 1x"))
-        assertTrue(changes.contains("Frame cap: 30"))
-        assertTrue(changes.contains("EE cycle rate: 75%"))
-        assertTrue(changes.contains("EE cycle skip: mild"))
-        assertTrue(changes.contains("Audio buffer: large"))
+        // Short ticker: three plain lines, no settings dump.
+        assertEquals(3, changes.size)
+        assertTrue(changes[0].contains("OpenGL"))
+        assertTrue(changes[1].contains("1x"))
+        assertTrue(changes[1].contains("frame cap 30"))
+        assertTrue(changes[2].contains("EE 75%"))
+        assertTrue(changes[2].contains("skip mild"))
     }
 
     @Test
@@ -110,6 +110,7 @@ class FirstLoadTest {
                 listOf("ppsspp_internal_resolution" to "720x408"),
             )
         assertTrue(changes.contains("Preset: Balanced"))
+        assertTrue(changes.size <= 3)
         assertTrue(changes.contains("Display cap: 720p"))
         assertTrue(changes.contains("ppsspp_internal_resolution: 720x408"))
         assertTrue(changes.any { "Saved core options still win" in it })

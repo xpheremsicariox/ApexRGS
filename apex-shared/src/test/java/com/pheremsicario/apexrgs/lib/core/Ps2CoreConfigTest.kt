@@ -7,7 +7,11 @@ import org.junit.Test
 class Ps2CoreConfigTest {
     @Test
     fun emptyConfigGetsSectionAndKey() {
-        assertEquals("[EmuCore]\nWarnAboutUnsafeSettings = false\n", Ps2CoreConfig.merge(""))
+        assertEquals(
+            "[EmuCore]\nWarnAboutUnsafeSettings = false\n" +
+                "[EmuCore/GS]\nOsdShowMessages = false\n",
+            Ps2CoreConfig.merge(""),
+        )
     }
 
     @Test
@@ -16,7 +20,8 @@ class Ps2CoreConfigTest {
             "[EmuCore]\nEnableWideScreenPatches = true\n\n[EmuCore/GS]\nOsdShowMessages = true\n"
         val merged = Ps2CoreConfig.merge(existing)
         assertTrue(merged.contains("EnableWideScreenPatches = true"))
-        assertTrue(merged.contains("OsdShowMessages = true"))
+        assertTrue(merged.contains("OsdShowMessages = false"))
+        assertFalse(merged.contains("OsdShowMessages = true"))
         assertTrue(merged.contains("WarnAboutUnsafeSettings = false"))
         // Key lands inside EmuCore, before the GS section.
         assertTrue(merged.indexOf("WarnAboutUnsafeSettings") < merged.indexOf("[EmuCore/GS]"))

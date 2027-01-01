@@ -178,7 +178,14 @@ class GameLoader(
                     }
 
                 if (armsx2) {
-                    val written = Ps2CoreConfig.suppressUnsafeWarnings(systemDirectory)
+                    // Before the core view exists, under every root
+                    // the core is handed; logged so a warning-box
+                    // report shows exactly which routes were tried.
+                    val written =
+                        Ps2CoreConfig.suppressUnsafeWarnings(
+                            systemDirectory,
+                            directoriesManager.getSavesDirectory(),
+                        )
                     Timber.i("PS2 unsafe-settings warnings off via %s", written.joinToString())
                 }
                 val releases = ps2Boot?.discs.orEmpty().map { requireNotNull(it.crc) }
@@ -192,7 +199,12 @@ class GameLoader(
                         val gameId = releases.first()
                         listOf(
                             CoreVariable("armsx2_cheats", if (cheats) "enabled" else "disabled"),
+                            // Plausible spellings; unknown core
+                            // variables are ignored by libretro cores.
                             CoreVariable("armsx2_warn_about_unsafe_settings", "disabled"),
+                            CoreVariable("armsx2_unsafe_settings_warning", "disabled"),
+                            CoreVariable("armsx2_osd_messages", "disabled"),
+                            CoreVariable("armsx2_show_osd_messages", "disabled"),
                         ) +
                             listOf(Ps2Extras.WIDESCREEN, Ps2Extras.DEINTERLACE).map { option ->
                                 val enabled = prefs.getBoolean("${option}_$gameId", false)

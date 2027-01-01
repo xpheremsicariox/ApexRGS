@@ -1,6 +1,8 @@
 package com.pheremsicario.apexrgs.app.shared.game
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,13 +10,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -27,9 +27,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.pheremsicario.apexrgs.R
 import com.pheremsicario.apexrgs.app.shared.game.viewmodel.GameViewModelRetroGameView
 
@@ -53,59 +56,79 @@ fun BaseGameScreen(
     } else {
         val loading = gameState as? GameViewModelRetroGameView.GameState.Loading
         val firstLoad = loading?.firstLoad
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (firstLoad != null) {
-                // First launch (or material preset/hardware change):
-                // title, real step progress, and the changes applied.
-                Column(
-                    modifier =
-                        Modifier
-                            .widthIn(max = 520.dp)
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp)
-                            .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
+        val coverUrl = firstLoad?.coverUrl ?: loading?.coverUrl
+        Box(modifier = Modifier.fillMaxSize()) {
+            // The game itself, shown while it loads: cover art
+            // behind a dark scrim, never a bare black wall.
+            if (coverUrl != null) {
+                AsyncImage(
+                    model = coverUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                    alpha = 0.45f,
+                )
+            }
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.55f)),
+            )
+            Column(
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .widthIn(max = 520.dp)
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (firstLoad != null) {
+                    // First launch (or material preset/hardware
+                    // change): title, moving bar, short ticker,
+                    // preset chips + Start.
                     Text(
                         text = firstLoad.title,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground,
+                        color = Color.White,
                     )
                     Text(
                         text = firstLoad.heading,
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
+                        color = Color.White,
                     )
-                    LinearProgressIndicator(
-                        progress = { firstLoad.progress },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    if (firstLoad.loading) {
+                        // Core load has no honest fraction; the bar
+                        // keeps moving instead of parking at 75%.
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    } else {
+                        val animatedProgress by animateFloatAsState(
+                            targetValue = firstLoad.progress,
+                            label = "firstLoadProgress",
+                        )
+                        LinearProgressIndicator(
+                            progress = { animatedProgress },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                     Text(
                         text = firstLoad.step,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
+                        color = Color.White,
                     )
-                    firstLoad.reason?.let { reason ->
-                        Text(
-                            text = reason,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
-                    }
                     if (firstLoad.awaitingChoice) {
+                        firstLoad.reason?.let { reason ->
+                            Text(
+                                text = reason,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.White.copy(alpha = 0.85f),
+                            )
+                        }
                         var selected by remember(firstLoad.title, firstLoad.defaultChoice) {
                             mutableStateOf(firstLoad.defaultChoice)
                         }
-                        Text(
-                            text = stringResource(R.string.first_load_choose),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -128,25 +151,37 @@ fun BaseGameScreen(
                             Text(stringResource(R.string.first_load_start))
                         }
                     }
-                    firstLoad.changes.forEach { change ->
+                    // Short ticker: at most six plain lines.
+                    Column(
+                        modifier = Modifier.heightIn(max = 180.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        firstLoad.changes.takeLast(6).forEach { change ->
+                            Text(
+                                text = change,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.White.copy(alpha = 0.9f),
+                                maxLines = 2,
+                            )
+                        }
+                    }
+                } else {
+                    loading?.title?.let { title ->
                         Text(
-                            text = "• $change",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onBackground,
+                            text = title,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
                         )
                     }
-                }
-            } else {
-                Column(
-                    modifier = Modifier.wrapContentSize(),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    CircularProgressIndicator()
-
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     val message = loading?.message
                     AnimatedVisibility(message != null) {
-                        Text(text = message!!, color = MaterialTheme.colorScheme.onBackground)
+                        Text(
+                            text = message!!,
+                            color = Color.White,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
                     }
                 }
             }

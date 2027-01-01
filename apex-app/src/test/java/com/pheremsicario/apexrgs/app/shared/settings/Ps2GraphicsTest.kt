@@ -240,18 +240,20 @@ class Ps2GraphicsTest {
         assertEquals("Disable Readbacks", battery.hwDownloadMode)
         assertEquals("30", battery.frameCap)
         assertEquals("Bilinear (PS2)", battery.textureFiltering)
-        assertEquals("Off", battery.trilinearFiltering)
+        assertEquals("Automatic", battery.trilinearFiltering)
         assertFalse(battery.fxaa)
-        assertEquals("Off", battery.dithering)
+        assertEquals("Unscaled", battery.dithering)
         assertTrue(battery.mipmapping)
         assertFalse(battery.adaptiveOutput)
         assertEquals("large", battery.audioBuffer)
 
         val speed = Ps2Graphics.bundles.getValue("speed")
-        assertEquals("Unsynchronized", speed.hwDownloadMode)
+        // Disable Readbacks, not Unsynchronized: the latter races
+        // the GS thread on Mali and crashed at launch.
+        assertEquals("Disable Readbacks", speed.hwDownloadMode)
         assertTrue(speed.adaptiveOutput)
         assertEquals("large", speed.audioBuffer)
-        assertEquals(battery.copy(hwDownloadMode = "Unsynchronized", adaptiveOutput = true), speed)
+        assertEquals(battery.copy(adaptiveOutput = true), speed)
 
         val balanced = Ps2Graphics.bundles.getValue("balanced")
         assertEquals("1x", balanced.scale)
@@ -375,6 +377,42 @@ class Ps2GraphicsTest {
         assertEquals("2x", prefs.getString(keys.scale, null))
         // Custom is derived, never applied.
         assertFalse(Ps2PresetStore.apply(prefs, keys, Ps2Graphics.CUSTOM))
+    }
+
+    @Test
+    fun unsynchronizedDownloadIsGatedAtLaunchAndLegacyRowsMigrate() {
+        // Even a hand-saved Unsynchronized row never reaches the core.
+        val vars =
+            gl
+                .copy(hwDownloadMode = "Unsynchronized")
+                .variables(false)
+                .associate { it.key to it.value }
+        assertEquals("Disable Readbacks", vars["armsx2_hw_download_mode"])
+
+        // Old Speed bundle rows migrate to the current bundle.
+        val prefs = FakePrefs()
+        val keys = Ps2Graphics.Keys("ps2_disc|content://Games/A.iso")
+        assertTrue(Ps2PresetStore.apply(prefs, keys, "speed"))
+        prefs
+            .edit()
+            .putString(keys.trilinearFiltering, "Off")
+            .putString(keys.dithering, "Off")
+            .putString(keys.hwDownloadMode, "Unsynchronized")
+            .commit()
+        assertTrue(Ps2PresetStore.migrateLegacyPresetRows(prefs, keys))
+        assertEquals("Automatic", prefs.getString(keys.trilinearFiltering, null))
+        assertEquals("Unscaled", prefs.getString(keys.dithering, null))
+        assertEquals("Disable Readbacks", prefs.getString(keys.hwDownloadMode, null))
+        assertFalse(Ps2PresetStore.migrateLegacyPresetRows(prefs, keys))
+
+        // Hand-tuned rows are never migrated.
+        prefs
+            .edit()
+            .putString(keys.trilinearFiltering, "Off")
+            .putString(keys.eeCycleRate, "50%")
+            .commit()
+        assertFalse(Ps2PresetStore.migrateLegacyPresetRows(prefs, keys))
+        assertEquals("Off", prefs.getString(keys.trilinearFiltering, null))
     }
 
     @Test

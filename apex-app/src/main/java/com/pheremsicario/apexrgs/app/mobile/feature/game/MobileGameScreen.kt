@@ -311,7 +311,20 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                     measured.width() >= 0.5f &&
                     measured.height() >= 0.2f
             val viewport =
-                if (usable) {
+                if (usable && !isLandscape) {
+                    // Portrait game area is the top 48% by design.
+                    // Before the controls settle the measured box is
+                    // full-height; sending that, then the settled
+                    // top-48% rect, resized the viewport mid-launch
+                    // under the starting GS thread. Cap it from the
+                    // first layout so the rect never changes.
+                    RectF(
+                        measured!!.left,
+                        measured.top,
+                        measured.right,
+                        minOf(measured.bottom, 0.48f),
+                    )
+                } else if (usable) {
                     measured!!
                 } else {
                     GameExitDiagnostics.recordAction(

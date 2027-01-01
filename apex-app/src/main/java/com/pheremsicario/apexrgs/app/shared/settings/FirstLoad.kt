@@ -92,46 +92,36 @@ object FirstLoadLogic {
             else -> FirstLoadDecision(show = false)
         }
 
-    /** Plain list of what is actually applied for a PS2 launch. */
+    /**
+     * Short plain summary of what is actually applied for a PS2
+     * launch: three lines, not a settings dump. The full rows live
+     * in the per-game Settings screen.
+     */
     fun ps2Changes(
         presetLabel: String,
         graphics: Ps2Graphics,
     ): List<String> =
         listOf(
-            "Preset: ${presetDisplayName(presetLabel)}",
             "Renderer: OpenGL",
-            "Internal resolution: ${graphics.scale ?: "1x"}",
-            "Frame cap: ${graphics.frameCap ?: "native"}",
-            "EE cycle rate: ${graphics.eeCycleRate ?: "100% (default)"}",
-            "EE cycle skip: ${graphics.eeCycleSkip ?: "disabled"}",
-            "Blending accuracy: ${graphics.blendingAccuracy ?: "Basic"}",
-            "Anisotropic filtering: ${graphics.anisotropicFiltering ?: "disabled"}",
-            "Hardware download: ${graphics.hwDownloadMode ?: "Accurate"}",
-            "Texture filtering: ${graphics.textureFiltering ?: "Bilinear (PS2)"}",
-            "Trilinear filtering: ${graphics.trilinearFiltering ?: "Automatic"}",
-            "FXAA: ${if (graphics.fxaa) "on" else "off"}",
-            "Dithering: ${graphics.dithering ?: "Unscaled"}",
-            "Adaptive output: ${if (graphics.adaptiveOutput) "on" else "off"}",
-            "MTVU: ${if (graphics.mtvu) "on" else "off"} · " +
-                "Instant VU1: ${if (graphics.instantVu1) "on" else "off"}",
-            "Audio buffer: ${graphics.audioBuffer ?: "standard"}",
+            "${graphics.scale ?: "1x"} · frame cap ${graphics.frameCap ?: "native"}" +
+                " · blending ${graphics.blendingAccuracy ?: "Basic"}",
+            "EE ${graphics.eeCycleRate ?: "100% (default)"}" +
+                " · skip ${graphics.eeCycleSkip ?: "disabled"}" +
+                " · download ${graphics.hwDownloadMode ?: "Accurate"}",
         )
 
-    /** Plain list for other systems: profile, surface cap, seeded defaults. */
+    /** Short plain summary for other systems. */
     fun profileChanges(
         presetLabel: String,
         maxSurfaceHeight: Int?,
         seededDefaults: List<Pair<String, String>>,
     ): List<String> =
-        buildList {
-            add("Preset: ${presetDisplayName(presetLabel)}")
-            add(
-                "Display cap: " +
-                    (maxSurfaceHeight?.let { "${it}p" } ?: "full display resolution"),
-            )
-            seededDefaults.forEach { (key, value) -> add("$key: $value") }
-            add("Saved core options still win over these defaults")
-        }
+        listOf(
+            "Preset: ${presetDisplayName(presetLabel)}",
+            "Display cap: " +
+                (maxSurfaceHeight?.let { "${it}p" } ?: "full display resolution"),
+            "Saved core options still win over these defaults",
+        )
 
     fun presetDisplayName(label: String): String =
         when (label) {

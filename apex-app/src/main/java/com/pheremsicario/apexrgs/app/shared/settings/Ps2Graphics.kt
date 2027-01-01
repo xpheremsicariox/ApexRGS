@@ -146,12 +146,14 @@ data class Ps2Graphics(
             )
             add(CoreVariable("armsx2_dithering", dithering.validOr(ditherings, ditherings.first())))
             add(CoreVariable("armsx2_mipmapping", if (mipmapping) "enabled" else "disabled"))
-            add(
-                CoreVariable(
-                    "armsx2_hw_download_mode",
-                    hwDownloadMode.validOr(hwDownloadModes, hwDownloadModes.first()),
-                ),
-            )
+            // Unsynchronized readbacks race the GS thread on Mali
+            // drivers (SIGSEGV in libGLES_mali at launch); gate it to
+            // Disable Readbacks at launch whatever row was saved.
+            val hwDownload =
+                hwDownloadMode
+                    .validOr(hwDownloadModes, hwDownloadModes.first())
+                    .let { if (it == "Unsynchronized") "Disable Readbacks" else it }
+            add(CoreVariable("armsx2_hw_download_mode", hwDownload))
             add(CoreVariable("armsx2_ee_cycle_rate", eeCycleRate.validOr(eeCycleRates, "100% (default)")))
             add(CoreVariable("armsx2_ee_cycle_skip", eeCycleSkip.validOr(eeCycleSkips, eeCycleSkips.first())))
             add(CoreVariable("armsx2_mtvu", if (mtvu) "enabled" else "disabled"))
@@ -241,9 +243,9 @@ data class Ps2Graphics(
                         hwDownloadMode = "Disable Readbacks",
                         frameCap = "30",
                         textureFiltering = "Bilinear (PS2)",
-                        trilinearFiltering = "Off",
+                        trilinearFiltering = "Automatic",
                         fxaa = false,
-                        dithering = "Off",
+                        dithering = "Unscaled",
                         mipmapping = true,
                         adaptiveOutput = false,
                         audioBuffer = "large",
@@ -255,12 +257,12 @@ data class Ps2Graphics(
                         anisotropicFiltering = "disabled",
                         eeCycleRate = "75%",
                         eeCycleSkip = "mild",
-                        hwDownloadMode = "Unsynchronized",
+                        hwDownloadMode = "Disable Readbacks",
                         frameCap = "30",
                         textureFiltering = "Bilinear (PS2)",
-                        trilinearFiltering = "Off",
+                        trilinearFiltering = "Automatic",
                         fxaa = false,
-                        dithering = "Off",
+                        dithering = "Unscaled",
                         mipmapping = true,
                         adaptiveOutput = true,
                         audioBuffer = "large",
@@ -529,6 +531,52 @@ object Ps2PresetStore {
         // and the rows on disk must be the rows that launch.
         editor.commit()
         return true
+    }
+
+    /**
+     * One-way row migration for games saved under the old Speed/
+     * Battery bundles: trilinear Off and dithering Off only bought
+     * core unsafe-settings warnings, and Unsynchronized hardware
+     * download crashed the GS thread on Mali. Rewrite just those
+     * rows to the current bundle values, and only when every other
+     * saved row still matches that bundle — a hand-tuned Custom
+     * setup is never touched. Returns true when rows changed.
+     */
+    fun migrateLegacyPresetRows(
+        prefs: SharedPreferences,
+        keys: Ps2Graphics.Keys,
+    ): Boolean {
+        val profile = prefs.getString(keys.profile, null) ?: return false
+        if (profile != "speed" && profile != Ps2Graphics.BATTERY) return false
+        val bundle = Ps2Graphics.bundles.getValue(profile).fieldMap()
+        val (values, present) = snapshot(prefs, keys)
+        val legacy =
+            mapOf(
+                "trilinearFiltering" to "Off",
+                "dithering" to "Off",
+                "hwDownloadMode" to "Unsynchronized",
+            )
+        val matchesOldBundle =
+            present.all { field ->
+                values[field] == bundle[field] || values[field] == legacy[field]
+            }
+        if (!matchesOldBundle) return false
+        val editor = prefs.edit()
+        var changed = false
+        if (values["trilinearFiltering"] == "Off") {
+            editor.putString(keys.trilinearFiltering, bundle.getValue("trilinearFiltering"))
+            changed = true
+        }
+        if (values["dithering"] == "Off") {
+            editor.putString(keys.dithering, bundle.getValue("dithering"))
+            changed = true
+        }
+        if (values["hwDownloadMode"] == "Unsynchronized") {
+            editor.putString(keys.hwDownloadMode, bundle.getValue("hwDownloadMode"))
+            changed = true
+        }
+        if (changed) editor.commit()
+        return changed
     }
 
     /** Persist a derived Custom/preset label plus its surface base. */

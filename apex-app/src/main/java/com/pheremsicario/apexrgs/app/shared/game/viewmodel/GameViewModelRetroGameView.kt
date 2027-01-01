@@ -92,6 +92,8 @@ class GameViewModelRetroGameView(
         data class Loading(
             val message: String,
             val firstLoad: FirstLoadUiState? = null,
+            val title: String? = null,
+            val coverUrl: String? = null,
         ) : GameState
 
         data class Loaded(
@@ -120,6 +122,9 @@ class GameViewModelRetroGameView(
         val choices: List<Choice> = emptyList(),
         val defaultChoice: String? = null,
         val awaitingChoice: Boolean = false,
+        val coverUrl: String? = null,
+        /** Core is loading: bar animates instead of parking. */
+        val loading: Boolean = false,
     ) {
         data class Choice(
             val key: String,
@@ -154,6 +159,14 @@ class GameViewModelRetroGameView(
     @Volatile
     private var pendingViewport: RectF? = null
 
+    // Viewport/surface size lock until the core renders its first
+    // frame: a mid-launch resize (portrait layout settling from
+    // full-height to top-48%) races the GS thread starting up and
+    // SIGSEGVs in the Mali GLES driver. The first viewport applies;
+    // later changes queue and flush on the first frame.
+    @Volatile
+    private var firstFrameRendered = false
+
     suspend fun updateViewport(area: RectF) {
         updateViewport(area, surfaceGate.currentGeneration())
     }
@@ -175,6 +188,20 @@ class GameViewModelRetroGameView(
                 ApexSurfaceGate.Rect(scaled.left, scaled.top, scaled.right, scaled.bottom),
             ) ?: return
         val viewport = RectF(clean.left, clean.top, clean.right, clean.bottom)
+        if (!firstFrameRendered && lastViewport != null && viewport != lastViewport) {
+            pendingViewport = viewport
+            GameExitDiagnostics.recordAction(
+                appContext,
+                "viewport held until first frame rect=" +
+                    "%.3f,%.3f-%.3f,%.3f".format(
+                        viewport.left,
+                        viewport.top,
+                        viewport.right,
+                        viewport.bottom,
+                    ),
+            )
+            return
+        }
         when (val decision = surfaceGate.decide(requestedGeneration)) {
             is ApexSurfaceGate.Decision.DropStale -> {
                 Timber.w("Dropping stale viewport for dead surface generation")
@@ -268,6 +295,8 @@ class GameViewModelRetroGameView(
         gameState.value =
             GameState.Loading(
                 appContext.getString(R.string.game_loading_preparing_title, title),
+                title = title,
+                coverUrl = game.displayCoverUrl(),
             )
         // First-launch optimizing: real steps only (hardware scan,
         // preset applied, settings written), no timer or delay. The
@@ -276,6 +305,10 @@ class GameViewModelRetroGameView(
         val firstLoadKey = gameKey?.let { FirstLoadLogic.preferenceKey(it) }
         val record = firstLoadKey?.let { FirstLoadRecord.decode(prefs.getString(it, null)) }
         val ps2Keys = if (system.id == SystemID.PS2_DISC && gameKey != null) Ps2Graphics.Keys(gameKey) else null
+        // Old Speed/Battery rows (trilinear/dithering Off,
+        // Unsynchronized download) migrate before anything reads
+        // them, so the launch snapshot and label are current.
+        if (ps2Keys != null) Ps2PresetStore.migrateLegacyPresetRows(prefs, ps2Keys)
 
         fun presetLabel(): String =
             if (ps2Keys != null) {
@@ -297,6 +330,7 @@ class GameViewModelRetroGameView(
             choices: List<FirstLoadUiState.Choice> = emptyList(),
             defaultChoice: String? = null,
             awaitingChoice: Boolean = false,
+            loading: Boolean = false,
         ) {
             firstLoadUi =
                 FirstLoadUiState(
@@ -305,15 +339,20 @@ class GameViewModelRetroGameView(
                     step = appContext.getString(stepRes),
                     progress = progress,
                     reason = reason,
-                    changes = ticker.toList(),
+                    // Short ticker only: last six distinct lines.
+                    changes = ticker.distinct().takeLast(6),
                     choices = choices,
                     defaultChoice = defaultChoice,
                     awaitingChoice = awaitingChoice,
+                    coverUrl = game.displayCoverUrl(),
+                    loading = loading,
                 )
             gameState.value =
                 GameState.Loading(
                     appContext.getString(R.string.game_loading_preparing_title, title),
                     firstLoadUi,
+                    title = title,
+                    coverUrl = game.displayCoverUrl(),
                 )
         }
         // Step 1: hardware scan (cached after the first read). The
@@ -352,15 +391,20 @@ class GameViewModelRetroGameView(
             val scanLine =
                 scan?.let {
                     "Hardware: " +
-                        (it.reasonFactors().joinToString(" · ").ifEmpty { "scan unavailable" }) +
-                        " · ${tier.replaceFirstChar { c -> c.uppercase() }} tier"
+                        (
+                            it
+                                .reasonFactors()
+                                .take(3)
+                                .joinToString(" · ")
+                                .ifEmpty { "scan unavailable" }
+                        ) +
+                        " · ${tier.replaceFirstChar { c -> c.uppercase() }}"
                 } ?: "Hardware scan unavailable; using Balanced"
             ticker += scanLine
             val recommended = scan?.autoProfile(system.id) ?: PerformanceProfile.BALANCED
             ticker +=
-                "Recommended for this phone: " +
+                "Recommended: " +
                 FirstLoadLogic.presetDisplayName(recommended.key)
-            ticker += "Current preset: " + FirstLoadLogic.presetDisplayName(presetLabel())
             val (choiceKeys, defaultChoice) = FirstLoadLogic.choicesFor(presetLabel())
             val choices =
                 choiceKeys.map { key ->
@@ -423,7 +467,7 @@ class GameViewModelRetroGameView(
             autoAppliedProfile =
                 if (chosen == Ps2Graphics.INHERIT && ps2Keys != null) appliedKey else null
             ticker +=
-                "Preset applied: " + FirstLoadLogic.presetDisplayName(appliedKey) +
+                "Preset: " + FirstLoadLogic.presetDisplayName(appliedKey) +
                 if (chosen == Ps2Graphics.INHERIT && ps2Keys != null) " (Auto)" else ""
             emitFirstLoad(R.string.first_load_step_settings, 0.5f, reasonText)
         }
@@ -470,8 +514,8 @@ class GameViewModelRetroGameView(
                     firstLoadKey,
                     FirstLoadRecord(labelAfter, tier, fingerprint, autoAppliedProfile).encode(),
                 ).commit()
-            ticker += "Settings written for this game"
-            emitFirstLoad(R.string.first_load_step_load, 0.75f, reasonText)
+            ticker += "Settings saved"
+            emitFirstLoad(R.string.first_load_step_load, 0.75f, reasonText, loading = true)
         }
         // Applied preset + rows, logged every launch so a report
         // shows what actually ran, not what a chip claimed.
@@ -564,7 +608,9 @@ class GameViewModelRetroGameView(
                     gameState.value =
                         GameState.Loading(
                             appContext.getString(R.string.game_loading_preparing_title, title),
-                            firstLoadUi?.copy(progress = 1f),
+                            firstLoadUi?.copy(progress = 1f, loading = false),
+                            title = title,
+                            coverUrl = game.displayCoverUrl(),
                         )
                 }
                 gameState.value =
@@ -586,7 +632,12 @@ class GameViewModelRetroGameView(
                             video = video,
                         )
                     } else {
-                        GameState.Loading(getLoadingMessage(loadingState, title), firstLoadUi)
+                        GameState.Loading(
+                            getLoadingMessage(loadingState, title),
+                            firstLoadUi,
+                            title = title,
+                            coverUrl = game.displayCoverUrl(),
+                        )
                     }
             }
     }
@@ -692,6 +743,10 @@ class GameViewModelRetroGameView(
 
             fun updateSurfaceSize() {
                 if (result.width <= 0 || result.height <= 0) return
+                // Same first-frame lock as the viewport: resizing the
+                // EGL surface while the GS thread starts is the crash
+                // suspect, so only the first size lands pre-frame.
+                if (appliedFixedSize != null && !firstFrameRendered) return
                 val video = if (hot || guard.reduced) reducedVideo else currentState.video
                 val size = video.fixedSurfaceSize(result.width, result.height)
                 if (size == null) {
@@ -777,6 +832,7 @@ class GameViewModelRetroGameView(
                     val videoFrames = LibretroDroid.getSubmittedVideoFrames()
                     if (videoFrames > 0 && !firstFrameRecorded) {
                         firstFrameRecorded = true
+                        onFirstFrameRendered()
                         GameExitDiagnostics.recordAction(
                             appContext,
                             "$label first video frame submitted",
@@ -820,11 +876,21 @@ class GameViewModelRetroGameView(
                 }
             } else {
                 result.getGLRetroEvents().filterIsInstance<GLRetroView.GLRetroEvents.FrameRendered>().first()
+                onFirstFrameRendered()
                 recordNativeStage("Running ${sessionCoreConfig.coreID.coreName}: first frame rendered")
             }
         }
 
         return currentState.gameData to result
+    }
+
+    /** First frame is on screen: viewport/surface changes may land now. */
+    private fun onFirstFrameRendered() {
+        if (firstFrameRendered) return
+        firstFrameRendered = true
+        val pending = pendingViewport ?: return
+        pendingViewport = null
+        scope.launch { updateViewport(pending) }
     }
 
     private fun recordNativeStage(stage: String) {
