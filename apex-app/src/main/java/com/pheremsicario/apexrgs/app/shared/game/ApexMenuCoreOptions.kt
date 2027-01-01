@@ -266,7 +266,8 @@ object ApexMenuCoreOptions {
                 PcsxRearmedOptions.DITHERING,
                 PcsxRearmedOptions.BOOTLOGO,
             ) ||
-            (matches(option, displayWords) && !isController(option))
+            (matches(option, displayWords) && !isController(option) &&
+                !matches(option, listOf("cpu", "clock", "overclock")))
 
     fun isPerformance(option: ApexMenuCoreOption): Boolean =
         option.key == FlycastOptions.VBLANK_PACING ||
