@@ -124,6 +124,10 @@
         [
           "    bool audioEnabled = true;",
           "    std::atomic<bool> audioEnabled{true};"
+        ],
+        [
+          "    bool isFlycastCore = false;",
+          "    bool isFlycastCore = false;\n    bool usePs2Timing = false;"
         ]
       ]
     },
@@ -349,6 +353,14 @@
         [
           "    frameSpeed = speed;",
           "    std::lock_guard<std::mutex> lock(coreLock);\n    frameSpeed = speed;"
+        ],
+        [
+          "    core->retro_set_environment(&Environment::callback_environment);",
+          "    usePs2Timing = soFilePath.find(\"armsx2_libretro\") != std::string::npos;\n    if (usePs2Timing) {\n        core->retro_set_environment([](unsigned cmd, void *data) -> bool {\n            if (cmd != RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO)\n                return Environment::callback_environment(cmd, data);\n            // Called synchronously from retro_run under coreLock. Do not reopen\n            // the audio device or drop queued 48 kHz samples on a video mode change.\n            auto &session = LibretroDroid::getInstance();\n            const auto *av = static_cast<const retro_system_av_info *>(data);\n            if (!session.usePs2Timing || !av || !av->geometry.base_width || !av->geometry.base_height || !session.fpsSync ||\n                !session.fpsSync->setPs2Timing(av->timing.fps, av->timing.sample_rate))\n                return false;\n            session.nominalFps.store(static_cast<float>(av->timing.fps));\n            auto geometry = av->geometry;\n            return Environment::callback_environment(RETRO_ENVIRONMENT_SET_GEOMETRY, &geometry);\n        });\n    } else {\n        core->retro_set_environment(&Environment::callback_environment);\n    }"
+        ],
+        [
+          "    double inputSampleRate = system_av_info.timing.sample_rate * fpsSync->getTimeStretchFactor();",
+          "    if (usePs2Timing)\n        usePs2Timing = fpsSync->setPs2Timing(system_av_info.timing.fps, system_av_info.timing.sample_rate);\n    double inputSampleRate = system_av_info.timing.sample_rate * fpsSync->getTimeStretchFactor();"
         ]
       ]
     },
@@ -637,6 +649,10 @@
         [
           "    const double FPS_TOLERANCE = 5;",
           "    const double FPS_TOLERANCE = 0.5;"
+        ],
+        [
+          "    unsigned advanceFrames();",
+          "    unsigned advanceFrames();\n    unsigned advanceVsync(TimePoint now);\n    bool setPs2Timing(double fps, double sampleRate);"
         ]
       ]
     },
@@ -645,7 +661,7 @@
       "replacements": [
         [
           "    if (useVSync) return 1;",
-          "    if (useVSync && !catchUpVsync) return 1;\n    if (catchUpVsync && useVSync) {\n        const auto now = std::chrono::steady_clock::now();\n        if (lastFrame == MIN_TIME) {\n            lastFrame = now;\n            return 1;\n        }\n        const auto elapsed = now - lastFrame;\n        // Allow small display timing jitter, but catch up a missed vsync.\n        const auto due = (elapsed + std::chrono::milliseconds(2)) / sampleInterval;\n        if (due <= 0) return 0;\n        const unsigned frames = due > 2 ? 2u : static_cast<unsigned>(due);\n        // Discard excessive debt instead of repeatedly overloading the device.\n        lastFrame = due > 2 ? now : lastFrame + sampleInterval * frames;\n        return frames;\n    }"
+          "    if (useVSync) return catchUpVsync ? advanceVsync(std::chrono::steady_clock::now()) : 1;"
         ],
         [
           "FPSSync::FPSSync(double contentRefreshRate, double screenRefreshRate) {",
@@ -657,7 +673,7 @@
         ],
         [
           "    auto frames = std::max((now - lastFrame) / sampleInterval, (long long) 1);\n    lastFrame = lastFrame + sampleInterval * frames;\n\n    return frames;",
-          "    const auto due = std::max((now - lastFrame) / sampleInterval, (long long) 1);\n    // The renderer can execute at most two ticks. Drop excess scheduling debt\n    // instead of counting ticks that were never executed.\n    const unsigned frames = due > 2 ? 2u : static_cast<unsigned>(due);\n    lastFrame = due > 2 ? now : lastFrame + sampleInterval * frames;\n    return frames;"
+          "    const auto due = std::max<long long>((now - lastFrame) / sampleInterval, 1);\n    // The renderer can execute at most two ticks. Drop excess scheduling debt\n    // instead of counting ticks that were never executed.\n    const unsigned frames = due > 2 ? 2u : static_cast<unsigned>(due);\n    lastFrame = due > 2 ? now : lastFrame + sampleInterval * frames;\n    return frames;"
         ],
         [
           "    this->contentRefreshRate = contentRefreshRate;\n    this->screenRefreshRate = screenRefreshRate;\n    this->useVSync = std::abs(contentRefreshRate - screenRefreshRate) < FPS_TOLERANCE;",
@@ -666,6 +682,10 @@
         [
           "    return useVSync ? contentRefreshRate / screenRefreshRate : 1.0;",
           "    return useVSync && !catchUpVsync ? contentRefreshRate / screenRefreshRate : 1.0;"
+        ],
+        [
+          "unsigned FPSSync::advanceFrames() {",
+          "// ARMSX2 hands one emulated vsync to each retro_run. The Android surface may\n// refresh faster than the game or miss a refresh while decoding a movie.\n// Keep the existing clock phase when switching modes, including duplicate notices.\nbool FPSSync::setPs2Timing(double fps, double sampleRate) {\n    if (!std::isfinite(fps) || fps < 20.0 || fps > 120.0 || sampleRate != 48000.0)\n        return false;\n    contentRefreshRate = fps;\n    sampleInterval = Duration(static_cast<long>(std::lround(1000000.0 / fps)));\n    // Pace from elapsed time on display callbacks, without a second sleep or audio stretch.\n    useVSync = true;\n    catchUpVsync = true;\n    return true;\n}\n\nunsigned FPSSync::advanceVsync(TimePoint now) {\n    if (lastFrame == MIN_TIME) {\n        lastFrame = now;\n        return 1;\n    }\n    const auto elapsed = now - lastFrame;\n    // Allow small display timing jitter, but catch up a missed vsync.\n    const auto due = (elapsed + std::chrono::milliseconds(2)) / sampleInterval;\n    if (due <= 0) return 0;\n    const unsigned frames = due > 2 ? 2u : static_cast<unsigned>(due);\n    // Discard excessive debt instead of repeatedly overloading the device.\n    lastFrame = due > 2 ? now : lastFrame + sampleInterval * frames;\n    return frames;\n}\n\nunsigned FPSSync::advanceFrames() {"
         ]
       ]
     },

@@ -10,6 +10,14 @@ ApexRGS loads ARMSX2 inside its game process on ARM64 Android. The APK includes 
 4. Start with OpenGL ES. If a game has graphics problems, switch the PS2 renderer to Software and restart the game. Both modes require a working graphics context. Software can be slow.
 5. Check the first playable scene, both sticks and L3/R3. Make a memory card save, close the game and reopen it to verify the save. Use **Play** in the pause menu for manual save slots, quick saves and fast-forward. Speed depends on the phone and game.
 
+## Cutscene timing
+
+ARMSX2 starts at 59.94 Hz and can announce a new video rate after boot or during a game. ApexRGS schedules PS2 frames from elapsed time, including PAL 50 Hz and progressive modes. It preserves the 48 kHz audio stream and catches up at most one missed game tick per draw at normal speed. Sustained CPU or graphics overload can still cause slowdown.
+
+For a device check, keep the same installed engine, use normal speed and watch the same cutscene through the transition back to gameplay. Check dialogue, music pitch and lip sync before and after pausing. If both picture and audio slow down, compare OpenGL at 1× resolution. Record the game, disc region and installed engine revision for repeatable comparisons.
+
+After preparing LibretroDroid, run `bash tools/test-ps2-timing.sh` for the host timing tests. They require a C++17 compiler and no game files.
+
 ## Updates and credits
 
 **Settings → ARMSX2** shows the verified engine revision or a short SHA-256 identifier for a newer signed build. Tap **Check and install update**. ApexRGS checks Libretro’s signature first and skips the ZIP if you already have that engine. No background downloads run. Save to a memory card before updating because save states can depend on the engine version.
