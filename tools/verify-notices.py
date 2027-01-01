@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check the license texts recipients can actually open in Settings."""
 import argparse
+import hashlib
 import re
 import json
 from pathlib import Path
@@ -19,7 +20,7 @@ def verify(apk=None):
             raise ValueError("Outdated notice: " + name)
     required = {"Core-credits.txt", "MPL-2.0.txt", "Flycast-GPLv2.txt", "Genesis-Plus-GX.txt", "Snes9x.txt", "FinalBurn-Neo.txt",
                 "MAME-2003-Plus.txt", "Dolphin-COPYING.txt", "LibretroDroid-GPLv3.txt",
-                "Oboe-LICENSE.txt", "libchdr.txt", "libchdr-components.txt", "Build-308-references.txt",
+                "Oboe-LICENSE.txt", "libchdr.txt", "libchdr-components.txt",
                 "Apache-2.0.txt", "CC-BY-SA-4.0.txt", "Legacy-dependency-notices.txt"}
     if missing := required - texts.keys():
         raise ValueError("Required notices missing: " + repr(sorted(missing)))
@@ -29,13 +30,25 @@ def verify(apk=None):
         url = item["license_url"]
         if not re.fullmatch(r"https://github.com/[^/]+/[^/]+/blob/[0-9a-f]{40}/.+", url):
             raise ValueError("Unpinned core license: " + core)
-        if f"{core}\n{url}\n" not in credits:
+        name = item["license_file"]
+        data = texts.get(name, b"")
+        blob = hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+        if not data or blob != item["license_git_blob"]:
+            raise ValueError("Upstream license differs from the reviewed Git blob: " + core)
+        if not url.startswith(item["candidate_source"] + "/blob/"):
+            raise ValueError("License and source repositories disagree: " + core)
+        if f"{core}\n{url}\n{name}\n" not in credits:
             raise ValueError("Missing core license reference: " + core)
+    for name, expected in inventory["supplemental_notices"].items():
+        if hashlib.sha256(texts.get(name, b"")).hexdigest() != expected:
+            raise ValueError("Component notices changed: " + name)
     links = re.findall(r'\bto "([^"]+\.txt)"', ABOUT.read_text())
     if sorted(links) != sorted(texts):
         raise ValueError("About menu and notices disagree: " + repr(set(links) ^ texts.keys()))
     for name, text in texts.items():
-        if not text.decode("utf-8").strip():
+        # Preserve the upstream FB Neo file byte for byte, including its Latin-1 copyright sign.
+        encoding = "latin-1" if name == "Upstream-fbneo.txt" else "utf-8"
+        if not text.decode(encoding).strip():
             raise ValueError("Empty notice: " + name)
     if apk:
         with ZipFile(apk) as archive:

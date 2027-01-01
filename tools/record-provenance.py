@@ -3,8 +3,10 @@
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 import subprocess
+import sys
 import tarfile
 import zipfile
 
@@ -34,11 +36,65 @@ def core_id(filename):
     return Path(filename).name.removeprefix("lib").removesuffix("_libretro_android.so")
 
 
+RELEASE_CHECKS = (
+    "complete_corresponding_source", "all_component_notices_verified",
+    "distribution_license_compatibility_reviewed", "assets_rights_verified",
+    "recipient_source_access_verified",
+)
+
+
 def release_blockers(inventory):
-    blockers = [key for key, passed in inventory["release_checks"].items() if not passed]
-    blockers += ["core:" + name for name, item in inventory["cores"].items()
-                 if item["status"] != "verified" or not item.get("source_revision")]
+    checks = inventory["release_checks"]
+    blockers = [k for k in dict.fromkeys((*RELEASE_CHECKS, *checks)) if checks.get(k) is not True]
+    if not inventory["cores"]:
+        blockers.append("empty core inventory")
+    for name, item in inventory["cores"].items():
+        # An embedded prefix or the commit of a reference license cannot clear a core.
+        if item.get("status") != "verified" or not re.fullmatch("[0-9a-f]{40}", item.get("source_revision") or ""):
+            blockers.append("core:" + name)
     return blockers
+
+
+def check_core_set(libraries, inventory):
+    """Bind the review to the exact core files and ABI coverage, including missing variants."""
+    expected = {}
+    for name, record in inventory["cores"].items():
+        if not record["binary_sha256"]:
+            raise ValueError("No reviewed binaries for " + name)
+        for abi, checksum in record["binary_sha256"].items():
+            expected[f"lib/{abi}/lib{name}_libretro_android.so"] = (abi, checksum)
+    for item in libraries:
+        path = item["file"]
+        if not path.endswith("_libretro_android.so"):
+            continue
+        if expected.pop(path, None) != (item["abi"], item["sha256"]):
+            raise ValueError("Unexpected, duplicated or changed core. Review the build input: " + path)
+    if expected:
+        raise ValueError("Reviewed core files missing: " + ", ".join(sorted(expected)))
+
+
+def check_apk_cores(apk, inventory):
+    """Recheck a downloaded APK without a checkout of the upstream native projects."""
+    libraries = []
+    with zipfile.ZipFile(apk) as archive:
+        for entry in archive.infolist():
+            if not entry.filename.endswith("_libretro_android.so"):
+                continue
+            name = core_id(entry.filename)
+            record = inventory["cores"].get(name)
+            if not record or entry.file_size > 256 * 1024 * 1024:
+                raise ValueError("Unexpected core file: " + entry.filename)
+            raw = archive.read(entry)
+            marker = record.get("revision_hint") or record["version_hint"]
+            if not marker or marker.encode("ascii") not in raw:
+                raise ValueError("Missing recorded core marker: " + entry.filename)
+            if record.get("revision_hint") and "/blob/" + marker not in record["license_url"]:
+                raise ValueError("License revision does not match the embedded prefix: " + name)
+            libraries.append({"file": entry.filename, "abi": Path(entry.filename).parent.name,
+                              "sha256": hashlib.sha256(raw).hexdigest()})
+    check_core_set(libraries, inventory)
+    print("Matched", len(libraries), "core binaries across", len(inventory["cores"]), "projects.")
+    print("Matching binaries and version strings do not establish corresponding source.")
 
 
 def archive_sources(output):
@@ -74,6 +130,7 @@ def audit(apk, native_report, output, inventory):
         raise ValueError("Unexpected bundled-core collection revision")
     if git_revision(FRONTEND) != inventory["native_frontend"]["revision"]:
         raise ValueError("Unexpected LibretroDroid revision")
+    check_core_set(report["libraries"], inventory)
     packaged = []
     for item in report["libraries"]:
         if not item["file"].endswith("_libretro_android.so"):
@@ -124,13 +181,19 @@ def audit(apk, native_report, output, inventory):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check-release", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check-release", action="store_true")
+    mode.add_argument("--check-cores", type=Path, metavar="APK", help="Compare emulator binaries with the review")
     parser.add_argument("--apk", type=Path)
     parser.add_argument("--native-report", type=Path)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     inventory = json.loads(INVENTORY.read_text())
+    if args.check_cores:
+        check_apk_cores(args.check_cores, inventory)
+        return
     if args.check_release:
+        subprocess.run([sys.executable, str(ROOT / "tools/verify-notices.py")], check=True)
         blockers = release_blockers(inventory)
         print("Release compliance blockers:", ", ".join(blockers) or "none recorded")
         if blockers:

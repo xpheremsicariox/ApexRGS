@@ -50,7 +50,7 @@ Retained additional upstream notices
 - FinalBurn-Neo: https://github.com/libretro/FBNeo/blob/88e7f4a5966d1f5f6e9a6ea889c406dce7b3d4ab/src/license.txt
 
 Reference notices for the source candidates identified in build 308
-See Build-308-references.txt for the corresponding Genesis Plus GX and FinalBurn Neo texts.
+See Upstream-genesis_plus_gx.txt and Upstream-fbneo.txt for the full reference texts.
 - Genesis-Plus-GX: https://github.com/libretro/Genesis-Plus-GX/blob/cecccacf767b1c8e86af3e315223b052a7f81b95/LICENSE.txt
 - MAME-2003-Plus: https://github.com/libretro/mame2003-plus-libretro/blob/870e8ba3fa4e6635e2eb9d85c939589498659c32/LICENSE.md
 - Snes9x: https://github.com/libretro/snes9x/blob/5a40cd5514e63e691e39141d64267798357a1424/LICENSE
@@ -84,5 +84,11 @@ See libchdr.txt and libchdr-components.txt for the CHD reader, LZMA SDK,
 miniz, Zstandard, xxHash and dr_flac.
 
 See Core-credits.txt for core license references, the PSPSDK notice, Handy,
-Stella, FCEUmm, PCSX ReARMed, DOSBox, Citra and Dolphin acknowledgments.
+Stella, FCEUmm, PCSX ReARMed, DOSBox and Dolphin acknowledgments.
 The Mozilla Public License 2.0 text for mGBA is in MPL-2.0.txt.
+Core-credits.txt maps every bundled core to a pinned upstream license file.
+The Snes9x component references include the JMA exception and filter licenses.
+The Dolphin component references include its LICENSES directory and the font
+notice for the bundled GameCube fonts derived from Droid Sans (Google).
+The bundled libretro-db.sqlite game metadata comes from the inherited Lemuroid
+database asset. Its original data revision and permissions need confirmation.

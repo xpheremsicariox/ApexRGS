@@ -1,4 +1,6 @@
-# Phase 5.6 — distribution compliance checklist (2026-12-22)
+# ApexRGS distribution compliance
+
+See the [build 360 review](BUILD-360-REVIEW.md) for the current 19 projects, evidence and outstanding requests. Older build notes below are historical.
 
 ## Completed
 

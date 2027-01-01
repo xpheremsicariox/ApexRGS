@@ -39,6 +39,7 @@ private val notices =
         "LibretroDroid — GPLv3" to "LibretroDroid-GPLv3.txt",
         "Oboe — Apache 2.0" to "Oboe-LICENSE.txt",
         "Android libraries — Apache 2.0" to "Apache-2.0.txt",
+        "Apache Commons and XZ for Java" to "Archive-libraries.txt",
         "Cheat database — CC BY-SA 4.0" to "CC-BY-SA-4.0.txt",
         "CHD scanner — libchdr" to "libchdr.txt",
         "CHD scanner components" to "libchdr-components.txt",
@@ -48,7 +49,20 @@ private val notices =
         "Snes9x — reference license" to "Snes9x.txt",
         "FinalBurn Neo — reference license" to "FinalBurn-Neo.txt",
         "MAME 2003-Plus — reference license" to "MAME-2003-Plus.txt",
-        "Genesis Plus GX and FB Neo — build 308 references" to "Build-308-references.txt",
+        "DOSBox Pure — upstream reference" to "Upstream-dosbox_pure.txt",
+        "Dolphin components — upstream reference" to "Upstream-Dolphin-components.txt",
+        "FCEUmm / Beetle PCE Fast, NeoPop and Cygne — upstream reference" to "Upstream-fceumm.txt",
+        "FinalBurn Neo — upstream reference" to "Upstream-fbneo.txt",
+        "Gambatte — upstream reference" to "Upstream-gambatte.txt",
+        "Genesis Plus GX — upstream reference" to "Upstream-genesis_plus_gx.txt",
+        "Handy — upstream reference" to "Upstream-handy.txt",
+        "Mupen64Plus-Next / Flycast — upstream reference" to "Upstream-mupen64plus_next_gles3.txt",
+        "PCSX ReARMed — upstream reference" to "Upstream-pcsx_rearmed.txt",
+        "PPSSPP / PSPSDK — upstream reference" to "Upstream-ppsspp.txt",
+        "ProSystem — upstream reference" to "Upstream-prosystem.txt",
+        "Snes9x components — upstream reference" to "Upstream-Snes9x-components.txt",
+        "Stella — upstream reference" to "Upstream-stella.txt",
+        "mGBA — upstream reference" to "Upstream-mgba.txt",
         "Inherited library notices" to "Legacy-dependency-notices.txt",
     )
 
@@ -125,7 +139,13 @@ internal fun ApexRgsAbout() {
         val content =
             remember(notice.second) {
                 runCatching {
-                    context.assets.open("licenses/${notice.second}").bufferedReader().use { it.readText() }
+                    // The original FB Neo file mixes Latin-1 and UTF-8 copyright signs.
+                    val raw = context.assets.open("licenses/${notice.second}").use { it.readBytes() }
+                    if (notice.second == "Upstream-fbneo.txt") {
+                        raw.toString(Charsets.ISO_8859_1).replace("Â©", "©")
+                    } else {
+                        raw.decodeToString()
+                    }
                 }.getOrElse { context.getString(R.string.apexrgs_license_error) }
             }
         AlertDialog(
