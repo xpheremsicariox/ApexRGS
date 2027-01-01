@@ -362,6 +362,11 @@
     "Upstream-Snes9x-components.txt": "ea3dd54c57a6c18c0bda8e8f360015452d25c8b24ca8bece54f72769a54c0cc3",
     "Archive-libraries.txt": "d499d624783ff9703fcc89983ddf58b7d6cb64268cf552a7353a95bdc075c939",
     "Upstream-FBNeo-components.txt": "751f9f448d9863392b341541d133561e9dad55ec02ae89491f6c54521a8a5c3f",
-    "Upstream-Genesis-components.txt": "c9c81fb326fa6647b0eade1b4cf8250347d9c5f1478da9d073054b8dc48376d2"
+    "Upstream-Genesis-components.txt": "c9c81fb326fa6647b0eade1b4cf8250347d9c5f1478da9d073054b8dc48376d2",
+    "Upstream-Graphics-additional.txt": "d9128a0b32455d2f42195d2fce48cec62ac6bfc4fbdd27e7351c38fd54aa5f82",
+    "Upstream-Recompiler-additional.txt": "705aab524f0c588e36782ce31b2d3c4b31b3e8f4dd3414d16943cb956a093b22",
+    "Upstream-Disc-additional.txt": "6f88d6f8428f32fbba0011356f20f3d5ade154b64d4257bf8cfc98d8844714b3",
+    "Upstream-Flycast-additional.txt": "3663750ea651052d3c54a2058387a368d046de8e3ca9d6b78236695a877e435d",
+    "Upstream-Cartridge-additional.txt": "4aa439d98bb05176ce5af2bfe542389f9cace58480f914b825e2738be4fb9570"
   }
 }

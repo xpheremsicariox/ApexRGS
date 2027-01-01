@@ -65,6 +65,11 @@ private val notices =
         "Snes9x components — upstream reference" to "Upstream-Snes9x-components.txt",
         "Stella — upstream reference" to "Upstream-stella.txt",
         "mGBA — upstream reference" to "Upstream-mgba.txt",
+        "GLideN64 and N64 renderer component references" to "Upstream-Graphics-additional.txt",
+        "N64 and PCSX ReARMed recompiler component references" to "Upstream-Recompiler-additional.txt",
+        "PPSSPP, disc readers and Dolphin component references" to "Upstream-Disc-additional.txt",
+        "Flycast component references" to "Upstream-Flycast-additional.txt",
+        "mGBA, ProSystem, Snes9x and Stella component references" to "Upstream-Cartridge-additional.txt",
         "Inherited library notices" to "Legacy-dependency-notices.txt",
     )
 
