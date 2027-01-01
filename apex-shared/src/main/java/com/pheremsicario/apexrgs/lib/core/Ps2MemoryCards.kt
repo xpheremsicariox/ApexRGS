@@ -26,6 +26,13 @@ class Ps2MemoryCards(system: File) {
         file.inputStream().use { check(it.copyTo(output) == file.length()) }
     }
 
+    internal fun validate(file: File) {
+        require(file.length() in sizes)
+        val header = ByteArray(magic.size)
+        file.inputStream().use { java.io.DataInputStream(it).readFully(header) }
+        require(header.contentEquals(magic))
+    }
+
     // Only install into an empty slot. Never replace a card, including a damaged one.
     fun install(
         slot: Int,
@@ -50,8 +57,7 @@ class Ps2MemoryCards(system: File) {
                 require(total in sizes)
                 out.fd.sync()
             }
-            val header = ByteArray(magic.size)
-            tmp.inputStream().use { require(it.read(header) == header.size && header.contentEquals(magic)) }
+            validate(tmp)
             check(!target.exists() && tmp.renameTo(target))
         } finally {
             tmp.delete()

@@ -29,4 +29,6 @@
     <string name="ps2_graphics_workers">Software rendering threads</string>
     <string name="ps2_graphics_workers_hint">Software runs at 1×. Auto uses up to two workers. ApexRGS reserves CPU time for gameplay and audio.</string>
     <string name="ps2_graphics_limited">Battery saver, Low-end and heat protection limit graphics to 1× and one software worker. Your selections stay saved.</string>
+    <string name="ps2_graphics_adaptive">Adaptive display resolution</string>
+    <string name="ps2_graphics_adaptive_hint">Temporarily limit output to 480p if this game slows down. Quality and 2× or higher keep their resolution.</string>
 </resources>

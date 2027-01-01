@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import java.io.IOException
 
 class BiosSettingsViewModel(
     private val biosManager: BiosManager,
@@ -52,6 +53,16 @@ class BiosSettingsViewModel(
     private var worker: Job? = null
     private val romInfo = MutableStateFlow<List<RomSection>>(emptyList())
     val romSections = romInfo.asStateFlow()
+
+    data class RomStatus(
+        val index: Int,
+        val count: Int,
+        val name: String? = null,
+        val transfer: RomImportBatch.Progress? = null,
+    )
+
+    private val romStatus = MutableStateFlow<RomStatus?>(null)
+    val romProgress = romStatus.asStateFlow()
     private val romResult = MutableStateFlow<String?>(null)
     val romMessage = romResult.asStateFlow()
     private val pendingReplacement = MutableStateFlow<String?>(null)
@@ -81,8 +92,8 @@ class BiosSettingsViewModel(
     )
 
     val supported = Process.is64Bit() && Build.SUPPORTED_64_BIT_ABIS.firstOrNull() == "arm64-v8a"
-    private val installed = MutableStateFlow<Boolean?>(null)
-    val engineInstalled = installed.asStateFlow()
+    private val installed = MutableStateFlow<Ps2Engine.Status?>(null)
+    val engineStatus = installed.asStateFlow()
 
     fun installEngine(
         context: Context,
@@ -98,7 +109,7 @@ class BiosSettingsViewModel(
                 }
                 try {
                     if (uri == null) {
-                        engine.download(update)
+                        if (!engine.download(update)) return@withContext R.string.ps2_no_update
                     } else {
                         val input =
                             context.contentResolver.openInputStream(uri)
@@ -108,6 +119,8 @@ class BiosSettingsViewModel(
                     R.string.ps2_engine_installed
                 } catch (_: Ps2Engine.WrongVersion) {
                     if (uri == null) R.string.ps2_engine_download_changed else R.string.ps2_engine_wrong_version
+                } catch (_: IOException) {
+                    R.string.ps2_engine_unavailable
                 }
             }
         }
@@ -134,11 +147,12 @@ class BiosSettingsViewModel(
         refreshJob =
             viewModelScope.launch {
                 if (scope == BiosScope.PS2) {
-                    installed.value = supported &&
-                        withContext(Dispatchers.IO) {
-                            val engine = Ps2Engine(context.noBackupFilesDir)
-                            runCatching { engine.verifiedFile() != null }.getOrDefault(false)
-                        }
+                    if (supported) {
+                        installed.value =
+                            withContext(Dispatchers.IO) {
+                                Ps2Engine(context.noBackupFilesDir).status()
+                            }
+                    }
                 } else {
                     info.value = biosManager.getBiosInfoAsync(scope)
                     romInfo.value = withContext(Dispatchers.IO) { buildRomSections() }
@@ -148,6 +162,22 @@ class BiosSettingsViewModel(
 
     fun cancel() {
         worker?.cancel()
+    }
+
+    // Keep Android's temporary read permission until extraction and any replacement prompt finish.
+    fun importDrop(
+        context: Context,
+        system: SystemID?,
+        uris: List<Uri>,
+        release: () -> Unit,
+    ): Boolean {
+        if (worker != null || uris.isEmpty()) {
+            release()
+            return false
+        }
+        if (system == null) importFirmware(context, uris) else importRomsForSystem(context, system, uris)
+        worker?.invokeOnCompletion { release() } ?: release()
+        return true
     }
 
     fun importFirmware(
@@ -200,7 +230,7 @@ class BiosSettingsViewModel(
         refreshJob?.cancel()
         result.value = null
         romResult.value = null
-        percent.value = 0
+        romStatus.value = RomStatus(1, uris.size)
         worker =
             viewModelScope.launch {
                 var accepted = 0
@@ -212,19 +242,27 @@ class BiosSettingsViewModel(
                             return@withContext
                         }
                         val appRoms = DirectoriesManager(context).getInternalRomsDirectory()
-                        RomImportBatch(system, appRoms) { ensureActive() }.use { batch ->
+                        val batch =
+                            RomImportBatch(
+                                system, appRoms,
+                                onProgress = { update -> romStatus.value = romStatus.value?.copy(transfer = update) },
+                                checkActive = { ensureActive() },
+                            )
+                        batch.use {
                             uris.forEachIndexed { index, uri ->
                                 ensureActive()
-                                val name = displayName(context, uri) ?: "game"
+                                val status = RomStatus(index + 1, uris.size)
+                                romStatus.value = status
+                                val (name, size) = documentInfo(context, uri)
+                                romStatus.value = status.copy(name = RomImport.safeFileName(name))
                                 if (RomImport.isAllowed(system, name)) {
                                     requireNotNull(context.contentResolver.openInputStream(uri)).use {
-                                        batch.add(name, it)
+                                        batch.add(name, it, size)
                                     }
                                     accepted++
                                 } else {
                                     rejected += name
                                 }
-                                percent.value = (index + 1) * 100 / uris.size
                             }
                             if (accepted > 0) {
                                 val existing = batch.conflicts.toSet()
@@ -272,21 +310,35 @@ class BiosSettingsViewModel(
                     Timber.w(e, "Could not import ROMs")
                     romResult.value = context.getString(R.string.rom_import_failed)
                 } finally {
-                    percent.value = null
+                    romStatus.value = null
                     worker = null
                     refresh(context)
                 }
             }
     }
 
-    private fun displayName(
+    private fun documentInfo(
         context: Context,
         uri: Uri,
-    ): String? =
-        context.contentResolver
-            .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-            ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
-            ?: uri.lastPathSegment
+    ): Pair<String, Long?> {
+        val columns = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
+        val cursor =
+            try {
+                context.contentResolver.query(uri, columns, null, null, null)
+            } catch (_: IllegalArgumentException) {
+                // Some document providers only support the display name.
+                context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            }
+        cursor?.use {
+            if (it.moveToFirst()) {
+                val name = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                val size = it.getColumnIndex(OpenableColumns.SIZE)
+                val bytes = if (size >= 0 && !it.isNull(size)) it.getLong(size) else null
+                if (name >= 0 && !it.isNull(name)) return it.getString(name) to bytes
+            }
+        }
+        return (uri.lastPathSegment ?: "game") to null
+    }
 
     fun selectPs2Bios(
         context: Context,

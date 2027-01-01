@@ -98,6 +98,8 @@
     <string name="settings_description_prefer_60hz">Request 60 Hz on compatible high-refresh screens. May help uneven motion in 60 fps games.</string>
     <string name="settings_title_mute_fast_forward">Mute during fast-forward</string>
     <string name="settings_description_mute_fast_forward">Silence sped-up audio and restore your sound setting at normal speed.</string>
+    <string name="settings_title_quiet_game_boost">Boost quiet game audio</string>
+    <string name="settings_description_quiet_game_boost">Raises quiet sounds and limits loud peaks. Applies the next time you open a game.</string>
     <string name="settings_title_low_latency_audio">Prefer low-latency audio</string>
     <string name="settings_description_low_latency_audio">Makes sound respond sooner by using less buffering. Turn off if sound crackles, stutters or drops out.</string>
 

@@ -19,6 +19,12 @@ data class GameVideoSettings(
                 else -> profile.maxHeight
             }
 
+    val adaptivePs2Output: Boolean
+        get() =
+            ps2Graphics != null && ps2Graphics.adaptiveOutput && !batterySaver &&
+                profile != PerformanceProfile.QUALITY &&
+                (ps2Graphics.scale == null || ps2Graphics.scale == "auto" || ps2Graphics.scale == "1x")
+
     fun resolve(
         lowRam: Boolean,
         glesVersion: Int,

@@ -97,6 +97,11 @@ private fun GeneralSettings(
             title = { Text(text = stringResource(id = R.string.settings_title_low_latency_audio)) },
             subtitle = { Text(text = stringResource(id = R.string.settings_description_low_latency_audio)) },
         )
+        ApexSettingsSwitch(
+            state = booleanPreferenceState(R.string.pref_key_quiet_game_boost, false),
+            title = { Text(stringResource(R.string.settings_title_quiet_game_boost)) },
+            subtitle = { Text(stringResource(R.string.settings_description_quiet_game_boost)) },
+        )
         ApexSettingsList(
             title = { Text(text = stringResource(R.string.settings_title_maximum_cache_usage)) },
             subtitle = { Text(stringResource(R.string.settings_help_cache)) },

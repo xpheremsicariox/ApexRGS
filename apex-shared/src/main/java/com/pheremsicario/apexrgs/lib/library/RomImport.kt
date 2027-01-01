@@ -44,9 +44,8 @@ object RomImport {
                 .map { it.lowercase() }
                 .toMutableSet()
         allowed += companionExtensions[system.id].orEmpty()
-        allowed += "zip"
+        allowed += setOf("zip", "7z")
         if (RomFamily.forSystem(system.id) == RomFamily.PLAYSTATION) {
-            allowed += "7z"
             allowed += "raw"
         }
         return allowed

@@ -23,6 +23,7 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import com.pheremsicario.apexrgs.common.coroutines.batchWithSizeAndTime
 import com.pheremsicario.apexrgs.lib.bios.BiosManager
+import com.pheremsicario.apexrgs.lib.bios.MAX_BIOS_BUNDLE
 import com.pheremsicario.apexrgs.lib.bios.MAX_FIRMWARE_BYTES
 import com.pheremsicario.apexrgs.lib.game.GameLoaderException
 import com.pheremsicario.apexrgs.lib.library.covers.CustomCoverManager
@@ -338,9 +339,19 @@ class ApexLibrary(
             val extension = file.extension.lowercase()
             if (SystemFolders.isBiosPath(file.path)) {
                 // Firmware never enters disc detection or game metadata matching.
-                if (file.size <= MAX_FIRMWARE_BYTES) {
+                val bundle = extension == "zip" || extension == "7z"
+                val limit = if (bundle) MAX_BIOS_BUNDLE else MAX_FIRMWARE_BYTES.toLong()
+                if (file.size <= limit) {
                     try {
-                        provider.getStorageFile(file)?.let { importScannedBios(it, provider, startedAtMs) }
+                        val scan = currentCoroutineContext()
+                        val input = provider.getInputStream(file.uri) ?: throw IOException("Cannot read BIOS")
+                        val accepted =
+                            biosManager.importBiosFolderFile(
+                                file.path,
+                                startedAtMs,
+                                input,
+                            ) { scan.ensureActive() }
+                        if (bundle && !accepted) reportIssue(file.name, "No supported BIOS found in this archive.")
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {

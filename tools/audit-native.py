@@ -16,6 +16,30 @@ REQUIRED = {"retro_init", "retro_deinit", "retro_api_version", "retro_load_game"
 MAX = 128 * 1024 * 1024
 
 
+def build_notes(segment):
+    """Read GNU and Android ELF notes without loading or running the library."""
+    metadata = {}
+    pos = 0
+    while pos + 12 <= len(segment):
+        namesz, descsz, kind = struct.unpack_from("<III", segment, pos)
+        pos += 12
+        start = (pos + namesz + 3) & ~3
+        if start + descsz > len(segment):
+            raise ValueError("Truncated ELF note")
+        owner = segment[pos:pos + namesz].rstrip(b"\0")
+        desc = segment[start:start + descsz]
+        pos = (start + descsz + 3) & ~3
+        if owner == b"GNU" and kind == 3 and 0 < descsz <= 64:
+            metadata["gnu_build_id"] = desc.hex()
+        if owner == b"Android" and kind == 1 and descsz >= 4:
+            metadata["android_api"] = struct.unpack_from("<I", desc)[0]
+            if descsz >= 132:
+                for key, offset in (("ndk_version", 4), ("ndk_build", 68)):
+                    value = desc[offset:offset + 64].split(b"\0", 1)[0]
+                    metadata[key] = value.decode("ascii", errors="replace")
+    return metadata
+
+
 def inspect(data, abi, name):
     if len(data) < 64 or data[:4] != b"\x7fELF" or data[5] != 1:
         raise ValueError(f"{name}: invalid little-endian ELF")
@@ -33,10 +57,16 @@ def inspect(data, abi, name):
     if not count or entsize < struct.calcsize(fmt) or phoff + count * entsize > len(data):
         raise ValueError(f"{name}: invalid program headers")
     aligns = []
+    notes = {}
     for i in range(count):
         row = struct.unpack_from(fmt, data, phoff + i * entsize)
         if row[0] == 1:
             aligns.append(row[-1])
+        elif row[0] == 4:  # PT_NOTE
+            offset, size = (row[2], row[5]) if cls == 2 else (row[1], row[4])
+            if offset + size > len(data):
+                raise ValueError(f"{name}: truncated ELF note segment")
+            notes.update(build_notes(data[offset:offset + size]))
     if not aligns:
         raise ValueError(f"{name}: missing LOAD segments")
     with tempfile.TemporaryDirectory() as tmp:
@@ -55,7 +85,7 @@ def inspect(data, abi, name):
     return {"file": name, "abi": abi, "bytes": len(data),
             "sha256": hashlib.sha256(data).hexdigest(), "load_alignments": aligns,
             "elf_16k_aligned": all(x >= 16384 for x in aligns),
-            "needed": dependencies}
+            "needed": dependencies, "build_notes": notes}
 
 
 def audit_apk(path):

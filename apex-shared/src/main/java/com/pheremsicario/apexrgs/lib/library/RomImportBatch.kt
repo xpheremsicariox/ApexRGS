@@ -3,19 +3,56 @@ package com.pheremsicario.apexrgs.lib.library
 import com.pheremsicario.apexrgs.lib.storage.local.SevenZipArchive
 import java.io.Closeable
 import java.io.File
-import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 import java.io.RandomAccessFile
 import java.util.UUID
+import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 
 /** Stage the selection off the scanner's path until the user approves any replacements. */
 class RomImportBatch(
     private val system: GameSystem,
     private val root: File,
+    private val onProgress: (Progress) -> Unit = {},
     private val checkActive: () -> Unit = {},
 ) : Closeable {
+    enum class Phase { COPYING, READING_7Z, EXTRACTING_ZIP, EXTRACTING_7Z }
+
+    data class Progress(
+        val phase: Phase,
+        val bytes: Long,
+        val total: Long?,
+    )
+
+    private var phase = Phase.COPYING
+    private var expected: Long? = null
+    private var processed = 0L
+    private var reported = 0L
+
+    private fun begin(
+        step: Phase,
+        size: Long? = null,
+    ) {
+        phase = step
+        expected = size?.takeIf { it > 0 }
+        processed = 0L
+        report()
+    }
+
+    private fun report() {
+        reported = processed
+        onProgress(Progress(phase, processed, expected))
+        checkActive()
+    }
+
+    private fun advance(bytes: Long) {
+        processed = bytes
+        if (processed - reported >= 256 * 1024) report()
+    }
+
     private val directory = File(root, SystemFolders.folderName(system.id))
     private val staging = File(directory, ".import-" + UUID.randomUUID())
     private val files = linkedMapOf<String, File>()
@@ -34,27 +71,26 @@ class RomImportBatch(
     fun add(
         name: String,
         source: InputStream,
+        sourceSize: Long? = null,
     ) {
         val safeName = RomImport.safeFileName(name)
         require(RomImport.isAllowed(system, safeName))
         val extension = safeName.substringAfterLast('.').lowercase()
         val before = files.size
-        val input =
-            object : FilterInputStream(source) {
-                override fun read(
-                    b: ByteArray,
-                    off: Int,
-                    len: Int,
-                ): Int {
-                    checkActive()
-                    return super.read(b, off, len)
-                }
-            }
+        val arcade = system.id == SystemID.FBNEO || system.id == SystemID.MAME2003PLUS
         when {
-            playStation && extension == "zip" -> unzip(input)
-            playStation && extension == "7z" -> un7z(input)
-            else -> stage(safeName, input, Long.MAX_VALUE)
+            extension == "7z" -> un7z(source, sourceSize, safeName.substringBeforeLast('.').takeIf { arcade })
+            extension == "zip" && !arcade -> {
+                // Streaming ZIP entries may have no declared size. Count actual unpacked bytes.
+                begin(Phase.EXTRACTING_ZIP)
+                unzip(source)
+            }
+            else -> {
+                begin(Phase.COPYING, sourceSize)
+                stage(safeName, source, if (arcade && extension == "zip") MAX_EXPANDED else Long.MAX_VALUE)
+            }
         }
+        if (processed != reported) report()
         require(files.size > before) { "No supported game files" }
     }
 
@@ -69,7 +105,7 @@ class RomImportBatch(
     }
 
     private fun unzip(input: InputStream) {
-        ZipInputStream(input.buffered()).use { zip ->
+        ZipInputStream(input.buffered(buffer.size)).use { zip ->
             var remaining = MAX_EXPANDED
             var entries = 0
             while (true) {
@@ -82,17 +118,68 @@ class RomImportBatch(
         }
     }
 
-    private fun un7z(input: InputStream) {
-        SevenZipArchive.withArchive(staging, input) { archive ->
-            var remaining = MAX_EXPANDED
-            var entries = 0
-            for (entry in archive.entries) {
+    private fun un7z(
+        input: InputStream,
+        sourceSize: Long?,
+        arcadeBase: String?,
+    ) {
+        begin(Phase.READING_7Z, sourceSize)
+        SevenZipArchive.withArchive(
+            staging,
+            input,
+            sourceSize = sourceSize,
+            onCopy = { bytes ->
                 checkActive()
-                require(++entries <= MAX_ENTRIES && entry.size in 0..remaining)
-                remaining -= entry.size
-                if (entry.isDirectory || !entry.hasStream()) continue
-                val name = gameEntry(entry.name) ?: continue
-                archive.getInputStream(entry).use { require(stage(name, it, entry.size) == entry.size) }
+                advance(bytes)
+            },
+        ) { archive ->
+            val entries = archive.entries.toList()
+            require(entries.size in 1..MAX_ENTRIES)
+            var total = 0L
+            for (entry in entries) {
+                require(entry.size in 0..(MAX_EXPANDED - total))
+                total += entry.size
+            }
+            begin(Phase.EXTRACTING_7Z, total)
+            // Arcade cores expect a complete chip set in a single ZIP. Preserve already packaged sets.
+            val repack =
+                arcadeBase != null &&
+                    entries.any {
+                        !it.isDirectory && it.hasStream() && !it.name.endsWith(".zip", true)
+                    }
+            val output = if (repack) ZipOutputStream(output("$arcadeBase.zip").outputStream().buffered()) else null
+            // Read in archive order so solid blocks only need to be decompressed once.
+            val stream =
+                object : InputStream() {
+                    override fun read(): Int = archive.read()
+
+                    override fun read(
+                        b: ByteArray,
+                        off: Int,
+                        len: Int,
+                    ): Int = archive.read(b, off, len)
+                }
+            output.use { zip ->
+                while (true) {
+                    checkActive()
+                    val entry = archive.nextEntry ?: break
+                    if (entry.isDirectory || !entry.hasStream()) continue
+                    if (arcadeBase == null) {
+                        require(stage(gameEntry(entry.name), stream, entry.size) == entry.size)
+                        continue
+                    }
+                    val path = entry.name.replace('\\', '/')
+                    require(entry.size > 0)
+                    require(!path.startsWith('/') && ".." !in path.split('/') && path.none { it.isISOControl() })
+                    if (zip == null) {
+                        require(stage(RomImport.safeFileName(path), stream, entry.size) == entry.size)
+                    } else {
+                        require(!path.endsWith(".zip", true))
+                        zip.putNextEntry(ZipEntry(path))
+                        require(copy(stream, zip, entry.size) == entry.size)
+                        zip.closeEntry()
+                    }
+                }
             }
         }
     }
@@ -109,22 +196,30 @@ class RomImportBatch(
         limit: Long,
     ): Long {
         val file = name?.let(::output)
-        var total = 0L
-        file?.outputStream().use { sink ->
-            while (true) {
-                checkActive()
-                val size = source.read(buffer)
-                if (size < 0) break
-                total += size
-                require(total <= limit)
-                sink?.write(buffer, 0, size)
-            }
-        }
+        val total = file?.outputStream()?.buffered(buffer.size).use { sink -> copy(source, sink, limit) }
         if (file != null) {
             require(total > 0)
             if (playStation && file.extension.equals("raw", true)) normalizeRaw(file)
         }
         return total
+    }
+
+    private fun copy(
+        source: InputStream,
+        sink: OutputStream?,
+        limit: Long,
+    ): Long {
+        var total = 0L
+        while (true) {
+            checkActive()
+            val size = source.read(buffer)
+            if (size < 0) return total
+            if (size == 0) throw IOException("ROM read made no progress")
+            total += size
+            require(total <= limit)
+            sink?.write(buffer, 0, size)
+            advance(processed + size)
+        }
     }
 
     /** Only accept ISO9660 data sectors. A raw CD track needs a cue for the existing disc reader. */

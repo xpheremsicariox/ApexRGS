@@ -1,5 +1,6 @@
 package com.pheremsicario.apexrgs.app.mobile.feature.settings.bios
 
+import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -45,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -61,6 +63,7 @@ import com.pheremsicario.apexrgs.lib.bios.biosSections
 import com.pheremsicario.apexrgs.lib.core.Ps2Extras
 import com.pheremsicario.apexrgs.lib.library.GameSystem
 import com.pheremsicario.apexrgs.lib.library.RomFamily
+import com.pheremsicario.apexrgs.lib.library.RomImportBatch
 import com.pheremsicario.apexrgs.lib.library.SystemFolders
 import com.pheremsicario.apexrgs.lib.library.SystemID
 
@@ -101,7 +104,7 @@ fun BiosScreen(
             val state = info
             when {
                 state == null -> LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                page == 0 -> RomFoldersGroup(viewModel, family)
+                page == 0 -> RomFoldersGroup(viewModel, family, enabled)
                 else -> SystemBios(state, viewModel, enabled)
             }
         }
@@ -124,7 +127,7 @@ private fun SystemBios(
         Button(
             enabled = enabled,
             onClick = { picker.launch(arrayOf("*/*")) },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().fileDrop(viewModel, enabled),
         ) {
             Text(stringResource(R.string.firmware_pick_any))
         }
@@ -256,10 +259,10 @@ private fun Ps2Selection(
 private fun RomFoldersGroup(
     viewModel: BiosSettingsViewModel,
     family: RomFamily,
+    enabled: Boolean,
 ) {
     val context = LocalContext.current.applicationContext
     val sections by viewModel.romSections.collectAsState()
-    val progress by viewModel.progress.collectAsState()
     val romMessage by viewModel.romMessage.collectAsState()
     var target by rememberSaveable { mutableStateOf<SystemID?>(null) }
     val romPicker =
@@ -288,8 +291,8 @@ private fun RomFoldersGroup(
                             val label = stringResource(system.shortTitleResId)
                             val title = stringResource(system.titleResId)
                             OutlinedButton(
-                                modifier = Modifier.weight(1f),
-                                enabled = progress == null,
+                                modifier = Modifier.weight(1f).fileDrop(viewModel, enabled, section.systemID),
+                                enabled = enabled,
                                 onClick = {
                                     target = section.systemID
                                     romPicker.launch(arrayOf("*/*"))
@@ -335,7 +338,9 @@ fun Ps2SettingsScreen(
     viewModel: BiosSettingsViewModel,
 ) {
     val context = LocalContext.current.applicationContext
-    val engineInstalled by viewModel.engineInstalled.collectAsState()
+    val status by viewModel.engineStatus.collectAsState()
+    val engine = status
+    val links = LocalUriHandler.current
     val enginePicker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) viewModel.installEngine(context, uri)
@@ -344,27 +349,91 @@ fun Ps2SettingsScreen(
         SettingsCard(stringResource(R.string.ps2_engine)) {
             when {
                 !viewModel.supported -> Text(stringResource(R.string.ps2_engine_arm64))
-                engineInstalled == null -> LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                engineInstalled == true -> {
-                    Text(stringResource(R.string.ps2_engine_ready))
-                    TextButton(enabled = enabled, onClick = { viewModel.removeEngine(context) }) {
-                        Text(stringResource(R.string.ps2_engine_remove))
-                    }
-                }
+                engine == null -> LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 else -> {
-                    Text(stringResource(R.string.ps2_engine_description))
+                    val revision = engine.installed
+                    if (revision == null) {
+                        Text(stringResource(R.string.ps2_engine_description))
+                    } else {
+                        Text(stringResource(R.string.ps2_engine_ready, revision))
+                        engine.newerPinnedRevision?.let { newer ->
+                            Text(
+                                stringResource(R.string.ps2_engine_newer, newer),
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        Text(
+                            stringResource(R.string.ps2_engine_check_hint),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                    val label = if (revision == null) R.string.ps2_engine_install else R.string.ps2_engine_update
                     OutlinedButton(
                         enabled = enabled,
                         onClick = { viewModel.installEngine(context) },
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text(stringResource(R.string.ps2_engine_install)) }
+                    ) { Text(stringResource(label)) }
                     TextButton(enabled = enabled, onClick = { enginePicker.launch(arrayOf("*/*")) }) {
                         Text(stringResource(R.string.ps2_engine_import))
                     }
+                    if (revision != null) {
+                        TextButton(enabled = enabled, onClick = { viewModel.removeEngine(context) }) {
+                            Text(stringResource(R.string.ps2_engine_remove))
+                        }
+                    }
                 }
+            }
+            HorizontalDivider()
+            Text(stringResource(R.string.ps2_engine_credits), style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = { links.openUri("https://github.com/ARMSX2/ARMSX2") }) {
+                Text(stringResource(R.string.ps2_engine_project))
             }
         }
     }
+}
+
+@Composable
+private fun RomImportDialog(
+    status: BiosSettingsViewModel.RomStatus,
+    cancel: () -> Unit,
+) {
+    val transfer = status.transfer
+    val title =
+        when (transfer?.phase) {
+            null -> R.string.rom_opening
+            RomImportBatch.Phase.COPYING -> R.string.rom_copying
+            RomImportBatch.Phase.READING_7Z -> R.string.rom_reading_7z
+            RomImportBatch.Phase.EXTRACTING_ZIP -> R.string.rom_extracting_zip
+            RomImportBatch.Phase.EXTRACTING_7Z -> R.string.rom_extracting_7z
+        }
+    AlertDialog(
+        onDismissRequest = {},
+        title = { Text(stringResource(title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                status.name?.let {
+                    Text(if (status.count > 1) "(${status.index}/${status.count}) $it" else it, maxLines = 2)
+                }
+                val total = transfer?.total
+                if (transfer == null || total == null || transfer.bytes == 0L) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                } else {
+                    LinearProgressIndicator(
+                        progress = (transfer.bytes.toFloat() / total).coerceAtMost(1f),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (transfer != null && transfer.bytes > 0) {
+                    val context = LocalContext.current
+                    val done = Formatter.formatFileSize(context, transfer.bytes)
+                    Text(if (total == null) done else "$done / ${Formatter.formatFileSize(context, total)}")
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = cancel) { Text(stringResource(android.R.string.cancel)) }
+        },
+    )
 }
 
 @Composable
@@ -379,6 +448,7 @@ private fun FirmwarePage(
         if (event == Lifecycle.Event.ON_RESUME) viewModel.refresh(context)
     }
     val progress by viewModel.progress.collectAsState()
+    val rom by viewModel.romProgress.collectAsState()
     val message by viewModel.message.collectAsState()
     val conflict by viewModel.replacement.collectAsState()
     val pending = conflict
@@ -403,6 +473,8 @@ private fun FirmwarePage(
                 }
             },
         )
+    } else if (rom != null) {
+        rom?.let { RomImportDialog(it, viewModel::cancel) }
     } else {
         progress?.let { value ->
             AlertDialog(
@@ -419,7 +491,7 @@ private fun FirmwarePage(
     key(pageKey) {
         ApexSettingsPage(modifier = modifier.fillMaxSize()) {
             message?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.primary) }
-            content(progress == null)
+            content(progress == null && rom == null)
         }
     }
 }

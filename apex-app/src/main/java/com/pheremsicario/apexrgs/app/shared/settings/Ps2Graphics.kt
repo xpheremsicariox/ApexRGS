@@ -9,6 +9,7 @@ data class Ps2Graphics(
     val renderer: String,
     val scale: String?,
     val workers: String?,
+    val adaptiveOutput: Boolean = true,
 ) {
     class Keys(gameKey: String) {
         private val id = ControllerTypePrefs.hashKey(gameKey)
@@ -16,6 +17,7 @@ data class Ps2Graphics(
         val renderer = "ps2_renderer_$id"
         val scale = "ps2_scale_$id"
         val workers = "ps2_workers_$id"
+        val adaptiveOutput = "ps2_adaptive_output_$id"
     }
 
     fun variables(

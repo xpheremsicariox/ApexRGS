@@ -82,4 +82,20 @@ class GameVideoSettingsTest {
         assertNull(performance.fixedSurfaceSize(0, 1080))
         assertNull(performance.fixedSurfaceSize(1920, 0))
     }
+
+    @Test
+    fun adaptiveOutputRespectsManualGraphicsAndBatterySettings() {
+        val graphics = Ps2Graphics("OpenGL", "auto", "auto")
+        val ps2 = auto.copy(ps2Graphics = graphics)
+        assertEquals(false, auto.adaptivePs2Output)
+        assertEquals(true, ps2.adaptivePs2Output)
+        assertEquals(true, ps2.copy(profile = PerformanceProfile.SPEED).adaptivePs2Output)
+        assertEquals(false, ps2.copy(profile = PerformanceProfile.QUALITY).adaptivePs2Output)
+        assertEquals(false, ps2.copy(ps2Graphics = graphics.copy(scale = "2x")).adaptivePs2Output)
+        assertEquals(false, ps2.copy(ps2Graphics = graphics.copy(adaptiveOutput = false)).adaptivePs2Output)
+        val reduced = ps2.copy(batterySaver = true)
+        assertEquals(false, reduced.adaptivePs2Output)
+        assertEquals(852 to 480, reduced.fixedSurfaceSize(1920, 1080))
+        assertNull(ps2.fixedSurfaceSize(1920, 1080))
+    }
 }

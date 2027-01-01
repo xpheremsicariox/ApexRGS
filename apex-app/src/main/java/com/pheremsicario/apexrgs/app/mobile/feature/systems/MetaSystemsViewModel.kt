@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.pheremsicario.apexrgs.app.shared.systems.MetaSystemInfo
 import com.pheremsicario.apexrgs.lib.library.GameSystem
-import com.pheremsicario.apexrgs.lib.library.MetaSystemID
 import com.pheremsicario.apexrgs.lib.library.db.ApexDatabase
 import com.pheremsicario.apexrgs.lib.library.metaSystemID
 import kotlinx.coroutines.flow.Flow
@@ -31,12 +30,6 @@ class MetaSystemsViewModel(apexDb: ApexDatabase, appContext: Context) : ViewMode
                         .map { (systemId, count) -> GameSystem.findById(systemId).metaSystemID() to count }
                         .groupBy { (metaSystemId, _) -> metaSystemId }
                         .map { (metaSystemId, counts) -> MetaSystemInfo(metaSystemId, counts.sumBy { it.second }) }
-                val systems =
-                    if (detected.none { it.metaSystem == MetaSystemID.GAMECUBE }) {
-                        detected + MetaSystemInfo(MetaSystemID.GAMECUBE, 0)
-                    } else {
-                        detected
-                    }
-                systems.sortedBy { it.getName(appContext) }
+                detected.sortedBy { it.getName(appContext) }
             }
 }

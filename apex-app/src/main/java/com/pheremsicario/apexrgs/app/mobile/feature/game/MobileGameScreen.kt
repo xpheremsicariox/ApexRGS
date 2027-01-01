@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.zIndex
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -63,7 +64,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 @Composable
 fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
@@ -442,7 +442,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                                     start = if (isLandscape) 150.dp else 12.dp,
                                 )
                     }
-                FpsSpeedOsd(osdModifier, osdColor) { speed ->
+                FpsSpeedOsd(osdModifier, osdColor, ps2 = viewModel.ps2Keys != null) { speed ->
                     speeds.record(speed, viewModel.fastForward.value)
                 }
             }
@@ -496,72 +496,60 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
     }
 }
 
-/**
- * Reference-setup OSD: small white "60 FPS  100%" top-left, clear
- * of the L2/R2 pills and the menu button, all
- * systems. FPS is measured emulated frames per second; speed is that
- * against the core's nominal rate. Toggle in Performance tab.
- */
+/** Keep the meter visible during startup, mode switches and stalls. */
 @Composable
 private fun FpsSpeedOsd(
-    modifier: Modifier = Modifier,
-    color: Color = Color(0xFF69F0AE),
+    modifier: Modifier,
+    color: Color,
+    ps2: Boolean,
     onSpeed: (Int?) -> Unit,
 ) {
     val context = LocalContext.current
-    val osd = remember { mutableStateOf<Triple<Int, Int, Int?>?>(null) }
+    var reading by remember(ps2) { mutableStateOf(GameFrameReading()) }
+    var battery by remember { mutableStateOf<Int?>(null) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lifecycle, context) {
+    LaunchedEffect(lifecycle, context, ps2) {
+        fun sample(): GameFrameSample {
+            val ticks = LibretroDroid.getEmulatedFrames()
+            return GameFrameSample(
+                timeMs = SystemClock.elapsedRealtime(),
+                ticks = ticks,
+                pictures = if (ps2) LibretroDroid.getSubmittedVideoFrames() else ticks,
+                targetHz = LibretroDroid.getNominalFps(),
+            )
+        }
+
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            osd.value = null
+            reading = GameFrameReading()
             onSpeed(null)
-            var lastFrames = LibretroDroid.getEmulatedFrames()
-            var lastTime = SystemClock.elapsedRealtime()
-            var battery: Int? = null
+            var previous = sample()
             var nextBatteryRead = 0L
             while (true) {
                 delay(1_000)
-                val now = SystemClock.elapsedRealtime()
-                val frames = LibretroDroid.getEmulatedFrames()
-                val target = LibretroDroid.getNominalFps()
-                val elapsed = now - lastTime
-                val fps =
-                    if (frames > lastFrames && elapsed > 0 && target > 0) {
-                        ((frames - lastFrames) * 1000f / elapsed).roundToInt()
-                    } else {
-                        0
-                    }
-                // Keep the FPS counter responsive without querying Android for charge every second.
-                if (fps > 0 && now >= nextBatteryRead) {
+                val current = sample()
+                reading = current.since(previous)
+                previous = current
+                onSpeed(reading.speed)
+                if (current.timeMs >= nextBatteryRead) {
                     battery =
                         context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.let { intent ->
                             val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
                             val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
                             if (level >= 0 && scale > 0) level * 100 / scale else null
                         }
-                    nextBatteryRead = now + 60_000
+                    nextBatteryRead = current.timeMs + 60_000
                 }
-                osd.value = if (fps > 0) Triple(fps, (fps * 100f / target).roundToInt(), battery) else null
-                onSpeed(osd.value?.second)
-                lastTime = now
-                lastFrames = frames
             }
         }
     }
-    osd.value?.let { (fps, speed, battery) ->
-        Text(
-            text =
-                if (battery != null) {
-                    "$fps FPS  $speed%  BAT $battery%"
-                } else {
-                    "$fps FPS  $speed%"
-                },
-            color = color,
-            fontSize = 11.sp,
-            modifier =
-                modifier
-                    .background(Color.Black.copy(alpha = 0.62f), RoundedCornerShape(6.dp))
-                    .padding(horizontal = 6.dp, vertical = 3.dp),
-        )
-    }
+    Text(
+        text = reading.label(battery),
+        color = color,
+        fontSize = 11.sp,
+        modifier =
+            modifier
+                .zIndex(1f)
+                .background(Color.Black.copy(alpha = 0.78f), RoundedCornerShape(6.dp))
+                .padding(horizontal = 6.dp, vertical = 3.dp),
+    )
 }
