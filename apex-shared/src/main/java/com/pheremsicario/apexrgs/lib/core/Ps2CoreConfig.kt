@@ -25,7 +25,7 @@ object Ps2CoreConfig {
 
     /** Returns ini text with [KEY]=false inside [SECTION], preserving all other lines. */
     fun merge(existing: String): String {
-        val lines = existing.lines().toMutableList()
+        val lines = if (existing.isBlank()) mutableListOf() else existing.lines().toMutableList()
         var sectionStart = -1
         var sectionEnd = lines.size
         var keyLine = -1
