@@ -51,6 +51,7 @@ data class Ps2Graphics(
         val mtvu = "ps2_mtvu_$id"
         val instantVu1 = "ps2_instant_vu1_$id"
         val hwDownloadMode = "ps2_hw_download_mode_$id"
+        val frameCap = "ps2_frame_cap_$id"
     }
 
     fun variables(
@@ -69,7 +70,7 @@ data class Ps2Graphics(
                 else -> "1x"
             }
         return buildList {
-            add(CoreVariable(RENDERER, if (software) SOFTWARE else OPENGL))
+            add(CoreVariable(RENDERER, renderer))
             add(CoreVariable("armsx2_upscale", multiplier))
             add(CoreVariable("armsx2_aspect_ratio", aspectRatio.validOr(aspectRatios, aspectRatios.first())))
             add(
@@ -140,9 +141,10 @@ data class Ps2Graphics(
         const val RENDERER = "armsx2_renderer"
         const val SOFTWARE = "Software"
         const val OPENGL = "OpenGL"
+        const val VULKAN = "Vulkan"
         const val BATTERY = "battery"
         val profiles = listOf("inherit", BATTERY, "speed", "balanced", "quality")
-        val renderers = listOf("inherit", OPENGL, SOFTWARE)
+        val renderers = listOf("inherit", OPENGL, VULKAN, SOFTWARE)
         val scales = listOf("auto", "1x", "2x", "3x", "4x")
         val threads = listOf("auto", "1", "2", "3", "4")
 
@@ -171,12 +173,17 @@ data class Ps2Graphics(
         val eeCycleSkips = listOf("disabled", "mild", "moderate", "maximum")
         val hwDownloadModes = listOf("Accurate", "Disable Readbacks", "Unsynchronized", "Disabled")
 
+        // Presentation cap only: emulation and audio keep full speed.
+        val frameCaps = listOf("native", "30", "60")
+
+        fun frameCapFps(value: String?): Int = value?.toIntOrNull()?.takeIf { it == 30 || it == 60 } ?: 0
+
         fun rendererFor(
             game: String?,
             system: String?,
         ): String =
             when (game) {
-                OPENGL, SOFTWARE -> game
+                OPENGL, VULKAN, SOFTWARE -> game
                 else -> if (system == SOFTWARE) SOFTWARE else OPENGL
             }
     }

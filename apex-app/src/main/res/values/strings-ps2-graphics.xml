@@ -58,9 +58,12 @@
     <string name="ps2_fxaa_hint">Cheap post-process anti-aliasing. Slightly softens the picture.</string>
     <string name="ps2_dithering">Dithering</string>
     <string name="ps2_mipmapping">Hardware mipmapping</string>
-    <string name="ps2_vulkan_note">Vulkan is not offered: this frontend renders through OpenGL ES and cannot hand the core a Vulkan device yet.</string>
+    <string name="ps2_vulkan_note">Vulkan renders on the GPU through a real Vulkan device. If this phone cannot run it, the game falls back to OpenGL automatically.</string>
     <string name="ps2_fixes_title">PS2 fixes · This game</string>
     <string name="ps2_fixes_hint">PS2 has no raw core fix list here. Per-game fixes live in Compatibility and patches, Display and Performance — all apply next game start.</string>
     <string name="apex_menu_volume">Game volume</string>
     <string name="apex_menu_volume_hint">Applies right away. Mute and quiet boost still work on top.</string>
+    <string name="ps2_frame_cap">Frame cap</string>
+    <string name="ps2_frame_cap_hint">Presentation only, applies right away. Game speed and audio stay full speed; steady 30 beats uneven 60 in heavy games.</string>
+    <string name="ps2_frame_cap_native">Native</string>
 </resources>

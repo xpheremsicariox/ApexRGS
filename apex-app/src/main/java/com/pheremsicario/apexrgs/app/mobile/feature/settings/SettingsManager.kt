@@ -15,6 +15,7 @@ import com.pheremsicario.apexrgs.common.math.Fraction
 import com.pheremsicario.apexrgs.lib.core.CoreVariablesManager
 import com.pheremsicario.apexrgs.lib.library.SystemID
 import com.pheremsicario.apexrgs.lib.storage.cache.CacheCleaner
+import com.swordfish.libretrodroid.LibretroDroid
 import dagger.Lazy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -71,11 +72,22 @@ class SettingsManager(
                             Ps2Graphics.RENDERER,
                             system.dbname,
                         )
-                    Ps2Graphics(
+                    // Vulkan only reaches the core when this phone
+                    // passes the native probe; otherwise the game
+                    // launches on OpenGL instead of a dead context.
+                    val requestedRenderer =
                         Ps2Graphics.rendererFor(
                             keys?.let { prefs.getString(it.renderer, null) },
                             prefs.getString(rendererKey, null),
-                        ),
+                        )
+                    val renderer =
+                        if (requestedRenderer == Ps2Graphics.VULKAN && !vulkanUsable()) {
+                            Ps2Graphics.OPENGL
+                        } else {
+                            requestedRenderer
+                        }
+                    Ps2Graphics(
+                        renderer,
                         keys?.let { prefs.getString(it.scale, null) },
                         keys?.let { prefs.getString(it.workers, null) },
                         adaptiveOutput = keys?.let { prefs.getBoolean(it.adaptiveOutput, true) } ?: true,
@@ -107,6 +119,13 @@ class SettingsManager(
             immersiveMode = prefs.getBoolean(getString(R.string.pref_key_enable_immersive_mode), false),
         )
     }
+
+    private fun vulkanUsable(): Boolean =
+        try {
+            LibretroDroid.probeVulkan()
+        } catch (error: Throwable) {
+            false
+        }
 
     private fun powerManager() = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
 

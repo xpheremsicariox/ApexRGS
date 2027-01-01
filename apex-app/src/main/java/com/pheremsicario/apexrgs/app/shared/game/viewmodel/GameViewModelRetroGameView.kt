@@ -24,6 +24,7 @@ import com.pheremsicario.apexrgs.app.shared.rumble.RumbleManager
 import com.pheremsicario.apexrgs.app.shared.settings.BatteryHeatGuard
 import com.pheremsicario.apexrgs.app.shared.settings.GameVideoSettings
 import com.pheremsicario.apexrgs.app.shared.settings.GameViewport
+import com.pheremsicario.apexrgs.app.shared.settings.Ps2Graphics
 import com.pheremsicario.apexrgs.app.shared.settings.Ps2OutputGuard
 import com.pheremsicario.apexrgs.app.utils.android.getGLSLVersion
 import com.pheremsicario.apexrgs.common.coroutines.MutableStateProperty
@@ -390,6 +391,15 @@ class GameViewModelRetroGameView(
         )
         LibretroDroid.setGameVolume(
             preferences.getInt(appContext.getString(R.string.pref_key_game_volume), 100).coerceIn(0, 100),
+        )
+        LibretroDroid.setFrameCap(
+            if (system.id == SystemID.PS2_DISC && gameKey != null) {
+                Ps2Graphics.frameCapFps(
+                    preferences.getString(Ps2Graphics.Keys(gameKey).frameCap, null),
+                )
+            } else {
+                0
+            },
         )
         val result =
             GLRetroView(context, currentState.retroViewData)

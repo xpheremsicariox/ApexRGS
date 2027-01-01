@@ -146,6 +146,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import com.pheremsicario.apexrgs.touchinput.controller.R as TouchR
+import com.swordfish.libretrodroid.LibretroDroid
 
 private data class MenuPalette(
     val label: Int,
@@ -2885,6 +2886,7 @@ private fun Ps2GraphicsCard(
             listOf(
                 stringResource(R.string.ps2_graphics_default, defaultRenderer),
                 "OpenGL ES",
+                stringResource(R.string.apex_menu_renderer_vulkan),
                 stringResource(R.string.apex_menu_renderer_software),
             ),
             renderer.value.coerceAtLeast(0),
@@ -3018,6 +3020,16 @@ private fun Ps2PerformanceCard(keys: Ps2Graphics.Keys) {
         ) { instantVu1.value = it }
         val hwDownload =
             indexPreferenceState(keys.hwDownloadMode, Ps2Graphics.hwDownloadModes.first(), Ps2Graphics.hwDownloadModes)
+        val frameCap = indexPreferenceState(keys.frameCap, Ps2Graphics.frameCaps.first(), Ps2Graphics.frameCaps)
+        ChipRow(
+            stringResource(R.string.ps2_frame_cap),
+            stringResource(R.string.ps2_frame_cap_hint),
+            listOf(stringResource(R.string.ps2_frame_cap_native), "30", "60"),
+            frameCap.value.coerceAtLeast(0),
+        ) {
+            frameCap.value = it
+            LibretroDroid.setFrameCap(Ps2Graphics.frameCapFps(Ps2Graphics.frameCaps.getOrNull(it)))
+        }
         ChipRow(
             stringResource(R.string.ps2_hw_download),
             stringResource(R.string.ps2_hw_download_hint),

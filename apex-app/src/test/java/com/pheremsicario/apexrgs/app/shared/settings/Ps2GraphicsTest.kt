@@ -37,7 +37,13 @@ class Ps2GraphicsTest {
         assertNotEquals(keys.workers, other.workers)
         assertEquals("Software", Ps2Graphics.rendererFor("inherit", "Software"))
         assertEquals("OpenGL", Ps2Graphics.rendererFor("OpenGL", "Software"))
-        assertEquals("OpenGL", Ps2Graphics.rendererFor("Vulkan", "unknown"))
+        assertEquals("Vulkan", Ps2Graphics.rendererFor("Vulkan", "unknown"))
+        assertEquals("OpenGL", Ps2Graphics.rendererFor("inherit", "Vulkan"))
+        val vulkan =
+            Ps2Graphics("Vulkan", "auto", "auto")
+                .variables(PerformanceProfile.BALANCED, false, 8).associate { it.key to it.value }
+        assertEquals("Vulkan", vulkan["armsx2_renderer"])
+        assertEquals("1x", vulkan["armsx2_upscale"])
     }
 
     @Test
@@ -147,6 +153,18 @@ class Ps2GraphicsTest {
         assertNotEquals(keys.eeCycleRate, other.eeCycleRate)
         assertNotEquals(keys.aspectRatio, other.aspectRatio)
         assertNotEquals(keys.hwDownloadMode, other.hwDownloadMode)
+    }
+
+    @Test
+    fun frameCapDefaultsNativeAndParsesOnly30Or60() {
+        assertEquals(0, Ps2Graphics.frameCapFps(null))
+        assertEquals(0, Ps2Graphics.frameCapFps("native"))
+        assertEquals(0, Ps2Graphics.frameCapFps("45"))
+        assertEquals(30, Ps2Graphics.frameCapFps("30"))
+        assertEquals(60, Ps2Graphics.frameCapFps("60"))
+        val keys = Ps2Graphics.Keys("ps2_disc|content://Games/A.iso")
+        val other = Ps2Graphics.Keys("ps2_disc|content://Games/B.iso")
+        assertNotEquals(keys.frameCap, other.frameCap)
     }
 
     @Test
