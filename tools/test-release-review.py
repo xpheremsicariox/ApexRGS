@@ -3,12 +3,14 @@ import copy
 import json
 from pathlib import Path
 import runpy
+import struct
 import tempfile
 import unittest
 from zipfile import ZipFile
 
 tools = Path(__file__).parent
 review = runpy.run_path(str(tools / "record-provenance.py"))
+native = runpy.run_path(str(tools / "audit-native.py"))
 notices = runpy.run_path(str(tools / "verify-notices.py"))
 inventory = json.loads(review["INVENTORY"].read_text())
 
@@ -37,6 +39,18 @@ class ReviewTests(unittest.TestCase):
         blockers = review["release_blockers"](record)
         self.assertIn("complete_corresponding_source", blockers)
         self.assertIn("core:stella", blockers)
+
+    def test_android_and_gnu_build_notes(self):
+        android = struct.pack("<III8sI64s64s", 8, 132, 1, b"Android", 21, b"r21d", b"6528147")
+        gnu = struct.pack("<III4s4s", 4, 4, 3, b"GNU", bytes.fromhex("12345678"))
+        parse = native["build_notes"]
+        self.assertEqual(parse(android + gnu), {
+            "android_api": 21, "ndk_version": "r21d", "ndk_build": "6528147", "gnu_build_id": "12345678",
+        })
+        self.assertEqual(parse(struct.pack("<III8sI", 8, 4, 1, b"Android", 23)), {"android_api": 23})
+        self.assertEqual(parse(b""), {})
+        with self.assertRaisesRegex(ValueError, "Truncated"):
+            parse(gnu[:-1])
 
     def test_packaged_notices_must_match_source(self):
         with tempfile.TemporaryDirectory() as tmp:

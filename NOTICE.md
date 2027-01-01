@@ -87,6 +87,10 @@ See Core-credits.txt for core license references, the PSPSDK notice, Handy,
 Stella, FCEUmm, PCSX ReARMed, DOSBox and Dolphin acknowledgments.
 The Mozilla Public License 2.0 text for mGBA is in MPL-2.0.txt.
 Core-credits.txt maps every bundled core to a pinned upstream license file.
+The FinalBurn Neo component references include Source Han Sans, µGUI, dr_libs,
+the SNES driver and the MAME terms linked from the FinalBurn Neo license.
+The Genesis Plus GX component references cover the NTSC filter, minimp3,
+Tremor, libchdr, LZMA and Zstandard.
 The Snes9x component references include the JMA exception and filter licenses.
 The Dolphin component references include its LICENSES directory and the font
 notice for the bundled GameCube fonts derived from Droid Sans (Google).

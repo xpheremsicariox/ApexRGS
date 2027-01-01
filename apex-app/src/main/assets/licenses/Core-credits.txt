@@ -10,7 +10,7 @@ https://github.com/libretro/dolphin/blob/d53ba41be239378f32b449d3afb28ce0bd1baf8
 Dolphin-COPYING.txt
 
 dosbox_pure
-https://github.com/schellingb/dosbox-pure/blob/78a2d8b7d1354ca60e3f0e39dae18be7c902ece9/LICENSE
+https://github.com/schellingb/dosbox-pure/blob/d743cfd9342c083ef6d3cecfc08c9af28a1481c8/LICENSE
 Upstream-dosbox_pure.txt
 
 fbneo
@@ -328,7 +328,7 @@ well as Kazz with his XA audio defines (used in the spu plugin
 interface). So, there is nothing to worry about using the headers."
 
 DOSBox
-https://github.com/schellingb/dosbox-pure/blob/78a2d8b7d1354ca60e3f0e39dae18be7c902ece9/DOSBOX-AUTHORS
+https://github.com/schellingb/dosbox-pure/blob/d743cfd9342c083ef6d3cecfc08c9af28a1481c8/DOSBOX-AUTHORS
 
 The DOSBox Team
 ---------------

@@ -315,7 +315,7 @@
       "source_revision": null,
       "status": "unverified",
       "origin": "LemuroidCores pinned binary collection; upstream update script uses mutable nightly downloads",
-      "license_url": "https://github.com/schellingb/dosbox-pure/blob/78a2d8b7d1354ca60e3f0e39dae18be7c902ece9/LICENSE",
+      "license_url": "https://github.com/schellingb/dosbox-pure/blob/d743cfd9342c083ef6d3cecfc08c9af28a1481c8/LICENSE",
       "license_file": "Upstream-dosbox_pure.txt",
       "license_git_blob": "6b29640cd7cfacffab5f5ce0075a0e537cc82fa9",
       "binary_sha256": {
@@ -360,6 +360,8 @@
   "supplemental_notices": {
     "Upstream-Dolphin-components.txt": "1cd5a41d18704dfa1ac36f49c25c60dc3ce343c661b51489d400757ca5701305",
     "Upstream-Snes9x-components.txt": "ea3dd54c57a6c18c0bda8e8f360015452d25c8b24ca8bece54f72769a54c0cc3",
-    "Archive-libraries.txt": "d499d624783ff9703fcc89983ddf58b7d6cb64268cf552a7353a95bdc075c939"
+    "Archive-libraries.txt": "d499d624783ff9703fcc89983ddf58b7d6cb64268cf552a7353a95bdc075c939",
+    "Upstream-FBNeo-components.txt": "751f9f448d9863392b341541d133561e9dad55ec02ae89491f6c54521a8a5c3f",
+    "Upstream-Genesis-components.txt": "c9c81fb326fa6647b0eade1b4cf8250347d9c5f1478da9d073054b8dc48376d2"
   }
 }

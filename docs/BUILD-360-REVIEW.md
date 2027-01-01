@@ -15,7 +15,7 @@
 - The [binary collection](https://github.com/Swordfish90/LemuroidCores/tree/fee2e824525daa22bcf318f96127fe43fa8a15ad) uses mutable Libretro nightlies. Trace Dolphin and Flycast separately through their prepared binary inputs. The app, patched LibretroDroid and libchdr source snapshots match their recorded hashes. They leave the emulator build inputs unresolved. ARMSX2 is downloaded separately and needs separate review if redistributed.
 - All 2,666 bundled Dolphin Sys files match the [candidate tree](https://github.com/libretro/dolphin/tree/d53ba41be239378f32b449d3afb28ce0bd1baf8b/Data/Sys) by path and content. This identifies the data independently of the executable.
 - All 14 retained cheat indexes reproduced from their source listings. Thirteen use libretro-database under CC BY-SA 4.0. The PS2 index uses 609 filenames for 590 CRCs from two separate collections listed in NOTICE.md. Confirm rights for those listings and on-demand patches. No explicit grant was identified in the reviewed project roots. The draft removes the orphaned Nintendo DS index present in build 360.
-- The draft expands offline notices from 18 to 32 files, including component references and Apache Commons and XZ notices. Check the remaining Gradle and native dependencies, inherited metadata database, fonts, shaders, icons and artwork against actual distribution terms.
+- Build 361 expands offline notices from 18 to 32 files, including component references and Apache Commons and XZ notices. Check the remaining Gradle and native dependencies, inherited metadata database, fonts, shaders, icons and artwork against actual distribution terms.
 
 ## Terms requiring specific review
 
@@ -27,6 +27,25 @@ Read the pinned texts identified by each inventory entry before distribution. Fr
 | Genesis Plus GX | Review the commercial use and sale prohibition and the complete source requirements for modified distributions, including component sources and applicable exceptions. |
 | FinalBurn Neo | Check the restrictions on profit and donation solicitation, publication of changes, verbatim license and inherited MAME terms. |
 | MAME 2003-Plus | Check noncommercial distribution, source availability, naming and derivative requirements. |
+
+## Follow-up on build 361
+
+The [build 361](https://github.com/xpheremsicariox/ApexRGS/actions/runs/53059782685) native report covers APK SHA-256 `28c7eef25f12bda4049f4c35c6b95c1a9aeeee2c5e1252f15660ce2cac9475b5`. All 69 core paths and hashes match build 360. Re-running `tools/audit-native.py` on build 360 recovered 69 distinct GNU build IDs and these Android ELF notes. They identify the toolchain reported in each binary. They cannot identify local source edits or all compiler flags.
+
+| NDK version and build | API | Libraries | Projects |
+| --- | --- | ---: | --- |
+| r21d / 6528147 | 21 | 44 | DOSBox Pure, FCEUmm, Gambatte, Genesis Plus GX, Handy, Beetle NeoPop, Beetle PCE Fast, Beetle Cygne, mGBA, ProSystem, Snes9x |
+| r28c / 13676358 | 21 | 23 | FBNeo, MAME 2003-Plus, Mupen64Plus-Next, PCSX ReARMed, PPSSPP, Stella |
+| r29 / 14206865 | 21 | 2 | Dolphin, Flycast |
+
+Six candidate source archives were checked against the pinned commits, license blobs and Android build files. These are leads for obtaining or reconstructing the build records. The changes after build 361 add two offline notice files, bringing the total to 34.
+
+- [DOSBox Pure](https://github.com/schellingb/dosbox-pure/blob/d743cfd9342c083ef6d3cecfc08c9af28a1481c8/dosbox_pure_ver.h) now references the preview3 tag. The earlier reference said preview2. Both the license and DOSBOX-AUTHORS are byte-identical across those two revisions.
+- [Beetle Cygne](https://github.com/libretro/beetle-wswan-libretro/blob/2aeb47d3a58bf0360c686f842d9bb5bd201306fe/jni/Android.mk) passes the Git version through C++ flags while the version string is constructed in `libretro.c`. This could explain why only the version is visible. Both version-only projects remain unresolved.
+- [FBNeo](https://github.com/libretro/FBNeo/blob/56ab07bab7ba385d49e7da3324f68fc597a51e49/src/burner/libretro/Makefile.common) lists the converted Source Han Sans font and µGUI. Include the font and µGUI notices, dr_libs and SNES driver licenses, plus the specific MAME terms referenced by FBNeo. The separate [MAME 2003-Plus build](https://github.com/libretro/mame2003-plus-libretro/blob/870e8ba3fa4e6635e2eb9d85c939589498659c32/jni/Android.mk) has its own MAME 0.78 terms.
+- [Genesis Plus GX](https://github.com/libretro/Genesis-Plus-GX/blob/cecccacf767b1c8e86af3e315223b052a7f81b95/libretro/jni/Android.mk) enables CHD and Tremor. Include the notices for libchdr, LZMA, Zstandard, the NTSC filter, minimp3 and Tremor. Check LGPL obligations for the NTSC code, actual linked components and source delivery. The Snes9x review is recorded above.
+
+To reproduce the native records, run `python3 tools/audit-native.py ApexRGS.apk --output native.json` with GNU readelf available. Match by file and SHA-256 before reusing the build IDs. Missing ELF notes leave the corresponding fields absent.
 
 ## Build records to obtain
 
