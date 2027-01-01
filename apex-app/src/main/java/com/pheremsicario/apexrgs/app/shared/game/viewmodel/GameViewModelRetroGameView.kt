@@ -24,7 +24,6 @@ import com.pheremsicario.apexrgs.app.shared.rumble.RumbleManager
 import com.pheremsicario.apexrgs.app.shared.settings.BatteryHeatGuard
 import com.pheremsicario.apexrgs.app.shared.settings.GameVideoSettings
 import com.pheremsicario.apexrgs.app.shared.settings.GameViewport
-import com.pheremsicario.apexrgs.app.shared.settings.PerformanceProfile
 import com.pheremsicario.apexrgs.app.shared.settings.Ps2OutputGuard
 import com.pheremsicario.apexrgs.app.utils.android.getGLSLVersion
 import com.pheremsicario.apexrgs.common.coroutines.MutableStateProperty
@@ -246,16 +245,27 @@ class GameViewModelRetroGameView(
         } ?: video.profile.configure(systemCoreConfig, batterySaver = video.batterySaver)
         alignment = settingsManager.viewportAlignment()
         gameSize = settingsManager.gameSize()
-        // Crackle-prone sessions keep the stable audio buffer; see GameplaySmoothness.
+        // The explicit setting is respected on every system/profile;
+        // see GameplaySmoothness. Log the applied audio config so a
+        // crackle/delay report shows what actually ran, not the toggle.
         val lowLatencyAudio =
-            GameplaySmoothness.resolveLowLatencyAudio(
-                userEnabled =
-                    settingsManager.lowLatencyAudio() &&
-                        system.id != SystemID.GAMECUBE &&
-                        system.id != SystemID.DREAMCAST,
-                lowRamDevice = lowRamDevice,
-                speedProfile = video.profile == PerformanceProfile.SPEED,
-            )
+            GameplaySmoothness.resolveLowLatencyAudio(settingsManager.lowLatencyAudio())
+        val audioPreferences = SharedPreferencesHelper.getSharedPreferences(appContext)
+        val audioConfig =
+            "audio lowLatency=$lowLatencyAudio " +
+                "soundEnabled=" +
+                audioPreferences.getBoolean(
+                    appContext.getString(R.string.pref_key_game_sound_enabled),
+                    true,
+                ) +
+                " quietBoost=" +
+                audioPreferences.getBoolean(
+                    appContext.getString(R.string.pref_key_quiet_game_boost),
+                    false,
+                ) +
+                " profile=${video.profile.key} lowRam=$lowRamDevice"
+        Timber.i(audioConfig)
+        GameExitDiagnostics.recordAction(appContext, audioConfig)
         sessionRumbleEnabled = sessionCoreConfig.rumbleSupported && settingsManager.enableRumble()
         // Decisive crash context without title/path: which system/core the
         // library row selected, container and source scheme.
@@ -381,6 +391,12 @@ class GameViewModelRetroGameView(
                 .apply {
                     isFocusable = false
                     isFocusableInTouchMode = false
+                    // Start from the persisted mute choice, not always-on.
+                    audioEnabled =
+                        preferences.getBoolean(
+                            appContext.getString(R.string.pref_key_game_sound_enabled),
+                            true,
+                        )
                 }
 
         val monitorHeat =

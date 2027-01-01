@@ -179,6 +179,11 @@ class BaseGameScreenViewModel(
                     false,
                 ),
             savedMultiplier = sharedPreferences.getInt(PREF_FF_SPEED, 2),
+            savedSoundEnabled =
+                sharedPreferences.getBoolean(
+                    appContext.getString(R.string.pref_key_game_sound_enabled),
+                    true,
+                ),
         )
     val fastForward = playback.fastForward.asStateFlow()
     val fastForwardSpeed = playback.fastForwardSpeed.asStateFlow()
@@ -890,8 +895,29 @@ class BaseGameScreenViewModel(
 
     fun setGameAudio(enabled: Boolean) {
         playback.soundEnabled = enabled
+        // Persist the player's choice so mute survives leaving the game.
+        val editor = sharedPreferences.edit()
+        editor.putBoolean(appContext.getString(R.string.pref_key_game_sound_enabled), enabled)
+        editor.apply()
+        syncAudioOutput()
+    }
+
+    /**
+     * Temporary mute while audio focus is lost (call, other app).
+     * Never persisted and never overwrites the player's mute choice;
+     * focus gain restores exactly the output state from before.
+     */
+    fun setAudioFocusMuted(muted: Boolean) {
+        if (playback.focusMuted == muted) return
+        playback.focusMuted = muted
+        syncAudioOutput()
+    }
+
+    private fun syncAudioOutput() {
         retroGameView.retroGameView?.let { view ->
-            if (view.audioEnabled != playback.outputEnabled) view.audioEnabled = playback.outputEnabled
+            if (view.audioEnabled != playback.outputEnabled) {
+                view.audioEnabled = playback.outputEnabled
+            }
         }
     }
 

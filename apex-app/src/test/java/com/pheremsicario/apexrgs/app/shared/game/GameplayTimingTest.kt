@@ -96,6 +96,27 @@ class GameplayTimingTest {
     }
 
     @Test
+    fun savedMuteChoiceStartsTheSessionMuted() {
+        val playback = GamePlayback(false, savedSoundEnabled = false)
+        assertFalse(playback.soundEnabled)
+        assertFalse(playback.outputEnabled)
+        playback.soundEnabled = true
+        assertTrue(playback.outputEnabled)
+    }
+
+    @Test
+    fun audioFocusMuteIsTemporaryAndNeverOverwritesThePlayerChoice() {
+        for (enabled in listOf(true, false)) {
+            val playback = GamePlayback(false, savedSoundEnabled = enabled)
+            playback.focusMuted = true
+            assertFalse(playback.outputEnabled)
+            assertEquals(enabled, playback.soundEnabled)
+            playback.focusMuted = false
+            assertEquals(enabled, playback.outputEnabled)
+        }
+    }
+
+    @Test
     fun soundChangedInTheMenuDuringFastForwardAppliesWhenSpeedReturnsToNormal() {
         val playback = GamePlayback(true)
         for (enabled in listOf(false, true)) {

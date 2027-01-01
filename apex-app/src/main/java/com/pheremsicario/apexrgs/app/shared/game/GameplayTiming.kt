@@ -16,6 +16,7 @@ internal fun preferredGameRefreshRate(
 internal class GamePlayback(
     private val muteOnFastForward: Boolean,
     savedMultiplier: Int = 2,
+    savedSoundEnabled: Boolean = true,
 ) {
     companion object {
         val multipliers = listOf(2, 3, 4, 8)
@@ -23,12 +24,19 @@ internal class GamePlayback(
 
     val fastForwardSpeed = MutableStateFlow(savedMultiplier.takeIf { it in multipliers } ?: multipliers.first())
     val fastForward = MutableStateFlow(false)
-    var soundEnabled = true
 
-    // Only the selected multiplier persists. Every session starts at normal speed.
+    // The player's mute choice persists across sessions (the caller
+    // saves it); temporary mutes below never overwrite it.
+    var soundEnabled = savedSoundEnabled
+
+    // Temporary mute while another app/call holds audio focus.
+    var focusMuted = false
+
+    // Every session starts at normal speed.
     val frameSpeed: Int
         get() = if (fastForward.value) fastForwardSpeed.value else 1
 
     val outputEnabled: Boolean
-        get() = soundEnabled && !(muteOnFastForward && fastForward.value)
+        get() =
+            soundEnabled && !focusMuted && !(muteOnFastForward && fastForward.value)
 }
