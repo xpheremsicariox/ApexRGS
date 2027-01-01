@@ -77,8 +77,12 @@ def build(name, spec, record, archive, args, work):
         "APP_ABI=" + args.abi, "APP_PLATFORM=android-21", "APP_OPTIM=release", "NDK_DEBUG=0",
         "APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true", 'GIT_VERSION=" ' + spec["revision"][:12] + '"',
         "NDK_OUT=" + str(work / "obj"), "NDK_LIBS_OUT=" + str(work / "libs"),
-        "APP_CFLAGS=-ffile-prefix-map=" + str(work) + "=/src",
+        # LLD includes debug paths when calculating the build ID before ndk-build strips DWARF.
+        "APP_CFLAGS=-ffile-prefix-map=" + str(work) + "=/src -ffile-prefix-map=" + str(args.ndk) + "=/ndk -g0",
     ]
+    if args.abi in ("armeabi-v7a", "x86"):
+        # NDK flexible page sizes default to 4 KiB on 32-bit targets.
+        flags.append("APP_LDFLAGS=-Wl,-z,max-page-size=16384")
     if name == "gambatte":  # Uses std::auto_ptr, removed in C++17.
         flags.append("APP_CPPFLAGS=-std=c++14")
     if name == "mupen64plus_next_gles3":
@@ -93,7 +97,7 @@ def build(name, spec, record, archive, args, work):
     info = AUDIT["inspect"](data, args.abi, "lib/" + args.abi + "/" + filename)
     notes = info["build_notes"]
     if not info["elf_16k_aligned"] or notes["android_api"] != 21 or notes["ndk_build"] != NDK.split(".")[-1]:
-        raise ValueError("Unexpected Android binary metadata: " + name)
+        raise ValueError(f"Unexpected metadata for {name}: {notes}, alignment {info['load_alignments']}")
     allowed = {"libc.so", "libz.so", "libdl.so", "liblog.so", "libm.so", "libandroid.so"}
     if name == "mupen64plus_next_gles3":
         allowed.update({"libGLESv3.so", "libEGL.so"})
@@ -102,7 +106,7 @@ def build(name, spec, record, archive, args, work):
     if set(info["needed"]) - allowed:
         raise ValueError("Inspect additional runtime dependencies: " + repr(info["needed"]))
     result = {"status": "candidate", "source": spec, "ndk": NDK, "source_date_epoch": EPOCH,
-              "flags": [s.replace(str(work), "$WORK") for s in flags], "library": info,
+              "flags": [s.replace(str(work), "$WORK").replace(str(args.ndk), "$NDK") for s in flags], "library": info,
               "builder_sha256": digest(Path(__file__).read_bytes())}
     (args.output / filename).write_bytes(data)
     (args.output / (name + ".json")).write_text(json.dumps(result, indent=2) + "\n")
