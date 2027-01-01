@@ -1,0 +1,91 @@
+name: Private Android source integration
+on:
+  push:
+    branches: [release/verify-source-apk]
+    paths: [.github/workflows/integrate-source.yml]
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {core: dolphin, abi: arm64-v8a, ndk: 29.0.14206865}
+          - {core: flycast, abi: arm64-v8a, ndk: 29.0.14206865}
+          - {core: ppsspp, abi: arm64-v8a, ndk: 28.2.13676358}
+          - {core: ppsspp, abi: armeabi-v7a, ndk: 28.2.13676358}
+          - {core: ppsspp, abi: x86, ndk: 28.2.13676358}
+          - {core: jni, abi: arm64-v8a, ndk: 28.2.13676358}
+          - {core: jni, abi: armeabi-v7a, ndk: 28.2.13676358}
+          - {core: jni, abi: x86, ndk: 28.2.13676358}
+          - {core: jni, abi: x86_64, ndk: 28.2.13676358}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile pinned sources
+        run: |
+          if [[ ! -x "$ANDROID_HOME/ndk/${{ matrix.ndk }}/ndk-build" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;${{ matrix.ndk }}"
+          fi
+          if [[ '${{ matrix.core }}' == jni ]]; then
+            python3 tools/build-source-cores.py --ndk "$ANDROID_HOME/ndk/${{ matrix.ndk }}" \
+              --abi "${{ matrix.abi }}" --sources "$RUNNER_TEMP/archives" --output "$RUNNER_TEMP/build" --jobs 4
+          else
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ninja-build cmake
+            python3 tools/build-cmake-core.py "${{ matrix.core }}" "${{ matrix.abi }}" \
+              --sdk "$ANDROID_HOME" --output "$RUNNER_TEMP/build"
+          fi
+      - name: Encrypt test inputs for offline integration
+        run: |
+          tar -C "$RUNNER_TEMP/build" -cf "$RUNNER_TEMP/input.tar" .
+          openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$RUNNER_TEMP/input.tar" \
+            -out "$RUNNER_TEMP/input.cms" config/test-transfer.pem
+      - uses: actions/upload-artifact@v4
+        with:
+          name: test-${{ matrix.core }}-${{ matrix.abi }}
+          path: ${{ runner.temp }}/input.cms
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - name: Build and test the frontend without the prebuilt collection
+        run: |
+          sdkmanager "ndk;26.1.10909125" "cmake;3.22.1" "platforms;android-33" "platforms;android-35" "build-tools;34.0.0"
+          python3 tools/prepare-libretrodroid.py
+          python3 tools/prepare-chd.py
+          python3 tools/test-source-cores.py
+          python3 tools/test-release-review.py
+          bash gradlew -PapexSourceCores=true ktlintCheck :apex-app:assembleFreeBundleDebug :apex-shared:testDebugUnitTest :apex-app:testFreeBundleDebugUnitTest
+          mkdir "$RUNNER_TEMP/build"
+          cp apex-app/build/outputs/apk/freeBundle/debug/*.apk "$RUNNER_TEMP/build/frontend.apk"
+          python3 tools/verify-notices.py "$RUNNER_TEMP/build/frontend.apk"
+          python3 -c 'import runpy,pathlib,sys; print(runpy.run_path("tools/record-provenance.py")["archive_sources"](pathlib.Path(sys.argv[1])))' "$RUNNER_TEMP/build"
+          tar -C "$RUNNER_TEMP/build" -cf "$RUNNER_TEMP/input.tar" .
+          openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$RUNNER_TEMP/input.tar" -out "$RUNNER_TEMP/input.cms" config/test-transfer.pem
+      - uses: actions/upload-artifact@v4
+        with:
+          name: test-frontend
+          path: ${{ runner.temp }}/input.cms
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error

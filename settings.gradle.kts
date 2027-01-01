@@ -26,11 +26,13 @@ include(
     ":apex-metadata-libretro-db",
     ":apex-app-ext-free",
     ":apex-app-ext-play",
-    ":bundled-cores",
     ":baselineprofile"
 )
 
-project(":bundled-cores").projectDir = File("apex-cores/bundled-cores")
+if (providers.gradleProperty("apexSourceCores").orNull != "true") {
+    include(":bundled-cores")
+    project(":bundled-cores").projectDir = File("apex-cores/bundled-cores")
+}
 
 fun usePlayDynamicFeatures(): Boolean {
     val task = gradle.startParameter.taskRequests.toString()

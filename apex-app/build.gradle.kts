@@ -150,7 +150,9 @@ dependencies {
     "baselineProfile"(project(":baselineprofile"))
     implementation(deps.libs.androidx.profileInstaller)
 
-    "bundleImplementation"(project(":bundled-cores"))
+    if (providers.gradleProperty("apexSourceCores").orNull != "true") {
+        "bundleImplementation"(project(":bundled-cores"))
+    }
 
     "freeImplementation"(project(":apex-app-ext-free"))
     "playImplementation"(project(":apex-app-ext-play"))
