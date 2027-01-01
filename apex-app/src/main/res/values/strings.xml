@@ -39,7 +39,7 @@
     <string name="optimize_game">Optimize this game</string>
     <string name="game_settings_title">Settings</string>
     <string name="game_settings_hint">For this game only. Changes apply next launch; no need to start the game first.</string>
-    <string name="game_settings_crashed">Last launch did not exit cleanly. Resetting this game's settings to defaults can fix a bad preset or row.</string>
+    <string name="game_settings_crashed">Last launch did not exit cleanly. Resetting this game\'s settings to defaults can fix a bad preset or row.</string>
     <string name="game_settings_reset">Reset game settings to defaults</string>
     <string name="game_settings_reset_confirm">Remove the preset and every per-game setting for %1$s? Saves, cheats, name and cover stay.</string>
     <string name="game_settings_done">Done</string>
@@ -48,7 +48,7 @@
     <string name="optimize_recommended">Recommended · %1$s</string>
     <string name="optimize_speed">Recent game speed · %1$d%%</string>
     <string name="optimize_next_launch">Choose a profile for the next launch. It only seeds launch defaults: core options you saved yourself always win. Battery saver and heat can limit quality.</string>
-    <string name="optimize_next_launch_ps2">Choose a preset for the next launch. It writes this game's graphics and performance rows; aspect ratio and patches stay yours. Battery saver and heat can limit quality.</string>
+    <string name="optimize_next_launch_ps2">Choose a preset for the next launch. It writes this game\'s graphics and performance rows; aspect ratio and patches stay yours. Battery saver and heat can limit quality.</string>
     <string name="optimize_auto_reason">Auto · %1$s tier · %2$s</string>
     <string name="hardware_chip">Chip · %1$s</string>
     <string name="hardware_gpu">GPU · %1$s · %2$s · %3$d extensions · max texture %4$d</string>

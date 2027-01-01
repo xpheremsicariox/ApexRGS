@@ -31,7 +31,7 @@
     <string name="ps2_perf_title">PS2 performance · This game</string>
     <string name="ps2_perf_restart">Applies next game start. Save in-game, then close and reopen this game.</string>
     <string name="ps2_ee_cycle_rate">EE cycle rate</string>
-    <string name="ps2_ee_cycle_rate_hint">Below 100% underclocks the PS2 CPU: faster on this phone, can stutter or break games. Above 100% can smooth internal slowdown.</string>
+    <string name="ps2_ee_cycle_rate_hint">Below 100%% underclocks the PS2 CPU: faster on this phone, can stutter or break games. Above 100%% can smooth internal slowdown.</string>
     <string name="ps2_ee_cycle_skip">EE cycle skip</string>
     <string name="ps2_ee_cycle_skip_hint">Skips EE cycles. Helps VU-driven slowdown; can break games and fake the FPS reading.</string>
     <string name="ps2_mtvu">MTVU (multi-threaded VU1)</string>
