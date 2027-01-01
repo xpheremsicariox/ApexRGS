@@ -14,7 +14,9 @@ ApexRGS loads ARMSX2 inside its game process on ARM64 Android. The APK includes 
 
 ARMSX2 starts at 59.94 Hz and can announce a new video rate after boot or during a game. ApexRGS schedules PS2 frames from elapsed time, including PAL 50 Hz and progressive modes. It preserves the 48 kHz audio stream and catches up at most one missed game tick per draw at normal speed. Sustained CPU or graphics overload can still cause slowdown.
 
-For a device check, keep the same installed engine, use normal speed and watch the same cutscene through the transition back to gameplay. Check dialogue, music pitch and lip sync before and after pausing. If both picture and audio slow down, compare OpenGL at 1× resolution. Record the game, disc region and installed engine revision for repeatable comparisons.
+For a device check, keep the same installed engine and normal speed. Open **Game → On-screen → FPS / speed OSD**. The overlay counts completed ARMSX2 calls per second. Repeating the last picture on an extra display refresh adds no tick. Around 100% means ApexRGS is calling the core at its requested rate, which may be 50 or 59.94 Hz. A movie can contain fewer distinct pictures. The counter cannot measure whether the engine itself kept up internally.
+
+Replay the same scene through the return to gameplay. Check dialogue, lip sync and the speed percentage. If speed drops, keep **Game size** unchanged and try **Display → PS2 graphics · This game → Low-end** with **OpenGL ES**. Save in-game, close and reopen the game. Low-end uses 1× internal resolution and caps output at 540p. Game size only changes the area used to draw the picture. Record the game, region and installed engine revision for comparisons.
 
 After preparing LibretroDroid, run `bash tools/test-ps2-timing.sh` for the host timing tests. They require a C++17 compiler and no game files.
 
