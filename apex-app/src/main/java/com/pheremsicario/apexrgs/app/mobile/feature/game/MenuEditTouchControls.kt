@@ -1840,6 +1840,31 @@ internal fun MenuEditTouchControls(
         }
     }
 
+
+    /** Top tab chips, same tabs as the rail, reference layout language. */
+    @Composable
+    fun TopTabChips() {
+        val tabs =
+            listOf(
+                ApexRailTab.PLAY to R.string.apex_menu_play,
+                ApexRailTab.DISPLAY to R.string.apex_menu_display,
+                ApexRailTab.PERFORMANCE to R.string.apex_menu_performance,
+                ApexRailTab.FIXES to R.string.apex_menu_fixes,
+                ApexRailTab.CONTROLLER to R.string.apex_menu_controller,
+            )
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            tabs.forEach { (value, label) ->
+                ApexChip(selected = tab == value, onClick = { selectTab(value) }) {
+                    Text(stringResource(label), maxLines = 1, fontSize = 12.sp)
+                }
+            }
+        }
+    }
+
     @Composable
     fun Panel(layout: ApexMenuLayout) {
         // Grouping/filtering cached per core-options list, computed
@@ -2192,30 +2217,6 @@ internal fun MenuEditTouchControls(
                             )
                         }
                     }
-                }
-            }
-        }
-    }
-
-    /** Top tab chips, same tabs as the rail, reference layout language. */
-    @Composable
-    fun TopTabChips() {
-        val tabs =
-            listOf(
-                ApexRailTab.PLAY to R.string.apex_menu_play,
-                ApexRailTab.DISPLAY to R.string.apex_menu_display,
-                ApexRailTab.PERFORMANCE to R.string.apex_menu_performance,
-                ApexRailTab.FIXES to R.string.apex_menu_fixes,
-                ApexRailTab.CONTROLLER to R.string.apex_menu_controller,
-            )
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            tabs.forEach { (value, label) ->
-                ApexChip(selected = tab == value, onClick = { selectTab(value) }) {
-                    Text(stringResource(label), maxLines = 1, fontSize = 12.sp)
                 }
             }
         }

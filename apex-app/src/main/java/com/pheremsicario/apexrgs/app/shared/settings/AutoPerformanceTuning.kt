@@ -154,26 +154,28 @@ data class TuningState(
 
 /** What the caller must do after a window is judged. */
 sealed interface TuningDecision {
+    val state: TuningState
+
     /** Nothing to apply; [state] may still carry a new status to persist. */
     data class None(
-        val state: TuningState,
+        override val state: TuningState,
     ) : TuningDecision
 
     /** Write [step] (and apply live when its setting is live). */
     data class ApplyStep(
-        val state: TuningState,
+        override val state: TuningState,
         val step: TuningStep,
     ) : TuningDecision
 
     /** Trial judged good: the written value stays. */
     data class KeepStep(
-        val state: TuningState,
+        override val state: TuningState,
         val step: TuningStep,
     ) : TuningDecision
 
     /** Trial judged bad: write the step's original value back. */
     data class RevertStep(
-        val state: TuningState,
+        override val state: TuningState,
         val step: TuningStep,
     ) : TuningDecision
 }
