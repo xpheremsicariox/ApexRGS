@@ -63,6 +63,12 @@ data class Ps2Graphics(
         val frameCap = "ps2_frame_cap_$id"
         val audioBuffer = "ps2_audio_buffer_$id"
 
+        // Automatic Performance Tuning opt-in + persisted trial state.
+        // Not preset-owned: a preset tap never toggles it, it only
+        // cancels a pending trial (see AutoTuningStore.cancelTrial).
+        val autoTuning = "ps2_auto_tuning_$id"
+        val autoTuningState = "ps2_auto_tuning_state_$id"
+
         /** Every preference key a preset owns, for presence checks. */
         fun ownedKeys(): List<String> =
             listOf(

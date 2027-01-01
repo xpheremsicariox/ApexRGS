@@ -27,6 +27,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,9 +51,13 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.pheremsicario.apexrgs.app.shared.game.BaseGameScreenViewModel
 import com.pheremsicario.apexrgs.app.shared.game.viewmodel.ApexRailTab
 import com.pheremsicario.apexrgs.app.shared.gamecrash.GameExitDiagnostics
+import com.pheremsicario.apexrgs.app.shared.settings.AutoTuningStore
 import com.pheremsicario.apexrgs.app.shared.settings.GameLayoutMode
 import com.pheremsicario.apexrgs.app.shared.settings.GameSpeedWindow
 import com.pheremsicario.apexrgs.app.shared.settings.HapticFeedbackMode
+import com.pheremsicario.apexrgs.app.shared.settings.Ps2Graphics
+import com.pheremsicario.apexrgs.app.shared.settings.TuningDecision
+import com.pheremsicario.apexrgs.app.shared.settings.TuningEngine
 import com.pheremsicario.apexrgs.app.utils.android.settings.booleanPreferenceState
 import com.pheremsicario.apexrgs.app.utils.android.settings.indexPreferenceState
 import com.pheremsicario.apexrgs.lib.preferences.SharedPreferencesHelper
@@ -433,6 +438,87 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 .value
 
         val speeds = remember(viewModel) { GameSpeedWindow() }
+        // Automatic Performance Tuning samples on its own, whether or
+        // not the FPS overlay is showing: the overlay meter above only
+        // runs while visible, and tuning must not depend on it.
+        val tuningMenuOpen by rememberUpdatedState(editControlsMode)
+        val tuningLoading by rememberUpdatedState(isLoading)
+        LaunchedEffect(viewModel) {
+            val keys = viewModel.ps2Keys ?: return@LaunchedEffect
+            val prefs = SharedPreferencesHelper.getSharedPreferences(screenContext)
+            var engine: TuningEngine? = null
+            var previous: GameFrameSample? = null
+            var lastPersisted: String? = null
+            while (true) {
+                delay(1_000)
+                if (!AutoTuningStore.isEnabled(prefs, keys)) {
+                    engine = null
+                    previous = null
+                    lastPersisted = null
+                    continue
+                }
+                // A preset tap or manual tweak cancels a pending trial
+                // in prefs; reload instead of judging a stale trial.
+                val persisted = AutoTuningStore.loadState(prefs, keys)
+                if (engine == null || persisted.encode() != lastPersisted) {
+                    engine = TuningEngine(persisted)
+                    lastPersisted = persisted.encode()
+                }
+                val active = engine
+                val current =
+                    GameFrameSample(
+                        timeMs = SystemClock.elapsedRealtime(),
+                        ticks = LibretroDroid.getEmulatedFrames(),
+                        pictures = LibretroDroid.getSubmittedVideoFrames(),
+                        targetHz = LibretroDroid.getNominalFps(),
+                    )
+                val speed = previous?.let { current.since(it).speed }
+                previous = current
+                val before = active.state.encode()
+                val decision =
+                    active.record(
+                        speedPercent =
+                            if (tuningLoading || tuningMenuOpen) null else speed,
+                        fastForward = viewModel.fastForward.value,
+                        values = AutoTuningStore.currentValues(prefs, keys),
+                    )
+                when (decision) {
+                    is TuningDecision.ApplyStep -> {
+                        AutoTuningStore.writeRow(
+                            prefs,
+                            keys,
+                            decision.step.setting,
+                            decision.step.to,
+                        )
+                        if (decision.step.setting.live) {
+                            LibretroDroid.setFrameCap(Ps2Graphics.frameCapFps(decision.step.to))
+                        }
+                        AutoTuningStore.saveState(prefs, keys, decision.state)
+                    }
+                    is TuningDecision.KeepStep ->
+                        AutoTuningStore.saveState(prefs, keys, decision.state)
+                    is TuningDecision.RevertStep -> {
+                        AutoTuningStore.writeRow(
+                            prefs,
+                            keys,
+                            decision.step.setting,
+                            decision.step.from,
+                        )
+                        if (decision.step.setting.live) {
+                            LibretroDroid.setFrameCap(
+                                Ps2Graphics.frameCapFps(decision.step.from),
+                            )
+                        }
+                        AutoTuningStore.saveState(prefs, keys, decision.state)
+                    }
+                    is TuningDecision.None ->
+                        if (decision.state.encode() != before) {
+                            AutoTuningStore.saveState(prefs, keys, decision.state)
+                        }
+                }
+                lastPersisted = decision.state.encode()
+            }
+        }
         if (!isLoading) {
             if (!editControlsMode) {
                 GameQuickActions(viewModel, Modifier.align(Alignment.TopCenter))

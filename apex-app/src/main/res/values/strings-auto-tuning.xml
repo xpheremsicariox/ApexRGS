@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ps2_auto_tuning_title">Automatic Performance Tuning</string>
+    <string name="ps2_auto_tuning_hint">Watches this game\'s speed and lowers one setting at a time if it runs slow. Keeps a change only if it helps, and puts it back if it doesn\'t. Some changes apply next launch.</string>
+</resources>

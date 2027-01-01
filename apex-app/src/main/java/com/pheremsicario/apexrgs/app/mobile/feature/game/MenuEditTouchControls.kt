@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.draggable
@@ -509,6 +510,21 @@ internal fun MenuEditTouchControls(
             onTabChange(next)
         }
         tabTapAtMs = android.os.SystemClock.elapsedRealtime()
+    }
+
+    /** Tabs run across: swipe left/right moves to the next/previous tab. */
+    fun swipeTab(forward: Boolean) {
+        val order =
+            listOf(
+                ApexRailTab.PLAY,
+                ApexRailTab.DISPLAY,
+                ApexRailTab.PERFORMANCE,
+                ApexRailTab.FIXES,
+                ApexRailTab.CONTROLLER,
+            )
+        val current = order.indexOf(tab ?: ApexRailTab.PLAY)
+        val next = (current + if (forward) 1 else -1).coerceIn(order.indices)
+        if (next != current) selectTab(order[next])
     }
 
     @Composable
@@ -1887,7 +1903,25 @@ internal fun MenuEditTouchControls(
                 // scrolls away; the lazy viewport below is clipped so
                 // rows can never draw under or through the header.
                 Header(layout)
-                Box(Modifier.weight(1f)) {
+                TopTabChips()
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .pointerInput(tab) {
+                            var totalX = 0f
+                            detectHorizontalDragGestures(
+                                onDragStart = { totalX = 0f },
+                                onDragEnd = {
+                                    if (sliderActiveCount == 0 && kotlin.math.abs(totalX) > 90f) {
+                                        swipeTab(forward = totalX < 0f)
+                                    }
+                                },
+                            ) { change, dragAmount ->
+                                totalX += dragAmount
+                                if (kotlin.math.abs(totalX) > 24f) change.consume()
+                            }
+                        },
+                ) {
                     CompositionLocalProvider(
                         LocalSliderDragActive provides { active ->
                             sliderActiveCount =
@@ -2158,6 +2192,30 @@ internal fun MenuEditTouchControls(
                             )
                         }
                     }
+                }
+            }
+        }
+    }
+
+    /** Top tab chips, same tabs as the rail, reference layout language. */
+    @Composable
+    fun TopTabChips() {
+        val tabs =
+            listOf(
+                ApexRailTab.PLAY to R.string.apex_menu_play,
+                ApexRailTab.DISPLAY to R.string.apex_menu_display,
+                ApexRailTab.PERFORMANCE to R.string.apex_menu_performance,
+                ApexRailTab.FIXES to R.string.apex_menu_fixes,
+                ApexRailTab.CONTROLLER to R.string.apex_menu_controller,
+            )
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            tabs.forEach { (value, label) ->
+                ApexChip(selected = tab == value, onClick = { selectTab(value) }) {
+                    Text(stringResource(label), maxLines = 1, fontSize = 12.sp)
                 }
             }
         }
@@ -3010,6 +3068,7 @@ internal fun Ps2PerformanceCard(
     rows: Ps2PresetRows,
 ) {
     MenuCard(stringResource(R.string.ps2_perf_title)) {
+        AutomaticTuningRow(rows)
         Text(stringResource(R.string.ps2_perf_restart), color = ApexSecondaryText, fontSize = 13.sp)
         ChipRow(
             stringResource(R.string.ps2_ee_cycle_rate),

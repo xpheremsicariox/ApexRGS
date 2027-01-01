@@ -18,8 +18,14 @@ object GameSettingsReset {
     ): List<String> =
         if (system == SystemID.PS2_DISC) {
             val keys = Ps2Graphics.Keys(gameKey)
-            listOf(keys.profile, keys.presetBase, keys.aspectRatio, keys.deinterlacing) +
-                keys.ownedKeys()
+            listOf(
+                keys.profile,
+                keys.presetBase,
+                keys.aspectRatio,
+                keys.deinterlacing,
+                keys.autoTuning,
+                keys.autoTuningState,
+            ) + keys.ownedKeys()
         } else {
             listOf(PerformanceProfile.forGameKey(system, gameKey))
         }

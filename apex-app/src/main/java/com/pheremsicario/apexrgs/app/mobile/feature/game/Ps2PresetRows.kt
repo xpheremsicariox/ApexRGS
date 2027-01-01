@@ -1,16 +1,33 @@
 package com.pheremsicario.apexrgs.app.mobile.feature.game
 
 import android.content.SharedPreferences
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.alorma.compose.settings.storage.base.SettingValueState
+import com.pheremsicario.apexrgs.R
+import com.pheremsicario.apexrgs.app.shared.settings.AutoTuningStore
 import com.pheremsicario.apexrgs.app.shared.settings.Ps2Graphics
 import com.pheremsicario.apexrgs.app.shared.settings.Ps2PresetStore
+import com.pheremsicario.apexrgs.app.shared.settings.TuningSetting
 import com.pheremsicario.apexrgs.app.utils.android.settings.booleanPreferenceState
 import com.pheremsicario.apexrgs.app.utils.android.settings.indexPreferenceState
 import com.pheremsicario.apexrgs.lib.preferences.SharedPreferencesHelper
@@ -44,6 +61,7 @@ internal class Ps2PresetRows(
     val hwDownloadMode: SettingValueState<Int>,
     val frameCap: SettingValueState<Int>,
     val audioBuffer: SettingValueState<Int>,
+    val autoTuning: SettingValueState<Boolean>,
     initialLabel: String,
     initialBase: String,
 ) {
@@ -51,6 +69,42 @@ internal class Ps2PresetRows(
         private set
     var base by mutableStateOf(initialBase)
         private set
+
+    /** Plain tuning status under the toggle; refreshed from prefs. */
+    var autoTuningStatus by mutableStateOf(AutoTuningStore.loadState(prefs, keys).statusText())
+        private set
+
+    fun refreshAutoTuningStatus() {
+        autoTuningStatus = AutoTuningStore.loadState(prefs, keys).statusText()
+    }
+
+    /**
+     * Opt in/out of Automatic Performance Tuning for this game.
+     * Turning it off undoes a pending trial's written value (and
+     * restores a live frame cap) instead of stranding the change.
+     */
+    fun setAutoTuning(enabled: Boolean) {
+        val reverted = AutoTuningStore.setEnabled(prefs, keys, enabled)
+        autoTuning.value = enabled
+        if (reverted != null) {
+            // Mirror the restored row into the chips the player sees.
+            when (reverted.setting) {
+                TuningSetting.FRAME_CAP -> {
+                    frameCap.value = Ps2Graphics.frameCaps.indexOf(reverted.from)
+                    LibretroDroid.setFrameCap(Ps2Graphics.frameCapFps(reverted.from))
+                }
+                TuningSetting.ADAPTIVE_OUTPUT -> adaptiveOutput.value = reverted.from == "true"
+                TuningSetting.SCALE -> scale.value = Ps2Graphics.scales.indexOf(reverted.from)
+                TuningSetting.ANISOTROPIC ->
+                    anisotropicFiltering.value =
+                        Ps2Graphics.anisotropicLevels.indexOf(reverted.from)
+                TuningSetting.BLENDING ->
+                    blendingAccuracy.value = Ps2Graphics.blendingLevels.indexOf(reverted.from)
+                TuningSetting.EE_CYCLE_RATE -> eeCycleRate.value = Ps2Graphics.eeCycleRates.indexOf(reverted.from)
+            }
+        }
+        refreshAutoTuningStatus()
+    }
 
     /** True when the stored label needed derivation (legacy rows). */
     val needsLabelSync: Boolean =
@@ -67,6 +121,9 @@ internal class Ps2PresetRows(
     /** Preset tap: batch-write, then move every chip to the bundle. */
     fun applyPreset(profileKey: String) {
         if (!Ps2PresetStore.apply(prefs, keys, profileKey)) return
+        // The player's preset wins over any tuning trial in flight.
+        AutoTuningStore.cancelTrial(prefs, keys)
+        refreshAutoTuningStatus()
         label = profileKey
         base = profileKey
         profileState.value = Ps2Graphics.profiles.indexOf(profileKey)
@@ -93,6 +150,10 @@ internal class Ps2PresetRows(
 
     /** Call after any owned row changes by hand. */
     fun manualTweak() {
+        // A hand change invalidates a tuning trial's measurement;
+        // the player's values stay exactly as they set them.
+        AutoTuningStore.cancelTrial(prefs, keys)
+        refreshAutoTuningStatus()
         val values = snapshot()
         val derived = Ps2Graphics.deriveLabel(label, values, values.keys)
         val derivedBase = Ps2Graphics.deriveBase(label, base, derived)
@@ -153,6 +214,7 @@ internal fun rememberPs2PresetRows(
         indexPreferenceState(keys.hwDownloadMode, "Accurate", Ps2Graphics.hwDownloadModes)
     val frameCap = indexPreferenceState(keys.frameCap, "native", Ps2Graphics.frameCaps)
     val audioBuffer = indexPreferenceState(keys.audioBuffer, "standard", Ps2Graphics.audioBuffers)
+    val autoTuning = booleanPreferenceState(keys.autoTuning, false)
     val rows =
         remember(keys.profile) {
             val storedProfile = prefs.getString(keys.profile, null)
@@ -180,6 +242,7 @@ internal fun rememberPs2PresetRows(
                 hwDownloadMode = hwDownloadMode,
                 frameCap = frameCap,
                 audioBuffer = audioBuffer,
+                autoTuning = autoTuning,
                 initialLabel = label,
                 initialBase = base,
             )
@@ -188,4 +251,57 @@ internal fun rememberPs2PresetRows(
     // touching any owned row value.
     LaunchedEffect(rows) { rows.syncLabel() }
     return rows
+}
+
+/**
+ * Automatic Performance Tuning toggle for the Performance card.
+ * Functional row only; the card restyle places it. Status text
+ * refreshes live while the card is open, so a step kept or reverted
+ * during play shows without reopening the menu.
+ */
+@Composable
+internal fun AutomaticTuningRow(rows: Ps2PresetRows) {
+    val context = LocalContext.current
+    DisposableEffect(rows, context) {
+        val prefs = SharedPreferencesHelper.getSharedPreferences(context)
+        val listener =
+            SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+                rows.refreshAutoTuningStatus()
+            }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        rows.refreshAutoTuningStatus()
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.ps2_auto_tuning_title),
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+                Text(
+                    stringResource(R.string.ps2_auto_tuning_hint),
+                    color = Color.White.copy(alpha = 0.7f),
+                    fontSize = 12.sp,
+                )
+            }
+            Switch(
+                checked = rows.autoTuning.value,
+                onCheckedChange = { rows.setAutoTuning(it) },
+            )
+        }
+        if (rows.autoTuning.value) {
+            Text(
+                rows.autoTuningStatus,
+                color = Color.White.copy(alpha = 0.85f),
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+    }
 }

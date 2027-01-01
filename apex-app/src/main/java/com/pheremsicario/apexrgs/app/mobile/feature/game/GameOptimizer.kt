@@ -3,11 +3,16 @@ package com.pheremsicario.apexrgs.app.mobile.feature.game
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -18,15 +23,16 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import com.alorma.compose.settings.storage.base.SettingValueState
 import com.pheremsicario.apexrgs.R
 import com.pheremsicario.apexrgs.app.shared.game.PerformancePresetOptions
-import com.pheremsicario.apexrgs.app.shared.game.PerformancePresetPicker
 import com.pheremsicario.apexrgs.app.shared.settings.HardwareScanner
 import com.pheremsicario.apexrgs.app.shared.settings.PerformanceProfile
 import com.pheremsicario.apexrgs.app.shared.settings.Ps2Graphics
@@ -55,10 +61,11 @@ internal fun rememberGameProfile(game: Game): SettingValueState<Int> {
 }
 
 /**
- * Simple per-game performance choice. Hardware detection stays
- * internal and only decides what Auto applies — no spec readout,
- * no paragraphs. Auto/Speed/Balanced/Quality/Battery, one plain
- * line each, same picker as the optimizing screen and game sheet.
+ * Simple per-game performance choice on a navy Apex card: the game,
+ * a moving bar while this phone is checked, then one card per
+ * preset with a plain outcome. Hardware detection stays internal
+ * and only decides what Auto applies — no spec readout, no
+ * paragraphs. Auto/Speed/Balanced/Quality/Battery.
  */
 @Composable
 internal fun GameOptimizerDialog(
@@ -72,8 +79,9 @@ internal fun GameOptimizerDialog(
     val system = GameSystem.findById(game.systemId)
     val isPs2 = system.id == SystemID.PS2_DISC
     val current = profileKeys(system.id).getOrNull(profile.value) ?: PerformanceProfile.INHERIT.key
-    // Internal only: what Auto would apply on this phone.
-    val recommended by produceState(PerformanceProfile.BALANCED, game.fileUri) {
+    // Internal only: what Auto would apply on this phone. Null while
+    // the check runs, which is what the moving bar shows.
+    val recommended by produceState<PerformanceProfile?>(null, game.fileUri) {
         value =
             withContext(Dispatchers.IO) {
                 runCatching {
@@ -89,73 +97,127 @@ internal fun GameOptimizerDialog(
     // Custom is never preselected for overwrite; picking a preset
     // is the explicit replacement.
     val selected = manual ?: if (current == Ps2Graphics.CUSTOM) null else current
-    AlertDialog(
-        onDismissRequest = dismiss,
-        title = {
-            Text(
-                game.displayName(),
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        text = {
+    Dialog(onDismissRequest = dismiss) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = ApexSettingColors.panel,
+            shape = RoundedCornerShape(20.dp),
+        ) {
             Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier =
+                    Modifier
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    stringResource(R.string.perf_preset_title),
-                    style = MaterialTheme.typography.titleSmall,
+                    game.displayName(),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = ApexSettingColors.text,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.perf_preset_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = ApexSettingColors.text,
+                    )
+                    ApexScopeLabel(
+                        stringResource(R.string.apex_scope_this_game),
+                        changed = current != PerformanceProfile.INHERIT.key,
+                    )
+                }
+                if (recommended == null) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ApexMovingBar()
+                        Text(
+                            stringResource(R.string.apex_checking_phone),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ApexSettingColors.secondary,
+                        )
+                    }
+                }
                 if (current == Ps2Graphics.CUSTOM && manual == null) {
                     Text(
                         stringResource(R.string.perf_preset_custom_note),
                         style = MaterialTheme.typography.bodySmall,
+                        color = ApexSettingColors.secondary,
                     )
                 }
-                PerformancePresetPicker(
-                    options = PerformancePresetOptions.forSystem(isPs2),
-                    selectedKey = selected,
-                    onSelect = { manual = it },
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PerformancePresetOptions.forSystem(isPs2).forEach { option ->
+                        ApexChoiceCard(
+                            title = stringResource(option.labelRes),
+                            description = stringResource(option.descriptionRes),
+                            selected = selected == option.key,
+                            changed =
+                                current == option.key &&
+                                    option.key != PerformanceProfile.INHERIT.key,
+                            onClick = { manual = option.key },
+                        )
+                    }
+                }
                 Text(
                     stringResource(R.string.perf_preset_applies),
                     style = MaterialTheme.typography.bodySmall,
+                    color = ApexSettingColors.secondary,
                 )
-            }
-        },
-        confirmButton = {
-            Button(
-                enabled = manual != null,
-                onClick = {
-                    val choice = manual ?: return@Button
-                    // Auto materializes the phone's recommended
-                    // bundle for PS2, so it changes real settings;
-                    // other systems store Auto and resolve at launch.
-                    val applied =
-                        if (choice == Ps2Graphics.INHERIT && isPs2) recommended.key else choice
-                    if (isPs2) {
-                        if (onApplyPs2Preset != null) {
-                            onApplyPs2Preset(applied)
-                        } else {
-                            Ps2PresetStore.apply(
-                                SharedPreferencesHelper.getSharedPreferences(context),
-                                Ps2Graphics.Keys("${game.systemId}|${game.fileUri}"),
-                                applied,
-                            )
-                            profile.value = profileKeys(system.id).indexOf(applied)
-                        }
-                    } else {
-                        profile.value = profileKeys(system.id).indexOf(choice)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(onClick = dismiss) {
+                        Text(
+                            stringResource(R.string.cancel),
+                            color = ApexSettingColors.secondary,
+                        )
                     }
-                    Toast.makeText(context, R.string.optimize_saved, Toast.LENGTH_SHORT).show()
-                    dismiss()
-                },
-            ) { Text(stringResource(R.string.optimize_save)) }
-        },
-        dismissButton = {
-            TextButton(onClick = dismiss) { Text(stringResource(R.string.cancel)) }
-        },
-    )
+                    Button(
+                        enabled = manual != null,
+                        onClick = {
+                            val choice = manual ?: return@Button
+                            // Auto materializes the phone's recommended
+                            // bundle for PS2, so it changes real settings;
+                            // other systems store Auto and resolve at launch.
+                            val applied =
+                                if (choice == Ps2Graphics.INHERIT && isPs2) {
+                                    (recommended ?: PerformanceProfile.BALANCED).key
+                                } else {
+                                    choice
+                                }
+                            if (isPs2) {
+                                if (onApplyPs2Preset != null) {
+                                    onApplyPs2Preset(applied)
+                                } else {
+                                    Ps2PresetStore.apply(
+                                        SharedPreferencesHelper.getSharedPreferences(context),
+                                        Ps2Graphics.Keys("${game.systemId}|${game.fileUri}"),
+                                        applied,
+                                    )
+                                    profile.value = profileKeys(system.id).indexOf(applied)
+                                }
+                            } else {
+                                profile.value = profileKeys(system.id).indexOf(choice)
+                            }
+                            Toast.makeText(context, R.string.optimize_saved, Toast.LENGTH_SHORT).show()
+                            dismiss()
+                        },
+                        colors =
+                            ButtonDefaults.buttonColors(
+                                containerColor = ApexSettingColors.accent,
+                                contentColor = ApexSettingColors.rail,
+                                disabledContainerColor = ApexSettingColors.chip,
+                                disabledContentColor = ApexSettingColors.secondary,
+                            ),
+                        shape = RoundedCornerShape(12.dp),
+                    ) { Text(stringResource(R.string.optimize_save)) }
+                }
+            }
+        }
+    }
 }

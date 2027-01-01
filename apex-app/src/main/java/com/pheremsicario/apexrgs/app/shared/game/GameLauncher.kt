@@ -6,11 +6,13 @@ import com.pheremsicario.apexrgs.R
 import com.pheremsicario.apexrgs.app.mobile.feature.game.GameActivity
 import com.pheremsicario.apexrgs.app.mobile.feature.gamemenu.GameMenuActivity
 import com.pheremsicario.apexrgs.app.shared.main.GameLaunchTaskHandler
+import com.pheremsicario.apexrgs.app.shared.settings.AutoTuningStore
 import com.pheremsicario.apexrgs.app.shared.settings.LaunchCrashFlag
 import com.pheremsicario.apexrgs.app.tv.game.TVGameActivity
 import com.pheremsicario.apexrgs.app.tv.gamemenu.TVGameMenuActivity
 import com.pheremsicario.apexrgs.common.displayToast
 import com.pheremsicario.apexrgs.lib.library.GameSystem
+import com.pheremsicario.apexrgs.lib.library.SystemID
 import com.pheremsicario.apexrgs.lib.library.db.entity.Game
 import com.pheremsicario.apexrgs.lib.preferences.SharedPreferencesHelper
 import kotlinx.coroutines.DelicateCoroutinesApi
@@ -44,12 +46,21 @@ class GameLauncher(
 
         GlobalScope.launch {
             val coreConfig = system.systemCoreConfigs.single()
+            val prefs = SharedPreferencesHelper.getSharedPreferences(activity.applicationContext)
+            val gameKey = "${game.systemId}|${game.fileUri}"
+            // Before marking started: a tuning trial armed in a launch
+            // that crashed is reverted here, so this launch runs the
+            // restored rows; a trial written last session arms now.
+            if (game.systemId == SystemID.PS2_DISC.dbname) {
+                AutoTuningStore.onLaunch(
+                    prefs,
+                    gameKey,
+                    LaunchCrashFlag.lastLaunchCrashed(prefs, gameKey),
+                )
+            }
             // Committed synchronously: if the game process crashes,
             // this flag is what the sheet reads next time.
-            LaunchCrashFlag.markStarted(
-                SharedPreferencesHelper.getSharedPreferences(activity.applicationContext),
-                "${game.systemId}|${game.fileUri}",
-            )
+            LaunchCrashFlag.markStarted(prefs, gameKey)
             gameLaunchTaskHandler.handleGameStart(activity.applicationContext)
             BaseGameActivity.launchGame(activity, coreConfig, game, loadSave, leanback)
         }
