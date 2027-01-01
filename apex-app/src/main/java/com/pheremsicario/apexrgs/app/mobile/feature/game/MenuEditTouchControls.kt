@@ -141,12 +141,12 @@ import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControllerSetti
 import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControllerSettingsManager.Pad
 import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControllerSettingsManager.Settings
 import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControllerSettingsManager.Side
-import kotlinx.coroutines.launch
+import com.swordfish.libretrodroid.LibretroDroid
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.launch
 import com.pheremsicario.apexrgs.touchinput.controller.R as TouchR
-import com.swordfish.libretrodroid.LibretroDroid
 
 private data class MenuPalette(
     val label: Int,
