@@ -45,7 +45,7 @@ object Ps2CoreConfig {
         section: String,
         key: String,
     ): String {
-        val lines = if (existing.isBlank()) mutableListOf() else existing.lines().toMutableList()
+        val lines = if (existing.isBlank()) mutableListOf() else existing.trimEnd().lines().toMutableList()
         var sectionStart = -1
         var sectionEnd = lines.size
         var keyLine = -1
