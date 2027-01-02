@@ -1,0 +1,66 @@
+name: Attach the verified PR 65 APK to its unpublished draft
+on:
+  push:
+    branches: [release/stage-pr65]
+    paths: [.github/workflows/stage-pr65.yml, 'tools/stage-pr65/**']
+permissions: {}
+concurrency: stage-pr65
+jobs:
+  stage:
+    if: github.repository == 'xpheremsicariox/ApexRGS' && github.repository_id == '1503965329'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: write
+    env:
+      draft: repos/xpheremsicariox/ApexRGS/releases/507477005
+      target: 3c38f4678150d417c6ef3e1f6b9fc5556e63a5bb
+      apk: ApexRGS-1.19.2-PR65.apk
+      stage: tools/stage-pr65
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check the draft and fetch the verified PR 65 build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p work/out
+          gh api "$draft" > work/draft.json
+          jq -e --arg sha "$target" '.draft and .id==507477005 and .target_commitish==$sha and (.tag_name=="v1.19.2-pr65-3c38f46" or .tag_name=="untagged-6f344d403b6ed3334732")' work/draft.json
+          jq -jr '.body | split("<!-- offline-delta:")[1] | split(" -->")[0]' work/draft.json > work/payload
+          echo '3c43b0e77d47e6012fc85bee24cf54a752930d443e87347ca90468b64fc131a8  work/payload' | sha256sum -c -
+          artifact="repos/$GITHUB_REPOSITORY/actions/artifacts/18456514385"
+          gh api "$artifact" | jq -e --arg sha "$target" '.expired==false and .workflow_run.id==53277049940 and .workflow_run.head_sha==$sha'
+          gh api "$artifact/zip" > work/input.zip
+          echo 'e5f7d95f6a28d87ea98097e4f576ea170e01edbcb1cf8d8d390512ed41575236  work/input.zip' | sha256sum -c -
+          unzip -q work/input.zip -d work/candidate
+          test "$(head -1 work/candidate/trees.txt)" = "$target"
+      - name: Verify offline-signed APK, app ID, core bytes and notices
+        run: |
+          set -euo pipefail
+          (cd work && python3 "../$stage/restore.py")
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          if [[ ! -x "$ANDROID_HOME/build-tools/34.0.0/apksigner" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;34.0.0'
+          fi
+          bash tools/verify-release-apk.sh "work/out/$apk"
+          python3 tools/record-provenance.py --check-cores "work/out/$apk"
+          python3 tools/verify-notices.py "work/out/$apk"
+          python3 tools/audit-native.py "work/out/$apk" --output work/signed-native.json
+
+      - name: Attach only the verified APK and compare the download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd work/out
+          gh api "$draft" | jq -e --arg sha "$target" '.draft and .id==507477005 and .target_commitish==$sha and .tag_name=="v1.19.2-pr65-3c38f46" and (.assets | length)==0'
+          expected=8b13480efe84bd4512ec0665b2776a162e4c33a87854ef823ee51fc287401e15
+          echo "$expected  $apk" | sha256sum -c -
+          curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/vnd.android.package-archive" --request POST --upload-file "$apk" "https://uploads.github.com/$draft/assets?name=$apk" > ../asset.json
+          id=$(jq -er --arg h "sha256:$expected" 'select(.state=="uploaded" and .digest==$h) | .id' ../asset.json)
+          gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$id" | cmp - "$apk"
+          echo "Verified $apk"
