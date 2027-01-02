@@ -61,7 +61,7 @@ internal fun rememberGameProfile(game: Game): SettingValueState<Int> {
 }
 
 /**
- * Simple per-game performance choice on a navy Apex card: the game,
+ * Simple per-game performance choice on a black/crimson Apex card: the game,
  * a moving bar while this phone is checked, then one card per
  * preset with a plain outcome. Hardware detection stays internal
  * and only decides what Auto applies — no spec readout, no
@@ -178,7 +178,7 @@ internal fun GameOptimizerDialog(
                         )
                     }
                     Button(
-                        enabled = manual != null,
+                        enabled = manual != null && (manual != Ps2Graphics.INHERIT || recommended != null),
                         onClick = {
                             val choice = manual ?: return@Button
                             // Auto materializes the phone's recommended
@@ -186,7 +186,7 @@ internal fun GameOptimizerDialog(
                             // other systems store Auto and resolve at launch.
                             val applied =
                                 if (choice == Ps2Graphics.INHERIT && isPs2) {
-                                    (recommended ?: PerformanceProfile.BALANCED).key
+                                    (recommended ?: return@Button).key
                                 } else {
                                     choice
                                 }

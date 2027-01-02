@@ -52,14 +52,14 @@ class Ps2GraphicsTest {
         ) = gl.copy(scale = scale).variables(saver).associate { it.key to it.value }
         // No profile forcing: the saved scale is the launch scale.
         for (scale in listOf("1x", "2x", "3x", "4x")) {
-            assertEquals(scale, options(scale)["armsx2_upscale"])
+            assertEquals(if (scale == "1x") "1x (native)" else scale, options(scale)["armsx2_upscale"])
             val limited = options(scale, true)
-            assertEquals("1x", limited["armsx2_upscale"])
+            assertEquals("1x (native)", limited["armsx2_upscale"])
             assertEquals("disabled", limited["armsx2_anisotropic_filtering"])
             assertFalse(limited.keys.any { "audio" in it || "sw_threads" in it })
         }
-        assertEquals("1x", options("auto")["armsx2_upscale"])
-        assertEquals("1x", options("8x")["armsx2_upscale"])
+        assertEquals("1x (native)", options("auto")["armsx2_upscale"])
+        assertEquals("1x (native)", options("8x")["armsx2_upscale"])
         // Legacy auto rows keep the old profile-driven outcome in
         // memory only, until a preset or row tap materializes them.
         assertEquals("2x", Ps2Graphics.legacyScale("quality", "auto"))
@@ -233,11 +233,11 @@ class Ps2GraphicsTest {
     fun presetTableMatchesTheAgreedBundles() {
         val battery = Ps2Graphics.bundles.getValue(Ps2Graphics.BATTERY)
         assertEquals("1x", battery.scale)
-        assertEquals("Basic", battery.blendingAccuracy)
+        assertEquals("Minimum", battery.blendingAccuracy)
         assertEquals("disabled", battery.anisotropicFiltering)
-        assertEquals("100% (default)", battery.eeCycleRate)
-        assertEquals("disabled", battery.eeCycleSkip)
-        assertEquals("Accurate", battery.hwDownloadMode)
+        assertEquals("75%", battery.eeCycleRate)
+        assertEquals("mild", battery.eeCycleSkip)
+        assertEquals("Disable Readbacks", battery.hwDownloadMode)
         assertEquals("30", battery.frameCap)
         assertEquals("Bilinear (PS2)", battery.textureFiltering)
         assertEquals("Automatic", battery.trilinearFiltering)
@@ -248,17 +248,25 @@ class Ps2GraphicsTest {
         assertEquals("large", battery.audioBuffer)
 
         val speed = Ps2Graphics.bundles.getValue("speed")
-        // Proven-safe defaults only: no EE underclock/skip, no
-        // Minimum blending, no readback shortcuts. Speed comes
-        // from the frame cap and adaptive output, so Xenosaga-
-        // class games do not crash or trip warning boxes.
-        assertEquals("Accurate", speed.hwDownloadMode)
-        assertEquals("Basic", speed.blendingAccuracy)
+        // Real core levers: Minimum blending + no readback copy.
+        // EE stays 100% and no presentation cap (its snapshot copy
+        // costs GPU on Mali), so Speed visibly differs at launch.
+        assertEquals("Disable Readbacks", speed.hwDownloadMode)
+        assertEquals("Minimum", speed.blendingAccuracy)
+        assertEquals("native", speed.frameCap)
         assertEquals("100% (default)", speed.eeCycleRate)
         assertEquals("disabled", speed.eeCycleSkip)
         assertTrue(speed.adaptiveOutput)
         assertEquals("large", speed.audioBuffer)
-        assertEquals(battery.copy(adaptiveOutput = true), speed)
+        assertEquals(
+            battery.copy(
+                adaptiveOutput = true,
+                eeCycleRate = "100% (default)",
+                eeCycleSkip = "disabled",
+                frameCap = "native",
+            ),
+            speed,
+        )
 
         val balanced = Ps2Graphics.bundles.getValue("balanced")
         assertEquals("1x", balanced.scale)
@@ -280,7 +288,7 @@ class Ps2GraphicsTest {
         assertEquals("4x", quality.anisotropicFiltering)
         assertTrue(quality.fxaa)
         assertFalse(quality.adaptiveOutput)
-        assertEquals("low", quality.audioBuffer)
+        assertEquals("standard", quality.audioBuffer)
 
         for (bundle in Ps2Graphics.bundles.values) {
             assertTrue(bundle.mtvu)
@@ -410,10 +418,11 @@ class Ps2GraphicsTest {
         assertTrue(Ps2PresetStore.migrateLegacyPresetRows(prefs, keys))
         assertEquals("Automatic", prefs.getString(keys.trilinearFiltering, null))
         assertEquals("Unscaled", prefs.getString(keys.dithering, null))
-        assertEquals("Accurate", prefs.getString(keys.hwDownloadMode, null))
-        assertEquals("100% (default)", prefs.getString(keys.eeCycleRate, null))
-        assertEquals("disabled", prefs.getString(keys.eeCycleSkip, null))
-        assertEquals("Basic", prefs.getString(keys.blendingAccuracy, null))
+        // Minimum/Disable/EE rows are the current Speed bundle now.
+        assertEquals("Disable Readbacks", prefs.getString(keys.hwDownloadMode, null))
+        assertEquals("75%", prefs.getString(keys.eeCycleRate, null))
+        assertEquals("mild", prefs.getString(keys.eeCycleSkip, null))
+        assertEquals("Minimum", prefs.getString(keys.blendingAccuracy, null))
         assertFalse(Ps2PresetStore.migrateLegacyPresetRows(prefs, keys))
 
         // Hand-tuned rows are never migrated.

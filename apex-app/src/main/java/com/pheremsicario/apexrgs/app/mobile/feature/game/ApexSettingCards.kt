@@ -19,7 +19,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CutCornerShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -84,9 +83,9 @@ internal fun ApexScopeLabel(
     Row(
         modifier =
             Modifier
-                .clip(RoundedCornerShape(50))
+                .clip(CutCornerShape(8.dp))
                 .background(ApexSettingColors.chip)
-                .border(1.dp, ApexSettingColors.divider, RoundedCornerShape(50))
+                .border(1.dp, ApexSettingColors.divider, CutCornerShape(8.dp))
                 .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -218,12 +217,12 @@ internal fun ApexChip(
         color = if (selected) Color.White else ApexSettingColors.secondary,
         modifier =
             Modifier
-                .clip(RoundedCornerShape(50))
+                .clip(CutCornerShape(8.dp))
                 .background(if (selected) ApexSettingColors.accent else ApexSettingColors.chip)
                 .border(
                     1.dp,
                     if (selected) ApexSettingColors.accent else ApexSettingColors.divider,
-                    RoundedCornerShape(50),
+                    CutCornerShape(8.dp),
                 ).selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
                 .padding(horizontal = 14.dp, vertical = 8.dp),
     )
@@ -266,9 +265,9 @@ internal fun ApexTabChips(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(50))
+                .clip(CutCornerShape(8.dp))
                 .background(ApexSettingColors.rail)
-                .border(1.dp, ApexSettingColors.divider, RoundedCornerShape(50))
+                .border(1.dp, ApexSettingColors.divider, CutCornerShape(8.dp))
                 .padding(4.dp)
                 .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -279,7 +278,7 @@ internal fun ApexTabChips(
                 modifier =
                     Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(50))
+                        .clip(CutCornerShape(8.dp))
                         .background(if (selected) ApexSettingColors.accent else Color.Transparent)
                         .selectable(selected = selected, role = Role.Tab) { onSelect(index) }
                         .padding(vertical = 9.dp),
@@ -502,7 +501,7 @@ internal fun ApexMovingBar(modifier: Modifier = Modifier) {
             modifier
                 .fillMaxWidth()
                 .height(6.dp)
-                .clip(RoundedCornerShape(50)),
+                .clip(CutCornerShape(8.dp)),
         color = ApexSettingColors.accent,
         trackColor = ApexSettingColors.chip,
     )

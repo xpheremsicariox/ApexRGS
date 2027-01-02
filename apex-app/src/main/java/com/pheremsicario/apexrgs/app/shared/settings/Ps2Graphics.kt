@@ -109,7 +109,7 @@ data class Ps2Graphics(
             // software-worker choices from older builds are never
             // read again, so they cannot reach the core.
             add(CoreVariable(RENDERER, OPENGL))
-            add(CoreVariable("armsx2_upscale", multiplier))
+            add(CoreVariable("armsx2_upscale", if (multiplier == "1x") "1x (native)" else multiplier))
             add(CoreVariable("armsx2_aspect_ratio", aspectRatio.validOr(aspectRatios, aspectRatios.first())))
             add(
                 CoreVariable(
@@ -242,11 +242,11 @@ data class Ps2Graphics(
                 BATTERY to
                     Ps2PresetBundle(
                         scale = "1x",
-                        blendingAccuracy = "Basic",
+                        blendingAccuracy = "Minimum",
                         anisotropicFiltering = "disabled",
-                        eeCycleRate = "100% (default)",
-                        eeCycleSkip = "disabled",
-                        hwDownloadMode = "Accurate",
+                        eeCycleRate = "75%",
+                        eeCycleSkip = "mild",
+                        hwDownloadMode = "Disable Readbacks",
                         frameCap = "30",
                         textureFiltering = "Bilinear (PS2)",
                         trilinearFiltering = "Automatic",
@@ -259,12 +259,12 @@ data class Ps2Graphics(
                 "speed" to
                     Ps2PresetBundle(
                         scale = "1x",
-                        blendingAccuracy = "Basic",
+                        blendingAccuracy = "Minimum",
                         anisotropicFiltering = "disabled",
                         eeCycleRate = "100% (default)",
                         eeCycleSkip = "disabled",
-                        hwDownloadMode = "Accurate",
-                        frameCap = "30",
+                        hwDownloadMode = "Disable Readbacks",
+                        frameCap = "native",
                         textureFiltering = "Bilinear (PS2)",
                         trilinearFiltering = "Automatic",
                         fxaa = false,
@@ -305,7 +305,7 @@ data class Ps2Graphics(
                         dithering = "Unscaled",
                         mipmapping = true,
                         adaptiveOutput = false,
-                        audioBuffer = "low",
+                        audioBuffer = "standard",
                     ),
             )
 
@@ -591,22 +591,6 @@ object Ps2PresetStore {
             editor.putString(keys.hwDownloadMode, bundle.getValue("hwDownloadMode"))
             changed = true
         }
-        if (values["hwDownloadMode"] == "Disable Readbacks") {
-            editor.putString(keys.hwDownloadMode, bundle.getValue("hwDownloadMode"))
-            changed = true
-        }
-        if (values["eeCycleRate"] == "75%") {
-            editor.putString(keys.eeCycleRate, bundle.getValue("eeCycleRate"))
-            changed = true
-        }
-        if (values["eeCycleSkip"] == "mild") {
-            editor.putString(keys.eeCycleSkip, bundle.getValue("eeCycleSkip"))
-            changed = true
-        }
-        if (values["blendingAccuracy"] == "Minimum") {
-            editor.putString(keys.blendingAccuracy, bundle.getValue("blendingAccuracy"))
-            changed = true
-        }
         if (changed) editor.commit()
         return changed
     }
@@ -622,6 +606,6 @@ object Ps2PresetStore {
             .edit()
             .putString(keys.profile, label)
             .putString(keys.presetBase, base)
-            .apply()
+            .commit()
     }
 }

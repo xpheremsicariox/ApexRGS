@@ -96,7 +96,7 @@ fun TouchControllerSettingsManager.Settings.apexHidden(control: ApexControl): Bo
 }
 
 private val ApexBlack = Color(0xCC0A0A0C)
-private val ApexRed = Color(0xFFD92632)
+private val ApexRed = Color(0xFFE1062C)
 private val ApexWhite = Color(0xFFF2F2F2)
 
 /** Apex look: filled controls only, never outline rings. */
@@ -122,14 +122,14 @@ private val SkinDark = PadSkin(Color(0xE61B1B20), ApexWhite)
 // read on black margins, white legends, red only as accent
 // (PlayStation symbols, thin edge ring, stick ticks, pressed fill).
 // Black dominant, red not bleeding everywhere, never a red pad.
-private val SkinApex = PadSkin(Color(0xE61E1E24), ApexWhite)
-private val ApexEdge = Color(0xFF6E1A22)
+private val SkinApex = PadSkin(Color(0xE6171014), ApexWhite)
+private val ApexEdge = Color(0xFF5A1622)
 
-// Menu button tokens: navy disc, blue glyph, matching the blue
+// Menu button tokens: black disc, crimson glyph, matching the crimson
 // rail menu it opens. Controller skin stays black/red.
-private val MenuButtonFill = Color(0xE6122A44)
-private val MenuButtonLabel = Color(0xFF8FBEFF)
-private val EditSelectedFill = Color(0xFF2E7CD6)
+private val MenuButtonFill = Color(0xE6171014)
+private val MenuButtonLabel = Color(0xFFE1062C)
+private val EditSelectedFill = Color(0xFFE1062C)
 private val SkinGrey = PadSkin(Color(0xE63A3A42), ApexWhite)
 
 private fun consoleSkin(

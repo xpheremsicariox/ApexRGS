@@ -69,7 +69,7 @@ internal fun rememberInterfacePreference(
 internal fun resolveAccent(selected: String): Accent =
     when (selected) {
         // Coral was the old pink default; Apex black/red replaces it.
-        "CORAL" -> Accent.APEX
+        "CORAL", "SYSTEM" -> Accent.APEX
         else -> Accent.values().firstOrNull { it.name == selected } ?: Accent.APEX
     }
 

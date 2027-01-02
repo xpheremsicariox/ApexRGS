@@ -1,19 +1,15 @@
 package com.pheremsicario.apexrgs.app.mobile.shared.compose.ui
 
-import android.os.Build
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -92,14 +88,8 @@ fun AppTheme(
 ) {
     val selected = rememberAccent().value
     val accent = resolveAccent(selected)
-    val dynamicColor = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && accent == Accent.SYSTEM
-    val colors =
-        when {
-            dynamicColor && darkTheme -> dynamicDarkColorScheme(LocalContext.current)
-            dynamicColor && !darkTheme -> dynamicLightColorScheme(LocalContext.current)
-            darkTheme -> apexColors(if (accent == Accent.SYSTEM) Accent.APEX.color else accent.color)
-            else -> LightColorScheme
-        }
+    // No dynamic/wallpaper color: Sith black/crimson is the look.
+    val colors = if (darkTheme) apexColors(accent.color) else LightColorScheme
 
     val base = Typography()
     val typography =
@@ -136,7 +126,7 @@ private fun apexColors(accent: Color): androidx.compose.material3.ColorScheme {
         onPrimary = if (accent.luminance() > 0.18f) ink else text,
         primaryContainer = tint,
         onPrimaryContainer = text,
-        secondary = Color(0xFFB8B8B8),
+        secondary = Color(0xFFC9B8BC),
         onSecondary = text,
         secondaryContainer = panel,
         onSecondaryContainer = text,
@@ -145,14 +135,23 @@ private fun apexColors(accent: Color): androidx.compose.material3.ColorScheme {
         surface = ink,
         onSurface = text,
         surfaceVariant = panel,
-        onSurfaceVariant = Color(0xFFC9C9C9),
+        onSurfaceVariant = Color(0xFFC9B8BC),
         surfaceTint = ink,
-        outline = Color(0xFF8A8A8A),
+        outline = Color(0xFF8A6A70),
         outlineVariant = Color(0xFF5A1622),
         surfaceContainerLowest = Color(0xFF000000),
         surfaceContainerLow = Color(0xFF0A0507),
         surfaceContainer = panel,
         surfaceContainerHigh = Color(0xFF241318),
         surfaceContainerHighest = Color(0xFF2E1A20),
+        tertiary = Color(0xFFFF5C73),
+        onTertiary = Color(0xFF2A050C),
+        tertiaryContainer = Color(0xFF5A1622),
+        onTertiaryContainer = Color(0xFFFFD9DE),
+        inverseSurface = text,
+        inverseOnSurface = Color(0xFF050203),
+        inversePrimary = accent,
+        surfaceDim = Color(0xFF050203),
+        surfaceBright = Color(0xFF2E1A20),
     )
 }

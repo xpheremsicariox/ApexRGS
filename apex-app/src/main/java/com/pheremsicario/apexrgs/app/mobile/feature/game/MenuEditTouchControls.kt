@@ -233,8 +233,8 @@ private val ApexAccent: Color @Composable get() = LocalPalette.current.accent
 private val ApexSecondaryText: Color @Composable get() = LocalPalette.current.secondary
 private val ApexDivider: Color @Composable get() = LocalPalette.current.divider
 private val ApexDanger = Color(0xFFE5484D)
-private val ApexBolt = Color(0xFFFFC94D)
-private val ApexGreen = Color(0xFF69F0AE)
+private val ApexBolt = Color(0xFFE1062C)
+private val ApexGreen = Color(0xFFFF2A44)
 
 private fun controllerDisplayName(id: TouchControllerID): String =
     when (id) {
@@ -610,7 +610,7 @@ internal fun MenuEditTouchControls(
                         )
                         Text(
                             "\u25c6$changed",
-                            color = Color(0xFFB388FF),
+                            color = ApexAccent,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -2889,7 +2889,7 @@ internal fun Ps2GraphicsCard(
         // tapping a preset batch-writes every owned row and the
         // chips below move to the bundle values.
         val cardContext = LocalContext.current.applicationContext
-        val recommended by produceState(PerformanceProfile.BALANCED, gameFileUri) {
+        val recommended by produceState<PerformanceProfile?>(null, gameFileUri) {
             value =
                 withContext(Dispatchers.IO) {
                     val scan =
@@ -2921,7 +2921,7 @@ internal fun Ps2GraphicsCard(
             onSelect = { key ->
                 if (key == Ps2Graphics.INHERIT) {
                     autoChosen = true
-                    rows.applyPreset(recommended.key)
+                    recommended?.let { rows.applyPreset(it.key) }
                 } else {
                     autoChosen = false
                     rows.applyPreset(key)

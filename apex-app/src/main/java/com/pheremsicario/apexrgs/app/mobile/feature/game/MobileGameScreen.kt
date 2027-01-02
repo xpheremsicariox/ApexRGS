@@ -528,7 +528,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 // position/color come from the rail Game tab.
                 val osdColor =
                     listOf(
-                        Color(0xFF69F0AE),
+                        Color(0xFFFF2A44),
                         Color.White,
                         Color(0xFF64B5F6),
                         Color(0xFFFFD54F),
