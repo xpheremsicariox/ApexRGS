@@ -84,13 +84,25 @@ class GameVideoSettingsTest {
     }
 
     @Test
+    fun qualityPresetDisablesAdaptiveOutputUntilThePlayerChangesItsSettings() {
+        val preset = Ps2Graphics.bundles.getValue(PerformanceProfile.QUALITY.key)
+        val graphics = Ps2Graphics(scale = preset.scale, adaptiveOutput = preset.adaptiveOutput)
+        val quality = auto.copy(profile = PerformanceProfile.QUALITY, ps2Graphics = graphics)
+        assertEquals(false, quality.adaptivePs2Output)
+
+        val native = graphics.copy(scale = "1x")
+        assertEquals(false, quality.copy(ps2Graphics = native).adaptivePs2Output)
+        assertEquals(true, quality.copy(ps2Graphics = native.copy(adaptiveOutput = true)).adaptivePs2Output)
+    }
+
+    @Test
     fun adaptiveOutputRespectsManualGraphicsAndBatterySettings() {
         val graphics = Ps2Graphics("auto")
         val ps2 = auto.copy(ps2Graphics = graphics)
         assertEquals(false, auto.adaptivePs2Output)
         assertEquals(true, ps2.adaptivePs2Output)
         assertEquals(true, ps2.copy(profile = PerformanceProfile.SPEED).adaptivePs2Output)
-        assertEquals(false, ps2.copy(profile = PerformanceProfile.QUALITY).adaptivePs2Output)
+        assertEquals(true, ps2.copy(profile = PerformanceProfile.QUALITY).adaptivePs2Output)
         assertEquals(false, ps2.copy(ps2Graphics = graphics.copy(scale = "2x")).adaptivePs2Output)
         assertEquals(false, ps2.copy(ps2Graphics = graphics.copy(adaptiveOutput = false)).adaptivePs2Output)
         val reduced = ps2.copy(batterySaver = true)

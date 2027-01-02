@@ -63,12 +63,14 @@ class InterfaceTest {
     }
 
     @Test
-    fun apexRedIsDefaultAndLegacyCoralMigrates() {
+    fun apexRedIsDefaultAndLegacyCoralAndSystemAccentsMigrate() {
         assertEquals(Accent.APEX, resolveAccent(""))
         assertEquals(Accent.APEX, resolveAccent("CORAL"))
         assertEquals(Accent.APEX, resolveAccent("UNKNOWN"))
-        for (accent in Accent.entries) assertEquals(accent, resolveAccent(accent.name))
-        assertEquals(Accent.SYSTEM, resolveAccent("SYSTEM"))
+        assertEquals(Accent.APEX, resolveAccent("SYSTEM"))
+        for (accent in Accent.entries - Accent.SYSTEM) {
+            assertEquals(accent, resolveAccent(accent.name))
+        }
     }
 
     @Test
