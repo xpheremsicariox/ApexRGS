@@ -47,7 +47,7 @@ jobs:
           apex-app/src/main/jniLibs/arm64-v8a/libflycast_libretro_android.so
           apex-app/src/main/jniLibs/arm64-v8a/libdolphin_libretro_android.so
           apex-app/src/main/assets/dolphin-sys.zip
-        key: cores-318-arm64-${{ hashFiles('tools/prepare-dolphin.py') }}
+        key: cores-arm64-${{ hashFiles('tools/prepare-dolphin.py') }}
 
     - name: Prepare Dreamcast and GameCube cores and system files
       run: python3 tools/prepare-dolphin.py
@@ -126,10 +126,13 @@ jobs:
         if-no-files-found: error
         retention-days: 7
 
+    - name: Label the debug APK for testers
+      run: cp "$RUNNER_TEMP/ApexRGS.apk" "$RUNNER_TEMP/ApexRGS-debug.apk"
+
     - name: Upload ApexRGS test APK
       uses: actions/upload-artifact@v7
       with:
-        path: ${{ runner.temp }}/ApexRGS.apk
+        path: ${{ runner.temp }}/ApexRGS-debug.apk
         archive: false
         if-no-files-found: error
         retention-days: 7
@@ -141,6 +144,7 @@ jobs:
         echo "archive=$(realpath "$RUNNER_TEMP"/pack/*.zip)" >> "$GITHUB_OUTPUT"
 
     - name: Upload the test pack
+      if: github.event_name == 'pull_request'
       uses: actions/upload-artifact@v7
       with:
         path: ${{ steps.pack.outputs.archive }}

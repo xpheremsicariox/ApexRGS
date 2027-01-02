@@ -1,25 +1,16 @@
 ---
 name: Feature request
-about: Suggest an idea for this project
+about: Suggest an improvement to ApexRGS on Android
 title: ''
 labels: ''
 assignees: ''
-
 ---
 
-**Disclamer**
-In order to keep this bug tracker manageable, you need to keep a few things in mind:
-*Any feature request not following this template will be closed as invalid
-*Is the issue already opened? Try out a search before filing one.
+**What would you like to do?**
+Describe the task, which screen or console it affects, and the device you use.
 
-**Is your feature request related to a problem? Please describe.**
-A clear and concise description of what the problem is. Ex. I'm always frustrated when [...]
+**What would make it easier?**
+Explain what you would expect to happen. Include any workaround you currently use.
 
-**Describe the solution you'd like**
-A clear and concise description of what you want to happen.
-
-**Describe alternatives you've considered**
-A clear and concise description of any alternative solutions or features you've considered.
-
-**Additional context**
-Add any other context or screenshots about the feature request here.
+**Optional examples**
+Remove personal information from screenshots. Keep games and BIOS files private.

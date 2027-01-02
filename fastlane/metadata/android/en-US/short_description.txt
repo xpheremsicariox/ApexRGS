@@ -1,1 +1,1 @@
-All in one emulator on Android
+Play your own retro games on Android with customizable controls.

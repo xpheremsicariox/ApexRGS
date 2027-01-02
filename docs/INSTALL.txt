@@ -54,11 +54,11 @@ Manual transfer for other builds
 
 Installation
 
-1. Extract the ZIP and open ApexRGS.apk on your Android device.
+1. Visit https://github.com/xpheremsicariox/ApexRGS/releases/latest and choose the signed .apk under Assets. Open it from Downloads. The source ZIP files are for developers. GitHub Actions also produces test packages and unsigned build inputs.
 2. If Android asks, allow installs from the file manager you used. You can turn this off afterward.
 3. Select a game folder in ApexRGS and rescan. Organize games in console folders.
 4. For PS2, tap ARMSX2 below Rescan in Settings and install the engine. Import your console BIOS in Settings > Add ROMs > System BIOS.
 5. To personalize the library, open Home > Customize. To set shortcuts, open the in-game controller settings.
 
-The pack includes no games or PS2 BIOS. The optional PS2 engine is separate.
+Supply your own games and console BIOS files. The optional PS2 engine is separate.
 Back up saves and memory cards before switching builds. If Android reports a signature conflict, keep your current install until your data is backed up.
