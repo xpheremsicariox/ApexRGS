@@ -5,6 +5,7 @@ import android.content.IntentFilter
 import android.graphics.RectF
 import android.os.BatteryManager
 import android.os.SystemClock
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -494,9 +495,30 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                             LibretroDroid.setFrameCap(Ps2Graphics.frameCapFps(decision.step.to))
                         }
                         AutoTuningStore.saveState(prefs, keys, decision.state)
+                        GameExitDiagnostics.recordAction(
+                            screenContext,
+                            "auto tuning step applied: ${decision.step.describe()}",
+                        )
+                        Toast
+                            .makeText(
+                                screenContext,
+                                decision.state.statusText(),
+                                Toast.LENGTH_LONG,
+                            ).show()
                     }
-                    is TuningDecision.KeepStep ->
+                    is TuningDecision.KeepStep -> {
                         AutoTuningStore.saveState(prefs, keys, decision.state)
+                        GameExitDiagnostics.recordAction(
+                            screenContext,
+                            "auto tuning step kept: ${decision.step.describe()}",
+                        )
+                        Toast
+                            .makeText(
+                                screenContext,
+                                decision.state.statusText(),
+                                Toast.LENGTH_LONG,
+                            ).show()
+                    }
                     is TuningDecision.RevertStep -> {
                         AutoTuningStore.writeRow(
                             prefs,
@@ -510,6 +532,16 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                             )
                         }
                         AutoTuningStore.saveState(prefs, keys, decision.state)
+                        GameExitDiagnostics.recordAction(
+                            screenContext,
+                            "auto tuning step reverted: ${decision.step.describe()}",
+                        )
+                        Toast
+                            .makeText(
+                                screenContext,
+                                decision.state.statusText(),
+                                Toast.LENGTH_LONG,
+                            ).show()
                     }
                     is TuningDecision.None ->
                         if (decision.state.encode() != before) {

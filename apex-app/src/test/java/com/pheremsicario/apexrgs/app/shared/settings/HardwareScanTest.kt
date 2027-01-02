@@ -37,6 +37,8 @@ class HardwareScanTest {
         audioSampleRate = 48000,
         audioFramesPerBuffer = 192,
         lowLatencyAudioFeature = true,
+        vulkanVersion = (1 shl 22) or (1 shl 12),
+        vulkanLevel = 1,
         fingerprint = "brand/device:14/UP1A/1:user/release-keys",
         appVersionCode = 256,
     )

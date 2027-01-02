@@ -19,14 +19,24 @@ class CoreVariablesManager(
     ): List<CoreVariable> {
         // ARMSX2 gets a validated session config, including its staged BIOS.
         // System-wide raw options must never override this snapshot.
-        // OpenGL is the only PS2 renderer: force it here too so a
-        // stale saved choice can never reach the core, and never
-        // send the software-worker option.
+        // The session renderer (Auto/OpenGL/Vulkan/Software resolved
+        // per game) passes through, with one honest boundary: this
+        // frontend cannot negotiate a Vulkan hardware context yet
+        // (the LibretroDroid patch rejects RETRO_HW_CONTEXT_VULKAN),
+        // so a Vulkan value reaching here launches on OpenGL instead
+        // of asking the core for a context nobody can provide. The
+        // saved choice stays Vulkan and the launch log names the
+        // fallback. Software and sw_threads are real core options
+        // and pass through exactly as saved.
         if (systemCoreConfig.coreID == CoreID.ARMSX2) {
             val session =
-                systemCoreConfig.defaultSettings
-                    .filter { it.key != "armsx2_sw_threads" }
-                    .map { if (it.key == "armsx2_renderer") CoreVariable(it.key, "OpenGL") else it }
+                systemCoreConfig.defaultSettings.map {
+                    if (it.key == "armsx2_renderer" && it.value !in setOf("OpenGL", "Software")) {
+                        CoreVariable(it.key, "OpenGL")
+                    } else {
+                        it
+                    }
+                }
             return if (session.any { it.key == "armsx2_renderer" }) {
                 session
             } else {

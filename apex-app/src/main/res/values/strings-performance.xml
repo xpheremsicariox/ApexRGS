@@ -11,8 +11,6 @@
     <string name="perf_preset_quality_desc">Sharpest picture, uses more battery</string>
     <string name="perf_preset_battery">Battery</string>
     <string name="perf_preset_battery_desc">Saves battery, softer picture</string>
-    <string name="perf_preset_keep">Keep current</string>
-    <string name="perf_preset_keep_desc">Leave this game as it is</string>
     <string name="perf_preset_custom_note">This game has custom settings. Pick one above to replace them, or cancel to keep them.</string>
     <string name="perf_preset_applies">Applies next time this game starts. You can change it anytime before launching.</string>
 </resources>

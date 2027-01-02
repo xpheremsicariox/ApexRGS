@@ -16,15 +16,14 @@ fun rememberSafePreferenceIntSettingState(
     key: String,
     defaultValue: Int,
     preferences: SharedPreferences = PreferenceManager.getDefaultSharedPreferences(LocalContext.current),
-): SafeIntPreferenceSettingValueState {
-    return remember {
+): SafeIntPreferenceSettingValueState =
+    remember {
         SafeIntPreferenceSettingValueState(
             preferences = preferences,
             key = key,
             defaultValue = defaultValue,
         )
     }
-}
 
 class SafeIntPreferenceSettingValueState(
     private val preferences: SharedPreferences,
@@ -36,7 +35,7 @@ class SafeIntPreferenceSettingValueState(
     override var value: Int
         set(value) {
             _value = value
-            preferences.edit { putInt(key, value) }
+            preferences.edit(commit = true) { putInt(key, value) }
         }
         get() = _value
 

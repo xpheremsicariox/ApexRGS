@@ -19,7 +19,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.pheremsicario.apexrgs.R
-import com.pheremsicario.apexrgs.app.shared.settings.FirstLoadLogic
 import com.pheremsicario.apexrgs.app.shared.settings.Ps2Graphics
 
 /** One plain preset choice: a name and one line about the outcome. */
@@ -30,10 +29,10 @@ data class PerformancePresetOption(
 )
 
 /**
- * The one simple preset picker used on the optimizing screen, the
- * per-game sheet and the in-game optimize dialog. Hardware detection
- * stays internal: Auto is just "recommended for this phone", with no
- * spec readout anywhere.
+ * The one simple preset picker, used deliberately in per-game
+ * settings and the in-game menu — never as a launch gate. Hardware
+ * detection stays internal: Auto is just "recommended for this
+ * phone", with no spec readout anywhere.
  */
 object PerformancePresetOptions {
     val auto =
@@ -62,12 +61,6 @@ object PerformancePresetOptions {
             R.string.perf_preset_battery,
             R.string.perf_preset_battery_desc,
         )
-    val keepCurrent =
-        PerformancePresetOption(
-            FirstLoadLogic.KEEP_CURRENT,
-            R.string.perf_preset_keep,
-            R.string.perf_preset_keep_desc,
-        )
 
     /** PS2 gets Battery too; other systems have no battery bundle. */
     fun forSystem(isPs2: Boolean): List<PerformancePresetOption> =
@@ -78,7 +71,7 @@ object PerformancePresetOptions {
         }
 
     fun byKey(key: String): PerformancePresetOption? =
-        listOf(auto, speed, balanced, quality, battery, keepCurrent).firstOrNull { it.key == key }
+        listOf(auto, speed, balanced, quality, battery).firstOrNull { it.key == key }
 }
 
 @Composable

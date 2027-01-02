@@ -39,7 +39,7 @@ internal class InterfacePreference(
 
     fun set(newValue: String) {
         value = newValue
-        store.edit().putString(key, newValue).apply()
+        store.edit().putString(key, newValue).commit()
     }
 
     fun observe(): () -> Unit {

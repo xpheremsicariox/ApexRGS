@@ -47,6 +47,7 @@ import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexSwipeTabStrip
 import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexTabPager
 import com.pheremsicario.apexrgs.app.shared.library.LibraryIndexScheduler
 import com.pheremsicario.apexrgs.app.shared.library.LibraryMaintenanceManager
+import com.pheremsicario.apexrgs.app.shared.settings.Ps2Graphics
 import com.pheremsicario.apexrgs.app.utils.android.settings.ApexCardSettingsGroup
 import com.pheremsicario.apexrgs.app.utils.android.settings.ApexSettingsMenuLink
 import com.pheremsicario.apexrgs.app.utils.android.settings.booleanPreferenceState
@@ -93,6 +94,13 @@ fun SettingsScreen(
     val haptic =
         indexPreferenceState(R.string.pref_key_haptic_feedback_mode, "press", hapticValues)
     val batterySaver = booleanPreferenceState(R.string.pref_key_battery_saver, false)
+    // Global PS2 Clock Speed (CPU) default; a game's own row wins.
+    val ps2Clock =
+        indexPreferenceState(
+            Ps2Graphics.GLOBAL_CLOCK_KEY,
+            Ps2Graphics.CLOCK_DEFAULT,
+            Ps2Graphics.eeCycleRates,
+        )
     val performanceMode = booleanPreferenceState(R.string.pref_key_performance_mode, false)
     val immersiveMode = booleanPreferenceState(R.string.pref_key_enable_immersive_mode, false)
     val hdMode = booleanPreferenceState(R.string.pref_key_hd_mode, false)
@@ -123,6 +131,7 @@ fun SettingsScreen(
             haptic.value != hapticValues.indexOf("press").coerceAtLeast(0)
     val performanceChanged =
         batterySaver.value ||
+            ps2Clock.value != Ps2Graphics.eeCycleRates.indexOf(Ps2Graphics.CLOCK_DEFAULT) ||
             performanceMode.value ||
             immersiveMode.value ||
             hdMode.value ||
@@ -231,6 +240,7 @@ fun SettingsScreen(
                     }
                     1 ->
                         PerformanceSettings(
+                            ps2Clock = ps2Clock,
                             batterySaver = batterySaver,
                             performanceMode = performanceMode,
                             immersiveMode = immersiveMode,
@@ -327,6 +337,7 @@ private fun AdvancedSettingsLinks(
 
 @Composable
 private fun PerformanceSettings(
+    ps2Clock: SettingValueState<Int>,
     batterySaver: SettingValueState<Boolean>,
     performanceMode: SettingValueState<Boolean>,
     immersiveMode: SettingValueState<Boolean>,

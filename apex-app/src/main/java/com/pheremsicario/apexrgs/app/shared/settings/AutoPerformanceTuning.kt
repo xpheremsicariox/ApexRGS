@@ -25,7 +25,7 @@ enum class TuningSetting(
     SCALE("scale", "Resolution", false),
     ANISOTROPIC("anisotropicFiltering", "Anisotropic filtering", false),
     BLENDING("blendingAccuracy", "Blending accuracy", false),
-    EE_CYCLE_RATE("eeCycleRate", "EE cycle rate", false),
+    EE_CYCLE_RATE("eeCycleRate", "Clock Speed (CPU)", false),
     ;
 
     companion object {
@@ -47,7 +47,7 @@ data class TuningStep(
             TuningSetting.ANISOTROPIC ->
                 if (to == "disabled") "anisotropic filtering off" else "anisotropic filtering $to"
             TuningSetting.BLENDING -> "blending accuracy $to"
-            TuningSetting.EE_CYCLE_RATE -> "EE cycle rate $to"
+            TuningSetting.EE_CYCLE_RATE -> "Clock Speed (CPU) $to"
         }
 }
 
@@ -217,12 +217,16 @@ object TuningLadder {
                 }
             TuningSetting.ANISOTROPIC ->
                 when (current) {
+                    "16x" -> "8x"
+                    "8x" -> "4x"
                     "4x" -> "2x"
                     "2x" -> "disabled"
                     else -> null
                 }
             TuningSetting.BLENDING ->
                 when (current) {
+                    "Maximum" -> "Full"
+                    "Full" -> "High"
                     "High" -> "Medium"
                     "Medium" -> "Basic"
                     else -> null

@@ -59,14 +59,16 @@ class SettingsManager(
         // Auto follows the detected hardware tier unless the player
         // pinned a tuning tier or turned recommendations off. The
         // scan is cached; PS2 Auto is capped at Balanced.
+        // One cached scan per launch: Auto recommendation and the
+        // deterministic renderer resolution read the same facts, so
+        // the same game and settings resolve the same way every day.
+        val scan = runCatching { HardwareScanner.get(context, prefs) }.getOrNull()
         val recommendation =
             tuning?.profile(system)
                 ?: if (tuningPref == PhoneTuning.OFF) {
                     null
                 } else {
-                    runCatching { HardwareScanner.get(context, prefs) }
-                        .getOrNull()
-                        ?.autoProfile(system)
+                    scan?.autoProfile(system)
                 }
         val profile =
             PerformanceProfile.resolveForGame(
@@ -82,8 +84,16 @@ class SettingsManager(
         // on it) is the saver overlay. Android power-save mode
         // and heat never silently change the chosen preset.
         val ps2Saver = ps2 && surfaceKey == Ps2Graphics.BATTERY
+        val globalSaver = prefs.getBoolean(getString(R.string.pref_key_battery_saver), false)
         GameVideoSettings(
-            batterySaver = ps2Saver || prefs.getBoolean(getString(R.string.pref_key_battery_saver), false),
+            batterySaver = ps2Saver || globalSaver,
+            batterySaverSource =
+                when {
+                    ps2Saver && globalSaver -> "battery-preset+global-switch"
+                    ps2Saver -> "battery-preset"
+                    globalSaver -> "global-switch"
+                    else -> null
+                },
             profile = BatteryHeatGuard.cap(profile, thermal, powerSave),
             ps2Graphics =
                 if (ps2) {
@@ -114,13 +124,27 @@ class SettingsManager(
                         fxaa = keys?.let { prefs.getBoolean(it.fxaa, false) } ?: false,
                         dithering = keys?.let { prefs.getString(it.dithering, null) },
                         mipmapping = keys?.let { prefs.getBoolean(it.mipmapping, true) } ?: true,
-                        eeCycleRate = keys?.let { prefs.getString(it.eeCycleRate, null) },
+                        // Clock Speed (CPU): this game's saved row
+                        // wins; with no per-game row the global PS2
+                        // default applies. A preset tap writes the
+                        // per-game row, so presets stay explicit.
+                        eeCycleRate =
+                            keys?.let {
+                                prefs.getString(it.eeCycleRate, null)
+                                    ?: prefs.getString(Ps2Graphics.GLOBAL_CLOCK_KEY, null)
+                            },
                         eeCycleSkip = keys?.let { prefs.getString(it.eeCycleSkip, null) },
                         mtvu = keys?.let { prefs.getBoolean(it.mtvu, true) } ?: true,
                         instantVu1 = keys?.let { prefs.getBoolean(it.instantVu1, true) } ?: true,
                         hwDownloadMode = keys?.let { prefs.getString(it.hwDownloadMode, null) },
                         frameCap = keys?.let { prefs.getString(it.frameCap, null) },
                         audioBuffer = keys?.let { prefs.getString(it.audioBuffer, null) },
+                        rendererChoice = keys?.let { prefs.getString(it.renderer, null) },
+                        swThreads = keys?.let { prefs.getString(it.swThreads, null) },
+                        showFps = keys?.let { prefs.getBoolean(it.showFps, false) } ?: false,
+                        fastBoot = keys?.let { prefs.getBoolean(it.fastBoot, true) } ?: true,
+                        gpuRenderer = scan?.gpuRenderer,
+                        vulkanDevice = scan?.vulkanDevice ?: false,
                     )
                 } else {
                     null

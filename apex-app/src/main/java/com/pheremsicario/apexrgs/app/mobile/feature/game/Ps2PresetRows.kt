@@ -62,6 +62,13 @@ internal class Ps2PresetRows(
     val frameCap: SettingValueState<Int>,
     val audioBuffer: SettingValueState<Int>,
     val autoTuning: SettingValueState<Boolean>,
+    // Deliberate rows a preset tap never touches.
+    val renderer: SettingValueState<Int>,
+    val swThreads: SettingValueState<Int>,
+    val aspectRatio: SettingValueState<Int>,
+    val deinterlacing: SettingValueState<Int>,
+    val showFps: SettingValueState<Boolean>,
+    val fastBoot: SettingValueState<Boolean>,
     initialLabel: String,
     initialBase: String,
 ) {
@@ -69,6 +76,36 @@ internal class Ps2PresetRows(
         private set
     var base by mutableStateOf(initialBase)
         private set
+
+    /** True when this game has its own Clock Speed row saved. */
+    var clockOwnRow by mutableStateOf(prefs.contains(keys.eeCycleRate))
+        private set
+
+    /** Global PS2 Clock Speed default this game falls back to. */
+    val globalClock: String
+        get() =
+            prefs
+                .getString(Ps2Graphics.GLOBAL_CLOCK_KEY, null)
+                ?.takeIf { it in Ps2Graphics.eeCycleRates }
+                ?: Ps2Graphics.CLOCK_DEFAULT
+
+    /**
+     * Clear this game's Clock Speed row so the global default
+     * applies again. The chip moves to the global value; the preset
+     * label re-derives like any manual tweak.
+     */
+    fun clearClockToGlobal() {
+        prefs.edit().remove(keys.eeCycleRate).commit()
+        clockOwnRow = false
+        eeCycleRate.value = Ps2Graphics.eeCycleRates.indexOf(globalClock)
+        manualTweak()
+    }
+
+    /** Call after the Clock Speed chip changes by hand. */
+    fun clockTweaked() {
+        clockOwnRow = true
+        manualTweak()
+    }
 
     /** Plain tuning status under the toggle; refreshed from prefs. */
     var autoTuningStatus by mutableStateOf(AutoTuningStore.loadState(prefs, keys).statusText())
@@ -138,6 +175,7 @@ internal class Ps2PresetRows(
         dithering.value = Ps2Graphics.ditherings.indexOf(bundle.dithering)
         mipmapping.value = bundle.mipmapping
         eeCycleRate.value = Ps2Graphics.eeCycleRates.indexOf(bundle.eeCycleRate)
+        clockOwnRow = true
         eeCycleSkip.value = Ps2Graphics.eeCycleSkips.indexOf(bundle.eeCycleSkip)
         mtvu.value = bundle.mtvu
         instantVu1.value = bundle.instantVu1
@@ -206,7 +244,14 @@ internal fun rememberPs2PresetRows(
     val fxaa = booleanPreferenceState(keys.fxaa, false)
     val dithering = indexPreferenceState(keys.dithering, "Unscaled", Ps2Graphics.ditherings)
     val mipmapping = booleanPreferenceState(keys.mipmapping, true)
-    val eeCycleRate = indexPreferenceState(keys.eeCycleRate, "100% (default)", Ps2Graphics.eeCycleRates)
+    // No per-game Clock Speed row: the chip shows the global PS2
+    // default, which is exactly what the next launch will use.
+    val globalClock =
+        prefs
+            .getString(Ps2Graphics.GLOBAL_CLOCK_KEY, null)
+            ?.takeIf { it in Ps2Graphics.eeCycleRates }
+            ?: Ps2Graphics.CLOCK_DEFAULT
+    val eeCycleRate = indexPreferenceState(keys.eeCycleRate, globalClock, Ps2Graphics.eeCycleRates)
     val eeCycleSkip = indexPreferenceState(keys.eeCycleSkip, "disabled", Ps2Graphics.eeCycleSkips)
     val mtvu = booleanPreferenceState(keys.mtvu, true)
     val instantVu1 = booleanPreferenceState(keys.instantVu1, true)
@@ -215,6 +260,15 @@ internal fun rememberPs2PresetRows(
     val frameCap = indexPreferenceState(keys.frameCap, "native", Ps2Graphics.frameCaps)
     val audioBuffer = indexPreferenceState(keys.audioBuffer, "standard", Ps2Graphics.audioBuffers)
     val autoTuning = booleanPreferenceState(keys.autoTuning, false)
+    val renderer =
+        indexPreferenceState(keys.renderer, Ps2Graphics.RENDERER_AUTO, Ps2Graphics.rendererChoices)
+    val swThreads = indexPreferenceState(keys.swThreads, "2", Ps2Graphics.swThreadCounts)
+    val aspectRatio =
+        indexPreferenceState(keys.aspectRatio, Ps2Graphics.aspectRatios.first(), Ps2Graphics.aspectRatios)
+    val deinterlacing =
+        indexPreferenceState(keys.deinterlacing, Ps2Graphics.deinterlacings.first(), Ps2Graphics.deinterlacings)
+    val showFps = booleanPreferenceState(keys.showFps, false)
+    val fastBoot = booleanPreferenceState(keys.fastBoot, true)
     val rows =
         remember(keys.profile) {
             val storedProfile = prefs.getString(keys.profile, null)
@@ -243,6 +297,12 @@ internal fun rememberPs2PresetRows(
                 frameCap = frameCap,
                 audioBuffer = audioBuffer,
                 autoTuning = autoTuning,
+                renderer = renderer,
+                swThreads = swThreads,
+                aspectRatio = aspectRatio,
+                deinterlacing = deinterlacing,
+                showFps = showFps,
+                fastBoot = fastBoot,
                 initialLabel = label,
                 initialBase = base,
             )

@@ -13,6 +13,8 @@ import java.net.URLEncoder
  *
  * Auto tier scoring uses GPU family, RAM, cores, GLES version and
  * refresh rate only — the same OpenGL path the games render with.
+ * Vulkan device facts are recorded for renderer resolution/logging;
+ * they never change the tier or a saved renderer choice by themselves.
  */
 data class HardwareScan(
     val socManufacturer: String? = null,
@@ -38,6 +40,10 @@ data class HardwareScan(
     val audioSampleRate: Int = 0,
     val audioFramesPerBuffer: Int = 0,
     val lowLatencyAudioFeature: Boolean = false,
+    /** Packed Vulkan version from PackageManager, 0 when no Vulkan device is reported. */
+    val vulkanVersion: Int = 0,
+    /** Vulkan hardware level from PackageManager, 0 when unreported. */
+    val vulkanLevel: Int = 0,
     /** PowerManager thermal headroom forecast (API 30+), null when unavailable. */
     val thermalHeadroom: Float? = null,
     val fingerprint: String = "",
@@ -46,6 +52,16 @@ data class HardwareScan(
     val is64Bit: Boolean get() = abis.any { it.contains("64") }
 
     val glesLabel: String get() = "${glesVersion ushr 16}.${glesVersion and 0xffff}"
+
+    val vulkanDevice: Boolean get() = vulkanVersion > 0
+
+    val vulkanLabel: String
+        get() =
+            if (vulkanVersion > 0) {
+                "${vulkanVersion ushr 22}.${(vulkanVersion ushr 12) and 0x3ff}.${vulkanVersion and 0xfff}"
+            } else {
+                "none"
+            }
 
     /**
      * Tier score from GPU family, RAM, cores, GLES version and
@@ -91,6 +107,7 @@ data class HardwareScan(
             if (ramTotalMiB > 0) add("%.1f GiB RAM".format(ramTotalMiB / 1024.0))
             if (cpuCores > 0) add("$cpuCores CPU cores")
             if (glesVersion > 0) add("OpenGL ES $glesLabel")
+            if (vulkanDevice) add("Vulkan $vulkanLabel")
             if (displayRefreshHz > 0) add("${displayRefreshHz.toInt()} Hz display")
         }
 
@@ -151,6 +168,8 @@ data class HardwareScan(
                 "audioSampleRate" to audioSampleRate.toString(),
                 "audioFramesPerBuffer" to audioFramesPerBuffer.toString(),
                 "lowLatencyAudioFeature" to lowLatencyAudioFeature.toString(),
+                "vulkanVersion" to vulkanVersion.toString(),
+                "vulkanLevel" to vulkanLevel.toString(),
                 "fingerprint" to fingerprint,
                 "appVersionCode" to appVersionCode.toString(),
             )
@@ -199,6 +218,8 @@ data class HardwareScan(
                     audioSampleRate = fields["audioSampleRate"]?.toIntOrNull() ?: 0,
                     audioFramesPerBuffer = fields["audioFramesPerBuffer"]?.toIntOrNull() ?: 0,
                     lowLatencyAudioFeature = fields["lowLatencyAudioFeature"] == "true",
+                    vulkanVersion = fields["vulkanVersion"]?.toIntOrNull() ?: 0,
+                    vulkanLevel = fields["vulkanLevel"]?.toIntOrNull() ?: 0,
                     fingerprint = fields["fingerprint"].orEmpty(),
                     appVersionCode = fields["appVersionCode"]?.toLongOrNull() ?: 0,
                 )

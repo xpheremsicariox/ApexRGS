@@ -28,20 +28,64 @@ class Ps2GraphicsTest {
     }
 
     @Test
-    fun perGameChoicesStaySeparateAndRendererIsAlwaysOpenGl() {
+    fun perGameChoicesStaySeparateAndRendererResolvesDeterministically() {
         val keys = Ps2Graphics.Keys("ps2_disc|content://Games/A-B.iso")
         val other = Ps2Graphics.Keys("ps2_disc|content://Games/A_B.iso")
         assertNotEquals(keys.profile, other.profile)
         assertNotEquals(keys.scale, other.scale)
-        // OpenGL only: no renderer or software-worker choice exists
-        // to save, and the launch variables always say OpenGL with
-        // no software-thread option.
+        assertNotEquals(keys.renderer, other.renderer)
+        // Default Auto is safe OpenGL, with the real software-thread
+        // option present at its core default.
         val vars = gl.variables(false).associate { it.key to it.value }
         assertEquals("OpenGL", vars["armsx2_renderer"])
-        assertFalse("armsx2_sw_threads" in vars)
-        val saver = gl.variables(true).associate { it.key to it.value }
-        assertEquals("OpenGL", saver["armsx2_renderer"])
-        assertFalse("armsx2_sw_threads" in saver)
+        assertEquals("2", vars["armsx2_sw_threads"])
+        assertEquals("disabled", vars["armsx2_show_fps"])
+        assertEquals("enabled", vars["armsx2_fast_boot"])
+        // Explicit picks apply exactly; same inputs, same output.
+        for (choice in listOf("OpenGL", "Software")) {
+            val picked =
+                gl
+                    .copy(rendererChoice = choice, swThreads = "4")
+                    .variables(false)
+                    .associate { it.key to it.value }
+            assertEquals(choice, picked["armsx2_renderer"])
+            assertEquals("4", picked["armsx2_sw_threads"])
+        }
+        // Vulkan saved while the frontend cannot negotiate it:
+        // launches OpenGL, reason named, choice itself untouched.
+        val vulkan = gl.copy(rendererChoice = "Vulkan", vulkanDevice = true)
+        assertEquals("OpenGL", vulkan.resolvedRenderer().applied)
+        assertTrue("frontend" in vulkan.resolvedRenderer().reason)
+        assertEquals(
+            "OpenGL",
+            vulkan.variables(false).single { it.key == "armsx2_renderer" }.value,
+        )
+        // Auto never picks Vulkan on Mali-G57 class, even with a
+        // Vulkan-capable frontend; stronger GPUs may.
+        assertEquals(
+            "OpenGL",
+            Ps2Graphics.resolveRenderer("auto", "Mali-G57 MC2", true, frontendVulkan = true).applied,
+        )
+        assertEquals(
+            "Vulkan",
+            Ps2Graphics.resolveRenderer("auto", "Adreno (TM) 730", true, frontendVulkan = true).applied,
+        )
+        assertEquals(
+            "Vulkan",
+            Ps2Graphics.resolveRenderer("Vulkan", "Mali-G57 MC2", true, frontendVulkan = true).applied,
+        )
+        assertEquals(
+            "OpenGL",
+            Ps2Graphics.resolveRenderer("Vulkan", "Adreno (TM) 730", false, frontendVulkan = true).applied,
+        )
+        // Invalid saved values fall back, never reach the core raw.
+        val invalid =
+            gl
+                .copy(rendererChoice = "Metal", swThreads = "9")
+                .variables(false)
+                .associate { it.key to it.value }
+        assertEquals("OpenGL", invalid["armsx2_renderer"])
+        assertEquals("2", invalid["armsx2_sw_threads"])
     }
 
     @Test
@@ -56,7 +100,7 @@ class Ps2GraphicsTest {
             val limited = options(scale, true)
             assertEquals("1x (native)", limited["armsx2_upscale"])
             assertEquals("disabled", limited["armsx2_anisotropic_filtering"])
-            assertFalse(limited.keys.any { "audio" in it || "sw_threads" in it })
+            assertFalse(limited.keys.any { "audio" in it })
         }
         assertEquals("1x (native)", options("auto")["armsx2_upscale"])
         assertEquals("1x (native)", options("8x")["armsx2_upscale"])
@@ -191,32 +235,36 @@ class Ps2GraphicsTest {
     }
 
     @Test
-    fun sessionVariablesKeepSelectedBiosAndForceOpenGl() =
+    fun sessionVariablesKeepSelectedBiosAndRendererBoundary() =
         runBlocking {
             val options = gl.variables(false)
             val defaults = options + CoreVariable("armsx2_bios", "selected.bin")
             val config = SystemCoreConfig(CoreID.ARMSX2, hashMapOf(), defaultSettings = defaults)
             val manager = CoreVariablesManager { error("Must not load raw system overrides") }
             assertEquals(defaults, manager.getOptionsForCore(SystemID.PS2_DISC, config))
-            // A stale saved renderer or software-worker value in the
-            // session config is migrated to OpenGL / dropped, never
-            // sent to the core as-is.
-            for (stale in listOf("Vulkan", "Software")) {
-                val staleConfig =
+            // Software and sw_threads pass through exactly. Vulkan
+            // stops at the frontend boundary (no Vulkan context
+            // negotiation yet) and launches OpenGL; unknown values
+            // fall back to OpenGL too.
+            for (
+            (saved, applied) in
+            listOf("Software" to "Software", "Vulkan" to "OpenGL", "Metal" to "OpenGL")
+            ) {
+                val config =
                     SystemCoreConfig(
                         CoreID.ARMSX2,
                         hashMapOf(),
                         defaultSettings =
                             listOf(
-                                CoreVariable("armsx2_renderer", stale),
+                                CoreVariable("armsx2_renderer", saved),
                                 CoreVariable("armsx2_sw_threads", "4"),
                                 CoreVariable("armsx2_bios", "selected.bin"),
                             ),
                     )
-                val migrated = manager.getOptionsForCore(SystemID.PS2_DISC, staleConfig)
-                assertEquals("OpenGL", migrated.single { it.key == "armsx2_renderer" }.value)
-                assertFalse(migrated.any { it.key == "armsx2_sw_threads" })
-                assertEquals("selected.bin", migrated.single { it.key == "armsx2_bios" }.value)
+                val options = manager.getOptionsForCore(SystemID.PS2_DISC, config)
+                assertEquals(applied, options.single { it.key == "armsx2_renderer" }.value)
+                assertEquals("4", options.single { it.key == "armsx2_sw_threads" }.value)
+                assertEquals("selected.bin", options.single { it.key == "armsx2_bios" }.value)
             }
             // No renderer in the config still launches on OpenGL.
             val bare =
@@ -298,6 +346,7 @@ class Ps2GraphicsTest {
         }
         // Renderer/aspect/widescreen are never preset-owned.
         assertFalse(Ps2Graphics.bundles.values.any { "aspect" in it.fieldMap().keys.joinToString() })
+        assertFalse(Ps2Graphics.bundles.values.any { "renderer" in it.fieldMap().keys.joinToString() })
     }
 
     @Test
@@ -382,25 +431,31 @@ class Ps2GraphicsTest {
         val (values, present) = Ps2PresetStore.snapshot(prefs, keys)
         assertEquals(Ps2Graphics.bundles.getValue("quality").fieldMap(), values)
         assertEquals(values.keys, present)
-        // Aspect ratio is not preset-owned and stays untouched.
+        // Aspect ratio and renderer are not preset-owned and stay untouched.
         assertFalse(prefs.contains(keys.aspectRatio))
+        prefs.edit().putString(keys.renderer, "Software").commit()
         // Auto writes only the label/base, rows stay as saved.
         assertTrue(Ps2PresetStore.apply(prefs, keys, "inherit"))
         assertEquals("inherit", prefs.getString(keys.profile, null))
         assertEquals("2x", prefs.getString(keys.scale, null))
         // Custom is derived, never applied.
         assertFalse(Ps2PresetStore.apply(prefs, keys, Ps2Graphics.CUSTOM))
+        // A preset tap never flips the renderer choice.
+        assertTrue(Ps2PresetStore.apply(prefs, keys, "speed"))
+        assertEquals("Software", prefs.getString(keys.renderer, null))
     }
 
     @Test
-    fun unsynchronizedDownloadIsGatedAtLaunchAndLegacyRowsMigrate() {
-        // Even a hand-saved Unsynchronized row never reaches the core.
+    fun unsynchronizedDownloadIsNotSelectableAndLegacyRowsMigrate() {
+        // Not a selectable value (Mali SIGSEGV); a legacy saved row
+        // falls back to Accurate and never reaches the core raw.
+        assertFalse("Unsynchronized" in Ps2Graphics.hwDownloadModes)
         val vars =
             gl
                 .copy(hwDownloadMode = "Unsynchronized")
                 .variables(false)
                 .associate { it.key to it.value }
-        assertEquals("Disable Readbacks", vars["armsx2_hw_download_mode"])
+        assertEquals("Accurate", vars["armsx2_hw_download_mode"])
 
         // Old Speed bundle rows migrate to the current bundle.
         val prefs = FakePrefs()
@@ -449,7 +504,7 @@ class Ps2GraphicsTest {
         )
         assertEquals("large", Ps2Graphics.bundles.getValue("speed").audioBuffer)
         assertEquals("standard", Ps2Graphics.bundles.getValue("balanced").audioBuffer)
-        assertEquals("low", Ps2Graphics.bundles.getValue("quality").audioBuffer)
+        assertEquals("standard", Ps2Graphics.bundles.getValue("quality").audioBuffer)
     }
 }
 

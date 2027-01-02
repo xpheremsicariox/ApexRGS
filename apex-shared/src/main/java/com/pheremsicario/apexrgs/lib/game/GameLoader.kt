@@ -126,7 +126,8 @@ class GameLoader(
 
                 val quickSaveData =
                     prepareSave(GameLoaderError.AutoState) {
-                        if (!armsx2 && systemCoreConfig.statesSupported &&
+                        if (!armsx2 &&
+                            systemCoreConfig.statesSupported &&
                             loadSave &&
                             !savesCoherencyEngine.shouldDiscardAutoSaveState(
                                 game,
@@ -191,20 +192,19 @@ class GameLoader(
                 val releases = ps2Boot?.discs.orEmpty().map { requireNotNull(it.crc) }
                 val ps2Options =
                     if (prefs != null) {
-                        prefs.edit().putString(Ps2Extras.releaseKey(game.fileUri), releases.joinToString(",")).apply()
+                        prefs.edit().putString(Ps2Extras.releaseKey(game.fileUri), releases.joinToString(",")).commit()
                         val cheats =
-                            releases.distinct().map { crc ->
-                                Ps2Extras.stage(systemDirectory, crc, ps2Codes(crc))
-                            }.any { it }
+                            releases
+                                .distinct()
+                                .map { crc ->
+                                    Ps2Extras.stage(systemDirectory, crc, ps2Codes(crc))
+                                }.any { it }
                         val gameId = releases.first()
+                        // Only real ARMSX2 core options are sent;
+                        // warning-box suppression is the ini merge
+                        // above, not invented variable spellings.
                         listOf(
                             CoreVariable("armsx2_cheats", if (cheats) "enabled" else "disabled"),
-                            // Plausible spellings; unknown core
-                            // variables are ignored by libretro cores.
-                            CoreVariable("armsx2_warn_about_unsafe_settings", "disabled"),
-                            CoreVariable("armsx2_unsafe_settings_warning", "disabled"),
-                            CoreVariable("armsx2_osd_messages", "disabled"),
-                            CoreVariable("armsx2_show_osd_messages", "disabled"),
                         ) +
                             listOf(Ps2Extras.WIDESCREEN, Ps2Extras.DEINTERLACE).map { option ->
                                 val enabled = prefs.getBoolean("${option}_$gameId", false)
@@ -223,7 +223,8 @@ class GameLoader(
                             // the per-game pad choice under, so the
                             // PCSX pad-type injection matches it.
                             gameKey = "${game.systemId}|${game.fileUri}",
-                        ).plus(ps2Options).toTypedArray()
+                        ).plus(ps2Options)
+                        .toTypedArray()
 
                 val discSerial =
                     when (systemCoreConfig.coreID) {

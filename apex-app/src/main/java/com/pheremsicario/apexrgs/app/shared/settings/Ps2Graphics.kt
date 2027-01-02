@@ -14,9 +14,15 @@ import com.pheremsicario.apexrgs.lib.library.SystemID
  * Presets materialize: tapping Battery/Speed/Balanced/Quality batch-writes
  * every preset-owned row below, so the chips the player sees are the exact
  * values the next launch uses. Launch never re-derives owned values from
- * the profile; the only launch-time forcing left is the battery/thermal
- * safety overlay, which caps scale/anisotropic for that session without
- * rewriting the saved rows.
+ * the profile; the only launch-time forcing left is the explicit
+ * battery-saver overlay (Battery preset or the global switch), which caps
+ * scale/anisotropic for that session without rewriting the saved rows and
+ * is named in the applied-settings log every launch.
+ *
+ * Renderer is never preset-owned: a preset tap never flips it. The saved
+ * choice is Auto/OpenGL/Vulkan/Software; [resolveRenderer] turns it into
+ * the exact core value deterministically from the choice plus the cached
+ * hardware scan, and the resolution reason is logged every launch.
  */
 data class Ps2Graphics(
     val scale: String?,
@@ -37,6 +43,15 @@ data class Ps2Graphics(
     val hwDownloadMode: String? = null,
     val frameCap: String? = null,
     val audioBuffer: String? = null,
+    /** Saved renderer choice: auto/OpenGL/Vulkan/Software. Never preset-owned. */
+    val rendererChoice: String? = null,
+    /** Software renderer worker threads, core values 0-4. */
+    val swThreads: String? = null,
+    val showFps: Boolean = false,
+    val fastBoot: Boolean = true,
+    /** Cached scan facts for deterministic Auto/Vulkan resolution; not persisted here. */
+    val gpuRenderer: String? = null,
+    val vulkanDevice: Boolean = false,
 ) {
     class Keys(
         gameKey: String,
@@ -62,6 +77,12 @@ data class Ps2Graphics(
         val hwDownloadMode = "ps2_hw_download_mode_$id"
         val frameCap = "ps2_frame_cap_$id"
         val audioBuffer = "ps2_audio_buffer_$id"
+
+        // Deliberate per-game rows a preset tap never touches.
+        val renderer = "ps2_renderer_$id"
+        val swThreads = "ps2_sw_threads_$id"
+        val showFps = "ps2_show_fps_$id"
+        val fastBoot = "ps2_fast_boot_$id"
 
         // Automatic Performance Tuning opt-in + persisted trial state.
         // Not preset-owned: a preset tap never toggles it, it only
@@ -105,10 +126,10 @@ data class Ps2Graphics(
                 else -> "1x"
             }
         return buildList {
-            // OpenGL is the only PS2 renderer. Saved renderer and
-            // software-worker choices from older builds are never
-            // read again, so they cannot reach the core.
-            add(CoreVariable(RENDERER, OPENGL))
+            add(CoreVariable(RENDERER, resolvedRenderer().applied))
+            add(CoreVariable("armsx2_sw_threads", swThreads.validOr(swThreadCounts, "2")))
+            add(CoreVariable("armsx2_show_fps", if (showFps) "enabled" else "disabled"))
+            add(CoreVariable("armsx2_fast_boot", if (fastBoot) "enabled" else "disabled"))
             add(CoreVariable("armsx2_upscale", if (multiplier == "1x") "1x (native)" else multiplier))
             add(CoreVariable("armsx2_aspect_ratio", aspectRatio.validOr(aspectRatios, aspectRatios.first())))
             add(
@@ -153,19 +174,24 @@ data class Ps2Graphics(
             add(CoreVariable("armsx2_dithering", dithering.validOr(ditherings, ditherings.first())))
             add(CoreVariable("armsx2_mipmapping", if (mipmapping) "enabled" else "disabled"))
             // Unsynchronized readbacks race the GS thread on Mali
-            // drivers (SIGSEGV in libGLES_mali at launch); gate it to
-            // Disable Readbacks at launch whatever row was saved.
-            val hwDownload =
-                hwDownloadMode
-                    .validOr(hwDownloadModes, hwDownloadModes.first())
-                    .let { if (it == "Unsynchronized") "Disable Readbacks" else it }
-            add(CoreVariable("armsx2_hw_download_mode", hwDownload))
+            // drivers (SIGSEGV in libGLES_mali at launch), so it is
+            // not a selectable value; a legacy saved row falls back
+            // to Accurate here and migrates in the preset store.
+            add(
+                CoreVariable(
+                    "armsx2_hw_download_mode",
+                    hwDownloadMode.validOr(hwDownloadModes, hwDownloadModes.first()),
+                ),
+            )
             add(CoreVariable("armsx2_ee_cycle_rate", eeCycleRate.validOr(eeCycleRates, "100% (default)")))
             add(CoreVariable("armsx2_ee_cycle_skip", eeCycleSkip.validOr(eeCycleSkips, eeCycleSkips.first())))
             add(CoreVariable("armsx2_mtvu", if (mtvu) "enabled" else "disabled"))
             add(CoreVariable("armsx2_instant_vu1", if (instantVu1) "enabled" else "disabled"))
         }
     }
+
+    /** Deterministic renderer resolution for this launch snapshot. */
+    fun resolvedRenderer(): RendererResolution = resolveRenderer(rendererChoice, gpuRenderer, vulkanDevice)
 
     private fun String?.validOr(
         options: List<String>,
@@ -175,6 +201,17 @@ data class Ps2Graphics(
     companion object {
         const val RENDERER = "armsx2_renderer"
         const val OPENGL = "OpenGL"
+        const val VULKAN = "Vulkan"
+        const val SOFTWARE = "Software"
+        const val RENDERER_AUTO = "auto"
+
+        /** Global PS2 Clock Speed (CPU) default; per-game row wins when saved. */
+        const val GLOBAL_CLOCK_KEY = "ps2_clock_speed_global"
+        const val CLOCK_DEFAULT = "100% (default)"
+
+        /** Renderer chips, Auto first. Saved values are the core spellings. */
+        val rendererChoices = listOf(RENDERER_AUTO, OPENGL, VULKAN, SOFTWARE)
+        val swThreadCounts = listOf("0", "1", "2", "3", "4")
         const val BATTERY = "battery"
         const val CUSTOM = "custom"
         const val INHERIT = "inherit"
@@ -204,12 +241,12 @@ data class Ps2Graphics(
         val textureFilters =
             listOf("Nearest", "Bilinear (Forced)", "Bilinear (PS2)", "Bilinear (Forced excluding sprites)")
         val trilinearFilters = listOf("Automatic", "Off", "Trilinear (PS2)", "Trilinear (Forced)")
-        val blendingLevels = listOf("Minimum", "Basic", "Medium", "High")
-        val anisotropicLevels = listOf("auto", "disabled", "2x", "4x")
+        val blendingLevels = listOf("Minimum", "Basic", "Medium", "High", "Full", "Maximum")
+        val anisotropicLevels = listOf("auto", "disabled", "2x", "4x", "8x", "16x")
         val ditherings = listOf("Unscaled", "Off", "Scaled")
         val eeCycleRates = listOf("50%", "60%", "75%", "100% (default)", "130%", "180%", "300%")
         val eeCycleSkips = listOf("disabled", "mild", "moderate", "maximum")
-        val hwDownloadModes = listOf("Accurate", "Disable Readbacks", "Unsynchronized", "Disabled")
+        val hwDownloadModes = listOf("Accurate", "Disable Readbacks", "Disabled")
 
         // Presentation cap only: emulation and audio keep full speed.
         val frameCaps = listOf("native", "30", "60")
@@ -218,6 +255,67 @@ data class Ps2Graphics(
         // size setter behind this: large/low map onto the existing
         // low-latency audio switch, standard follows the global one.
         val audioBuffers = listOf("large", "standard", "low")
+
+        /**
+         * Whether this build's frontend can negotiate a Vulkan
+         * hardware context with the core. It cannot today: the
+         * LibretroDroid patch in tools/libretrodroid-shared-context.json
+         * explicitly rejects RETRO_HW_CONTEXT_VULKAN and only provides
+         * a shared OpenGL ES context, so a core asking for Vulkan
+         * would get no context. Until that frontend work exists, a
+         * saved Vulkan choice is kept, shown as saved, and launches
+         * on OpenGL with the reason logged — never faked as Vulkan.
+         */
+        const val FRONTEND_VULKAN_NEGOTIATION = false
+
+        /**
+         * Choice + scan facts -> exact core renderer, same inputs
+         * same output every launch. Auto is the safe pick for the
+         * hardware: OpenGL on Mali-G57-class and unknown GPUs, and
+         * OpenGL for everything while the frontend cannot negotiate
+         * Vulkan. Explicit OpenGL/Software always apply as picked.
+         */
+        fun resolveRenderer(
+            choice: String?,
+            gpuRenderer: String?,
+            vulkanDevice: Boolean,
+            frontendVulkan: Boolean = FRONTEND_VULKAN_NEGOTIATION,
+        ): RendererResolution =
+            when (choice) {
+                OPENGL -> RendererResolution(OPENGL, "explicit OpenGL")
+                SOFTWARE -> RendererResolution(SOFTWARE, "explicit Software")
+                VULKAN ->
+                    when {
+                        !frontendVulkan ->
+                            RendererResolution(
+                                OPENGL,
+                                "Vulkan saved; frontend has no Vulkan context negotiation yet, OpenGL used",
+                            )
+                        !vulkanDevice ->
+                            RendererResolution(OPENGL, "Vulkan saved; no Vulkan device reported, OpenGL used")
+                        else -> RendererResolution(VULKAN, "explicit Vulkan")
+                    }
+                else ->
+                    if (frontendVulkan && vulkanDevice && autoPrefersVulkan(gpuRenderer)) {
+                        RendererResolution(VULKAN, "Auto: Vulkan-capable GPU")
+                    } else {
+                        RendererResolution(OPENGL, "Auto: safe OpenGL for this hardware")
+                    }
+            }
+
+        /** GPUs Auto would trust with Vulkan once the frontend can negotiate it. */
+        fun autoPrefersVulkan(gpuRenderer: String?): Boolean {
+            val name = gpuRenderer?.lowercase() ?: return false
+            val number = Regex("""\d{2,4}""").find(name)?.value?.toIntOrNull() ?: 0
+            return when {
+                "adreno" in name -> number >= 640
+                "immortalis" in name -> true
+                "xclipse" in name -> true
+                // Mali-G57 class and below stay on OpenGL; G68+ may use Vulkan.
+                "mali" in name -> number >= 68
+                else -> false
+            }
+        }
 
         fun frameCapFps(value: String?): Int = value?.toIntOrNull()?.takeIf { it == 30 || it == 60 } ?: 0
 
@@ -399,6 +497,16 @@ data class Ps2Graphics(
     }
 }
 
+/**
+ * Saved renderer choice resolved to the exact core value for one
+ * launch, with the plain reason. Logged in the applied-settings
+ * snapshot so a report shows what actually ran.
+ */
+data class RendererResolution(
+    val applied: String,
+    val reason: String,
+)
+
 /** Every row a PS2 preset owns, as concrete saved values. */
 data class Ps2PresetBundle(
     val scale: String,
@@ -532,9 +640,8 @@ object Ps2PresetStore {
             }
             else -> return false
         }
-        // Commit, not apply: the launch snapshot reads these rows
-        // immediately after a preset tap on the optimizing screen,
-        // and the rows on disk must be the rows that launch.
+        // Commit, not apply: the game runs in another process, and
+        // the rows on disk must be the rows that launch.
         editor.commit()
         return true
     }

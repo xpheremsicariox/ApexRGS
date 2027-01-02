@@ -239,7 +239,7 @@ class BaseGameScreenViewModel(
 
     fun setRailAutoSaveEnabled(enabled: Boolean) {
         railAutoSaveEnabled.value = enabled
-        sharedPreferences.edit().putBoolean(PREF_AUTOSAVE, enabled).apply()
+        sharedPreferences.edit().putBoolean(PREF_AUTOSAVE, enabled).commit()
     }
 
     fun deleteRailAutoSave() {
@@ -331,9 +331,6 @@ class BaseGameScreenViewModel(
     }
 
     fun getGameState(): Flow<GameViewModelRetroGameView.GameState> = retroGameView.getGameState()
-
-    /** Start tap on the first-launch optimizing screen. */
-    fun confirmFirstLoadChoice(key: String) = retroGameView.confirmFirstLoadChoice(key)
 
     fun getSideEffects(): Flow<GameViewModelSideEffects.UiEffect> = sideEffects.getUiEffects()
 
@@ -542,7 +539,7 @@ class BaseGameScreenViewModel(
             val exposed =
                 systemCoreConfig.exposedSettings.map { it to false } +
                     systemCoreConfig.exposedAdvancedSettings.map { it to true }
-            // PS2 uses its own per-game controls. Never expose raw BIOS or renderer options for live editing.
+            // PS2 uses its own per-game controls (renderer included). Never expose raw BIOS or renderer options for live editing.
             if (ps2Keys != null || exposed.isEmpty()) {
                 railCoreOptions.value = emptyList()
                 return@launch
@@ -696,7 +693,8 @@ class BaseGameScreenViewModel(
             } else {
                 putString(prefKey, value)
             }
-            apply()
+            // Commit: next launch reads this from the game process.
+            commit()
         }
         if (option == null || !ApexMenuCoreOptions.isRestartRequired(option)) {
             viewModelScope.launch(Dispatchers.IO) {
@@ -732,7 +730,7 @@ class BaseGameScreenViewModel(
     fun setFastForwardSpeed(speed: Int) {
         if (!supportsFastForward || speed !in GamePlayback.multipliers) return
         playback.fastForwardSpeed.value = speed
-        sharedPreferences.edit().putInt(PREF_FF_SPEED, speed).apply()
+        sharedPreferences.edit().putInt(PREF_FF_SPEED, speed).commit()
         applyFrameSpeed()
     }
 
@@ -830,7 +828,7 @@ class BaseGameScreenViewModel(
         // Persist the player's choice so mute survives leaving the game.
         val editor = sharedPreferences.edit()
         editor.putBoolean(appContext.getString(R.string.pref_key_game_sound_enabled), enabled)
-        editor.apply()
+        editor.commit()
         syncAudioOutput()
     }
 
@@ -841,7 +839,7 @@ class BaseGameScreenViewModel(
         sharedPreferences
             .edit()
             .putInt(appContext.getString(R.string.pref_key_game_volume), clamped)
-            .apply()
+            .commit()
         LibretroDroid.setGameVolume(clamped)
     }
 

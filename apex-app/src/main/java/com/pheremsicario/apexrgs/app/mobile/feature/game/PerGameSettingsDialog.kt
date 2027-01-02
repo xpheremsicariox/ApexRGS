@@ -181,7 +181,7 @@ internal fun PerGameSettingsDialog(
                                         game.fileUri,
                                     )
                                 } else {
-                                    Ps2PerformanceCard(keys, rows)
+                                    Ps2PerformanceCard(keys, rows, game.fileUri)
                                 }
                             }
                         }

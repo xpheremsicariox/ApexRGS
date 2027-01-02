@@ -20,6 +20,10 @@ class PerGameSettingsTest {
             .edit()
             .putString(keys.aspectRatio, "16:9")
             .putString(keys.deinterlacing, "Bob TFF")
+            .putString(keys.renderer, "Software")
+            .putString(keys.swThreads, "4")
+            .putBoolean(keys.showFps, true)
+            .putBoolean(keys.fastBoot, false)
             .putString("unrelated_global_setting", "keep")
             .apply()
         LaunchCrashFlag.markStarted(prefs, ps2Key, 1000)
@@ -86,6 +90,11 @@ class PerGameSettingsTest {
         assertTrue(ps2Keys.frameCap in keys)
         assertTrue(ps2Keys.audioBuffer in keys)
         assertTrue(ps2Keys.aspectRatio in keys)
+        assertTrue(ps2Keys.renderer in keys)
+        assertTrue(ps2Keys.swThreads in keys)
+        assertTrue(ps2Keys.showFps in keys)
+        assertTrue(ps2Keys.fastBoot in keys)
+        assertTrue(ps2Keys.eeCycleRate in keys)
         assertEquals(
             listOf(PerformanceProfile.forGameKey(SystemID.PSP, pspKey)),
             GameSettingsReset.keys(SystemID.PSP, pspKey),

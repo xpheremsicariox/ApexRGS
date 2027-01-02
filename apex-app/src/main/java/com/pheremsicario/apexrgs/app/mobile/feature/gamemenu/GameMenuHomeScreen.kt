@@ -20,7 +20,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavController
 import com.alorma.compose.settings.storage.memory.rememberMemoryIntSettingState
 import com.pheremsicario.apexrgs.R
-import com.pheremsicario.apexrgs.app.mobile.feature.game.GameOptimizerDialog
+import com.pheremsicario.apexrgs.app.mobile.feature.game.GamePresetDialog
 import com.pheremsicario.apexrgs.app.mobile.feature.game.rememberGameProfile
 import com.pheremsicario.apexrgs.app.shared.GameMenuContract
 import com.pheremsicario.apexrgs.app.shared.game.CheatFormat
@@ -37,14 +37,14 @@ fun GameMenuHomeScreen(
     Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
         val game = gameMenuRequest.game
         val profile = rememberGameProfile(game)
-        var optimizing by rememberSaveable(game.fileUri) { mutableStateOf(false) }
-        if (optimizing) {
-            GameOptimizerDialog(game, profile, null) { optimizing = false }
+        var choosingPreset by rememberSaveable(game.fileUri) { mutableStateOf(false) }
+        if (choosingPreset) {
+            GamePresetDialog(game, profile, null) { choosingPreset = false }
         }
         ApexSettingsMenuLink(
-            title = { Text(stringResource(R.string.optimize_game)) },
-            subtitle = { Text(stringResource(R.string.optimize_hint)) },
-            onClick = { optimizing = true },
+            title = { Text(stringResource(R.string.perf_preset_game)) },
+            subtitle = { Text(stringResource(R.string.perf_preset_hint)) },
+            onClick = { choosingPreset = true },
         )
         var showCheats by rememberSaveable { mutableStateOf(false) }
         if (showCheats) CheatDialog(gameMenuRequest.game) { showCheats = false }

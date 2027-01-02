@@ -8,6 +8,8 @@ data class GameVideoSettings(
     val hdQuality: HDModeQuality?,
     val immersiveMode: Boolean,
     val batterySaver: Boolean = false,
+    /** Why the saver overlay is on: battery-preset, global-switch, both, or null. Logged every launch. */
+    val batterySaverSource: String? = null,
     val ps2Graphics: Ps2Graphics? = null,
 ) {
     // Reduce only the EGL buffer. Keep touch coordinates and the core's timing unchanged.

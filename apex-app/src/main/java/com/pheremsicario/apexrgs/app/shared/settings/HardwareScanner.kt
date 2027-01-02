@@ -23,7 +23,8 @@ import android.view.Display
  * throwaway EGL pbuffer context for the GPU strings.
  */
 object HardwareScanner {
-    private const val CACHE_KEY = "hardware_scan_cache_v1"
+    // v2: Vulkan device facts joined the scan; old caches rescan once.
+    private const val CACHE_KEY = "hardware_scan_cache_v2"
 
     data class GpuInfo(
         val renderer: String?,
@@ -51,7 +52,7 @@ object HardwareScanner {
                 cached!!
             } else {
                 scan(context, fingerprint, versionCode).also {
-                    prefs.edit().putString(CACHE_KEY, it.encode()).apply()
+                    prefs.edit().putString(CACHE_KEY, it.encode()).commit()
                 }
             }
         return scan.copy(thermalHeadroom = thermalHeadroom(context))
@@ -103,11 +104,24 @@ object HardwareScanner {
                     ?.toIntOrNull() ?: 0,
             lowLatencyAudioFeature =
                 context.packageManager.hasSystemFeature(PackageManager.FEATURE_AUDIO_LOW_LATENCY),
+            vulkanVersion = vulkanFeature(context, PackageManager.FEATURE_VULKAN_HARDWARE_VERSION),
+            vulkanLevel = vulkanFeature(context, PackageManager.FEATURE_VULKAN_HARDWARE_LEVEL),
             thermalHeadroom = thermalHeadroom(context),
             fingerprint = fingerprint,
             appVersionCode = versionCode,
         )
     }
+
+    /** Packed Vulkan feature version/level the device reports, 0 when absent. */
+    private fun vulkanFeature(
+        context: Context,
+        feature: String,
+    ): Int =
+        runCatching {
+            context.packageManager.systemAvailableFeatures
+                .firstOrNull { it.name == feature }
+                ?.version ?: 0
+        }.getOrDefault(0)
 
     private fun appVersionCode(context: Context): Long =
         runCatching {

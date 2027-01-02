@@ -1,7 +1,6 @@
 package com.pheremsicario.apexrgs.app.shared.game
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -9,20 +8,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CutCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,11 +49,11 @@ fun BaseGameScreen(
         gameScreen(viewModel)
     } else {
         val loading = gameState as? GameViewModelRetroGameView.GameState.Loading
-        val firstLoad = loading?.firstLoad
-        val coverUrl = firstLoad?.coverUrl ?: loading?.coverUrl
+        val coverUrl = loading?.coverUrl
         Box(modifier = Modifier.fillMaxSize()) {
-            // The game itself, shown while it loads: cover art
-            // behind a dark scrim, never a bare black wall.
+            // Minimal honest loading: the game itself (cover art
+            // behind a dark scrim), its title and a moving bar.
+            // No optimizing claims, no ticker, no preset gate.
             if (coverUrl != null) {
                 AsyncImage(
                     model = coverUrl,
@@ -97,113 +90,26 @@ fun BaseGameScreen(
                     letterSpacing = 1.sp,
                     color = Color(0xFFE1062C),
                 )
-                if (firstLoad != null) {
-                    // First launch (or material preset/hardware
-                    // change): title, moving bar, short ticker,
-                    // preset chips + Start.
+                loading?.title?.let { title ->
                     Text(
-                        text = firstLoad.title,
+                        text = title,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
                     )
+                }
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = Color(0xFFE1062C),
+                    trackColor = Color(0xFF241318),
+                )
+                val message = loading?.message
+                AnimatedVisibility(message != null) {
                     Text(
-                        text = firstLoad.heading,
-                        style = MaterialTheme.typography.titleMedium,
+                        text = message!!,
                         color = Color.White,
-                    )
-                    if (firstLoad.loading) {
-                        // Core load has no honest fraction; the bar
-                        // keeps moving instead of parking at 75%.
-                        LinearProgressIndicator(
-                            modifier = Modifier.fillMaxWidth(),
-                            color = Color(0xFFE1062C),
-                            trackColor = Color(0xFF241318),
-                        )
-                    } else {
-                        val animatedProgress by animateFloatAsState(
-                            targetValue = firstLoad.progress,
-                            label = "firstLoadProgress",
-                        )
-                        LinearProgressIndicator(
-                            progress = { animatedProgress },
-                            modifier = Modifier.fillMaxWidth(),
-                            color = Color(0xFFE1062C),
-                            trackColor = Color(0xFF241318),
-                        )
-                    }
-                    Text(
-                        text = firstLoad.step,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White,
                     )
-                    if (firstLoad.awaitingChoice) {
-                        firstLoad.reason?.let { reason ->
-                            Text(
-                                text = reason,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.85f),
-                            )
-                        }
-                        var selected by remember(firstLoad.title, firstLoad.defaultChoice) {
-                            mutableStateOf(firstLoad.defaultChoice)
-                        }
-                        PerformancePresetPicker(
-                            options =
-                                firstLoad.choices.mapNotNull {
-                                    PerformancePresetOptions.byKey(it.key)
-                                },
-                            selectedKey = selected,
-                            onSelect = { selected = it },
-                            dark = true,
-                        )
-                        Button(
-                            shape = CutCornerShape(6.dp),
-                            onClick = {
-                                selected?.let { viewModel.confirmFirstLoadChoice(it) }
-                            },
-                            enabled = selected != null,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(stringResource(R.string.first_load_start))
-                        }
-                    }
-                    // Short ticker: at most six plain lines.
-                    Column(
-                        modifier = Modifier.heightIn(max = 180.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        firstLoad.changes.takeLast(6).forEach { change ->
-                            Text(
-                                text = change,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.9f),
-                                maxLines = 2,
-                            )
-                        }
-                    }
-                } else {
-                    loading?.title?.let { title ->
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                        )
-                    }
-                    LinearProgressIndicator(
-                        modifier = Modifier.fillMaxWidth(),
-                        color = Color(0xFFE1062C),
-                        trackColor = Color(0xFF241318),
-                    )
-                    val message = loading?.message
-                    AnimatedVisibility(message != null) {
-                        Text(
-                            text = message!!,
-                            color = Color.White,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
                 }
             }
         }

@@ -62,7 +62,7 @@ class ControllerConfigsManager(
                 .get()
                 .edit()
                 .putString(key, controllerName)
-                .apply()
+                .commit()
         }
     }
 

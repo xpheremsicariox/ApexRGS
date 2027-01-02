@@ -23,6 +23,10 @@ object GameSettingsReset {
                 keys.presetBase,
                 keys.aspectRatio,
                 keys.deinterlacing,
+                keys.renderer,
+                keys.swThreads,
+                keys.showFps,
+                keys.fastBoot,
                 keys.autoTuning,
                 keys.autoTuningState,
             ) + keys.ownedKeys()
@@ -32,10 +36,11 @@ object GameSettingsReset {
 
     /**
      * Back to defaults: preset/profile and every per-game row are
-     * removed, so the next launch resolves Auto/core defaults again.
-     * Saves, cheats, name, cover and the first-load record are not
-     * settings and stay. The crash flag is cleared too: resetting
-     * is the acknowledgement.
+     * removed (renderer back to Auto, Clock Speed back to the global
+     * default), so the next launch resolves Auto/core defaults again
+     * and a bad renderer choice can never lock a game out. Saves,
+     * cheats, name and cover are not settings and stay. The crash
+     * flag is cleared too: resetting is the acknowledgement.
      */
     fun reset(
         prefs: SharedPreferences,
@@ -45,7 +50,8 @@ object GameSettingsReset {
         val editor = prefs.edit()
         keys(system, gameKey).forEach { editor.remove(it) }
         editor.remove(LaunchCrashFlag.preferenceKey(gameKey))
-        editor.apply()
+        // Commit: the game process must see the reset on next launch.
+        editor.commit()
     }
 }
 

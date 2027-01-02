@@ -334,8 +334,10 @@ object ApexMenuCoreOptions {
      * Controls that are useless in this app, out entirely: motion /
      * gyro / tilt (joysticks only, Mike's rule), texture dumping,
      * PINE, DEV9 and remote/netplay hooks nothing here can apply.
-     * On PS2 the renderer choice is out too: OpenGL only, Vulkan
-     * crashed Mike's phone and Software is not offered.
+     * On PS2 the raw renderer option stays out of this list because
+     * the deliberate per-game Renderer row (Auto/OpenGL/Vulkan/
+     * Software) in Display owns it; a second system-scoped row here
+     * would write a value the launch snapshot never reads.
      */
     private val uselessWords =
         listOf(

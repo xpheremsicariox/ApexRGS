@@ -371,14 +371,14 @@ internal fun MenuEditTouchControls(
     // Hoisted preset-owned rows: Display and Performance cards share
     // these states, so a preset tap moves chips in both tabs.
     val ps2Rows = ps2Keys?.let { rememberPs2PresetRows(it, profileState) }
-    var optimizing by remember(viewModel.menuGame) { mutableStateOf(false) }
-    if (optimizing) {
-        GameOptimizerDialog(
+    var choosingPreset by remember(viewModel.menuGame) { mutableStateOf(false) }
+    if (choosingPreset) {
+        GamePresetDialog(
             viewModel.menuGame,
             profileState,
             recentSpeed,
             onApplyPs2Preset = ps2Rows?.let { rows -> { key: String -> rows.applyPreset(key) } },
-        ) { optimizing = false }
+        ) { choosingPreset = false }
     }
     val hdModeState = booleanPreferenceState(R.string.pref_key_hd_mode, false)
     val hdQualityState =
@@ -765,10 +765,10 @@ internal fun MenuEditTouchControls(
     fun PlayMainCard() {
         MenuCard {
             ActionRow(
-                stringResource(R.string.optimize_game),
-                stringResource(R.string.optimize_hint),
+                stringResource(R.string.perf_preset_game),
+                stringResource(R.string.perf_preset_hint),
                 chevron = true,
-            ) { optimizing = true }
+            ) { choosingPreset = true }
             ActionRow(
                 stringResource(R.string.apex_menu_resume),
                 stringResource(R.string.apex_menu_resume_hint),
@@ -875,7 +875,7 @@ internal fun MenuEditTouchControls(
                 prefs
                     .edit()
                     .putString("apex_quick_menu_side", if (menuOnRight) "right" else "left")
-                    .apply()
+                    .commit()
             }
         }
     }
@@ -1909,7 +1909,7 @@ internal fun MenuEditTouchControls(
                 ApexRailTab.PERFORMANCE -> {
                     if (ps2Keys != null) {
                         item(key = "performance-ps2") {
-                            Ps2PerformanceCard(ps2Keys, ps2Rows!!)
+                            Ps2PerformanceCard(ps2Keys, ps2Rows!!, viewModel.menuGame.fileUri)
                         }
                     }
                     if (ps2Keys == null) {
@@ -2639,6 +2639,7 @@ private fun SwitchRow(
     checked: Boolean,
     enabled: Boolean = true,
     toggleWholeRow: Boolean = false,
+    changed: Boolean = false,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     Row(
@@ -2660,7 +2661,7 @@ private fun SwitchRow(
     ) {
         Column(Modifier.weight(1f)) {
             Text(
-                title,
+                if (changed) "$title  ●" else title,
                 color = if (enabled) Color.White else ApexSecondaryText,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -2699,6 +2700,11 @@ private fun SwitchRow(
  * settings screen: same rows, same keys, no duplicate definitions.
  * [viewModel] is null before launch, when there is no running game
  * to report active graphics from.
+ *
+ * Advanced rows live in accordion groups that expand in place, one
+ * at a time, each with a changed dot and plain info. Every row is a
+ * real ARMSX2 core option (docs.libretro.com/library/armsx2) or a
+ * frontend row labelled as such; invented options are not shown.
  */
 @Composable
 internal fun Ps2GraphicsCard(
@@ -2722,77 +2728,42 @@ internal fun Ps2GraphicsCard(
             )
         }
         Text(stringResource(R.string.ps2_graphics_restart), color = ApexSecondaryText, fontSize = 13.sp)
-        // One simple picker everywhere. Auto applies what this
-        // phone recommends (detection internal, no spec readout);
-        // tapping a preset batch-writes every owned row and the
-        // chips below move to the bundle values.
+        // Renderer is an explicit per-game pick, never preset-owned.
+        // The scan only resolves what Auto/Vulkan would launch as;
+        // the note says exactly that, including the Vulkan frontend
+        // fallback, so the chip never claims more than will run.
         val cardContext = LocalContext.current.applicationContext
-        val recommended by produceState<PerformanceProfile?>(null, gameFileUri) {
+        val scan by produceState<com.pheremsicario.apexrgs.app.shared.settings.HardwareScan?>(
+            null,
+            gameFileUri,
+        ) {
             value =
                 withContext(Dispatchers.IO) {
-                    val scan =
-                        runCatching {
-                            HardwareScanner.get(
-                                cardContext,
-                                SharedPreferencesHelper.getSharedPreferences(cardContext),
-                            )
-                        }.getOrNull()
-                    scan?.autoProfile(SystemID.PS2_DISC) ?: PerformanceProfile.BALANCED
+                    runCatching {
+                        HardwareScanner.get(
+                            cardContext,
+                            SharedPreferencesHelper.getSharedPreferences(cardContext),
+                        )
+                    }.getOrNull()
                 }
         }
-        var autoChosen by remember(rows.label) { mutableStateOf(false) }
-        if (rows.label == Ps2Graphics.CUSTOM) {
-            Text(
-                stringResource(R.string.perf_preset_custom_note),
-                color = ApexSecondaryText,
-                fontSize = 12.sp,
-            )
-        }
-        PerformancePresetPicker(
-            options = PerformancePresetOptions.forSystem(isPs2 = true),
-            selectedKey =
-                when {
-                    autoChosen -> Ps2Graphics.INHERIT
-                    rows.label == Ps2Graphics.CUSTOM -> null
-                    else -> rows.label
-                },
-            onSelect = { key ->
-                if (key == Ps2Graphics.INHERIT) {
-                    autoChosen = true
-                    recommended?.let { rows.applyPreset(it.key) }
-                } else {
-                    autoChosen = false
-                    rows.applyPreset(key)
-                }
+        val rendererChoice =
+            Ps2Graphics.rendererChoices.getOrNull(rows.renderer.value) ?: Ps2Graphics.RENDERER_AUTO
+        val resolved =
+            Ps2Graphics.resolveRenderer(rendererChoice, scan?.gpuRenderer, scan?.vulkanDevice ?: false)
+        ChipRow(
+            stringResource(R.string.ps2_renderer),
+            when (rendererChoice) {
+                Ps2Graphics.VULKAN -> stringResource(R.string.ps2_renderer_vulkan_note)
+                Ps2Graphics.SOFTWARE -> stringResource(R.string.ps2_renderer_software_note)
+                Ps2Graphics.OPENGL -> stringResource(R.string.ps2_renderer_opengl_note)
+                else -> stringResource(R.string.ps2_renderer_auto_note, resolved.applied)
             },
-            dark = true,
-        )
-        SwitchRow(
-            stringResource(R.string.ps2_graphics_adaptive),
-            stringResource(R.string.ps2_graphics_adaptive_hint),
-            checked = rows.adaptiveOutput.value,
-            toggleWholeRow = true,
-        ) {
-            rows.adaptiveOutput.value = it
-            rows.manualTweak()
-        }
-        ChipRow(
-            stringResource(R.string.ps2_graphics_scale),
-            stringResource(R.string.ps2_graphics_scale_hint),
-            listOf(auto, stringResource(R.string.ps2_graphics_native), "2×", "3×", "4×"),
-            rows.scale.value.coerceAtLeast(0),
-            enabled = !limited,
-        ) {
-            rows.scale.value = it
-            rows.manualTweak()
-        }
-        val aspect = indexPreferenceState(keys.aspectRatio, Ps2Graphics.aspectRatios.first(), Ps2Graphics.aspectRatios)
-        ChipRow(
-            stringResource(R.string.ps2_aspect),
-            stringResource(R.string.ps2_aspect_hint),
-            listOf("Auto", "4:3", "16:9", "Stretch"),
-            aspect.value.coerceAtLeast(0),
-        ) { aspect.value = it }
+            listOf(auto, Ps2Graphics.OPENGL, Ps2Graphics.VULKAN, Ps2Graphics.SOFTWARE),
+            rows.renderer.value.coerceAtLeast(0),
+            changed = rows.renderer.value != 0,
+        ) { rows.renderer.value = it }
+
         // Engine patch toggles, keyed by the disc CRC GameLoader
         // identified at boot (same keys it reads next start). No
         // CRC yet: rows stay visible but disabled with the reason.
@@ -2809,94 +2780,231 @@ internal fun Ps2GraphicsCard(
             }
         val widescreenPatch =
             booleanPreferenceState("${Ps2Extras.WIDESCREEN}_${releases.firstOrNull().orEmpty()}", false)
-        SwitchRow(
-            stringResource(R.string.ps2_widescreen_patch),
-            patchHint,
-            checked = widescreenPatch.value,
-            enabled = releases.isNotEmpty(),
-            toggleWholeRow = true,
-        ) { widescreenPatch.value = it }
-        val deinterlacing =
-            indexPreferenceState(keys.deinterlacing, Ps2Graphics.deinterlacings.first(), Ps2Graphics.deinterlacings)
-        ChipRow(
-            stringResource(R.string.ps2_deinterlacing),
-            stringResource(R.string.ps2_deinterlacing_hint),
-            Ps2Graphics.deinterlacings,
-            deinterlacing.value.coerceAtLeast(0),
-        ) { deinterlacing.value = it }
         val noInterlacingPatch =
             booleanPreferenceState("${Ps2Extras.DEINTERLACE}_${releases.firstOrNull().orEmpty()}", false)
-        SwitchRow(
-            stringResource(R.string.ps2_no_interlacing_patch),
-            patchHint,
-            checked = noInterlacingPatch.value,
-            enabled = releases.isNotEmpty(),
-            toggleWholeRow = true,
-        ) { noInterlacingPatch.value = it }
-        ChipRow(
-            stringResource(R.string.ps2_texture_filtering),
-            stringResource(R.string.ps2_texture_filtering_hint),
-            Ps2Graphics.textureFilters,
-            rows.textureFiltering.value.coerceAtLeast(0),
+
+        var expanded by remember(gameFileUri) { mutableStateOf<String?>(null) }
+
+        @Composable
+        fun Group(
+            id: String,
+            title: String,
+            description: String,
+            changed: Boolean,
+            content: @Composable () -> Unit,
         ) {
-            rows.textureFiltering.value = it
-            rows.manualTweak()
+            ApexChevronGroupRow(
+                title = title,
+                description = description,
+                scope = stringResource(R.string.apex_scope_this_game),
+                changed = changed,
+                expanded = expanded == id,
+                onToggle = { expanded = if (expanded == id) null else id },
+                content = content,
+            )
         }
-        ChipRow(
-            stringResource(R.string.ps2_trilinear),
-            null,
-            Ps2Graphics.trilinearFilters,
-            rows.trilinearFiltering.value.coerceAtLeast(0),
+
+        Group(
+            "display",
+            stringResource(R.string.ps2_group_display),
+            stringResource(R.string.ps2_group_display_hint),
+            changed =
+                rows.aspectRatio.value != 0 ||
+                    rows.deinterlacing.value != 0 ||
+                    widescreenPatch.value ||
+                    noInterlacingPatch.value,
         ) {
-            rows.trilinearFiltering.value = it
-            rows.manualTweak()
+            ChipRow(
+                stringResource(R.string.ps2_aspect),
+                stringResource(R.string.ps2_aspect_hint),
+                listOf("Auto", "4:3", "16:9", "Stretch"),
+                rows.aspectRatio.value.coerceAtLeast(0),
+                changed = rows.aspectRatio.value != 0,
+            ) { rows.aspectRatio.value = it }
+            ChipRow(
+                stringResource(R.string.ps2_deinterlacing),
+                stringResource(R.string.ps2_deinterlacing_hint),
+                Ps2Graphics.deinterlacings,
+                rows.deinterlacing.value.coerceAtLeast(0),
+                changed = rows.deinterlacing.value != 0,
+            ) { rows.deinterlacing.value = it }
+            SwitchRow(
+                stringResource(R.string.ps2_widescreen_patch),
+                patchHint,
+                checked = widescreenPatch.value,
+                enabled = releases.isNotEmpty(),
+                toggleWholeRow = true,
+                changed = widescreenPatch.value,
+            ) { widescreenPatch.value = it }
+            SwitchRow(
+                stringResource(R.string.ps2_no_interlacing_patch),
+                patchHint,
+                checked = noInterlacingPatch.value,
+                enabled = releases.isNotEmpty(),
+                toggleWholeRow = true,
+                changed = noInterlacingPatch.value,
+            ) { noInterlacingPatch.value = it }
         }
-        ChipRow(
-            stringResource(R.string.ps2_blending),
-            stringResource(R.string.ps2_blending_hint),
-            Ps2Graphics.blendingLevels,
-            rows.blendingAccuracy.value.coerceAtLeast(0),
+        Group(
+            "upscaling",
+            stringResource(R.string.ps2_group_upscaling),
+            stringResource(R.string.ps2_group_upscaling_hint),
+            changed =
+                rows.scale.value != 0 ||
+                    !rows.adaptiveOutput.value ||
+                    rows.textureFiltering.value != Ps2Graphics.textureFilters.indexOf("Bilinear (PS2)") ||
+                    rows.trilinearFiltering.value != 0 ||
+                    rows.anisotropicFiltering.value != 0 ||
+                    rows.fxaa.value,
         ) {
-            rows.blendingAccuracy.value = it
-            rows.manualTweak()
+            ChipRow(
+                stringResource(R.string.ps2_graphics_scale),
+                stringResource(R.string.ps2_graphics_scale_hint),
+                listOf(auto, stringResource(R.string.ps2_graphics_native), "2×", "3×", "4×"),
+                rows.scale.value.coerceAtLeast(0),
+                enabled = !limited,
+                changed = rows.scale.value != 0,
+            ) {
+                rows.scale.value = it
+                rows.manualTweak()
+            }
+            SwitchRow(
+                stringResource(R.string.ps2_graphics_adaptive),
+                stringResource(R.string.ps2_graphics_adaptive_hint),
+                checked = rows.adaptiveOutput.value,
+                toggleWholeRow = true,
+                changed = !rows.adaptiveOutput.value,
+            ) {
+                rows.adaptiveOutput.value = it
+                rows.manualTweak()
+            }
+            ChipRow(
+                stringResource(R.string.ps2_texture_filtering),
+                stringResource(R.string.ps2_texture_filtering_hint),
+                Ps2Graphics.textureFilters,
+                rows.textureFiltering.value.coerceAtLeast(0),
+                changed =
+                    rows.textureFiltering.value !=
+                        Ps2Graphics.textureFilters.indexOf("Bilinear (PS2)"),
+            ) {
+                rows.textureFiltering.value = it
+                rows.manualTweak()
+            }
+            ChipRow(
+                stringResource(R.string.ps2_trilinear),
+                null,
+                Ps2Graphics.trilinearFilters,
+                rows.trilinearFiltering.value.coerceAtLeast(0),
+                changed = rows.trilinearFiltering.value != 0,
+            ) {
+                rows.trilinearFiltering.value = it
+                rows.manualTweak()
+            }
+            ChipRow(
+                stringResource(R.string.ps2_anisotropic),
+                stringResource(R.string.ps2_anisotropic_hint),
+                listOf(auto, "Off", "2×", "4×", "8×", "16×"),
+                rows.anisotropicFiltering.value.coerceAtLeast(0),
+                changed = rows.anisotropicFiltering.value != 0,
+            ) {
+                rows.anisotropicFiltering.value = it
+                rows.manualTweak()
+            }
+            SwitchRow(
+                stringResource(R.string.ps2_fxaa),
+                stringResource(R.string.ps2_fxaa_hint),
+                checked = rows.fxaa.value,
+                toggleWholeRow = true,
+                changed = rows.fxaa.value,
+            ) {
+                rows.fxaa.value = it
+                rows.manualTweak()
+            }
         }
-        ChipRow(
-            stringResource(R.string.ps2_anisotropic),
-            stringResource(R.string.ps2_anisotropic_hint),
-            listOf(auto, "Off", "2×", "4×"),
-            rows.anisotropicFiltering.value.coerceAtLeast(0),
+        Group(
+            "software",
+            stringResource(R.string.ps2_group_software),
+            stringResource(R.string.ps2_group_software_hint),
+            changed = rows.swThreads.value != Ps2Graphics.swThreadCounts.indexOf("2"),
         ) {
-            rows.anisotropicFiltering.value = it
-            rows.manualTweak()
+            ChipRow(
+                stringResource(R.string.ps2_sw_threads),
+                stringResource(R.string.ps2_sw_threads_hint),
+                Ps2Graphics.swThreadCounts,
+                rows.swThreads.value.coerceAtLeast(0),
+                changed = rows.swThreads.value != Ps2Graphics.swThreadCounts.indexOf("2"),
+            ) { rows.swThreads.value = it }
+            Text(
+                stringResource(R.string.ps2_sw_note),
+                color = ApexSecondaryText,
+                fontSize = 12.sp,
+            )
         }
-        SwitchRow(
-            stringResource(R.string.ps2_fxaa),
-            stringResource(R.string.ps2_fxaa_hint),
-            checked = rows.fxaa.value,
-            toggleWholeRow = true,
+        Group(
+            "hardware",
+            stringResource(R.string.ps2_group_hardware),
+            stringResource(R.string.ps2_group_hardware_hint),
+            changed =
+                rows.blendingAccuracy.value != Ps2Graphics.blendingLevels.indexOf("Basic") ||
+                    rows.dithering.value != 0 ||
+                    !rows.mipmapping.value,
         ) {
-            rows.fxaa.value = it
-            rows.manualTweak()
+            ChipRow(
+                stringResource(R.string.ps2_blending),
+                stringResource(R.string.ps2_blending_hint),
+                Ps2Graphics.blendingLevels,
+                rows.blendingAccuracy.value.coerceAtLeast(0),
+                changed =
+                    rows.blendingAccuracy.value != Ps2Graphics.blendingLevels.indexOf("Basic"),
+            ) {
+                rows.blendingAccuracy.value = it
+                rows.manualTweak()
+            }
+            ChipRow(
+                stringResource(R.string.ps2_dithering),
+                null,
+                Ps2Graphics.ditherings,
+                rows.dithering.value.coerceAtLeast(0),
+                changed = rows.dithering.value != 0,
+            ) {
+                rows.dithering.value = it
+                rows.manualTweak()
+            }
+            SwitchRow(
+                stringResource(R.string.ps2_mipmapping),
+                null,
+                checked = rows.mipmapping.value,
+                toggleWholeRow = true,
+                changed = !rows.mipmapping.value,
+            ) {
+                rows.mipmapping.value = it
+                rows.manualTweak()
+            }
         }
-        ChipRow(
-            stringResource(R.string.ps2_dithering),
-            null,
-            Ps2Graphics.ditherings,
-            rows.dithering.value.coerceAtLeast(0),
+        Group(
+            "system",
+            stringResource(R.string.ps2_group_system),
+            stringResource(R.string.ps2_group_system_hint),
+            changed = rows.showFps.value || !rows.fastBoot.value,
         ) {
-            rows.dithering.value = it
-            rows.manualTweak()
+            SwitchRow(
+                stringResource(R.string.ps2_show_fps),
+                stringResource(R.string.ps2_show_fps_hint),
+                checked = rows.showFps.value,
+                toggleWholeRow = true,
+                changed = rows.showFps.value,
+            ) { rows.showFps.value = it }
+            SwitchRow(
+                stringResource(R.string.ps2_fast_boot),
+                stringResource(R.string.ps2_fast_boot_hint),
+                checked = rows.fastBoot.value,
+                toggleWholeRow = true,
+                changed = !rows.fastBoot.value,
+            ) { rows.fastBoot.value = it }
         }
-        SwitchRow(
-            stringResource(R.string.ps2_mipmapping),
-            null,
-            checked = rows.mipmapping.value,
-            toggleWholeRow = true,
-        ) {
-            rows.mipmapping.value = it
-            rows.manualTweak()
+        if (limited) {
+            Text(stringResource(R.string.ps2_graphics_limited), color = ApexSecondaryText, fontSize = 12.sp)
         }
-        Text(stringResource(R.string.ps2_graphics_limited), color = ApexSecondaryText, fontSize = 12.sp)
     }
 }
 
@@ -2904,77 +3012,206 @@ internal fun Ps2GraphicsCard(
 internal fun Ps2PerformanceCard(
     keys: Ps2Graphics.Keys,
     rows: Ps2PresetRows,
+    gameFileUri: String,
 ) {
     MenuCard(stringResource(R.string.ps2_perf_title)) {
-        AutomaticTuningRow(rows)
         Text(stringResource(R.string.ps2_perf_restart), color = ApexSecondaryText, fontSize = 13.sp)
-        ChipRow(
-            stringResource(R.string.ps2_ee_cycle_rate),
-            stringResource(R.string.ps2_ee_cycle_rate_hint),
-            listOf("50%", "60%", "75%", "100%", "130%", "180%", "300%"),
-            rows.eeCycleRate.value.coerceAtLeast(0),
+        var expanded by remember(gameFileUri) { mutableStateOf<String?>("tuning") }
+
+        @Composable
+        fun Group(
+            id: String,
+            title: String,
+            description: String,
+            changed: Boolean,
+            content: @Composable () -> Unit,
         ) {
-            rows.eeCycleRate.value = it
-            rows.manualTweak()
+            ApexChevronGroupRow(
+                title = title,
+                description = description,
+                scope = stringResource(R.string.apex_scope_this_game),
+                changed = changed,
+                expanded = expanded == id,
+                onToggle = { expanded = if (expanded == id) null else id },
+                content = content,
+            )
         }
-        ChipRow(
-            stringResource(R.string.ps2_ee_cycle_skip),
-            stringResource(R.string.ps2_ee_cycle_skip_hint),
-            listOf("Off", "Mild", "Moderate", "Maximum"),
-            rows.eeCycleSkip.value.coerceAtLeast(0),
+
+        val clockIndex = Ps2Graphics.eeCycleRates.indexOf(Ps2Graphics.CLOCK_DEFAULT)
+        Group(
+            "tuning",
+            stringResource(R.string.ps2_group_tuning),
+            stringResource(R.string.ps2_group_tuning_hint),
+            changed =
+                rows.label != Ps2Graphics.INHERIT ||
+                    rows.autoTuning.value ||
+                    rows.eeCycleRate.value != clockIndex,
         ) {
-            rows.eeCycleSkip.value = it
-            rows.manualTweak()
+            // One simple picker everywhere. Auto applies what this
+            // phone recommends (detection internal, no spec readout);
+            // tapping a preset batch-writes every owned row and the
+            // chips move to the bundle values. Renderer is not
+            // preset-owned and never flips on a preset tap.
+            val cardContext = LocalContext.current.applicationContext
+            val recommended by produceState<PerformanceProfile?>(null, gameFileUri) {
+                value =
+                    withContext(Dispatchers.IO) {
+                        val scan =
+                            runCatching {
+                                HardwareScanner.get(
+                                    cardContext,
+                                    SharedPreferencesHelper.getSharedPreferences(cardContext),
+                                )
+                            }.getOrNull()
+                        scan?.autoProfile(SystemID.PS2_DISC) ?: PerformanceProfile.BALANCED
+                    }
+            }
+            var autoChosen by remember(rows.label) { mutableStateOf(false) }
+            if (rows.label == Ps2Graphics.CUSTOM) {
+                Text(
+                    stringResource(R.string.perf_preset_custom_note),
+                    color = ApexSecondaryText,
+                    fontSize = 12.sp,
+                )
+            }
+            PerformancePresetPicker(
+                options = PerformancePresetOptions.forSystem(isPs2 = true),
+                selectedKey =
+                    when {
+                        autoChosen -> Ps2Graphics.INHERIT
+                        rows.label == Ps2Graphics.CUSTOM -> null
+                        else -> rows.label
+                    },
+                onSelect = { key ->
+                    if (key == Ps2Graphics.INHERIT) {
+                        autoChosen = true
+                        recommended?.let { rows.applyPreset(it.key) }
+                    } else {
+                        autoChosen = false
+                        rows.applyPreset(key)
+                    }
+                },
+                dark = true,
+            )
+            AutomaticTuningRow(rows)
+            ChipRow(
+                stringResource(R.string.ps2_clock_speed),
+                stringResource(R.string.ps2_clock_speed_hint),
+                listOf("50%", "60%", "75%", "100%", "130%", "180%", "300%"),
+                rows.eeCycleRate.value.coerceAtLeast(0),
+                changed = rows.eeCycleRate.value != clockIndex,
+            ) {
+                rows.eeCycleRate.value = it
+                rows.clockTweaked()
+            }
+            if (rows.clockOwnRow) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.ps2_clock_scope_game, rows.globalClock),
+                        color = ApexSecondaryText,
+                        fontSize = 12.sp,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { rows.clearClockToGlobal() }) {
+                        Text(stringResource(R.string.ps2_clock_use_global), color = ApexAccent)
+                    }
+                }
+            } else {
+                Text(
+                    stringResource(R.string.ps2_clock_scope_global, rows.globalClock),
+                    color = ApexSecondaryText,
+                    fontSize = 12.sp,
+                )
+            }
         }
-        SwitchRow(
-            stringResource(R.string.ps2_mtvu),
-            stringResource(R.string.ps2_mtvu_hint),
-            checked = rows.mtvu.value,
-            toggleWholeRow = true,
+        Group(
+            "recompiler",
+            stringResource(R.string.ps2_group_recompiler),
+            stringResource(R.string.ps2_group_recompiler_hint),
+            changed = rows.eeCycleSkip.value != 0 || !rows.mtvu.value || !rows.instantVu1.value,
         ) {
-            rows.mtvu.value = it
-            rows.manualTweak()
+            ChipRow(
+                stringResource(R.string.ps2_ee_cycle_skip),
+                stringResource(R.string.ps2_ee_cycle_skip_hint),
+                listOf("Off", "Mild", "Moderate", "Maximum"),
+                rows.eeCycleSkip.value.coerceAtLeast(0),
+                changed = rows.eeCycleSkip.value != 0,
+            ) {
+                rows.eeCycleSkip.value = it
+                rows.manualTweak()
+            }
+            SwitchRow(
+                stringResource(R.string.ps2_mtvu),
+                stringResource(R.string.ps2_mtvu_hint),
+                checked = rows.mtvu.value,
+                toggleWholeRow = true,
+                changed = !rows.mtvu.value,
+            ) {
+                rows.mtvu.value = it
+                rows.manualTweak()
+            }
+            SwitchRow(
+                stringResource(R.string.ps2_instant_vu1),
+                stringResource(R.string.ps2_instant_vu1_hint),
+                checked = rows.instantVu1.value,
+                toggleWholeRow = true,
+                changed = !rows.instantVu1.value,
+            ) {
+                rows.instantVu1.value = it
+                rows.manualTweak()
+            }
         }
-        SwitchRow(
-            stringResource(R.string.ps2_instant_vu1),
-            stringResource(R.string.ps2_instant_vu1_hint),
-            checked = rows.instantVu1.value,
-            toggleWholeRow = true,
+        Group(
+            "hardware",
+            stringResource(R.string.ps2_group_hardware),
+            stringResource(R.string.ps2_group_hardware_perf_hint),
+            changed = rows.hwDownloadMode.value != 0,
         ) {
-            rows.instantVu1.value = it
-            rows.manualTweak()
+            ChipRow(
+                stringResource(R.string.ps2_hw_download),
+                stringResource(R.string.ps2_hw_download_hint),
+                Ps2Graphics.hwDownloadModes,
+                rows.hwDownloadMode.value.coerceAtLeast(0),
+                changed = rows.hwDownloadMode.value != 0,
+            ) {
+                rows.hwDownloadMode.value = it
+                rows.manualTweak()
+            }
         }
-        ChipRow(
-            stringResource(R.string.ps2_frame_cap),
-            stringResource(R.string.ps2_frame_cap_hint),
-            listOf(stringResource(R.string.ps2_frame_cap_native), "30", "60"),
-            rows.frameCap.value.coerceAtLeast(0),
+        Group(
+            "frame-audio",
+            stringResource(R.string.ps2_group_frame_audio),
+            stringResource(R.string.ps2_group_frame_audio_hint),
+            changed =
+                rows.frameCap.value != 0 ||
+                    rows.audioBuffer.value != Ps2Graphics.audioBuffers.indexOf("standard"),
         ) {
-            rows.frameCap.value = it
-            LibretroDroid.setFrameCap(Ps2Graphics.frameCapFps(Ps2Graphics.frameCaps.getOrNull(it)))
-            rows.manualTweak()
-        }
-        ChipRow(
-            stringResource(R.string.ps2_hw_download),
-            stringResource(R.string.ps2_hw_download_hint),
-            Ps2Graphics.hwDownloadModes,
-            rows.hwDownloadMode.value.coerceAtLeast(0),
-        ) {
-            rows.hwDownloadMode.value = it
-            rows.manualTweak()
-        }
-        ChipRow(
-            stringResource(R.string.ps2_audio_buffer),
-            stringResource(R.string.ps2_audio_buffer_hint),
-            listOf(
-                stringResource(R.string.ps2_audio_buffer_large),
-                stringResource(R.string.ps2_audio_buffer_standard),
-                stringResource(R.string.ps2_audio_buffer_low),
-            ),
-            rows.audioBuffer.value.coerceAtLeast(0),
-        ) {
-            rows.audioBuffer.value = it
-            rows.manualTweak()
+            ChipRow(
+                stringResource(R.string.ps2_frame_cap),
+                stringResource(R.string.ps2_frame_cap_hint),
+                listOf(stringResource(R.string.ps2_frame_cap_native), "30", "60"),
+                rows.frameCap.value.coerceAtLeast(0),
+                changed = rows.frameCap.value != 0,
+            ) {
+                rows.frameCap.value = it
+                LibretroDroid.setFrameCap(Ps2Graphics.frameCapFps(Ps2Graphics.frameCaps.getOrNull(it)))
+                rows.manualTweak()
+            }
+            ChipRow(
+                stringResource(R.string.ps2_audio_buffer),
+                stringResource(R.string.ps2_audio_buffer_hint),
+                listOf(
+                    stringResource(R.string.ps2_audio_buffer_large),
+                    stringResource(R.string.ps2_audio_buffer_standard),
+                    stringResource(R.string.ps2_audio_buffer_low),
+                ),
+                rows.audioBuffer.value.coerceAtLeast(0),
+                changed =
+                    rows.audioBuffer.value != Ps2Graphics.audioBuffers.indexOf("standard"),
+            ) {
+                rows.audioBuffer.value = it
+                rows.manualTweak()
+            }
         }
     }
 }
@@ -2987,7 +3224,7 @@ private fun ChipRow(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
 ) {
-    ChipRow(title, null, options, selectedIndex, true, onSelect)
+    ChipRow(title, null, options, selectedIndex, enabled = true, onSelect = onSelect)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -2998,15 +3235,16 @@ private fun ChipRow(
     options: List<String>,
     selectedIndex: Int,
     enabled: Boolean = true,
+    changed: Boolean = false,
     onSelect: (Int) -> Unit,
 ) {
     if (ApexMenuCoreOptions.usesSelectRow(options.size)) {
-        SelectRow(title, subtitle, options, selectedIndex, enabled, onSelect)
+        SelectRow(if (changed) "$title  ●" else title, subtitle, options, selectedIndex, enabled, onSelect)
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(
-            title,
+            if (changed) "$title  ●" else title,
             color = if (enabled) Color.White else ApexSecondaryText,
             fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold,
