@@ -53,6 +53,41 @@ class ApexMenuCoreOptionsTest {
     }
 
     @Test
+    fun uselessOptionsAreOutEntirely() {
+        val options =
+            listOf(
+                option("core_gyro_sensitivity", "Gyro sensitivity"),
+                option("core_tilt_controls", "Tilt controls"),
+                option("core_motion_sensor", "Motion sensor"),
+                option("core_texture_dump", "Texture dumping"),
+                option("core_pine_server", "PINE server"),
+                option("core_dev9_hdd", "DEV9 hard disk"),
+                option("core_netplay", "Netplay"),
+                option("core_widescreen", "Widescreen"),
+            )
+        val visible =
+            ApexMenuCoreOptions.visibleOptions(options, "PlayStation 2").map { it.key }
+        assertEquals(listOf("core_widescreen"), visible)
+        val renderer =
+            ApexMenuCoreOption(
+                key = "armsx2_renderer",
+                title = "Renderer",
+                values =
+                    listOf(
+                        "OpenGL" to "OpenGL",
+                        "Vulkan" to "Vulkan",
+                        "Software" to "Software",
+                    ),
+                current = "OpenGL",
+            )
+        assertTrue(
+            ApexMenuCoreOptions
+                .visibleOptions(listOf(renderer), "PlayStation 2")
+                .isEmpty(),
+        )
+    }
+
+    @Test
     fun dolphinSpeedAndCheatsHaveOneControlEach() {
         val options =
             dolphin +
@@ -74,7 +109,11 @@ class ApexMenuCoreOptionsTest {
     }
 
     @Test
-    fun everyOptionLandsInExactlyOneFixGroup() {
+    fun fixesAreCatchAllOnlyNoDuplicatesWithOtherTabs() {
+        // Display/Performance/Controller options never repeat under
+        // Fixes; only leftovers land there, each in exactly one
+        // group, and post-filter counts leave empty groups at zero
+        // (the UI hides those).
         val all =
             dolphin +
                 listOf(
@@ -82,11 +121,32 @@ class ApexMenuCoreOptionsTest {
                     option("mystery_option", "Mystery"),
                     option("core_software_renderer", "Software renderer"),
                     option("game_specific_hack", "Game hack"),
+                    option("ppsspp_analog_axis_scale", "Analog Axis Scale", "1.0"),
+                    option("pcsx_rearmed_bios", "BIOS", "auto"),
+                    option("pcsx_rearmed_memcard2", "Second memory card", "disabled"),
                 )
         val grouped =
             ApexFixGroup.entries.flatMap { ApexMenuCoreOptions.fixOptions(all, it) }
-        assertEquals(all.size, grouped.size)
-        assertEquals(all.map { it.key }.toSet(), grouped.map { it.key }.toSet())
+        assertEquals(
+            setOf(
+                "mystery_option",
+                "game_specific_hack",
+                "pcsx_rearmed_bios",
+                "pcsx_rearmed_memcard2",
+            ),
+            grouped.map { it.key }.toSet(),
+        )
+        assertEquals(grouped.size, grouped.map { it.key }.toSet().size)
+        val counts =
+            ApexFixGroup.entries.associateWith {
+                ApexMenuCoreOptions.fixOptions(all, it).size
+            }
+        assertEquals(grouped.size, counts.values.sum())
+        assertEquals(0, counts[ApexFixGroup.DISPLAY])
+        assertEquals(0, counts[ApexFixGroup.UPSCALING])
+        assertEquals(0, counts[ApexFixGroup.RECOMPILER])
+        assertEquals(0, counts[ApexFixGroup.SOFTWARE])
+        assertEquals(2, counts[ApexFixGroup.GAMEDB])
         assertEquals(
             ApexFixGroup.GAMEDB,
             ApexMenuCoreOptions.fixGroup(option("mystery_option", "Mystery")),
@@ -163,6 +223,32 @@ class ApexMenuCoreOptionsTest {
     }
 
     @Test
+    fun clockExtrasLandInPerformanceAndPceOverclockIsRestartOnly() {
+        // Clock rows cores surface as extras (not curated exposed
+        // settings) still land in Performance, never Display/Fixes.
+        val clocks =
+            listOf(
+                option("ppsspp_locked_cpu_speed", "Locked CPU Speed", "disabled"),
+                option("snes9x_overclock", "SuperFX Frequency", "100%"),
+                option("snes9x_overclock_cycles", "Reduce Slowdown (Hack, Unsafe)", "disabled"),
+                option("genesis_plus_gx_overclock", "CPU Speed", "100%"),
+                option("reicast_sh4clock", "SH4 CPU under/overclock", "200MHz"),
+                option("mupen64plus-virefresh", "VI Refresh (Overclock)", "auto"),
+                option("mame2003-plus_cpu_clock_scale", "CPU Clock Scale", "100"),
+                option("fbneo-cpu-speed-adjust", "CPU speed", "100%"),
+            )
+        for (clock in clocks) {
+            assertTrue(clock.key, ApexMenuCoreOptions.isPerformance(clock))
+            assertFalse(clock.key, ApexMenuCoreOptions.isDisplay(clock))
+        }
+        // Beetle PCE Fast overclock is restart-only upstream: it
+        // persists and labels next-start instead of live-pushing.
+        val pce = option("pce_ocmultiplier", "CPU Overclock Multiplier", "1")
+        assertTrue(ApexMenuCoreOptions.isPerformance(pce))
+        assertTrue(ApexMenuCoreOptions.isRestartRequired(pce))
+    }
+
+    @Test
     fun psxOptionsClassifyAndRestartCorrectly() {
         val drc = option("pcsx_rearmed_drc", "Dynamic recompiler (fast CPU)", "enabled")
         val bios = option("pcsx_rearmed_bios", "BIOS", "auto")
@@ -189,6 +275,18 @@ class ApexMenuCoreOptionsTest {
         assertEquals(ApexFixGroup.HARDWARE, ApexMenuCoreOptions.fixGroup(bios))
         assertEquals(ApexFixGroup.MEMORY, ApexMenuCoreOptions.fixGroup(memcard))
         assertEquals(ApexFixGroup.HARDWARE, ApexMenuCoreOptions.fixGroup(multitap))
+        // Catch-all: Performance/Display PSX options stay out of
+        // Fixes; BIOS/memcard/multitap leftovers stay in.
+        val psx = listOf(drc, bios, frameskipNew, enhancement, memcard, multitap)
+        val psxFixes =
+            ApexFixGroup.entries
+                .flatMap { ApexMenuCoreOptions.fixOptions(psx, it) }
+                .map { it.key }
+                .toSet()
+        assertEquals(
+            setOf("pcsx_rearmed_bios", "pcsx_rearmed_memcard2", "pcsx_rearmed_multitap"),
+            psxFixes,
+        )
     }
 
     @Test
@@ -213,6 +311,16 @@ class ApexMenuCoreOptionsTest {
         assertTrue(ApexMenuCoreOptions.isController(deadzone))
         assertTrue(ApexMenuCoreOptions.isController(purupuru))
         assertFalse(ApexMenuCoreOptions.isDisplay(deadzone))
+        // Catch-all: HLE (Performance), resolution (Display) and the
+        // controller rows stay out of Fixes; VMU and alpha sorting
+        // are leftovers and stay in.
+        val flycast = listOf(pacing, hle, res, vmu, alpha, deadzone, purupuru)
+        val flycastFixes =
+            ApexFixGroup.entries
+                .flatMap { ApexMenuCoreOptions.fixOptions(flycast, it) }
+                .map { it.key }
+                .toSet()
+        assertEquals(setOf("reicast_per_content_vmus", "reicast_alpha_sorting"), flycastFixes)
     }
 
     @Test
@@ -243,6 +351,12 @@ class ApexMenuCoreOptionsTest {
         assertFalse(analog in ApexMenuCoreOptions.displayOptions(all))
         assertFalse(analog in ApexMenuCoreOptions.performanceOptions(all))
         assertEquals(ApexFixGroup.HARDWARE, ApexMenuCoreOptions.fixGroup(analog))
+        // Controller options never repeat under Fixes either.
+        assertTrue(
+            ApexFixGroup.entries.none {
+                analog in ApexMenuCoreOptions.fixOptions(all, it)
+            },
+        )
     }
 
     @Test

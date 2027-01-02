@@ -17,11 +17,10 @@ fun rememberSafePreferenceIndexSettingState(
     values: List<String>,
     defaultValue: String,
     preferences: SharedPreferences = PreferenceManager.getDefaultSharedPreferences(LocalContext.current),
-): SafeIndexPreferenceSettingValueState {
-    return remember {
+): SafeIndexPreferenceSettingValueState =
+    remember {
         SafeIndexPreferenceSettingValueState(preferences, key, values, defaultValue)
     }
-}
 
 class SafeIndexPreferenceSettingValueState(
     private val preferences: SharedPreferences,
@@ -34,7 +33,7 @@ class SafeIndexPreferenceSettingValueState(
     override var value: Int
         set(index) {
             _value = values[index]
-            preferences.edit { putString(key, _value) }
+            preferences.edit(commit = true) { putString(key, _value) }
         }
         get() = values.indexOf(_value)
 

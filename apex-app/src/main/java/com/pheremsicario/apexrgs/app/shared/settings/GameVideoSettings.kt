@@ -8,6 +8,8 @@ data class GameVideoSettings(
     val hdQuality: HDModeQuality?,
     val immersiveMode: Boolean,
     val batterySaver: Boolean = false,
+    /** Why the saver overlay is on: battery-preset, global-switch, both, or null. Logged every launch. */
+    val batterySaverSource: String? = null,
     val ps2Graphics: Ps2Graphics? = null,
 ) {
     // Reduce only the EGL buffer. Keep touch coordinates and the core's timing unchanged.
@@ -19,10 +21,13 @@ data class GameVideoSettings(
                 else -> profile.maxHeight
             }
 
+    // The materialized adaptive row decides; the profile label no
+    // longer forces it. Quality's bundle simply writes it off.
     val adaptivePs2Output: Boolean
         get() =
-            ps2Graphics != null && ps2Graphics.adaptiveOutput && !batterySaver &&
-                profile != PerformanceProfile.QUALITY &&
+            ps2Graphics != null &&
+                ps2Graphics.adaptiveOutput &&
+                !batterySaver &&
                 (ps2Graphics.scale == null || ps2Graphics.scale == "auto" || ps2Graphics.scale == "1x")
 
     fun resolve(

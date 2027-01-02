@@ -26,6 +26,7 @@ import com.pheremsicario.apexrgs.lib.bios.BiosManager
 import com.pheremsicario.apexrgs.lib.bios.Ps2BiosStore
 import com.pheremsicario.apexrgs.lib.core.CoreVariable
 import com.pheremsicario.apexrgs.lib.core.CoreVariablesManager
+import com.pheremsicario.apexrgs.lib.core.Ps2CoreConfig
 import com.pheremsicario.apexrgs.lib.core.Ps2Engine
 import com.pheremsicario.apexrgs.lib.core.Ps2Extras
 import com.pheremsicario.apexrgs.lib.library.ApexLibrary
@@ -125,7 +126,8 @@ class GameLoader(
 
                 val quickSaveData =
                     prepareSave(GameLoaderError.AutoState) {
-                        if (!armsx2 && systemCoreConfig.statesSupported &&
+                        if (!armsx2 &&
+                            systemCoreConfig.statesSupported &&
                             loadSave &&
                             !savesCoherencyEngine.shouldDiscardAutoSaveState(
                                 game,
@@ -176,16 +178,34 @@ class GameLoader(
                         directoriesManager.getSystemDirectory()
                     }
 
+                if (armsx2) {
+                    // Before the core view exists, under every root
+                    // the core is handed; logged so a warning-box
+                    // report shows exactly which routes were tried.
+                    val written =
+                        Ps2CoreConfig.suppressUnsafeWarnings(
+                            systemDirectory,
+                            directoriesManager.getSavesDirectory(),
+                        )
+                    Timber.i("PS2 unsafe-settings warnings off via %s", written.joinToString())
+                }
                 val releases = ps2Boot?.discs.orEmpty().map { requireNotNull(it.crc) }
                 val ps2Options =
                     if (prefs != null) {
-                        prefs.edit().putString(Ps2Extras.releaseKey(game.fileUri), releases.joinToString(",")).apply()
+                        prefs.edit().putString(Ps2Extras.releaseKey(game.fileUri), releases.joinToString(",")).commit()
                         val cheats =
-                            releases.distinct().map { crc ->
-                                Ps2Extras.stage(systemDirectory, crc, ps2Codes(crc))
-                            }.any { it }
+                            releases
+                                .distinct()
+                                .map { crc ->
+                                    Ps2Extras.stage(systemDirectory, crc, ps2Codes(crc))
+                                }.any { it }
                         val gameId = releases.first()
-                        listOf(CoreVariable("armsx2_cheats", if (cheats) "enabled" else "disabled")) +
+                        // Only real ARMSX2 core options are sent;
+                        // warning-box suppression is the ini merge
+                        // above, not invented variable spellings.
+                        listOf(
+                            CoreVariable("armsx2_cheats", if (cheats) "enabled" else "disabled"),
+                        ) +
                             listOf(Ps2Extras.WIDESCREEN, Ps2Extras.DEINTERLACE).map { option ->
                                 val enabled = prefs.getBoolean("${option}_$gameId", false)
                                 CoreVariable(option, if (enabled) "enabled" else "disabled")
@@ -203,7 +223,8 @@ class GameLoader(
                             // the per-game pad choice under, so the
                             // PCSX pad-type injection matches it.
                             gameKey = "${game.systemId}|${game.fileUri}",
-                        ).plus(ps2Options).toTypedArray()
+                        ).plus(ps2Options)
+                        .toTypedArray()
 
                 val discSerial =
                     when (systemCoreConfig.coreID) {

@@ -16,11 +16,10 @@ fun rememberSafePreferenceStringsSetSettingState(
     key: String,
     defaultValue: Set<String>,
     preferences: SharedPreferences = PreferenceManager.getDefaultSharedPreferences(LocalContext.current),
-): SafeStringsSetPreferenceSettingValueState {
-    return remember {
+): SafeStringsSetPreferenceSettingValueState =
+    remember {
         SafeStringsSetPreferenceSettingValueState(preferences, key, defaultValue)
     }
-}
 
 class SafeStringsSetPreferenceSettingValueState(
     private val preferences: SharedPreferences,
@@ -32,7 +31,7 @@ class SafeStringsSetPreferenceSettingValueState(
     override var value: Set<String>
         set(index) {
             _value = index
-            preferences.edit { putStringSet(key, _value) }
+            preferences.edit(commit = true) { putStringSet(key, _value) }
         }
         get() = _value.toSet()
 

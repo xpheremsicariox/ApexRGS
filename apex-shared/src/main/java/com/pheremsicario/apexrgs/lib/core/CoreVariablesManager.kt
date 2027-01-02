@@ -17,9 +17,32 @@ class CoreVariablesManager(
         systemCoreConfig: SystemCoreConfig,
         gameKey: String? = null,
     ): List<CoreVariable> {
-        // ARMSX2 gets a validated session config, including its per-game renderer and staged BIOS.
+        // ARMSX2 gets a validated session config, including its staged BIOS.
         // System-wide raw options must never override this snapshot.
-        if (systemCoreConfig.coreID == CoreID.ARMSX2) return systemCoreConfig.defaultSettings
+        // The session renderer (Auto/OpenGL/Vulkan/Software resolved
+        // per game) passes through, with one honest boundary: this
+        // frontend cannot negotiate a Vulkan hardware context yet
+        // (the LibretroDroid patch rejects RETRO_HW_CONTEXT_VULKAN),
+        // so a Vulkan value reaching here launches on OpenGL instead
+        // of asking the core for a context nobody can provide. The
+        // saved choice stays Vulkan and the launch log names the
+        // fallback. Software and sw_threads are real core options
+        // and pass through exactly as saved.
+        if (systemCoreConfig.coreID == CoreID.ARMSX2) {
+            val session =
+                systemCoreConfig.defaultSettings.map {
+                    if (it.key == "armsx2_renderer" && it.value !in setOf("OpenGL", "Software")) {
+                        CoreVariable(it.key, "OpenGL")
+                    } else {
+                        it
+                    }
+                }
+            return if (session.any { it.key == "armsx2_renderer" }) {
+                session
+            } else {
+                session + CoreVariable("armsx2_renderer", "OpenGL")
+            }
+        }
         val defaultMap = convertCoreVariablesToMap(systemCoreConfig.defaultSettings)
         val custom = convertCoreVariablesToMap(retrieveCustomCoreVariables(systemID, systemCoreConfig))
         // PPSSPP uses the same number for a fixed skip and the automatic limit. A saved

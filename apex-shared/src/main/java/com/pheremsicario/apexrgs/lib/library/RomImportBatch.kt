@@ -1,5 +1,7 @@
 package com.pheremsicario.apexrgs.lib.library
 
+import com.pheremsicario.apexrgs.lib.storage.ArchiveSafety
+import com.pheremsicario.apexrgs.lib.storage.ImportReport
 import com.pheremsicario.apexrgs.lib.storage.local.SevenZipArchive
 import java.io.Closeable
 import java.io.File
@@ -9,6 +11,7 @@ import java.io.OutputStream
 import java.io.RandomAccessFile
 import java.util.UUID
 import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
@@ -60,6 +63,14 @@ class RomImportBatch(
     private val buffer = ByteArray(128 * 1024)
     private var keepBackups = false
 
+    private val keptNames = mutableListOf<String>()
+    private val removedNames = mutableListOf<String>()
+    private val blockedNames = mutableListOf<String>()
+
+    /** Kept game files plus every unnecessary/harmful archive entry that was skipped. */
+    val report: ImportReport
+        get() = ImportReport(keptNames.toList(), removedNames.toList(), blockedNames.toList())
+
     init {
         require(RomImport.ownsFile(root, directory))
         if (!staging.mkdirs()) throw IOException("Could not stage ROM import")
@@ -88,20 +99,47 @@ class RomImportBatch(
             else -> {
                 begin(Phase.COPYING, sourceSize)
                 stage(safeName, source, if (arcade && extension == "zip") MAX_EXPANDED else Long.MAX_VALUE)
+                // An arcade set stays zipped for the core, so scan inside it:
+                // harmful/escaping entries are repacked out, never kept.
+                if (arcade && extension == "zip") sanitizeArcadeZip(safeName)
             }
         }
         if (processed != reported) report()
         require(files.size > before) { "No supported game files" }
     }
 
-    // Extract only game files, never archive paths. Reject ambiguous flattened tracks.
-    private fun gameEntry(path: String): String? {
+    private enum class EntryKind { KEEP, UNNECESSARY, BLOCKED }
+
+    // Extract only game files, never archive paths. Harmful or escaping
+    // entries are blocked and reported, not fatal to the whole import.
+    private fun classify(path: String): Pair<EntryKind, String?> {
+        if (ArchiveSafety.hasUnsafePath(path)) return EntryKind.BLOCKED to null
         val parts = path.replace('\\', '/').split('/')
-        require(!path.startsWith('/') && ".." !in parts)
-        if (parts.any { it.startsWith(".") || it == "__MACOSX" }) return null
+        if (parts.any { it.startsWith(".") || it == "__MACOSX" }) return EntryKind.UNNECESSARY to null
+        if (ArchiveSafety.isHarmful(path)) return EntryKind.BLOCKED to null
         val name = RomImport.safeFileName(path)
-        if (name.substringAfterLast('.').lowercase() in setOf("zip", "7z")) return null
-        return name.takeIf { RomImport.isAllowed(system, it) }
+        val extension = name.substringAfterLast('.').lowercase()
+        if (extension in setOf("zip", "7z")) return EntryKind.UNNECESSARY to null
+        val allowed = RomImport.isAllowed(system, name) || extension in ArchiveSafety.sidecarExtensions
+        return if (allowed) EntryKind.KEEP to name else EntryKind.UNNECESSARY to null
+    }
+
+    /** Skip an ignored entry in small chunks so cancellation stays responsive. */
+    private fun discard(
+        source: InputStream,
+        limit: Long,
+    ): Long {
+        val chunk = ByteArray(32 * 1024)
+        var total = 0L
+        while (true) {
+            checkActive()
+            val size = source.read(chunk)
+            if (size < 0) return total
+            if (size == 0) throw IOException("ROM read made no progress")
+            total += size
+            require(total <= limit)
+            advance(processed + size)
+        }
     }
 
     private fun unzip(input: InputStream) {
@@ -111,9 +149,38 @@ class RomImportBatch(
             while (true) {
                 val entry = zip.nextEntry ?: break
                 require(++entries <= MAX_ENTRIES)
-                val name = if (entry.isDirectory) null else gameEntry(entry.name)
-                // Consume ignored entries under the same limit, including unknown-size streams.
-                remaining -= stage(name, zip, remaining)
+                if (entry.isDirectory) continue
+                val (kind, name) = classify(entry.name)
+                val bomb =
+                    entry.size > 0 &&
+                        entry.compressedSize > 0 &&
+                        ArchiveSafety.exceedsRatio(entry.size, entry.compressedSize)
+                when {
+                    bomb || kind == EntryKind.BLOCKED -> {
+                        blockedNames += entry.name
+                        remaining -= discard(zip, remaining)
+                    }
+                    kind == EntryKind.UNNECESSARY -> {
+                        removedNames += entry.name
+                        remaining -= discard(zip, remaining)
+                    }
+                    else -> {
+                        val before = files.keys.toSet()
+                        val staged = stage(name, zip, remaining)
+                        remaining -= staged
+                        // Sizes unknown in the local header are known once read:
+                        // a bomb-shaped entry is pulled back out of staging.
+                        if (entry.compressedSize > 0 &&
+                            ArchiveSafety.exceedsRatio(staged, entry.compressedSize)
+                        ) {
+                            for (stagedName in files.keys - before) {
+                                files.remove(stagedName)?.delete()
+                                keptNames.remove(stagedName)
+                            }
+                            blockedNames += entry.name
+                        }
+                    }
+                }
             }
         }
     }
@@ -124,12 +191,14 @@ class RomImportBatch(
         arcadeBase: String?,
     ) {
         begin(Phase.READING_7Z, sourceSize)
+        var copied = 0L
         SevenZipArchive.withArchive(
             staging,
             input,
             sourceSize = sourceSize,
             onCopy = { bytes ->
                 checkActive()
+                copied = bytes
                 advance(bytes)
             },
         ) { archive ->
@@ -140,6 +209,11 @@ class RomImportBatch(
                 require(entry.size in 0..(MAX_EXPANDED - total))
                 total += entry.size
             }
+            // 7z gives no per-entry compressed size; guard the totals.
+            val compressed = sourceSize ?: copied.takeIf { it > 0 }
+            require(compressed == null || !ArchiveSafety.exceedsRatio(total, compressed)) {
+                "Archive expands too much for its size"
+            }
             begin(Phase.EXTRACTING_7Z, total)
             // Arcade cores expect a complete chip set in a single ZIP. Preserve already packaged sets.
             val repack =
@@ -148,6 +222,7 @@ class RomImportBatch(
                         !it.isDirectory && it.hasStream() && !it.name.endsWith(".zip", true)
                     }
             val output = if (repack) ZipOutputStream(output("$arcadeBase.zip").outputStream().buffered()) else null
+            var repacked = 0
             // Read in archive order so solid blocks only need to be decompressed once.
             val stream =
                 object : InputStream() {
@@ -164,24 +239,107 @@ class RomImportBatch(
                     checkActive()
                     val entry = archive.nextEntry ?: break
                     if (entry.isDirectory || !entry.hasStream()) continue
+                    val symlink =
+                        entry.hasWindowsAttributes &&
+                            entry.windowsAttributes and WINDOWS_REPARSE_POINT != 0
                     if (arcadeBase == null) {
-                        require(stage(gameEntry(entry.name), stream, entry.size) == entry.size)
+                        val (kind, name) =
+                            if (symlink) EntryKind.BLOCKED to null else classify(entry.name)
+                        when (kind) {
+                            EntryKind.BLOCKED -> {
+                                blockedNames += entry.name
+                                require(discard(stream, entry.size) == entry.size)
+                            }
+                            EntryKind.UNNECESSARY -> {
+                                removedNames += entry.name
+                                require(discard(stream, entry.size) == entry.size)
+                            }
+                            EntryKind.KEEP ->
+                                require(stage(name, stream, entry.size) == entry.size)
+                        }
                         continue
                     }
                     val path = entry.name.replace('\\', '/')
-                    require(entry.size > 0)
-                    require(!path.startsWith('/') && ".." !in path.split('/') && path.none { it.isISOControl() })
-                    if (zip == null) {
-                        require(stage(RomImport.safeFileName(path), stream, entry.size) == entry.size)
-                    } else {
-                        require(!path.endsWith(".zip", true))
-                        zip.putNextEntry(ZipEntry(path))
-                        require(copy(stream, zip, entry.size) == entry.size)
-                        zip.closeEntry()
+                    val parts = path.split('/')
+                    when {
+                        symlink ||
+                            ArchiveSafety.hasUnsafePath(path) ||
+                            ArchiveSafety.isHarmful(path) -> {
+                            blockedNames += entry.name
+                            require(discard(stream, entry.size) == entry.size)
+                        }
+                        parts.any { it.startsWith(".") || it == "__MACOSX" } ||
+                            (zip != null && path.endsWith(".zip", true)) -> {
+                            removedNames += entry.name
+                            require(discard(stream, entry.size) == entry.size)
+                        }
+                        zip == null ->
+                            require(stage(RomImport.safeFileName(path), stream, entry.size) == entry.size)
+                        else -> {
+                            require(path.none { it.isISOControl() })
+                            zip.putNextEntry(ZipEntry(path))
+                            require(copy(stream, zip, entry.size) == entry.size)
+                            zip.closeEntry()
+                            repacked++
+                        }
                     }
                 }
             }
+            if (repack) {
+                if (repacked == 0) {
+                    files.remove("$arcadeBase.zip")?.delete()
+                } else {
+                    keptNames += "$arcadeBase.zip"
+                }
+            }
         }
+    }
+
+    /** Repack an arcade ZIP without harmful/escaping entries; untouched sets keep their exact bytes. */
+    private fun sanitizeArcadeZip(name: String) {
+        val staged = files.getValue(name)
+        val entries =
+            ZipFile(staged).use { zip ->
+                zip.entries().toList().filterNot { it.isDirectory }
+            }
+        require(entries.size <= MAX_ENTRIES)
+        var expanded = 0L
+        var compressed = 0L
+        for (entry in entries) {
+            if (entry.size > 0) expanded += entry.size
+            if (entry.compressedSize > 0) compressed += entry.compressedSize
+        }
+        require(expanded <= MAX_EXPANDED)
+        val blocked =
+            entries.filter {
+                ArchiveSafety.hasUnsafePath(it.name) || ArchiveSafety.isHarmful(it.name)
+            }
+        if (ArchiveSafety.exceedsRatio(expanded, compressed)) {
+            blockedNames += entries.map { it.name }
+            files.remove(name)?.delete()
+            keptNames.remove(name)
+            return
+        }
+        if (blocked.isEmpty()) return
+        blockedNames += blocked.map { it.name }
+        val kept = entries - blocked.toSet()
+        if (kept.isEmpty()) {
+            files.remove(name)?.delete()
+            keptNames.remove(name)
+            return
+        }
+        val replacement = File(staging, ".repack-" + UUID.randomUUID())
+        ZipFile(staged).use { zip ->
+            ZipOutputStream(replacement.outputStream().buffered()).use { output ->
+                for (entry in kept) {
+                    checkActive()
+                    output.putNextEntry(ZipEntry(entry.name.replace('\\', '/')))
+                    zip.getInputStream(entry).use { copy(it, output, MAX_EXPANDED) }
+                    output.closeEntry()
+                }
+            }
+        }
+        check(replacement.renameTo(staged)) { "Cannot clean arcade set" }
     }
 
     private fun output(name: String): File {
@@ -195,11 +353,13 @@ class RomImportBatch(
         source: InputStream,
         limit: Long,
     ): Long {
+        val before = files.keys.toSet()
         val file = name?.let(::output)
         val total = file?.outputStream()?.buffered(buffer.size).use { sink -> copy(source, sink, limit) }
         if (file != null) {
             require(total > 0)
             if (playStation && file.extension.equals("raw", true)) normalizeRaw(file)
+            keptNames += files.keys - before
         }
         return total
     }
@@ -288,5 +448,6 @@ class RomImportBatch(
     private companion object {
         const val MAX_ENTRIES = 512
         const val MAX_EXPANDED = 16L * 1024 * 1024 * 1024
+        const val WINDOWS_REPARSE_POINT = 0x400
     }
 }

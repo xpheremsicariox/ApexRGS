@@ -7,6 +7,7 @@ import com.pheremsicario.apexrgs.lib.library.SystemFolders
 import com.pheremsicario.apexrgs.lib.library.SystemID
 import com.pheremsicario.apexrgs.lib.library.db.entity.Game
 import com.pheremsicario.apexrgs.lib.storage.DirectoriesManager
+import com.pheremsicario.apexrgs.lib.storage.ImportReport
 import com.pheremsicario.apexrgs.lib.storage.StorageFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -16,16 +17,20 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 
-class BiosManager(private val directoriesManager: DirectoriesManager) {
+class BiosManager(
+    private val directoriesManager: DirectoriesManager,
+) {
     private val crcLookup = SUPPORTED_BIOS.associateByNotNull { it.externalCRC32 }
     private val names =
-        SUPPORTED_BIOS.flatMap { listOfNotNull(it.libretroFileName, it.externalName) }
-            .map { it.lowercase() }.toSet()
+        SUPPORTED_BIOS
+            .flatMap { listOfNotNull(it.libretroFileName, it.externalName) }
+            .map { it.lowercase() }
+            .toSet()
 
-    suspend fun importFirmware(open: () -> InputStream?): Boolean =
+    suspend fun importFirmware(open: () -> InputStream?): ImportReport =
         withContext(Dispatchers.IO) {
             ensureBiosFolders()
-            importFirmwareBundle(
+            importFirmwareBundleReport(
                 directoriesManager.getSystemDirectory(),
                 SUPPORTED_BIOS,
                 open() ?: throw IOException("Cannot open firmware"),
@@ -125,8 +130,7 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
             .filter {
                 it.lastModified() < normalizeTimestamp(timestampMs) &&
                     !File(it.parentFile, ".${it.name}.imported").isFile
-            }
-            .forEach {
+            }.forEach {
                 Timber.d("Pruning old bios file: ${it.path}")
                 it.safeDelete()
             }

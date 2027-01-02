@@ -6,38 +6,10 @@ import org.junit.Test
 
 class GameplaySmoothnessTest {
     @Test
-    fun lowLatencyAudioRespectsTheSettingOnCapableDevices() {
-        assertTrue(
-            GameplaySmoothness.resolveLowLatencyAudio(
-                userEnabled = true,
-                lowRamDevice = false,
-                speedProfile = false,
-            ),
-        )
-        assertFalse(
-            GameplaySmoothness.resolveLowLatencyAudio(
-                userEnabled = false,
-                lowRamDevice = false,
-                speedProfile = false,
-            ),
-        )
-    }
-
-    @Test
-    fun crackleProneSessionsKeepTheStableAudioBuffer() {
-        assertFalse(
-            GameplaySmoothness.resolveLowLatencyAudio(
-                userEnabled = true,
-                lowRamDevice = true,
-                speedProfile = false,
-            ),
-        )
-        assertFalse(
-            GameplaySmoothness.resolveLowLatencyAudio(
-                userEnabled = true,
-                lowRamDevice = false,
-                speedProfile = true,
-            ),
-        )
+    fun lowLatencyAudioRespectsTheExplicitSetting() {
+        // No silent overrides: on means on for every system/profile,
+        // off (the default) means the stable buffer.
+        assertTrue(GameplaySmoothness.resolveLowLatencyAudio(userEnabled = true))
+        assertFalse(GameplaySmoothness.resolveLowLatencyAudio(userEnabled = false))
     }
 }

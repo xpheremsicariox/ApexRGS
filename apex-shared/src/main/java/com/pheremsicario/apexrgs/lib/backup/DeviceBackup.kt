@@ -10,6 +10,7 @@ import com.pheremsicario.apexrgs.lib.bios.importKnownFirmware
 import com.pheremsicario.apexrgs.lib.core.Ps2MemoryCards
 import com.pheremsicario.apexrgs.lib.library.SystemFolders
 import com.pheremsicario.apexrgs.lib.preferences.SharedPreferencesHelper
+import com.pheremsicario.apexrgs.lib.storage.ArchiveSafety
 import com.pheremsicario.apexrgs.lib.storage.DirectoriesManager
 import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControllerSettingsManager
 import java.io.File
@@ -17,7 +18,9 @@ import java.util.Properties
 import java.util.UUID
 
 /** Never copy a database, URI grant, account, executable or raw preferences directory across app IDs. */
-class DeviceBackup(private val context: Context) {
+class DeviceBackup(
+    private val context: Context,
+) {
     private val dirs = DirectoriesManager(context)
     private val external = checkNotNull(context.getExternalFilesDir(null))
     private val system = dirs.getSystemDirectory()
@@ -48,13 +51,14 @@ class DeviceBackup(private val context: Context) {
         uri: Uri,
         restore: Boolean,
         includeGames: Boolean,
+        checkActive: () -> Unit = {},
         progress: (String, Long) -> Unit,
     ): TransferArchive.Result {
         try {
             val resolver = context.contentResolver
             phase = if (restore) "Opening backup" else "Creating backup"
             val selected = roots.filterKeys { restore || includeGames || it != "roms" }
-            val transfer = TransferArchive(selected, ::validate) { progress(step, it) }
+            val transfer = TransferArchive(selected, ::validate, checkActive) { progress(step, it) }
             if (restore) {
                 archive = transfer
                 val result = transfer.restore(checkNotNull(resolver.openInputStream(uri)), includeGames)
@@ -65,8 +69,9 @@ class DeviceBackup(private val context: Context) {
             val written = transfer.write(checkNotNull(resolver.openOutputStream(uri, "w")))
             phase = "Verifying saved backup"
             val verified = transfer.verify(checkNotNull(resolver.openInputStream(uri)))
-            check(verified == written)
-            return verified
+            // Harmful files blocked at write time are not in the ZIP to verify.
+            check(verified == written.copy(blocked = verified.blocked))
+            return verified.copy(blocked = written.blocked)
         } finally {
             work.deleteRecursively()
         }
@@ -116,7 +121,8 @@ class DeviceBackup(private val context: Context) {
     }
 
     private fun fileIsData(name: String) =
-        name.substringAfterLast('.').lowercase() !in setOf("so", "apk", "dex", "jar", "odex")
+        !ArchiveSafety.isHarmful(name) &&
+            name.substringAfterLast('.').lowercase() != "odex"
 
     private fun restoreExtras(): Int {
         phase = "Installing PS2 memory cards"
@@ -131,6 +137,9 @@ class DeviceBackup(private val context: Context) {
         val active = identifyFirmware(File(bios, "apexps2.bin"), apexPs2Bios)
         if (active != null && !File(system, "apexps2.bin").exists()) {
             File(bios, "apexps2.bin").copyTo(File(system, "apexps2.bin"))
+            check(identifyFirmware(File(system, "apexps2.bin"), apexPs2Bios) != null) {
+                "Restored PS2 BIOS did not verify"
+            }
         }
         for (file in bios.listFiles().orEmpty()) {
             if (file.name == "apexps2.bin") continue
@@ -140,10 +149,14 @@ class DeviceBackup(private val context: Context) {
             }
             val variants = catalog.filter { it.libretroFileName == file.name }
             check(importKnownFirmware(system, variants, file.inputStream(), true))
+            check(identifyFirmware(File(system, file.name), variants) != null) {
+                "Restored BIOS did not verify: ${file.name}"
+            }
         }
         phase = "Restoring settings"
         if (options.isFile) {
             var changed = false
+            val written = mutableMapOf<String, String>()
             val edit = preferences.edit()
             val settings = readSettings(options)
             val mapped = if (settings.keys.any { "_game_" in it }) movedGameKeys() else emptyMap()
@@ -155,13 +168,22 @@ class DeviceBackup(private val context: Context) {
                     continue
                 }
                 changed = true
+                written[key] = value
                 when (type(key)) {
                     "bool" -> edit.putBoolean(key, value.toBooleanStrict())
                     "int" -> edit.putInt(key, value.toInt())
                     "text" -> edit.putString(key, value)
                 }
             }
-            if (changed) check(edit.commit())
+            if (changed) {
+                check(edit.commit())
+                // Read back what was committed; a silent drop must not pass as restored.
+                for ((key, value) in written) {
+                    check(preferences.all[key]?.toString() == value) {
+                        "Restored setting did not verify: $key"
+                    }
+                }
+            }
         }
         return skipped
     }
@@ -200,9 +222,10 @@ class DeviceBackup(private val context: Context) {
         when (key) {
             "autosave", "game_battery_saver", "performance_mode", "enable_immersive_mode", "hd_mode",
             "immediate_touch", "prefer_60hz", "mute_fast_forward", "low_latency_audio", "enable_rumble",
-            "quiet_game_boost", "enable_device_rumble", "show_fps_osd", "quick_actions", "ps2_auto_region",
+            "quiet_game_boost", "game_sound_enabled", "enable_device_rumble",
+            "show_fps_osd", "quick_actions", "ps2_auto_region",
             -> "bool"
-            "apex_game_menu_colors", "apex_vibration_strength", "hd_mode_quality" -> "int"
+            "apex_game_menu_colors", "apex_vibration_strength", "hd_mode_quality", "game_volume" -> "int"
             "game_display_size", "game_layout_mode", "viewport_alignment", "haptic_feedback_mode",
             "shader_filter_0", "apex_quick_menu_side",
             -> "text"

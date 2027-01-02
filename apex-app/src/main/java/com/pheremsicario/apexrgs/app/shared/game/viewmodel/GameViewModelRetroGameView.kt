@@ -25,7 +25,9 @@ import com.pheremsicario.apexrgs.app.shared.settings.BatteryHeatGuard
 import com.pheremsicario.apexrgs.app.shared.settings.GameVideoSettings
 import com.pheremsicario.apexrgs.app.shared.settings.GameViewport
 import com.pheremsicario.apexrgs.app.shared.settings.PerformanceProfile
+import com.pheremsicario.apexrgs.app.shared.settings.Ps2Graphics
 import com.pheremsicario.apexrgs.app.shared.settings.Ps2OutputGuard
+import com.pheremsicario.apexrgs.app.shared.settings.Ps2PresetStore
 import com.pheremsicario.apexrgs.app.utils.android.getGLSLVersion
 import com.pheremsicario.apexrgs.common.coroutines.MutableStateProperty
 import com.pheremsicario.apexrgs.common.coroutines.launchOnState
@@ -84,6 +86,8 @@ class GameViewModelRetroGameView(
 
         data class Loading(
             val message: String,
+            val title: String? = null,
+            val coverUrl: String? = null,
         ) : GameState
 
         data class Loaded(
@@ -115,6 +119,14 @@ class GameViewModelRetroGameView(
     @Volatile
     private var pendingViewport: RectF? = null
 
+    // Viewport/surface size lock until the core renders its first
+    // frame: a mid-launch resize (portrait layout settling from
+    // full-height to top-48%) races the GS thread starting up and
+    // SIGSEGVs in the Mali GLES driver. The first viewport applies;
+    // later changes queue and flush on the first frame.
+    @Volatile
+    private var firstFrameRendered = false
+
     suspend fun updateViewport(area: RectF) {
         updateViewport(area, surfaceGate.currentGeneration())
     }
@@ -136,6 +148,20 @@ class GameViewModelRetroGameView(
                 ApexSurfaceGate.Rect(scaled.left, scaled.top, scaled.right, scaled.bottom),
             ) ?: return
         val viewport = RectF(clean.left, clean.top, clean.right, clean.bottom)
+        if (!firstFrameRendered && lastViewport != null && viewport != lastViewport) {
+            pendingViewport = viewport
+            GameExitDiagnostics.recordAction(
+                appContext,
+                "viewport held until first frame rect=" +
+                    "%.3f,%.3f-%.3f,%.3f".format(
+                        viewport.left,
+                        viewport.top,
+                        viewport.right,
+                        viewport.bottom,
+                    ),
+            )
+            return
+        }
         when (val decision = surfaceGate.decide(requestedGeneration)) {
             is ApexSurfaceGate.Decision.DropStale -> {
                 Timber.w("Dropping stale viewport for dead surface generation")
@@ -225,6 +251,40 @@ class GameViewModelRetroGameView(
         val autoSaveEnabled = settingsManager.autoSave()
         val activityManager = appContext.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val lowRamDevice = activityManager.isLowRamDevice
+        val title = game.displayName()
+        gameState.value =
+            GameState.Loading(
+                appContext.getString(R.string.game_loading_preparing_title, title),
+                title = title,
+                coverUrl = game.displayCoverUrl(),
+            )
+        // Launch straight in: no first-launch page, ticker or preset
+        // gate. Tuning is deliberate in per-game settings / in-game
+        // menu; the loading screen is just the game, its title and a
+        // moving bar while the core loads.
+        val prefs = SharedPreferencesHelper.getSharedPreferences(appContext)
+        val ps2Keys = if (system.id == SystemID.PS2_DISC && gameKey != null) Ps2Graphics.Keys(gameKey) else null
+        // Old Speed/Battery rows (trilinear/dithering Off,
+        // Unsynchronized download) migrate before anything reads
+        // them, so the launch snapshot and label are current. The
+        // migration is logged, never silent.
+        if (ps2Keys != null && Ps2PresetStore.migrateLegacyPresetRows(prefs, ps2Keys)) {
+            GameExitDiagnostics.recordAction(
+                appContext,
+                "legacy PS2 preset rows migrated to current bundle values",
+            )
+        }
+
+        fun presetLabel(): String =
+            if (ps2Keys != null) {
+                val (values, present) = Ps2PresetStore.snapshot(prefs, ps2Keys)
+                Ps2Graphics.deriveLabel(prefs.getString(ps2Keys.profile, null), values, present)
+            } else if (gameKey != null) {
+                prefs.getString(PerformanceProfile.forGameKey(system.id, gameKey), null)
+                    ?: PerformanceProfile.INHERIT.key
+            } else {
+                PerformanceProfile.INHERIT.key
+            }
         val video =
             settingsManager
                 .gameVideoSettings(system.id, gameKey, lowRamDevice)
@@ -238,24 +298,74 @@ class GameViewModelRetroGameView(
                         it
                     }
                 }
+        // Applied-settings snapshot, logged every launch so a report
+        // shows what actually ran, not what a chip claimed: preset,
+        // saver overlay with its source, surface cap, adaptive state,
+        // renderer choice -> applied with reason, Clock Speed, and
+        // every core variable exactly as sent.
+        val rendererLog =
+            video.ps2Graphics?.let { graphics ->
+                val resolved = graphics.resolvedRenderer()
+                "rendererChoice=${graphics.rendererChoice ?: Ps2Graphics.RENDERER_AUTO} " +
+                    "rendererApplied=${resolved.applied} (${resolved.reason}) " +
+                    "gpu=${graphics.gpuRenderer ?: "unknown"} vulkanDevice=${graphics.vulkanDevice} " +
+                    "clockSpeed=${graphics.eeCycleRate ?: Ps2Graphics.CLOCK_DEFAULT} "
+            } ?: ""
+        val appliedLog =
+            "applied snapshot system=${system.id} preset label=${presetLabel()} " +
+                "profile=${video.profile.key} batterySaver=${video.batterySaver} " +
+                "batterySaverSource=${video.batterySaverSource ?: "none"} " +
+                "surfaceCap=${video.maxSurfaceHeight ?: "native"} " +
+                "adaptiveOutput=${video.adaptivePs2Output} " +
+                rendererLog +
+                (
+                    video.ps2Graphics
+                        ?.variables(video.batterySaver)
+                        ?.joinToString(",") { "${it.key}=${it.value}" }
+                        ?: video.profile
+                            .configure(systemCoreConfig, batterySaver = video.batterySaver)
+                            .defaultSettings
+                            .joinToString(",") { "${it.key}=${it.value}" }
+                )
+        Timber.i(appliedLog)
+        GameExitDiagnostics.recordAction(appContext, appliedLog)
         // Keep the same defaults when returning from the in-game options menu.
         sessionCoreConfig = video.ps2Graphics?.let { graphics ->
-            val processors = Runtime.getRuntime().availableProcessors()
-            val options = graphics.variables(video.profile, video.batterySaver, processors)
+            val options = graphics.variables(video.batterySaver)
             systemCoreConfig.copy(defaultSettings = (options + systemCoreConfig.defaultSettings).distinctBy { it.key })
         } ?: video.profile.configure(systemCoreConfig, batterySaver = video.batterySaver)
         alignment = settingsManager.viewportAlignment()
         gameSize = settingsManager.gameSize()
-        // Crackle-prone sessions keep the stable audio buffer; see GameplaySmoothness.
+        // The explicit setting is respected on every system/profile;
+        // see GameplaySmoothness. A PS2 game's materialized audio
+        // buffer row maps onto that same switch: large forces the
+        // stable buffer, low forces low-latency, standard follows
+        // the global setting. Log the applied audio config so a
+        // crackle/delay report shows what actually ran, not the toggle.
+        val globalLowLatency =
+            GameplaySmoothness.resolveLowLatencyAudio(settingsManager.lowLatencyAudio())
         val lowLatencyAudio =
-            GameplaySmoothness.resolveLowLatencyAudio(
-                userEnabled =
-                    settingsManager.lowLatencyAudio() &&
-                        system.id != SystemID.GAMECUBE &&
-                        system.id != SystemID.DREAMCAST,
-                lowRamDevice = lowRamDevice,
-                speedProfile = video.profile == PerformanceProfile.SPEED,
-            )
+            video.ps2Graphics?.let {
+                Ps2Graphics.audioLowLatency(it.audioBuffer, globalLowLatency)
+            } ?: globalLowLatency
+        val audioPreferences = SharedPreferencesHelper.getSharedPreferences(appContext)
+        val audioConfig =
+            "audio lowLatency=$lowLatencyAudio ps2Buffer=${video.ps2Graphics?.audioBuffer} " +
+                "soundEnabled=" +
+                audioPreferences.getBoolean(
+                    appContext.getString(R.string.pref_key_game_sound_enabled),
+                    true,
+                ) +
+                " quietBoost=" +
+                audioPreferences.getBoolean(
+                    appContext.getString(R.string.pref_key_quiet_game_boost),
+                    false,
+                ) +
+                " volume=" +
+                audioPreferences.getInt(appContext.getString(R.string.pref_key_game_volume), 100) +
+                " profile=${video.profile.key} lowRam=$lowRamDevice"
+        Timber.i(audioConfig)
+        GameExitDiagnostics.recordAction(appContext, audioConfig)
         sessionRumbleEnabled = sessionCoreConfig.rumbleSupported && settingsManager.enableRumble()
         // Decisive crash context without title/path: which system/core the
         // library row selected, container and source scheme.
@@ -311,7 +421,11 @@ class GameViewModelRetroGameView(
                             video = video,
                         )
                     } else {
-                        GameState.Loading(getLoadingMessage(loadingState))
+                        GameState.Loading(
+                            getLoadingMessage(loadingState, title),
+                            title = title,
+                            coverUrl = game.displayCoverUrl(),
+                        )
                     }
             }
     }
@@ -376,15 +490,34 @@ class GameViewModelRetroGameView(
         LibretroDroid.setQuietGameBoost(
             preferences.getBoolean(appContext.getString(R.string.pref_key_quiet_game_boost), false),
         )
+        LibretroDroid.setGameVolume(
+            preferences.getInt(appContext.getString(R.string.pref_key_game_volume), 100).coerceIn(0, 100),
+        )
+        LibretroDroid.setFrameCap(
+            if (system.id == SystemID.PS2_DISC && gameKey != null) {
+                Ps2Graphics.frameCapFps(
+                    preferences.getString(Ps2Graphics.Keys(gameKey).frameCap, null),
+                )
+            } else {
+                0
+            },
+        )
         val result =
             GLRetroView(context, currentState.retroViewData)
                 .apply {
                     isFocusable = false
                     isFocusableInTouchMode = false
+                    // Start from the persisted mute choice, not always-on.
+                    audioEnabled =
+                        preferences.getBoolean(
+                            appContext.getString(R.string.pref_key_game_sound_enabled),
+                            true,
+                        )
                 }
 
         val monitorHeat =
-            system.id == SystemID.PS2_DISC && !currentState.video.batterySaver &&
+            system.id == SystemID.PS2_DISC &&
+                !currentState.video.batterySaver &&
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
         val adaptive = currentState.video.adaptivePs2Output
         if (currentState.video.maxSurfaceHeight != null || monitorHeat || adaptive) {
@@ -398,6 +531,10 @@ class GameViewModelRetroGameView(
 
             fun updateSurfaceSize() {
                 if (result.width <= 0 || result.height <= 0) return
+                // Same first-frame lock as the viewport: resizing the
+                // EGL surface while the GS thread starts is the crash
+                // suspect, so only the first size lands pre-frame.
+                if (appliedFixedSize != null && !firstFrameRendered) return
                 val video = if (hot || guard.reduced) reducedVideo else currentState.video
                 val size = video.fixedSurfaceSize(result.width, result.height)
                 if (size == null) {
@@ -413,9 +550,29 @@ class GameViewModelRetroGameView(
             result.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateSurfaceSize() }
             if (monitorHeat && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 observePs2Heat(result) { reduced ->
-                    // Never reconfigure the engine or change audio timing mid-game.
+                    // Heat protection is visible, logged and reversible:
+                    // it only shrinks the display surface while hot and
+                    // restores it when cool. Never reconfigures the
+                    // engine or changes audio timing mid-game.
                     hot = reduced
                     guard.resetSamples()
+                    GameExitDiagnostics.recordAction(
+                        appContext,
+                        if (reduced) {
+                            "heat protection: display surface reduced"
+                        } else {
+                            "heat protection: display surface restored"
+                        },
+                    )
+                    sideEffects.showToast(
+                        appContext.getString(
+                            if (reduced) {
+                                R.string.ps2_heat_reduced
+                            } else {
+                                R.string.ps2_heat_restored
+                            },
+                        ),
+                    )
                     updateSurfaceSize()
                 }
             }
@@ -426,7 +583,9 @@ class GameViewModelRetroGameView(
                     while (true) {
                         delay(1_000)
                         if (retroGameViewFlow.value !== result) break
-                        if (hot || !result.isAttachedToWindow || result.frameSpeed != 1 ||
+                        if (hot ||
+                            !result.isAttachedToWindow ||
+                            result.frameSpeed != 1 ||
                             LibretroDroid.getSubmittedVideoFrames() <= 0
                         ) {
                             guard.resetSamples()
@@ -438,7 +597,29 @@ class GameViewModelRetroGameView(
                                 LibretroDroid.getEmulatedFrames(),
                                 LibretroDroid.getNominalFps(),
                             )
-                        if (changed) updateSurfaceSize()
+                        if (changed) {
+                            // Adaptive output is the player's own row,
+                            // but its in-session steps are still visible,
+                            // logged and reversible.
+                            GameExitDiagnostics.recordAction(
+                                appContext,
+                                if (guard.reduced) {
+                                    "adaptive output: display surface reduced"
+                                } else {
+                                    "adaptive output: display surface restored"
+                                },
+                            )
+                            sideEffects.showToast(
+                                appContext.getString(
+                                    if (guard.reduced) {
+                                        R.string.ps2_adaptive_reduced
+                                    } else {
+                                        R.string.ps2_adaptive_restored
+                                    },
+                                ),
+                            )
+                            updateSurfaceSize()
+                        }
                     }
                 }
             }
@@ -481,6 +662,7 @@ class GameViewModelRetroGameView(
                     val videoFrames = LibretroDroid.getSubmittedVideoFrames()
                     if (videoFrames > 0 && !firstFrameRecorded) {
                         firstFrameRecorded = true
+                        onFirstFrameRendered()
                         GameExitDiagnostics.recordAction(
                             appContext,
                             "$label first video frame submitted",
@@ -524,11 +706,21 @@ class GameViewModelRetroGameView(
                 }
             } else {
                 result.getGLRetroEvents().filterIsInstance<GLRetroView.GLRetroEvents.FrameRendered>().first()
+                onFirstFrameRendered()
                 recordNativeStage("Running ${sessionCoreConfig.coreID.coreName}: first frame rendered")
             }
         }
 
         return currentState.gameData to result
+    }
+
+    /** First frame is on screen: viewport/surface changes may land now. */
+    private fun onFirstFrameRendered() {
+        if (firstFrameRendered) return
+        firstFrameRendered = true
+        val pending = pendingViewport ?: return
+        pendingViewport = null
+        scope.launch { updateViewport(pending) }
     }
 
     private fun recordNativeStage(stage: String) {
@@ -699,14 +891,17 @@ class GameViewModelRetroGameView(
             null
         }
 
-    private fun getLoadingMessage(loadingState: GameLoader.LoadingState): String =
+    private fun getLoadingMessage(
+        loadingState: GameLoader.LoadingState,
+        title: String,
+    ): String =
         when (loadingState) {
             is GameLoader.LoadingState.LoadingCore -> {
                 appContext.getString(com.pheremsicario.apexrgs.ext.R.string.game_loading_download_core)
             }
 
             is GameLoader.LoadingState.LoadingGame -> {
-                appContext.getString(R.string.game_loading_preparing_game)
+                appContext.getString(R.string.game_loading_preparing_title, title)
             }
 
             else -> ""

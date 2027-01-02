@@ -2,6 +2,7 @@ package com.pheremsicario.apexrgs.app.mobile.feature.game
 
 import android.content.Intent
 import android.os.Build
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,10 +40,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -82,6 +84,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -90,7 +93,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -101,15 +103,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import com.alorma.compose.settings.storage.base.SettingValueState
 import com.pheremsicario.apexrgs.R
 import com.pheremsicario.apexrgs.app.mobile.feature.gamemenu.CheatDialog
+import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexSwipeTabStrip
+import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexTabPager
 import com.pheremsicario.apexrgs.app.shared.game.ApexControllerSection
 import com.pheremsicario.apexrgs.app.shared.game.ApexFixGroup
 import com.pheremsicario.apexrgs.app.shared.game.ApexMenuCoreOption
@@ -117,13 +121,19 @@ import com.pheremsicario.apexrgs.app.shared.game.ApexMenuCoreOptions
 import com.pheremsicario.apexrgs.app.shared.game.BaseGameScreenViewModel
 import com.pheremsicario.apexrgs.app.shared.game.CheatFormat
 import com.pheremsicario.apexrgs.app.shared.game.GamePlayback
+import com.pheremsicario.apexrgs.app.shared.game.PerformancePresetOptions
+import com.pheremsicario.apexrgs.app.shared.game.PerformancePresetPicker
 import com.pheremsicario.apexrgs.app.shared.game.viewmodel.ApexRailTab
+import com.pheremsicario.apexrgs.app.shared.settings.HardwareScanner
+import com.pheremsicario.apexrgs.app.shared.settings.PerformanceProfile
 import com.pheremsicario.apexrgs.app.shared.settings.Ps2Graphics
 import com.pheremsicario.apexrgs.app.utils.android.settings.booleanPreferenceState
 import com.pheremsicario.apexrgs.app.utils.android.settings.indexPreferenceState
 import com.pheremsicario.apexrgs.app.utils.android.settings.intPreferenceState
 import com.pheremsicario.apexrgs.lib.controller.ControllerConfig
 import com.pheremsicario.apexrgs.lib.core.PcsxRearmedOptions
+import com.pheremsicario.apexrgs.lib.core.Ps2Extras
+import com.pheremsicario.apexrgs.lib.library.SystemID
 import com.pheremsicario.apexrgs.lib.preferences.SharedPreferencesHelper
 import com.pheremsicario.apexrgs.touchinput.apex.ApexControl
 import com.pheremsicario.apexrgs.touchinput.apex.ApexControlKind
@@ -141,7 +151,10 @@ import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControllerSetti
 import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControllerSettingsManager.Pad
 import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControllerSettingsManager.Settings
 import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControllerSettingsManager.Side
+import com.swordfish.libretrodroid.LibretroDroid
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -162,55 +175,22 @@ private val menuPalettes =
     listOf(
         MenuPalette(
             R.string.menu_color_navy,
-            Color(0xFF0F2438),
-            Color(0xFF0B1C2E),
-            Color(0xFF1B3049),
-            Color(0xFF132A42),
-            Color(0xFF64A8FF),
-            Color(0xFF9FB3C8),
-            Color(0xFF2A4560),
-        ),
-        MenuPalette(
-            R.string.menu_color_apex,
-            Color(0xFF131214),
-            Color(0xFF09090B),
-            Color(0xFF241B20),
-            Color(0xFF181316),
-            Color(0xFFFF6773),
-            Color(0xFFCCB7BC),
-            Color(0xFF59313A),
-        ),
-        MenuPalette(
-            R.string.menu_color_forest,
-            Color(0xFF0B2422),
-            Color(0xFF071918),
-            Color(0xFF143431),
-            Color(0xFF102C28),
-            Color(0xFF60E5B7),
-            Color(0xFFA6C9BB),
-            Color(0xFF305A51),
-        ),
-        MenuPalette(
-            R.string.menu_color_violet,
-            Color(0xFF21192E),
-            Color(0xFF171021),
-            Color(0xFF322641),
-            Color(0xFF261C34),
-            Color(0xFFC6A1FF),
-            Color(0xFFC7B6DE),
-            Color(0xFF584370),
+            Color(0xFF0A0507),
+            Color(0xFF050203),
+            Color(0xFF171014),
+            Color(0xFF241318),
+            Color(0xFFE1062C),
+            Color(0xFFC9B8BC),
+            Color(0xFF5A1622),
         ),
     )
 
 private val LocalPalette = staticCompositionLocalOf { menuPalettes.first() }
-private val LocalSelectPalette = staticCompositionLocalOf<(Int) -> Unit> { {} }
 
 @Composable
 internal fun GameMenuColors(content: @Composable () -> Unit) {
-    val choice = intPreferenceState("apex_game_menu_colors", 0)
     CompositionLocalProvider(
-        LocalPalette provides (menuPalettes.getOrNull(choice.value) ?: menuPalettes.first()),
-        LocalSelectPalette provides { choice.value = it },
+        LocalPalette provides menuPalettes.first(),
         content = content,
     )
 }
@@ -223,8 +203,8 @@ private val ApexAccent: Color @Composable get() = LocalPalette.current.accent
 private val ApexSecondaryText: Color @Composable get() = LocalPalette.current.secondary
 private val ApexDivider: Color @Composable get() = LocalPalette.current.divider
 private val ApexDanger = Color(0xFFE5484D)
-private val ApexBolt = Color(0xFFFFC94D)
-private val ApexGreen = Color(0xFF69F0AE)
+private val ApexBolt = Color(0xFFE1062C)
+private val ApexGreen = Color(0xFFFF2A44)
 
 private fun controllerDisplayName(id: TouchControllerID): String =
     when (id) {
@@ -302,6 +282,22 @@ internal fun MenuEditTouchControls(
     var tab by remember(openCount, initialTab) {
         mutableStateOf<ApexRailTab?>(if (startEditing) null else initialTab)
     }
+    // Tabs run across in this order; the pager slides whole pages
+    // between them and the chip strip auto-scrolls to the selected
+    // chip. Page content is clipped, never crossfaded.
+    val tabOrder =
+        listOf(
+            ApexRailTab.PLAY,
+            ApexRailTab.DISPLAY,
+            ApexRailTab.PERFORMANCE,
+            ApexRailTab.FIXES,
+            ApexRailTab.CONTROLLER,
+        )
+    val pagerState =
+        rememberPagerState(
+            initialPage = tabOrder.indexOf(initialTab).coerceAtLeast(0),
+            pageCount = { tabOrder.size },
+        )
     LaunchedEffect(openCount, initialTab) { onTabChange(tab) }
     LaunchedEffect(openCount) { viewModel.refreshRailMenuData() }
     // Reset scroll per tab/subpage; LazyColumn only composes visible
@@ -371,9 +367,18 @@ internal fun MenuEditTouchControls(
     val batterySaverState = booleanPreferenceState(R.string.pref_key_battery_saver, false)
     val effectsEnabled = !performanceModeState.value && !batterySaverState.value
     val profileState = rememberGameProfile(viewModel.menuGame)
-    var optimizing by remember(viewModel.menuGame) { mutableStateOf(false) }
-    if (optimizing) {
-        GameOptimizerDialog(viewModel.menuGame, profileState, recentSpeed) { optimizing = false }
+    val ps2Keys = viewModel.ps2Keys
+    // Hoisted preset-owned rows: Display and Performance cards share
+    // these states, so a preset tap moves chips in both tabs.
+    val ps2Rows = ps2Keys?.let { rememberPs2PresetRows(it, profileState) }
+    var choosingPreset by remember(viewModel.menuGame) { mutableStateOf(false) }
+    if (choosingPreset) {
+        GamePresetDialog(
+            viewModel.menuGame,
+            profileState,
+            recentSpeed,
+            onApplyPs2Preset = ps2Rows?.let { rows -> { key: String -> rows.applyPreset(key) } },
+        ) { choosingPreset = false }
     }
     val hdModeState = booleanPreferenceState(R.string.pref_key_hd_mode, false)
     val hdQualityState =
@@ -399,12 +404,7 @@ internal fun MenuEditTouchControls(
     val diskState by viewModel.railDiskState.collectAsState()
     val slotDates by viewModel.railSlotDates.collectAsState()
     val physicalPads by viewModel.railPhysicalPads.collectAsState()
-    val gpuRenderer by viewModel.railGpuRenderer.collectAsState()
     var showCheats by remember(viewModel.menuGame) { mutableStateOf(false) }
-    var showPs2Tools by remember(viewModel.menuGame) { mutableStateOf(false) }
-    if (showPs2Tools) {
-        Ps2GameTools(viewModel.menuGame, viewModel.retroGameView.ps2DiscInfo) { showPs2Tools = false }
-    }
     if (showCheats) {
         CheatDialog(
             game = viewModel.menuGame,
@@ -418,7 +418,6 @@ internal fun MenuEditTouchControls(
     val ffSpeed by viewModel.fastForwardSpeed.collectAsState()
     val autoSaveEnabled by viewModel.railAutoSaveEnabled.collectAsState()
     val autoSaveDate by viewModel.railAutoSaveDate.collectAsState()
-    val ps2Keys = viewModel.ps2Keys
     val isPsx = viewModel.menuSystemId == "psx"
     val psxBiosStatus by viewModel.railPsxBiosStatus.collectAsState()
     val selectedPad by viewModel.railSelectedPad.collectAsState()
@@ -441,7 +440,7 @@ internal fun MenuEditTouchControls(
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Surface(
                 modifier = Modifier.padding(top = 7.dp, bottom = 2.dp),
-                shape = RoundedCornerShape(16.dp),
+                shape = CutCornerShape(8.dp),
                 color = ApexPanelColor.copy(alpha = 0.9f),
                 contentColor = Color.White,
             ) {
@@ -483,9 +482,9 @@ internal fun MenuEditTouchControls(
     }
 
     fun selectTab(next: ApexRailTab) {
-        // State first, synchronously in the tap: selected rail paint
-        // and content swap land in the same frame, and the parent is
-        // told in the same batch (no LaunchedEffect frame later).
+        // Tapping the open tab collapses the panel; tapping another
+        // chip slides the pager to that page. The parent is told in
+        // the same batch as the tap.
         if (tab == next) {
             tab = null
             onTabChange(null)
@@ -494,8 +493,21 @@ internal fun MenuEditTouchControls(
             fixGroup = null
             editing = false
             onTabChange(next)
+            scope.launch { pagerState.animateScrollToPage(tabOrder.indexOf(next)) }
         }
         tabTapAtMs = android.os.SystemClock.elapsedRealtime()
+    }
+
+    // A swipe settles on a new page: that page becomes the open
+    // tab. Chip taps already set the tab, so this only fires for
+    // real page changes and never loops back into the pager.
+    LaunchedEffect(pagerState.currentPage) {
+        val pageTab = tabOrder[pagerState.currentPage]
+        if (tab != null && tab != pageTab) {
+            tab = pageTab
+            fixGroup = null
+            onTabChange(pageTab)
+        }
     }
 
     @Composable
@@ -513,7 +525,8 @@ internal fun MenuEditTouchControls(
                     modifier =
                         Modifier
                             .size(layout.headerCoverDp.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(CutCornerShape(6.dp))
+                            .border(1.dp, ApexDivider, CutCornerShape(6.dp))
                             .background(ApexCardColor),
                 )
             } else {
@@ -521,7 +534,8 @@ internal fun MenuEditTouchControls(
                     modifier =
                         Modifier
                             .size(layout.headerCoverDp.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(CutCornerShape(6.dp))
+                            .border(1.dp, ApexDivider, CutCornerShape(6.dp))
                             .background(ApexCardColor),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -551,6 +565,17 @@ internal fun MenuEditTouchControls(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
+                        stringResource(R.string.apex_scope_this_game),
+                        color = ApexAccent,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        modifier =
+                            Modifier
+                                .border(1.dp, ApexAccent, CutCornerShape(6.dp))
+                                .padding(horizontal = 5.dp, vertical = 2.dp),
+                    )
+                    Text(
                         headerFormat,
                         color = ApexSecondaryText,
                         fontSize = 10.sp,
@@ -558,7 +583,7 @@ internal fun MenuEditTouchControls(
                         maxLines = 1,
                         modifier =
                             Modifier
-                                .border(1.dp, ApexDivider, RoundedCornerShape(6.dp))
+                                .border(1.dp, ApexDivider, CutCornerShape(6.dp))
                                 .padding(horizontal = 5.dp, vertical = 2.dp),
                     )
                     Text(
@@ -581,7 +606,7 @@ internal fun MenuEditTouchControls(
                         )
                         Text(
                             "\u25c6$changed",
-                            color = Color(0xFFB388FF),
+                            color = ApexAccent,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -591,6 +616,7 @@ internal fun MenuEditTouchControls(
             }
             Button(
                 onClick = { viewModel.showEditControls(false) },
+                shape = CutCornerShape(6.dp),
                 contentPadding =
                     androidx.compose.foundation.layout.PaddingValues(
                         horizontal = 12.dp,
@@ -662,11 +688,6 @@ internal fun MenuEditTouchControls(
                 speeds.map { "$it×" },
                 speeds.indexOf(ffSpeed),
             ) { viewModel.setFastForwardSpeed(speeds[it]) }
-        } else {
-            DisabledRow(
-                stringResource(R.string.game_menu_fast_forward),
-                stringResource(R.string.apex_menu_ff_unsupported),
-            )
         }
     }
 
@@ -695,9 +716,7 @@ internal fun MenuEditTouchControls(
                     },
                     option.helpText,
                 ).joinToString(" ").ifBlank { null }
-            if (option.disabledReason != null) {
-                DisabledRow(markedTitle, option.disabledReason)
-            } else if (option.isBoolean) {
+            if (option.isBoolean) {
                 SwitchRow(
                     markedTitle,
                     subtitle,
@@ -746,19 +765,14 @@ internal fun MenuEditTouchControls(
     fun PlayMainCard() {
         MenuCard {
             ActionRow(
-                stringResource(R.string.optimize_game),
-                stringResource(R.string.optimize_hint),
+                stringResource(R.string.perf_preset_game),
+                stringResource(R.string.perf_preset_hint),
                 chevron = true,
-            ) { optimizing = true }
+            ) { choosingPreset = true }
             ActionRow(
                 stringResource(R.string.apex_menu_resume),
                 stringResource(R.string.apex_menu_resume_hint),
             ) { viewModel.showEditControls(false) }
-            if (ps2Keys != null) {
-                ActionRow("Compatibility and patches", viewModel.retroGameView.ps2DiscInfo ?: headerTitle) {
-                    showPs2Tools = true
-                }
-            }
             if (CheatFormat.hasBrowser(viewModel.menuSystemId)) {
                 ActionRow(stringResource(R.string.game_cheats), viewModel.menuGame.displayName()) {
                     showCheats = true
@@ -785,15 +799,6 @@ internal fun MenuEditTouchControls(
                     },
                     enabled = autoSaveDate != null,
                 ) { confirmAction = "deleteprogress" }
-            } else {
-                DisabledRow(
-                    stringResource(R.string.apex_menu_autosave_progress),
-                    stringResource(R.string.apex_menu_autosave_unsupported),
-                )
-                DisabledRow(
-                    stringResource(R.string.apex_menu_delete_progress),
-                    stringResource(R.string.apex_menu_autosave_unsupported),
-                )
             }
             ActionRow(
                 stringResource(R.string.game_menu_restart),
@@ -827,11 +832,6 @@ internal fun MenuEditTouchControls(
                         )
                     }
                 }
-            } else {
-                DisabledRow(
-                    stringResource(R.string.apex_menu_swap_disc),
-                    stringResource(R.string.apex_menu_single_disc),
-                )
             }
             ActionRow(
                 stringResource(R.string.apex_menu_capture),
@@ -862,14 +862,6 @@ internal fun MenuEditTouchControls(
     @Composable
     fun PlayOnScreenCard() {
         MenuCard(stringResource(R.string.apex_menu_on_screen)) {
-            DisabledRow(
-                stringResource(R.string.apex_menu_tap_pause),
-                stringResource(R.string.apex_menu_tap_pause_hint),
-            )
-            DisabledRow(
-                stringResource(R.string.apex_menu_second_screen),
-                stringResource(R.string.apex_menu_second_screen_hint),
-            )
             OsdRows()
             ChipRow(
                 stringResource(R.string.apex_menu_quick_side),
@@ -883,7 +875,7 @@ internal fun MenuEditTouchControls(
                 prefs
                     .edit()
                     .putString("apex_quick_menu_side", if (menuOnRight) "right" else "left")
-                    .apply()
+                    .commit()
             }
         }
     }
@@ -997,92 +989,6 @@ internal fun MenuEditTouchControls(
     }
 
     @Composable
-    fun DisplayRendererCard() {
-        if (isPsx) {
-            // PCSX ReARMed renders with its NEON/software GPU inside
-            // the core; there is no frontend renderer switch. The old
-            // Auto/OpenGL chips were no-ops, so show the truth.
-            MenuCard(stringResource(R.string.apex_menu_renderer)) {
-                DisabledRow(
-                    stringResource(R.string.apex_menu_psx_renderer),
-                    stringResource(R.string.apex_menu_psx_renderer_hint),
-                )
-            }
-            return
-        }
-        MenuCard(stringResource(R.string.apex_menu_renderer)) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                ApexChip(
-                    selected = true,
-                    onClick = {},
-                    label = { Text(stringResource(R.string.apex_menu_renderer_auto)) },
-                )
-                ApexChip(
-                    selected = false,
-                    onClick = {},
-                    label = { Text(stringResource(R.string.apex_menu_renderer_opengl)) },
-                )
-                ApexChip(
-                    selected = false,
-                    onClick = {},
-                    enabled = false,
-                    label = { Text(stringResource(R.string.apex_menu_renderer_vulkan)) },
-                )
-                ApexChip(
-                    selected = false,
-                    onClick = {},
-                    enabled = false,
-                    label = { Text(stringResource(R.string.apex_menu_renderer_software)) },
-                )
-            }
-            Text(
-                stringResource(R.string.apex_menu_not_in_core),
-                style = MaterialTheme.typography.bodySmall,
-                color = ApexSecondaryText,
-            )
-        }
-    }
-
-    @Composable
-    fun DisplayGpuCard() {
-        MenuCard(
-            if (isPsx) {
-                stringResource(R.string.apex_menu_gpu_frontend)
-            } else {
-                stringResource(R.string.apex_menu_gpu_driver)
-            },
-        ) {
-            Text(
-                gpuRenderer ?: Build.MODEL,
-                color = Color.White,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 14.sp,
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    stringResource(R.string.apex_menu_gpu_hint),
-                    color = ApexSecondaryText,
-                    fontSize = 12.sp,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    stringResource(R.string.apex_menu_gpu_active),
-                    color = ApexGreen,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier =
-                        Modifier
-                            .border(1.dp, ApexGreen, RoundedCornerShape(8.dp))
-                            .padding(horizontal = 7.dp, vertical = 3.dp),
-                )
-            }
-        }
-    }
-
-    @Composable
     fun DisplayFilterCard() {
         MenuCard {
             ChipRow(
@@ -1122,12 +1028,6 @@ internal fun MenuEditTouchControls(
     fun DisplayLayoutCard() {
         MenuCard {
             ChipRow(
-                stringResource(R.string.menu_colors),
-                menuPalettes.map { stringResource(it.label) },
-                menuPalettes.indexOf(LocalPalette.current),
-                onSelect = LocalSelectPalette.current,
-            )
-            ChipRow(
                 stringResource(R.string.apex_menu_display_mode),
                 stringResource(R.string.apex_menu_display_mode_hint),
                 listOf(
@@ -1153,24 +1053,6 @@ internal fun MenuEditTouchControls(
                 ),
                 alignmentState.value.coerceAtLeast(0),
             ) { alignmentState.value = it }
-        }
-    }
-
-    @Composable
-    fun DisplayDisabledCard() {
-        MenuCard {
-            DisabledRow(
-                stringResource(R.string.apex_menu_overlay_artwork),
-                stringResource(R.string.apex_menu_overlay_artwork_hint),
-            )
-            DisabledRow(
-                stringResource(R.string.apex_menu_texture_packs),
-                stringResource(R.string.apex_menu_texture_packs_hint),
-            )
-            DisabledRow(
-                stringResource(R.string.apex_menu_shader_packs),
-                stringResource(R.string.apex_menu_shader_packs_hint),
-            )
         }
     }
 
@@ -1205,22 +1087,18 @@ internal fun MenuEditTouchControls(
         MenuCard(
             stringResource(R.string.apex_menu_fixes_for_game, totalCount),
         ) {
-            ApexFixGroup.entries.forEach { entry ->
-                ActionRow(
-                    fixGroupTitle(entry),
-                    trailing = "${fixCounts[entry] ?: 0}",
-                    chevron = true,
-                ) { fixGroup = entry }
-            }
-        }
-        MenuCard {
-            ActionRow(stringResource(R.string.touch_reset_game_layout)) {
-                onReset()
-            }
-            ActionRow(
-                stringResource(R.string.game_menu_restart),
-                stringResource(R.string.apex_menu_restart_hint),
-            ) { confirmAction = "restart" }
+            // Catch-all only: groups with nothing left after the
+            // Display/Performance/Controller options are taken out
+            // do not show at all.
+            ApexFixGroup.entries
+                .filter { (fixCounts[it] ?: 0) > 0 }
+                .forEach { entry ->
+                    ActionRow(
+                        fixGroupTitle(entry),
+                        trailing = "${fixCounts[entry] ?: 0}",
+                        chevron = true,
+                    ) { fixGroup = entry }
+                }
         }
     }
 
@@ -1265,7 +1143,7 @@ internal fun MenuEditTouchControls(
     }
 
     @Composable
-    fun PerformanceSpeedCard() {
+    fun PerformanceAudioCard() {
         MenuCard {
             if (ps2Keys != null) {
                 SwitchRow(
@@ -1274,18 +1152,6 @@ internal fun MenuEditTouchControls(
                     checked = batterySaverState.value,
                     toggleWholeRow = true,
                 ) { batterySaverState.value = it }
-            } else {
-                SpeedRows()
-                DisabledRow(
-                    stringResource(R.string.apex_menu_fps_cap),
-                    stringResource(R.string.apex_menu_fps_cap_hint),
-                )
-                if (!isPsx) {
-                    DisabledRow(
-                        stringResource(R.string.apex_menu_frame_skip),
-                        stringResource(R.string.apex_menu_frame_skip_hint),
-                    )
-                }
             }
             SwitchRow(
                 stringResource(R.string.apex_menu_mute_audio),
@@ -1295,23 +1161,29 @@ internal fun MenuEditTouchControls(
                 muted = it
                 viewModel.setGameAudio(!it)
             }
-        }
-    }
-
-    @Composable
-    fun PerformanceStatsCard() {
-        MenuCard(stringResource(R.string.apex_menu_stats)) {
-            OsdRows()
+            var volume by remember { mutableIntStateOf(viewModel.gameVolumePercent) }
+            SliderRow(
+                stringResource(R.string.apex_menu_volume),
+                volume.toFloat(),
+                0f..100f,
+                valueLabel = "$volume%",
+                subtitle = stringResource(R.string.apex_menu_volume_hint),
+            ) {
+                volume = it.toInt()
+                viewModel.setGameVolume(volume)
+            }
         }
     }
 
     @Composable
     fun SectionTitle(title: String) {
         Text(
-            title,
-            color = Color.White,
+            title.uppercase(),
+            color = ApexAccent,
             fontWeight = FontWeight.Bold,
-            fontSize = 13.sp,
+            fontStyle = FontStyle.Italic,
+            letterSpacing = 1.6.sp,
+            fontSize = 12.sp,
             modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
         )
     }
@@ -1352,7 +1224,8 @@ internal fun MenuEditTouchControls(
                     selected = false,
                     onClick = {
                         onUpdate(
-                            settings.copy(hiddenControls = emptySet(), hideAll = false)
+                            settings
+                                .copy(hiddenControls = emptySet(), hideAll = false)
                                 .edit(Side.BOTH) { it.copy(hidden = false) },
                         )
                         showEditOptions = false
@@ -1570,9 +1443,10 @@ internal fun MenuEditTouchControls(
                                 // switch is proven on supporting
                                 // games (Parasite Eve II); a game
                                 // that rejects it (MK4 insert-
-                                // controller) gets Restart / Switch
-                                // back visible immediately, not a
-                                // dead pad with no way out.
+                                // controller) gets Switch back
+                                // visible immediately, not a dead
+                                // pad with no way out. Restart lives
+                                // in Play only.
                                 if (padRecovery) {
                                     Text(
                                         stringResource(
@@ -1583,12 +1457,6 @@ internal fun MenuEditTouchControls(
                                         style = MaterialTheme.typography.bodySmall,
                                         color = ApexDanger,
                                     )
-                                    ActionRow(
-                                        stringResource(R.string.apex_menu_pad_restart_now),
-                                        stringResource(
-                                            R.string.apex_menu_pad_restart_now_hint,
-                                        ),
-                                    ) { confirmAction = "restart" }
                                     ActionRow(
                                         stringResource(
                                             R.string.apex_menu_pad_switch_back,
@@ -1798,18 +1666,6 @@ internal fun MenuEditTouchControls(
                                     }
                                 }
                             }
-                            DisabledRow(
-                                stringResource(R.string.apex_menu_multitap),
-                                stringResource(R.string.apex_menu_multitap_hint),
-                            )
-                            DisabledRow(
-                                stringResource(R.string.apex_menu_usb_keyboard),
-                                stringResource(R.string.apex_menu_not_in_apexrgs),
-                            )
-                            DisabledRow(
-                                stringResource(R.string.apex_menu_gesture),
-                                stringResource(R.string.apex_menu_not_in_apexrgs),
-                            )
                         }
                     }
                 ApexControllerSection.RUMBLE ->
@@ -1869,6 +1725,38 @@ internal fun MenuEditTouchControls(
         }
     }
 
+    /**
+     * Horizontally scrolling tab chips, reference layout in Sith
+     * style: labels never shrink, the selected chip is crimson
+     * filled and the strip auto-scrolls it into view as pages
+     * swipe or chips are tapped. Tapping the open chip collapses
+     * the panel. A dot marks tabs holding changed core options.
+     */
+    @Composable
+    fun TopTabChips(changedTabs: Set<Int>) {
+        ApexSwipeTabStrip(
+            labels =
+                listOf(
+                    stringResource(R.string.apex_menu_play),
+                    stringResource(R.string.apex_menu_display),
+                    stringResource(R.string.apex_menu_performance),
+                    stringResource(R.string.apex_menu_fixes),
+                    stringResource(R.string.apex_menu_controller),
+                ),
+            icons =
+                listOf(
+                    Icons.Default.Menu,
+                    Icons.Default.Monitor,
+                    Icons.Default.FlashOn,
+                    Icons.Default.Build,
+                    Icons.Default.SportsEsports,
+                ),
+            selectedIndex = pagerState.currentPage,
+            changedTabs = changedTabs,
+            onSelect = { selectTab(tabOrder[it]) },
+        )
+    }
+
     @Composable
     fun Panel(layout: ApexMenuLayout) {
         // Grouping/filtering cached per core-options list, computed
@@ -1877,7 +1765,9 @@ internal fun MenuEditTouchControls(
         // GameCube games too and they polluted the Controller tab.
         val visibleCoreOptions =
             remember(coreOptions, headerSystem) {
-                ApexMenuCoreOptions.visibleOptions(coreOptions, headerSystem)
+                ApexMenuCoreOptions
+                    .visibleOptions(coreOptions, headerSystem)
+                    .filter { it.disabledReason == null }
             }
         val displayOptions =
             remember(visibleCoreOptions) {
@@ -1902,24 +1792,167 @@ internal fun MenuEditTouchControls(
                 fixGroup?.let { ApexMenuCoreOptions.fixOptions(visibleCoreOptions, it) }
                     ?: emptyList()
             }
-        val listState =
-            when (tab) {
+
+        fun listStateFor(pageTab: ApexRailTab): LazyListState =
+            when (pageTab) {
                 ApexRailTab.PLAY -> playListState
                 ApexRailTab.DISPLAY -> displayListState
                 ApexRailTab.FIXES -> if (fixGroup == null) fixesListState else fixGroupListState
                 ApexRailTab.PERFORMANCE -> performanceListState
                 ApexRailTab.CONTROLLER -> controllerListState
-                null -> playListState
             }
+        val listState = listStateFor(tab ?: ApexRailTab.PLAY)
+
+        // Dot on a tab chip when that tab holds a core option
+        // changed from its default.
+        fun List<ApexMenuCoreOption>.anyChanged() = any { it.defaultValue != null && it.defaultValue != it.current }
+        val changedTabs =
+            buildSet {
+                if (displayOptions.anyChanged()) add(1)
+                if (performanceOptions.anyChanged()) add(2)
+                if (visibleCoreOptions.anyChanged() &&
+                    !displayOptions.anyChanged() &&
+                    !performanceOptions.anyChanged() &&
+                    !controllerCoreOptions.anyChanged()
+                ) {
+                    add(3)
+                }
+                if (controllerCoreOptions.anyChanged()) add(4)
+            }
+
+        fun LazyListScope.tabItems(pageTab: ApexRailTab) {
+            when (pageTab) {
+                ApexRailTab.PLAY -> {
+                    item(key = "play-main") { PlayMainCard() }
+                    item(key = "play-on-screen") { PlayOnScreenCard() }
+                    item(key = "play-saves") { PlaySavesCard() }
+                }
+                ApexRailTab.DISPLAY -> {
+                    if (ps2Keys != null) {
+                        item(key = "display-renderer") {
+                            Ps2GraphicsCard(
+                                viewModel,
+                                ps2Keys,
+                                batterySaverState.value,
+                                ps2Rows!!,
+                                viewModel.menuGame.fileUri,
+                            )
+                        }
+                    }
+                    if (ps2Keys == null) {
+                        item(key = "display-core-title") {
+                            SectionTitle(
+                                stringResource(R.string.apex_menu_core_display),
+                            )
+                        }
+                    }
+                    if (ps2Keys == null && displayOptions.isEmpty()) {
+                        item(key = "display-core-empty") {
+                            CoreOptionsEmptyOrLoading(empty = true)
+                        }
+                    }
+                    items(
+                        displayOptions,
+                        key = { "display-${it.key}" },
+                    ) { option -> CoreOptionCard(option) }
+                    item(key = "display-filter") { DisplayFilterCard() }
+                    item(key = "display-layout") { DisplayLayoutCard() }
+                }
+                ApexRailTab.FIXES -> {
+                    val group = fixGroup
+                    if (ps2Keys != null) {
+                        item(key = "fixes-ps2") {
+                            MenuCard(stringResource(R.string.ps2_fixes_title)) {
+                                Text(
+                                    stringResource(R.string.ps2_fixes_hint),
+                                    color = ApexSecondaryText,
+                                    fontSize = 13.sp,
+                                )
+                            }
+                        }
+                    } else if (group == null) {
+                        item(key = "fixes-list") {
+                            Column(
+                                verticalArrangement =
+                                    Arrangement.spacedBy(8.dp),
+                            ) { FixesListCards(fixCounts, fixCounts.values.sum()) }
+                        }
+                    } else {
+                        item(key = "fixes-back") {
+                            ActionRow(
+                                "‹  " +
+                                    stringResource(R.string.apex_menu_back),
+                                fixGroupTitle(group),
+                            ) { fixGroup = null }
+                        }
+                        item(key = "fixes-title") {
+                            SectionTitle(fixGroupTitle(group))
+                        }
+                        if (currentFixOptions.isEmpty() &&
+                            coreOptionsLoading
+                        ) {
+                            item(key = "fixes-loading") {
+                                CoreOptionsEmptyOrLoading(empty = false)
+                            }
+                        }
+                        items(
+                            currentFixOptions,
+                            key = { "fix-${it.key}" },
+                        ) { option -> CoreOptionCard(option) }
+                        item(key = "fixes-extra") {
+                            FixesGroupExtra(
+                                currentFixOptions.isEmpty(),
+                            )
+                        }
+                    }
+                }
+                ApexRailTab.PERFORMANCE -> {
+                    if (ps2Keys != null) {
+                        item(key = "performance-ps2") {
+                            Ps2PerformanceCard(ps2Keys, ps2Rows!!, viewModel.menuGame.fileUri)
+                        }
+                    }
+                    if (ps2Keys == null) {
+                        item(key = "performance-tuning") {
+                            PerformanceTuningCard()
+                        }
+                    }
+                    item(key = "performance-audio") {
+                        PerformanceAudioCard()
+                    }
+                    if (ps2Keys == null) {
+                        item(key = "performance-core-title") {
+                            SectionTitle(
+                                stringResource(
+                                    R.string.apex_menu_core_performance,
+                                ),
+                            )
+                        }
+                    }
+                    if (ps2Keys == null && performanceOptions.isEmpty()) {
+                        item(key = "performance-core-empty") {
+                            CoreOptionsEmptyOrLoading(empty = true)
+                        }
+                    }
+                    items(
+                        performanceOptions,
+                        key = { "performance-${it.key}" },
+                    ) { option -> CoreOptionCard(option) }
+                }
+                ApexRailTab.CONTROLLER ->
+                    controllerItems(controllerCoreOptions)
+            }
+        }
         Surface(
             modifier =
                 Modifier
                     .width(layout.panelWidthDp.dp)
                     .fillMaxHeight(),
-            shape = RoundedCornerShape(16.dp),
+            shape = CutCornerShape(10.dp),
             color = ApexPanelColor,
             contentColor = Color.White,
-            shadowElevation = 8.dp,
+            border = BorderStroke(1.dp, ApexAccent.copy(alpha = 0.55f)),
+            shadowElevation = 10.dp,
         ) {
             Column(
                 Modifier
@@ -1932,6 +1965,7 @@ internal fun MenuEditTouchControls(
                 // scrolls away; the lazy viewport below is clipped so
                 // rows can never draw under or through the header.
                 Header(layout)
+                TopTabChips(changedTabs)
                 Box(Modifier.weight(1f)) {
                     CompositionLocalProvider(
                         LocalSliderDragActive provides { active ->
@@ -1943,128 +1977,28 @@ internal fun MenuEditTouchControls(
                                 }
                         },
                     ) {
-                        LazyColumn(
-                            state = listState,
-                            // Slider drag locks panel scroll so a
-                            // slightly diagonal thumb drag adjusts the
-                            // slider instead of scrolling the tab.
+                        // Swipe or tap slides whole tab pages across.
+                        // Pages are clipped, never crossfaded, so
+                        // text cannot overlap mid-transition. A
+                        // slider drag locks both pager and list.
+                        ApexTabPager(
+                            state = pagerState,
                             userScrollEnabled = sliderActiveCount == 0,
-                            contentPadding = PaddingValues(end = 14.dp, bottom = 44.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier =
-                                Modifier
-                                    .fillMaxSize()
-                                    .clip(RoundedCornerShape(12.dp)),
-                        ) {
-                            when (tab) {
-                                ApexRailTab.PLAY -> {
-                                    item(key = "play-main") { PlayMainCard() }
-                                    item(key = "play-on-screen") { PlayOnScreenCard() }
-                                    item(key = "play-saves") { PlaySavesCard() }
-                                }
-                                ApexRailTab.DISPLAY -> {
-                                    item(key = "display-renderer") {
-                                        if (ps2Keys != null) {
-                                            Ps2GraphicsCard(viewModel, ps2Keys, batterySaverState.value, profileState)
-                                        } else {
-                                            DisplayRendererCard()
-                                        }
-                                    }
-                                    item(key = "display-gpu") { DisplayGpuCard() }
-                                    if (ps2Keys == null) {
-                                        item(key = "display-core-title") {
-                                            SectionTitle(
-                                                stringResource(R.string.apex_menu_core_display),
-                                            )
-                                        }
-                                    }
-                                    if (ps2Keys == null && displayOptions.isEmpty()) {
-                                        item(key = "display-core-empty") {
-                                            CoreOptionsEmptyOrLoading(empty = true)
-                                        }
-                                    }
-                                    items(
-                                        displayOptions,
-                                        key = { "display-${it.key}" },
-                                    ) { option -> CoreOptionCard(option) }
-                                    item(key = "display-filter") { DisplayFilterCard() }
-                                    item(key = "display-layout") { DisplayLayoutCard() }
-                                    if (ps2Keys == null) item(key = "display-disabled") { DisplayDisabledCard() }
-                                }
-                                ApexRailTab.FIXES -> {
-                                    val group = fixGroup
-                                    if (group == null) {
-                                        item(key = "fixes-list") {
-                                            Column(
-                                                verticalArrangement =
-                                                    Arrangement.spacedBy(8.dp),
-                                            ) { FixesListCards(fixCounts, visibleCoreOptions.size) }
-                                        }
-                                    } else {
-                                        item(key = "fixes-back") {
-                                            ActionRow(
-                                                "‹  " +
-                                                    stringResource(R.string.apex_menu_back),
-                                                fixGroupTitle(group),
-                                            ) { fixGroup = null }
-                                        }
-                                        item(key = "fixes-title") {
-                                            SectionTitle(fixGroupTitle(group))
-                                        }
-                                        if (currentFixOptions.isEmpty() &&
-                                            coreOptionsLoading
-                                        ) {
-                                            item(key = "fixes-loading") {
-                                                CoreOptionsEmptyOrLoading(empty = false)
-                                            }
-                                        }
-                                        items(
-                                            currentFixOptions,
-                                            key = { "fix-${it.key}" },
-                                        ) { option -> CoreOptionCard(option) }
-                                        item(key = "fixes-extra") {
-                                            FixesGroupExtra(
-                                                currentFixOptions.isEmpty(),
-                                            )
-                                        }
-                                    }
-                                }
-                                ApexRailTab.PERFORMANCE -> {
-                                    item(key = "performance-tuning") {
-                                        if (ps2Keys != null) {
-                                            Ps2GraphicsCard(viewModel, ps2Keys, batterySaverState.value, profileState)
-                                        } else {
-                                            PerformanceTuningCard()
-                                        }
-                                    }
-                                    item(key = "performance-speed") {
-                                        PerformanceSpeedCard()
-                                    }
-                                    if (ps2Keys == null) {
-                                        item(key = "performance-core-title") {
-                                            SectionTitle(
-                                                stringResource(
-                                                    R.string.apex_menu_core_performance,
-                                                ),
-                                            )
-                                        }
-                                    }
-                                    if (ps2Keys == null && performanceOptions.isEmpty()) {
-                                        item(key = "performance-core-empty") {
-                                            CoreOptionsEmptyOrLoading(empty = true)
-                                        }
-                                    }
-                                    items(
-                                        performanceOptions,
-                                        key = { "performance-${it.key}" },
-                                    ) { option -> CoreOptionCard(option) }
-                                    item(key = "performance-stats") {
-                                        PerformanceStatsCard()
-                                    }
-                                }
-                                ApexRailTab.CONTROLLER ->
-                                    controllerItems(controllerCoreOptions)
-                                null -> Unit
+                            modifier = Modifier.fillMaxSize(),
+                        ) { page ->
+                            val pageTab = tabOrder[page]
+                            LazyColumn(
+                                state = listStateFor(pageTab),
+                                userScrollEnabled = sliderActiveCount == 0,
+                                contentPadding =
+                                    PaddingValues(end = 14.dp, bottom = 44.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier =
+                                    Modifier
+                                        .fillMaxSize()
+                                        .clip(CutCornerShape(8.dp)),
+                            ) {
+                                tabItems(pageTab)
                             }
                         }
                     }
@@ -2102,7 +2036,7 @@ internal fun MenuEditTouchControls(
                     val canScrollBackward by remember(listState) {
                         derivedStateOf { listState.canScrollBackward }
                     }
-                    if (totalItems > 1 && (canScrollBackward || !atBottom)) {
+                    if (!pagerState.isScrollInProgress && totalItems > 1 && (canScrollBackward || !atBottom)) {
                         BoxWithConstraints(
                             Modifier
                                 .align(Alignment.CenterEnd)
@@ -2139,12 +2073,12 @@ internal fun MenuEditTouchControls(
                                     .height(thumbHeight)
                                     .background(
                                         ApexAccent.copy(alpha = 0.75f),
-                                        RoundedCornerShape(3.dp),
+                                        CutCornerShape(3.dp),
                                     ),
                             )
                         }
                     }
-                    if (!atBottom || canScrollBackward) {
+                    if (!pagerState.isScrollInProgress && (!atBottom || canScrollBackward)) {
                         val showTop = atBottom && canScrollBackward
                         Surface(
                             modifier =
@@ -2169,7 +2103,7 @@ internal fun MenuEditTouchControls(
                                             }
                                         }
                                     },
-                            shape = RoundedCornerShape(12.dp),
+                            shape = CutCornerShape(8.dp),
                             color = ApexAccent,
                             contentColor = Color.White,
                             shadowElevation = 4.dp,
@@ -2192,65 +2126,20 @@ internal fun MenuEditTouchControls(
         }
     }
 
-    @Composable
-    fun Rail(layout: ApexMenuLayout) {
-        Column(
-            modifier =
-                Modifier
-                    .width(layout.railWidthDp.dp)
-                    .fillMaxHeight()
-                    .background(ApexRailColor, RoundedCornerShape(16.dp))
-                    .padding(vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.Top),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            RailItem(
-                Icons.Default.Menu,
-                R.string.apex_menu_play,
-                tab == ApexRailTab.PLAY,
-                layout.railItemDp,
-            ) { selectTab(ApexRailTab.PLAY) }
-            RailItem(
-                Icons.Default.Monitor,
-                R.string.apex_menu_display,
-                tab == ApexRailTab.DISPLAY,
-                layout.railItemDp,
-            ) { selectTab(ApexRailTab.DISPLAY) }
-            RailItem(
-                Icons.Default.Build,
-                R.string.apex_menu_fixes,
-                tab == ApexRailTab.FIXES,
-                layout.railItemDp,
-            ) { selectTab(ApexRailTab.FIXES) }
-            RailItem(
-                Icons.Default.FlashOn,
-                R.string.apex_menu_performance,
-                tab == ApexRailTab.PERFORMANCE,
-                layout.railItemDp,
-                accent = ApexBolt,
-            ) { selectTab(ApexRailTab.PERFORMANCE) }
-            RailItem(
-                Icons.Default.SportsEsports,
-                R.string.apex_menu_controller,
-                tab == ApexRailTab.CONTROLLER,
-                layout.railItemDp,
-            ) { selectTab(ApexRailTab.CONTROLLER) }
-        }
-    }
-
     // Selection tools appear beside the bar so selecting a button never shifts the main actions.
     @Composable
     fun SelectionTools() {
         Surface(
-            shape = RoundedCornerShape(14.dp),
+            shape = CutCornerShape(8.dp),
             color = ApexPanelColor.copy(alpha = 0.94f),
             contentColor = Color.White,
         ) {
             Row(
                 modifier =
-                    Modifier.horizontalScroll(
-                        rememberScrollState(),
-                    ).padding(horizontal = 10.dp, vertical = 6.dp),
+                    Modifier
+                        .horizontalScroll(
+                            rememberScrollState(),
+                        ).padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -2336,7 +2225,7 @@ internal fun MenuEditTouchControls(
         if (toolbarMinimized) {
             Surface(
                 modifier = barModifier.clickable { toolbarMinimized = false },
-                shape = RoundedCornerShape(14.dp),
+                shape = CutCornerShape(8.dp),
                 color = ApexPanelColor.copy(alpha = 0.88f),
                 contentColor = Color.White,
                 shadowElevation = 6.dp,
@@ -2352,7 +2241,7 @@ internal fun MenuEditTouchControls(
         }
         Surface(
             modifier = barModifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
+            shape = CutCornerShape(8.dp),
             color = ApexPanelColor.copy(alpha = 0.92f),
             contentColor = Color.White,
             shadowElevation = 8.dp,
@@ -2473,21 +2362,39 @@ internal fun MenuEditTouchControls(
                 }
             }
         } else {
-            Row(
-                modifier = Modifier.fillMaxHeight(),
-                horizontalArrangement =
-                    Arrangement.spacedBy(
-                        layout.gapDp.dp,
-                        if (menuOnRight) Alignment.End else Alignment.Start,
-                    ),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (menuOnRight) {
-                    if (tab != null) Panel(layout)
-                    Rail(layout)
-                } else {
-                    Rail(layout)
-                    if (tab != null) Panel(layout)
+            if (tab != null) {
+                Panel(layout)
+            } else {
+                Surface(
+                    modifier =
+                        Modifier
+                            .align(
+                                if (menuOnRight) Alignment.TopEnd else Alignment.TopStart,
+                            ).clickable { selectTab(ApexRailTab.PLAY) },
+                    shape = CutCornerShape(8.dp),
+                    color = ApexPanelColor,
+                    contentColor = Color.White,
+                    border = BorderStroke(1.dp, ApexAccent),
+                    shadowElevation = 6.dp,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            Icons.Default.Menu,
+                            contentDescription = null,
+                            tint = ApexAccent,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            stringResource(R.string.apex_menu_play),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontStyle = FontStyle.Italic,
+                        )
+                    }
                 }
             }
         }
@@ -2633,55 +2540,8 @@ private fun fixGroupTitle(group: ApexFixGroup): String =
         },
     )
 
-/** Rail icon: blue rounded-square outline when selected, like reference. */
-@Composable
-private fun RailItem(
-    icon: ImageVector,
-    labelId: Int,
-    selected: Boolean,
-    itemDp: Float = 48f,
-    accent: Color = ApexAccent,
-    onClick: () -> Unit,
-) {
-    val label = stringResource(labelId)
-    Box(
-        modifier =
-            Modifier
-                .size(itemDp.dp)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onClick,
-                ).semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .size((itemDp - 6f).dp)
-                    .background(
-                        if (selected) accent.copy(alpha = 0.14f) else Color.Transparent,
-                        RoundedCornerShape(12.dp),
-                    ).then(
-                        if (selected) {
-                            Modifier.border(1.5.dp, accent, RoundedCornerShape(12.dp))
-                        } else {
-                            Modifier
-                        },
-                    ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                icon,
-                contentDescription = label,
-                tint = if (selected) accent else ApexSecondaryText,
-                modifier = Modifier.size(if (itemDp < 46f) 20.dp else 23.dp),
-            )
-        }
-    }
-}
-
-/** Lighter navy card grouping dense rows, reference style. */
+/** Grouped panel card: thin crimson border, small corner cut,
+ * letterspaced section header, dense rows inside. */
 @Composable
 private fun MenuCard(
     title: String? = null,
@@ -2691,17 +2551,33 @@ private fun MenuCard(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .background(ApexCardColor, RoundedCornerShape(12.dp))
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+                .clip(CutCornerShape(8.dp))
+                .background(ApexCardColor)
+                .border(1.dp, ApexDivider, CutCornerShape(8.dp))
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (title != null) {
-            Text(
-                title,
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                Box(
+                    Modifier
+                        .size(width = 12.dp, height = 2.dp)
+                        .background(ApexAccent),
+                )
+                Text(
+                    title.uppercase(),
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontStyle = FontStyle.Italic,
+                    letterSpacing = 1.4.sp,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         content()
     }
@@ -2721,21 +2597,21 @@ private fun ActionRow(
             Modifier
                 .fillMaxWidth()
                 .clickable(enabled = enabled, onClick = onClick)
-                .padding(vertical = 3.dp),
+                .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(
                 title,
                 color = if (enabled) Color.White else ApexSecondaryText,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
             )
             if (subtitle != null) {
                 Text(
                     subtitle,
                     color = ApexSecondaryText,
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -2757,20 +2633,13 @@ private fun ActionRow(
 }
 
 @Composable
-private fun DisabledRow(
-    title: String,
-    subtitle: String,
-) {
-    ActionRow(title, subtitle, enabled = false) {}
-}
-
-@Composable
 private fun SwitchRow(
     title: String,
     subtitle: String? = null,
     checked: Boolean,
     enabled: Boolean = true,
     toggleWholeRow: Boolean = false,
+    changed: Boolean = false,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     Row(
@@ -2786,22 +2655,22 @@ private fun SwitchRow(
                         onValueChange = onCheckedChange,
                     )
             } else {
-                Modifier.heightIn(min = 40.dp)
+                Modifier.heightIn(min = 48.dp)
             },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(
-                title,
+                if (changed) "$title  ●" else title,
                 color = if (enabled) Color.White else ApexSecondaryText,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
             )
             if (subtitle != null) {
                 Text(
                     subtitle,
                     color = ApexSecondaryText,
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -2826,23 +2695,32 @@ private fun SwitchRow(
     }
 }
 
+/**
+ * Shared by the in-game rail menu and the pre-launch per-game
+ * settings screen: same rows, same keys, no duplicate definitions.
+ * [viewModel] is null before launch, when there is no running game
+ * to report active graphics from.
+ *
+ * Advanced rows live in accordion groups that expand in place, one
+ * at a time, each with a changed dot and plain info. Every row is a
+ * real ARMSX2 core option (docs.libretro.com/library/armsx2) or a
+ * frontend row labelled as such; invented options are not shown.
+ */
 @Composable
-private fun Ps2GraphicsCard(
-    viewModel: BaseGameScreenViewModel,
+internal fun Ps2GraphicsCard(
+    viewModel: BaseGameScreenViewModel?,
     keys: Ps2Graphics.Keys,
     globalSaver: Boolean,
-    preset: SettingValueState<Int>,
+    rows: Ps2PresetRows,
+    gameFileUri: String,
 ) {
-    val renderer = indexPreferenceState(keys.renderer, "inherit", Ps2Graphics.renderers)
-    val scale = indexPreferenceState(keys.scale, "auto", Ps2Graphics.scales)
-    val workers = indexPreferenceState(keys.workers, "auto", Ps2Graphics.threads)
-    val adaptiveOutput = booleanPreferenceState(keys.adaptiveOutput, true)
-    val defaultRenderer = viewModel.ps2DefaultRenderer
-    val selected = Ps2Graphics.rendererFor(Ps2Graphics.renderers.getOrNull(renderer.value), defaultRenderer)
-    val limited = globalSaver || Ps2Graphics.profiles.getOrNull(preset.value) in listOf(Ps2Graphics.BATTERY, "speed")
+    val limited =
+        globalSaver ||
+            rows.label == Ps2Graphics.BATTERY ||
+            (rows.label == Ps2Graphics.CUSTOM && rows.base == Ps2Graphics.BATTERY)
     val auto = stringResource(R.string.ps2_graphics_auto)
     MenuCard(stringResource(R.string.ps2_graphics_title)) {
-        viewModel.retroGameView.ps2ActiveGraphics?.let { (active, multiplier) ->
+        viewModel?.retroGameView?.ps2ActiveGraphics?.let { (active, multiplier) ->
             Text(
                 stringResource(R.string.ps2_graphics_active, active, multiplier),
                 color = Color.White,
@@ -2850,52 +2728,491 @@ private fun Ps2GraphicsCard(
             )
         }
         Text(stringResource(R.string.ps2_graphics_restart), color = ApexSecondaryText, fontSize = 13.sp)
+        // Renderer is an explicit per-game pick, never preset-owned.
+        // The scan only resolves what Auto/Vulkan would launch as;
+        // the note says exactly that, including the Vulkan frontend
+        // fallback, so the chip never claims more than will run.
+        val cardContext = LocalContext.current.applicationContext
+        val scan by produceState<com.pheremsicario.apexrgs.app.shared.settings.HardwareScan?>(
+            null,
+            gameFileUri,
+        ) {
+            value =
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        HardwareScanner.get(
+                            cardContext,
+                            SharedPreferencesHelper.getSharedPreferences(cardContext),
+                        )
+                    }.getOrNull()
+                }
+        }
+        val rendererChoice =
+            Ps2Graphics.rendererChoices.getOrNull(rows.renderer.value) ?: Ps2Graphics.RENDERER_AUTO
+        val resolved =
+            Ps2Graphics.resolveRenderer(rendererChoice, scan?.gpuRenderer, scan?.vulkanDevice ?: false)
         ChipRow(
-            stringResource(R.string.ps2_graphics_preset),
-            stringResource(R.string.ps2_graphics_preset_hint),
-            listOf(
-                auto,
-                stringResource(R.string.ps2_graphics_saver),
-                stringResource(R.string.ps2_graphics_low),
-                stringResource(R.string.ps2_graphics_balanced),
-                stringResource(R.string.ps2_graphics_quality),
-            ),
-            preset.value.coerceAtLeast(0),
-        ) { preset.value = it }
-        SwitchRow(
-            stringResource(R.string.ps2_graphics_adaptive),
-            stringResource(R.string.ps2_graphics_adaptive_hint),
-            checked = adaptiveOutput.value,
-            toggleWholeRow = true,
-        ) { adaptiveOutput.value = it }
-        ChipRow(
-            stringResource(R.string.ps2_graphics_renderer),
-            stringResource(R.string.ps2_graphics_renderer_hint),
-            listOf(
-                stringResource(R.string.ps2_graphics_default, defaultRenderer),
-                "OpenGL ES",
-                stringResource(R.string.apex_menu_renderer_software),
-            ),
-            renderer.value.coerceAtLeast(0),
-        ) { renderer.value = it }
-        if (selected == Ps2Graphics.SOFTWARE) {
+            stringResource(R.string.ps2_renderer),
+            when (rendererChoice) {
+                Ps2Graphics.VULKAN -> stringResource(R.string.ps2_renderer_vulkan_note)
+                Ps2Graphics.SOFTWARE -> stringResource(R.string.ps2_renderer_software_note)
+                Ps2Graphics.OPENGL -> stringResource(R.string.ps2_renderer_opengl_note)
+                else -> stringResource(R.string.ps2_renderer_auto_note, resolved.applied)
+            },
+            listOf(auto, Ps2Graphics.OPENGL, Ps2Graphics.VULKAN, Ps2Graphics.SOFTWARE),
+            rows.renderer.value.coerceAtLeast(0),
+            changed = rows.renderer.value != 0,
+        ) { rows.renderer.value = it }
+
+        // Engine patch toggles, keyed by the disc CRC GameLoader
+        // identified at boot (same keys it reads next start). No
+        // CRC yet: rows stay visible but disabled with the reason.
+        val prefs = SharedPreferencesHelper.getSharedPreferences(LocalContext.current)
+        val releases =
+            remember(gameFileUri) {
+                Ps2Extras.releases(prefs.getString(Ps2Extras.releaseKey(gameFileUri), null))
+            }
+        val patchHint =
+            if (releases.isEmpty()) {
+                stringResource(R.string.ps2_patches_unidentified_hint)
+            } else {
+                stringResource(R.string.ps2_patches_hint)
+            }
+        val widescreenPatch =
+            booleanPreferenceState("${Ps2Extras.WIDESCREEN}_${releases.firstOrNull().orEmpty()}", false)
+        val noInterlacingPatch =
+            booleanPreferenceState("${Ps2Extras.DEINTERLACE}_${releases.firstOrNull().orEmpty()}", false)
+
+        var expanded by remember(gameFileUri) { mutableStateOf<String?>(null) }
+
+        @Composable
+        fun Group(
+            id: String,
+            title: String,
+            description: String,
+            changed: Boolean,
+            content: @Composable () -> Unit,
+        ) {
+            ApexChevronGroupRow(
+                title = title,
+                description = description,
+                scope = stringResource(R.string.apex_scope_this_game),
+                changed = changed,
+                expanded = expanded == id,
+                onToggle = { expanded = if (expanded == id) null else id },
+                content = content,
+            )
+        }
+
+        Group(
+            "display",
+            stringResource(R.string.ps2_group_display),
+            stringResource(R.string.ps2_group_display_hint),
+            changed =
+                rows.aspectRatio.value != 0 ||
+                    rows.deinterlacing.value != 0 ||
+                    widescreenPatch.value ||
+                    noInterlacingPatch.value,
+        ) {
             ChipRow(
-                stringResource(R.string.ps2_graphics_workers),
-                stringResource(R.string.ps2_graphics_workers_hint),
-                listOf(auto, "1", "2", "3", "4"),
-                workers.value.coerceAtLeast(0),
-                enabled = !limited,
-            ) { workers.value = it }
-        } else {
+                stringResource(R.string.ps2_aspect),
+                stringResource(R.string.ps2_aspect_hint),
+                listOf("Auto", "4:3", "16:9", "Stretch"),
+                rows.aspectRatio.value.coerceAtLeast(0),
+                changed = rows.aspectRatio.value != 0,
+            ) { rows.aspectRatio.value = it }
+            ChipRow(
+                stringResource(R.string.ps2_deinterlacing),
+                stringResource(R.string.ps2_deinterlacing_hint),
+                Ps2Graphics.deinterlacings,
+                rows.deinterlacing.value.coerceAtLeast(0),
+                changed = rows.deinterlacing.value != 0,
+            ) { rows.deinterlacing.value = it }
+            SwitchRow(
+                stringResource(R.string.ps2_widescreen_patch),
+                patchHint,
+                checked = widescreenPatch.value,
+                enabled = releases.isNotEmpty(),
+                toggleWholeRow = true,
+                changed = widescreenPatch.value,
+            ) { widescreenPatch.value = it }
+            SwitchRow(
+                stringResource(R.string.ps2_no_interlacing_patch),
+                patchHint,
+                checked = noInterlacingPatch.value,
+                enabled = releases.isNotEmpty(),
+                toggleWholeRow = true,
+                changed = noInterlacingPatch.value,
+            ) { noInterlacingPatch.value = it }
+        }
+        Group(
+            "upscaling",
+            stringResource(R.string.ps2_group_upscaling),
+            stringResource(R.string.ps2_group_upscaling_hint),
+            changed =
+                rows.scale.value != 0 ||
+                    !rows.adaptiveOutput.value ||
+                    rows.textureFiltering.value != Ps2Graphics.textureFilters.indexOf("Bilinear (PS2)") ||
+                    rows.trilinearFiltering.value != 0 ||
+                    rows.anisotropicFiltering.value != 0 ||
+                    rows.fxaa.value,
+        ) {
             ChipRow(
                 stringResource(R.string.ps2_graphics_scale),
                 stringResource(R.string.ps2_graphics_scale_hint),
                 listOf(auto, stringResource(R.string.ps2_graphics_native), "2×", "3×", "4×"),
-                scale.value.coerceAtLeast(0),
+                rows.scale.value.coerceAtLeast(0),
                 enabled = !limited,
-            ) { scale.value = it }
+                changed = rows.scale.value != 0,
+            ) {
+                rows.scale.value = it
+                rows.manualTweak()
+            }
+            SwitchRow(
+                stringResource(R.string.ps2_graphics_adaptive),
+                stringResource(R.string.ps2_graphics_adaptive_hint),
+                checked = rows.adaptiveOutput.value,
+                toggleWholeRow = true,
+                changed = !rows.adaptiveOutput.value,
+            ) {
+                rows.adaptiveOutput.value = it
+                rows.manualTweak()
+            }
+            ChipRow(
+                stringResource(R.string.ps2_texture_filtering),
+                stringResource(R.string.ps2_texture_filtering_hint),
+                Ps2Graphics.textureFilters,
+                rows.textureFiltering.value.coerceAtLeast(0),
+                changed =
+                    rows.textureFiltering.value !=
+                        Ps2Graphics.textureFilters.indexOf("Bilinear (PS2)"),
+            ) {
+                rows.textureFiltering.value = it
+                rows.manualTweak()
+            }
+            ChipRow(
+                stringResource(R.string.ps2_trilinear),
+                null,
+                Ps2Graphics.trilinearFilters,
+                rows.trilinearFiltering.value.coerceAtLeast(0),
+                changed = rows.trilinearFiltering.value != 0,
+            ) {
+                rows.trilinearFiltering.value = it
+                rows.manualTweak()
+            }
+            ChipRow(
+                stringResource(R.string.ps2_anisotropic),
+                stringResource(R.string.ps2_anisotropic_hint),
+                listOf(auto, "Off", "2×", "4×", "8×", "16×"),
+                rows.anisotropicFiltering.value.coerceAtLeast(0),
+                changed = rows.anisotropicFiltering.value != 0,
+            ) {
+                rows.anisotropicFiltering.value = it
+                rows.manualTweak()
+            }
+            SwitchRow(
+                stringResource(R.string.ps2_fxaa),
+                stringResource(R.string.ps2_fxaa_hint),
+                checked = rows.fxaa.value,
+                toggleWholeRow = true,
+                changed = rows.fxaa.value,
+            ) {
+                rows.fxaa.value = it
+                rows.manualTweak()
+            }
         }
-        Text(stringResource(R.string.ps2_graphics_limited), color = ApexSecondaryText, fontSize = 12.sp)
+        Group(
+            "software",
+            stringResource(R.string.ps2_group_software),
+            stringResource(R.string.ps2_group_software_hint),
+            changed = rows.swThreads.value != Ps2Graphics.swThreadCounts.indexOf("2"),
+        ) {
+            ChipRow(
+                stringResource(R.string.ps2_sw_threads),
+                stringResource(R.string.ps2_sw_threads_hint),
+                Ps2Graphics.swThreadCounts,
+                rows.swThreads.value.coerceAtLeast(0),
+                changed = rows.swThreads.value != Ps2Graphics.swThreadCounts.indexOf("2"),
+            ) { rows.swThreads.value = it }
+            Text(
+                stringResource(R.string.ps2_sw_note),
+                color = ApexSecondaryText,
+                fontSize = 12.sp,
+            )
+        }
+        Group(
+            "hardware",
+            stringResource(R.string.ps2_group_hardware),
+            stringResource(R.string.ps2_group_hardware_hint),
+            changed =
+                rows.blendingAccuracy.value != Ps2Graphics.blendingLevels.indexOf("Basic") ||
+                    rows.dithering.value != 0 ||
+                    !rows.mipmapping.value,
+        ) {
+            ChipRow(
+                stringResource(R.string.ps2_blending),
+                stringResource(R.string.ps2_blending_hint),
+                Ps2Graphics.blendingLevels,
+                rows.blendingAccuracy.value.coerceAtLeast(0),
+                changed =
+                    rows.blendingAccuracy.value != Ps2Graphics.blendingLevels.indexOf("Basic"),
+            ) {
+                rows.blendingAccuracy.value = it
+                rows.manualTweak()
+            }
+            ChipRow(
+                stringResource(R.string.ps2_dithering),
+                null,
+                Ps2Graphics.ditherings,
+                rows.dithering.value.coerceAtLeast(0),
+                changed = rows.dithering.value != 0,
+            ) {
+                rows.dithering.value = it
+                rows.manualTweak()
+            }
+            SwitchRow(
+                stringResource(R.string.ps2_mipmapping),
+                null,
+                checked = rows.mipmapping.value,
+                toggleWholeRow = true,
+                changed = !rows.mipmapping.value,
+            ) {
+                rows.mipmapping.value = it
+                rows.manualTweak()
+            }
+        }
+        Group(
+            "system",
+            stringResource(R.string.ps2_group_system),
+            stringResource(R.string.ps2_group_system_hint),
+            changed = rows.showFps.value || !rows.fastBoot.value,
+        ) {
+            SwitchRow(
+                stringResource(R.string.ps2_show_fps),
+                stringResource(R.string.ps2_show_fps_hint),
+                checked = rows.showFps.value,
+                toggleWholeRow = true,
+                changed = rows.showFps.value,
+            ) { rows.showFps.value = it }
+            SwitchRow(
+                stringResource(R.string.ps2_fast_boot),
+                stringResource(R.string.ps2_fast_boot_hint),
+                checked = rows.fastBoot.value,
+                toggleWholeRow = true,
+                changed = !rows.fastBoot.value,
+            ) { rows.fastBoot.value = it }
+        }
+        if (limited) {
+            Text(stringResource(R.string.ps2_graphics_limited), color = ApexSecondaryText, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+internal fun Ps2PerformanceCard(
+    keys: Ps2Graphics.Keys,
+    rows: Ps2PresetRows,
+    gameFileUri: String,
+) {
+    MenuCard(stringResource(R.string.ps2_perf_title)) {
+        Text(stringResource(R.string.ps2_perf_restart), color = ApexSecondaryText, fontSize = 13.sp)
+        var expanded by remember(gameFileUri) { mutableStateOf<String?>("tuning") }
+
+        @Composable
+        fun Group(
+            id: String,
+            title: String,
+            description: String,
+            changed: Boolean,
+            content: @Composable () -> Unit,
+        ) {
+            ApexChevronGroupRow(
+                title = title,
+                description = description,
+                scope = stringResource(R.string.apex_scope_this_game),
+                changed = changed,
+                expanded = expanded == id,
+                onToggle = { expanded = if (expanded == id) null else id },
+                content = content,
+            )
+        }
+
+        val clockIndex = Ps2Graphics.eeCycleRates.indexOf(Ps2Graphics.CLOCK_DEFAULT)
+        Group(
+            "tuning",
+            stringResource(R.string.ps2_group_tuning),
+            stringResource(R.string.ps2_group_tuning_hint),
+            changed =
+                rows.label != Ps2Graphics.INHERIT ||
+                    rows.autoTuning.value ||
+                    rows.eeCycleRate.value != clockIndex,
+        ) {
+            // One simple picker everywhere. Auto applies what this
+            // phone recommends (detection internal, no spec readout);
+            // tapping a preset batch-writes every owned row and the
+            // chips move to the bundle values. Renderer is not
+            // preset-owned and never flips on a preset tap.
+            val cardContext = LocalContext.current.applicationContext
+            val recommended by produceState<PerformanceProfile?>(null, gameFileUri) {
+                value =
+                    withContext(Dispatchers.IO) {
+                        val scan =
+                            runCatching {
+                                HardwareScanner.get(
+                                    cardContext,
+                                    SharedPreferencesHelper.getSharedPreferences(cardContext),
+                                )
+                            }.getOrNull()
+                        scan?.autoProfile(SystemID.PS2_DISC) ?: PerformanceProfile.BALANCED
+                    }
+            }
+            var autoChosen by remember(rows.label) { mutableStateOf(false) }
+            if (rows.label == Ps2Graphics.CUSTOM) {
+                Text(
+                    stringResource(R.string.perf_preset_custom_note),
+                    color = ApexSecondaryText,
+                    fontSize = 12.sp,
+                )
+            }
+            PerformancePresetPicker(
+                options = PerformancePresetOptions.forSystem(isPs2 = true),
+                selectedKey =
+                    when {
+                        autoChosen -> Ps2Graphics.INHERIT
+                        rows.label == Ps2Graphics.CUSTOM -> null
+                        else -> rows.label
+                    },
+                onSelect = { key ->
+                    if (key == Ps2Graphics.INHERIT) {
+                        autoChosen = true
+                        recommended?.let { rows.applyPreset(it.key) }
+                    } else {
+                        autoChosen = false
+                        rows.applyPreset(key)
+                    }
+                },
+                dark = true,
+            )
+            AutomaticTuningRow(rows)
+            ChipRow(
+                stringResource(R.string.ps2_clock_speed),
+                stringResource(R.string.ps2_clock_speed_hint),
+                listOf("50%", "60%", "75%", "100%", "130%", "180%", "300%"),
+                rows.eeCycleRate.value.coerceAtLeast(0),
+                changed = rows.eeCycleRate.value != clockIndex,
+            ) {
+                rows.eeCycleRate.value = it
+                rows.clockTweaked()
+            }
+            if (rows.clockOwnRow) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.ps2_clock_scope_game, rows.globalClock),
+                        color = ApexSecondaryText,
+                        fontSize = 12.sp,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { rows.clearClockToGlobal() }) {
+                        Text(stringResource(R.string.ps2_clock_use_global), color = ApexAccent)
+                    }
+                }
+            } else {
+                Text(
+                    stringResource(R.string.ps2_clock_scope_global, rows.globalClock),
+                    color = ApexSecondaryText,
+                    fontSize = 12.sp,
+                )
+            }
+        }
+        Group(
+            "recompiler",
+            stringResource(R.string.ps2_group_recompiler),
+            stringResource(R.string.ps2_group_recompiler_hint),
+            changed = rows.eeCycleSkip.value != 0 || !rows.mtvu.value || !rows.instantVu1.value,
+        ) {
+            ChipRow(
+                stringResource(R.string.ps2_ee_cycle_skip),
+                stringResource(R.string.ps2_ee_cycle_skip_hint),
+                listOf("Off", "Mild", "Moderate", "Maximum"),
+                rows.eeCycleSkip.value.coerceAtLeast(0),
+                changed = rows.eeCycleSkip.value != 0,
+            ) {
+                rows.eeCycleSkip.value = it
+                rows.manualTweak()
+            }
+            SwitchRow(
+                stringResource(R.string.ps2_mtvu),
+                stringResource(R.string.ps2_mtvu_hint),
+                checked = rows.mtvu.value,
+                toggleWholeRow = true,
+                changed = !rows.mtvu.value,
+            ) {
+                rows.mtvu.value = it
+                rows.manualTweak()
+            }
+            SwitchRow(
+                stringResource(R.string.ps2_instant_vu1),
+                stringResource(R.string.ps2_instant_vu1_hint),
+                checked = rows.instantVu1.value,
+                toggleWholeRow = true,
+                changed = !rows.instantVu1.value,
+            ) {
+                rows.instantVu1.value = it
+                rows.manualTweak()
+            }
+        }
+        Group(
+            "hardware",
+            stringResource(R.string.ps2_group_hardware),
+            stringResource(R.string.ps2_group_hardware_perf_hint),
+            changed = rows.hwDownloadMode.value != 0,
+        ) {
+            ChipRow(
+                stringResource(R.string.ps2_hw_download),
+                stringResource(R.string.ps2_hw_download_hint),
+                Ps2Graphics.hwDownloadModes,
+                rows.hwDownloadMode.value.coerceAtLeast(0),
+                changed = rows.hwDownloadMode.value != 0,
+            ) {
+                rows.hwDownloadMode.value = it
+                rows.manualTweak()
+            }
+        }
+        Group(
+            "frame-audio",
+            stringResource(R.string.ps2_group_frame_audio),
+            stringResource(R.string.ps2_group_frame_audio_hint),
+            changed =
+                rows.frameCap.value != 0 ||
+                    rows.audioBuffer.value != Ps2Graphics.audioBuffers.indexOf("standard"),
+        ) {
+            ChipRow(
+                stringResource(R.string.ps2_frame_cap),
+                stringResource(R.string.ps2_frame_cap_hint),
+                listOf(stringResource(R.string.ps2_frame_cap_native), "30", "60"),
+                rows.frameCap.value.coerceAtLeast(0),
+                changed = rows.frameCap.value != 0,
+            ) {
+                rows.frameCap.value = it
+                LibretroDroid.setFrameCap(Ps2Graphics.frameCapFps(Ps2Graphics.frameCaps.getOrNull(it)))
+                rows.manualTweak()
+            }
+            ChipRow(
+                stringResource(R.string.ps2_audio_buffer),
+                stringResource(R.string.ps2_audio_buffer_hint),
+                listOf(
+                    stringResource(R.string.ps2_audio_buffer_large),
+                    stringResource(R.string.ps2_audio_buffer_standard),
+                    stringResource(R.string.ps2_audio_buffer_low),
+                ),
+                rows.audioBuffer.value.coerceAtLeast(0),
+                changed =
+                    rows.audioBuffer.value != Ps2Graphics.audioBuffers.indexOf("standard"),
+            ) {
+                rows.audioBuffer.value = it
+                rows.manualTweak()
+            }
+        }
     }
 }
 
@@ -2907,7 +3224,7 @@ private fun ChipRow(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
 ) {
-    ChipRow(title, null, options, selectedIndex, true, onSelect)
+    ChipRow(title, null, options, selectedIndex, enabled = true, onSelect = onSelect)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -2918,21 +3235,22 @@ private fun ChipRow(
     options: List<String>,
     selectedIndex: Int,
     enabled: Boolean = true,
+    changed: Boolean = false,
     onSelect: (Int) -> Unit,
 ) {
     if (ApexMenuCoreOptions.usesSelectRow(options.size)) {
-        SelectRow(title, subtitle, options, selectedIndex, enabled, onSelect)
+        SelectRow(if (changed) "$title  ●" else title, subtitle, options, selectedIndex, enabled, onSelect)
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(
-            title,
+            if (changed) "$title  ●" else title,
             color = if (enabled) Color.White else ApexSecondaryText,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Medium,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
         )
         if (subtitle != null) {
-            Text(subtitle, color = ApexSecondaryText, fontSize = 12.sp)
+            Text(subtitle, color = ApexSecondaryText, fontSize = 13.sp)
         }
         BoxWithConstraints {
             val chipMax = maxWidth
@@ -2946,7 +3264,7 @@ private fun ChipRow(
                         onClick = { onSelect(index) },
                         enabled = enabled,
                         maxWidth = chipMax,
-                        label = { Text(label, fontSize = 12.sp) },
+                        label = { Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold) },
                     )
                 }
             }
@@ -3008,10 +3326,10 @@ private fun ApexChip(
                     } else {
                         Modifier.widthIn(max = maxWidth)
                     },
-                ).clip(RoundedCornerShape(10.dp))
+                ).clip(CutCornerShape(6.dp))
                 .background(
                     when {
-                        selected -> ApexAccent.copy(alpha = 0.16f)
+                        selected -> ApexAccent
                         else -> ApexChipColor
                     },
                 ).border(
@@ -3020,11 +3338,11 @@ private fun ApexChip(
                         selected -> ApexAccent
                         else -> ApexDivider
                     },
-                    RoundedCornerShape(10.dp),
+                    CutCornerShape(6.dp),
                 ).clickable(enabled = enabled, onClick = onClick)
                 .padding(
-                    horizontal = if (fixedWidth != null) 4.dp else 10.dp,
-                    vertical = 6.dp,
+                    horizontal = if (fixedWidth != null) 4.dp else 13.dp,
+                    vertical = 9.dp,
                 ),
         contentAlignment = Alignment.Center,
     ) {
@@ -3036,7 +3354,7 @@ private fun ApexChip(
                     androidx.compose.material3.LocalContentColor provides
                         when {
                             !enabled -> ApexSecondaryText.copy(alpha = 0.55f)
-                            selected -> ApexAccent
+                            selected -> Color.White
                             else -> Color.White
                         },
                 ) {
@@ -3066,20 +3384,20 @@ private fun SelectRow(
         Text(
             title,
             color = if (enabled) Color.White else ApexSecondaryText,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Medium,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
         )
         if (subtitle != null) {
-            Text(subtitle, color = ApexSecondaryText, fontSize = 12.sp)
+            Text(subtitle, color = ApexSecondaryText, fontSize = 13.sp)
         }
         Box {
             Row(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(CutCornerShape(6.dp))
                         .background(ApexChipColor)
-                        .border(1.dp, ApexAccent, RoundedCornerShape(10.dp))
+                        .border(1.dp, ApexAccent, CutCornerShape(10.dp))
                         .clickable(enabled = enabled) { expanded = true }
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,

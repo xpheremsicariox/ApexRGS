@@ -77,7 +77,7 @@ class StorageFrameworkPickerLauncher : ApexActivity() {
                     }
                 }
                 if (newValue.toString() != currentValue) {
-                    sharedPreferences.edit().putString(preferenceKey, newValue.toString()).apply()
+                    sharedPreferences.edit().putString(preferenceKey, newValue.toString()).commit()
                     currentValue?.let { releasePreviousFolder(Uri.parse(it)) }
                 }
                 LibraryIndexScheduler.scheduleLibrarySync(applicationContext)

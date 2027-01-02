@@ -16,15 +16,14 @@ fun rememberSafePreferenceBooleanSettingState(
     key: String,
     defaultValue: Boolean,
     preferences: SharedPreferences = PreferenceManager.getDefaultSharedPreferences(LocalContext.current),
-): SafeBooleanPreferenceSettingValueState {
-    return remember {
+): SafeBooleanPreferenceSettingValueState =
+    remember {
         SafeBooleanPreferenceSettingValueState(
             preferences = preferences,
             key = key,
             defaultValue = defaultValue,
         )
     }
-}
 
 class SafeBooleanPreferenceSettingValueState(
     private val preferences: SharedPreferences,
@@ -36,7 +35,7 @@ class SafeBooleanPreferenceSettingValueState(
     override var value: Boolean
         set(value) {
             _value = value
-            preferences.edit { putBoolean(key, value) }
+            preferences.edit(commit = true) { putBoolean(key, value) }
         }
         get() = _value
 

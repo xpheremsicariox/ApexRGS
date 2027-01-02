@@ -8,11 +8,11 @@ import com.pheremsicario.apexrgs.R
 import com.pheremsicario.apexrgs.app.shared.settings.BatteryHeatGuard
 import com.pheremsicario.apexrgs.app.shared.settings.GameVideoSettings
 import com.pheremsicario.apexrgs.app.shared.settings.HDModeQuality
+import com.pheremsicario.apexrgs.app.shared.settings.HardwareScanner
 import com.pheremsicario.apexrgs.app.shared.settings.PerformanceProfile
 import com.pheremsicario.apexrgs.app.shared.settings.PhoneTuning
 import com.pheremsicario.apexrgs.app.shared.settings.Ps2Graphics
 import com.pheremsicario.apexrgs.common.math.Fraction
-import com.pheremsicario.apexrgs.lib.core.CoreVariablesManager
 import com.pheremsicario.apexrgs.lib.library.SystemID
 import com.pheremsicario.apexrgs.lib.storage.cache.CacheCleaner
 import dagger.Lazy
@@ -47,38 +47,104 @@ class SettingsManager(
                 prefs.getString(keys?.profile ?: PerformanceProfile.forGameKey(system, it), null)
             }
         val systemProfile = prefs.getString(PerformanceProfile.preferenceKey(system), null)
-        val tuning = PhoneTuning.fromKey(prefs.getString(PhoneTuning.PREFERENCE, null))
+        val tuningPref = prefs.getString(PhoneTuning.PREFERENCE, null)
+        val tuning = PhoneTuning.fromKey(tuningPref)
         val thermal = thermalStatus()
         val powerSave = powerSaveMode()
+        // Custom keeps its base preset for surface derivation; the
+        // materialized rows themselves launch exactly as saved.
+        val presetBase = keys?.let { prefs.getString(it.presetBase, null) }
+        val surfaceKey =
+            if (ps2) Ps2Graphics.surfaceProfileKey(gameProfile, presetBase) else gameProfile
+        // Auto follows the detected hardware tier unless the player
+        // pinned a tuning tier or turned recommendations off. The
+        // scan is cached; PS2 Auto is capped at Balanced.
+        // One cached scan per launch: Auto recommendation and the
+        // deterministic renderer resolution read the same facts, so
+        // the same game and settings resolve the same way every day.
+        val scan = runCatching { HardwareScanner.get(context, prefs) }.getOrNull()
+        val recommendation =
+            tuning?.profile(system)
+                ?: if (tuningPref == PhoneTuning.OFF) {
+                    null
+                } else {
+                    scan?.autoProfile(system)
+                }
         val profile =
             PerformanceProfile.resolveForGame(
-                gameProfile,
+                if (surfaceKey == Ps2Graphics.BATTERY) "speed" else surfaceKey,
                 systemProfile,
                 prefs.getBoolean(getString(R.string.pref_key_performance_mode), false),
-                lowEndDefault = ps2 && lowRam,
-                recommendation = tuning?.profile(system),
+                // Never force Speed for low-RAM either: Auto's
+                // internal recommendation already accounts for it.
+                lowEndDefault = false,
+                recommendation = recommendation,
             )
-        val ps2Saver =
-            ps2 &&
-                (gameProfile == Ps2Graphics.BATTERY || powerSave || thermal >= BatteryHeatGuard.THERMAL_MODERATE)
+        // Only the player's own Battery preset (or Custom based
+        // on it) is the saver overlay. Android power-save mode
+        // and heat never silently change the chosen preset.
+        val ps2Saver = ps2 && surfaceKey == Ps2Graphics.BATTERY
+        val globalSaver = prefs.getBoolean(getString(R.string.pref_key_battery_saver), false)
         GameVideoSettings(
-            batterySaver = ps2Saver || prefs.getBoolean(getString(R.string.pref_key_battery_saver), false),
+            batterySaver = ps2Saver || globalSaver,
+            batterySaverSource =
+                when {
+                    ps2Saver && globalSaver -> "battery-preset+global-switch"
+                    ps2Saver -> "battery-preset"
+                    globalSaver -> "global-switch"
+                    else -> null
+                },
             profile = BatteryHeatGuard.cap(profile, thermal, powerSave),
             ps2Graphics =
                 if (ps2) {
-                    val rendererKey =
-                        CoreVariablesManager.computeSharedPreferenceKey(
-                            Ps2Graphics.RENDERER,
-                            system.dbname,
-                        )
+                    // Games from before presets materialized keep
+                    // their exact old launch outcome in memory; the
+                    // stored rows are not overwritten on upgrade.
+                    val legacy = presetBase == null
                     Ps2Graphics(
-                        Ps2Graphics.rendererFor(
-                            keys?.let { prefs.getString(it.renderer, null) },
-                            prefs.getString(rendererKey, null),
-                        ),
-                        keys?.let { prefs.getString(it.scale, null) },
-                        keys?.let { prefs.getString(it.workers, null) },
+                        keys?.let {
+                            val saved = prefs.getString(it.scale, null)
+                            if (legacy) Ps2Graphics.legacyScale(gameProfile, saved) else saved
+                        },
                         adaptiveOutput = keys?.let { prefs.getBoolean(it.adaptiveOutput, true) } ?: true,
+                        aspectRatio = keys?.let { prefs.getString(it.aspectRatio, null) },
+                        deinterlacing = keys?.let { prefs.getString(it.deinterlacing, null) },
+                        textureFiltering = keys?.let { prefs.getString(it.textureFiltering, null) },
+                        trilinearFiltering = keys?.let { prefs.getString(it.trilinearFiltering, null) },
+                        blendingAccuracy = keys?.let { prefs.getString(it.blendingAccuracy, null) },
+                        anisotropicFiltering =
+                            keys?.let {
+                                val saved = prefs.getString(it.anisotropicFiltering, null)
+                                if (legacy) {
+                                    Ps2Graphics.legacyAnisotropic(gameProfile, saved)
+                                } else {
+                                    saved
+                                }
+                            },
+                        fxaa = keys?.let { prefs.getBoolean(it.fxaa, false) } ?: false,
+                        dithering = keys?.let { prefs.getString(it.dithering, null) },
+                        mipmapping = keys?.let { prefs.getBoolean(it.mipmapping, true) } ?: true,
+                        // Clock Speed (CPU): this game's saved row
+                        // wins; with no per-game row the global PS2
+                        // default applies. A preset tap writes the
+                        // per-game row, so presets stay explicit.
+                        eeCycleRate =
+                            keys?.let {
+                                prefs.getString(it.eeCycleRate, null)
+                                    ?: prefs.getString(Ps2Graphics.GLOBAL_CLOCK_KEY, null)
+                            },
+                        eeCycleSkip = keys?.let { prefs.getString(it.eeCycleSkip, null) },
+                        mtvu = keys?.let { prefs.getBoolean(it.mtvu, true) } ?: true,
+                        instantVu1 = keys?.let { prefs.getBoolean(it.instantVu1, true) } ?: true,
+                        hwDownloadMode = keys?.let { prefs.getString(it.hwDownloadMode, null) },
+                        frameCap = keys?.let { prefs.getString(it.frameCap, null) },
+                        audioBuffer = keys?.let { prefs.getString(it.audioBuffer, null) },
+                        rendererChoice = keys?.let { prefs.getString(it.renderer, null) },
+                        swThreads = keys?.let { prefs.getString(it.swThreads, null) },
+                        showFps = keys?.let { prefs.getBoolean(it.showFps, false) } ?: false,
+                        fastBoot = keys?.let { prefs.getBoolean(it.fastBoot, true) } ?: true,
+                        gpuRenderer = scan?.gpuRenderer,
+                        vulkanDevice = scan?.vulkanDevice ?: false,
                     )
                 } else {
                     null

@@ -18,7 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -69,8 +69,21 @@ import java.util.zip.GZIPInputStream
 
 private val SUPPORTED_SYSTEM_IDS =
     listOf(
-        "psp", "psx", "ps2_disc", "dreamcast",
-        "nes", "snes", "gb", "gbc", "gba", "gc", "md", "scd", "sms", "gg", "n64",
+        "psp",
+        "psx",
+        "ps2_disc",
+        "dreamcast",
+        "nes",
+        "snes",
+        "gb",
+        "gbc",
+        "gba",
+        "gc",
+        "md",
+        "scd",
+        "sms",
+        "gg",
+        "n64",
     )
 
 @Composable
@@ -147,7 +160,7 @@ private fun GamePickerCard(
 
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
+        shape = CutCornerShape(8.dp),
         color = containerColor,
         border = BorderStroke(if (selected) 2.dp else 1.dp, borderColor),
     ) {
@@ -242,9 +255,11 @@ internal fun GameCheatWorkspace(
                     withContext(Dispatchers.IO) {
                         runCatching {
                             val text =
-                                context.contentResolver.openInputStream(uri)?.use { stream ->
-                                    CheatCatalogParser.read(stream)
-                                }.orEmpty()
+                                context.contentResolver
+                                    .openInputStream(uri)
+                                    ?.use { stream ->
+                                        CheatCatalogParser.read(stream)
+                                    }.orEmpty()
                             CheatCatalogParser.parse(text, format, CheatEntry.SOURCE_IMPORT)
                         }.getOrDefault(emptyList())
                     }
@@ -502,7 +517,7 @@ internal fun GameCheatWorkspace(
                 items(visibleIndexes, key = { it }) { index ->
                     val entry = library.entries[index]
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = CutCornerShape(8.dp),
                         color = MaterialTheme.colorScheme.surfaceContainer,
                     ) {
                         Column(

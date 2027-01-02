@@ -4,12 +4,6 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Bitmap
-import android.opengl.EGL14
-import android.opengl.EGLConfig
-import android.opengl.EGLContext
-import android.opengl.EGLDisplay
-import android.opengl.EGLSurface
-import android.opengl.GLES20
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
@@ -26,6 +20,7 @@ import com.pheremsicario.apexrgs.R
 import com.pheremsicario.apexrgs.app.mobile.feature.game.GameService
 import com.pheremsicario.apexrgs.app.mobile.feature.settings.SettingsManager
 import com.pheremsicario.apexrgs.app.shared.coreoptions.CoreOption
+import com.pheremsicario.apexrgs.app.shared.coreoptions.CoreOptionHelp
 import com.pheremsicario.apexrgs.app.shared.game.viewmodel.ApexRailTab
 import com.pheremsicario.apexrgs.app.shared.game.viewmodel.GameViewModelInput
 import com.pheremsicario.apexrgs.app.shared.game.viewmodel.GameViewModelRetroGameView
@@ -38,6 +33,7 @@ import com.pheremsicario.apexrgs.app.shared.input.InputDeviceManager
 import com.pheremsicario.apexrgs.app.shared.rumble.RumbleManager
 import com.pheremsicario.apexrgs.app.shared.settings.ControllerConfigsManager
 import com.pheremsicario.apexrgs.app.shared.settings.HapticFeedbackMode
+import com.pheremsicario.apexrgs.app.shared.settings.HardwareScanner
 import com.pheremsicario.apexrgs.app.shared.settings.Ps2Graphics
 import com.pheremsicario.apexrgs.common.longAnimationDuration
 import com.pheremsicario.apexrgs.lib.controller.ControllerConfig
@@ -57,6 +53,7 @@ import com.pheremsicario.apexrgs.touchinput.radial.sensors.ApexTiltState
 import com.pheremsicario.apexrgs.touchinput.radial.sensors.TiltConfiguration
 import com.pheremsicario.apexrgs.touchinput.radial.settings.TouchControllerSettingsManager
 import com.swordfish.libretrodroid.GLRetroView
+import com.swordfish.libretrodroid.LibretroDroid
 import com.swordfish.libretrodroid.Variable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -179,10 +176,21 @@ class BaseGameScreenViewModel(
                     false,
                 ),
             savedMultiplier = sharedPreferences.getInt(PREF_FF_SPEED, 2),
+            savedSoundEnabled =
+                sharedPreferences.getBoolean(
+                    appContext.getString(R.string.pref_key_game_sound_enabled),
+                    true,
+                ),
+            savedVolumePercent =
+                sharedPreferences.getInt(
+                    appContext.getString(R.string.pref_key_game_volume),
+                    100,
+                ),
         )
     val fastForward = playback.fastForward.asStateFlow()
     val fastForwardSpeed = playback.fastForwardSpeed.asStateFlow()
     val soundEnabled get() = playback.soundEnabled
+    val gameVolumePercent get() = playback.volumePercent
     val loadingState = MutableStateFlow(false)
 
     // Rail-menu state: real core options, discs, slots, physical pads.
@@ -231,7 +239,7 @@ class BaseGameScreenViewModel(
 
     fun setRailAutoSaveEnabled(enabled: Boolean) {
         railAutoSaveEnabled.value = enabled
-        sharedPreferences.edit().putBoolean(PREF_AUTOSAVE, enabled).apply()
+        sharedPreferences.edit().putBoolean(PREF_AUTOSAVE, enabled).commit()
     }
 
     fun deleteRailAutoSave() {
@@ -259,15 +267,6 @@ class BaseGameScreenViewModel(
             )
     val hasMultiDisk: Boolean get() = system.hasMultiDiskSupport
     val ps2Keys = if (system.id == SystemID.PS2_DISC) Ps2Graphics.Keys("${game.systemId}|${game.fileUri}") else null
-    val ps2DefaultRenderer: String
-        get() =
-            Ps2Graphics.rendererFor(
-                null,
-                sharedPreferences.getString(
-                    CoreVariablesManager.computeSharedPreferenceKey(Ps2Graphics.RENDERER, system.id.dbname),
-                    null,
-                ),
-            )
 
     init {
         viewModelScope.launch {
@@ -540,7 +539,7 @@ class BaseGameScreenViewModel(
             val exposed =
                 systemCoreConfig.exposedSettings.map { it to false } +
                     systemCoreConfig.exposedAdvancedSettings.map { it to true }
-            // PS2 uses its own per-game controls. Never expose raw BIOS or renderer options for live editing.
+            // PS2 uses its own per-game controls (renderer included). Never expose raw BIOS or renderer options for live editing.
             if (ps2Keys != null || exposed.isEmpty()) {
                 railCoreOptions.value = emptyList()
                 return@launch
@@ -588,9 +587,7 @@ class BaseGameScreenViewModel(
                                     systemCoreConfig.defaultSettings
                                         .firstOrNull { it.key == setting.key }
                                         ?.value,
-                                helpText =
-                                    PcsxRearmedOptions.helpText(setting.key)
-                                        ?: FlycastOptions.helpText(setting.key),
+                                helpText = coreOptionHelpText(setting.key),
                                 disabledReason = multitapDisabledReason(setting.key),
                             )
                         }
@@ -636,9 +633,7 @@ class BaseGameScreenViewModel(
                                         systemCoreConfig.defaultSettings
                                             .firstOrNull { it.key == coreOption.variable.key }
                                             ?.value,
-                                    helpText =
-                                        PcsxRearmedOptions.helpText(coreOption.variable.key)
-                                            ?: FlycastOptions.helpText(coreOption.variable.key),
+                                    helpText = coreOptionHelpText(coreOption.variable.key),
                                     disabledReason =
                                         multitapDisabledReason(coreOption.variable.key),
                                 )
@@ -650,6 +645,12 @@ class BaseGameScreenViewModel(
             }
         }
     }
+
+    /** Curated help first, then the shared plain-language help. */
+    private fun coreOptionHelpText(key: String): String? =
+        PcsxRearmedOptions.helpText(key)
+            ?: FlycastOptions.helpText(key)
+            ?: CoreOptionHelp.descriptionOrNull(key)?.let { appContext.getString(it) }
 
     private fun curatedCoreOptionTitle(key: String): String? =
         PcsxRearmedOptions.curatedTitle(key) ?: FlycastOptions.curatedTitle(key)
@@ -692,7 +693,8 @@ class BaseGameScreenViewModel(
             } else {
                 putString(prefKey, value)
             }
-            apply()
+            // Commit: next launch reads this from the game process.
+            commit()
         }
         if (option == null || !ApexMenuCoreOptions.isRestartRequired(option)) {
             viewModelScope.launch(Dispatchers.IO) {
@@ -728,7 +730,7 @@ class BaseGameScreenViewModel(
     fun setFastForwardSpeed(speed: Int) {
         if (!supportsFastForward || speed !in GamePlayback.multipliers) return
         playback.fastForwardSpeed.value = speed
-        sharedPreferences.edit().putInt(PREF_FF_SPEED, speed).apply()
+        sharedPreferences.edit().putInt(PREF_FF_SPEED, speed).commit()
         applyFrameSpeed()
     }
 
@@ -802,75 +804,8 @@ class BaseGameScreenViewModel(
             }
         }
 
-    private fun queryGpuRenderer(): String? =
-        runCatching {
-            val display: EGLDisplay = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
-            if (display == EGL14.EGL_NO_DISPLAY) return null
-            val version = IntArray(2)
-            if (!EGL14.eglInitialize(display, version, 0, version, 1)) return null
-            try {
-                val configAttribs =
-                    intArrayOf(
-                        EGL14.EGL_RENDERABLE_TYPE,
-                        EGL14.EGL_OPENGL_ES2_BIT,
-                        EGL14.EGL_SURFACE_TYPE,
-                        EGL14.EGL_PBUFFER_BIT,
-                        EGL14.EGL_NONE,
-                    )
-                val configs = arrayOfNulls<EGLConfig>(1)
-                val numConfigs = IntArray(1)
-                if (!EGL14.eglChooseConfig(
-                        display,
-                        configAttribs,
-                        0,
-                        configs,
-                        0,
-                        1,
-                        numConfigs,
-                        0,
-                    ) ||
-                    numConfigs[0] == 0
-                ) {
-                    return null
-                }
-                val contextAttribs =
-                    intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE)
-                val context: EGLContext =
-                    EGL14.eglCreateContext(
-                        display,
-                        configs[0],
-                        EGL14.EGL_NO_CONTEXT,
-                        contextAttribs,
-                        0,
-                    )
-                if (context == EGL14.EGL_NO_CONTEXT) return null
-                try {
-                    val surfaceAttribs =
-                        intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE)
-                    val surface: EGLSurface =
-                        EGL14.eglCreatePbufferSurface(display, configs[0], surfaceAttribs, 0)
-                    if (surface == EGL14.EGL_NO_SURFACE) return null
-                    try {
-                        if (!EGL14.eglMakeCurrent(display, surface, surface, context)) {
-                            return null
-                        }
-                        GLES20.glGetString(GLES20.GL_RENDERER)
-                    } finally {
-                        EGL14.eglMakeCurrent(
-                            display,
-                            EGL14.EGL_NO_SURFACE,
-                            EGL14.EGL_NO_SURFACE,
-                            EGL14.EGL_NO_CONTEXT,
-                        )
-                        EGL14.eglDestroySurface(display, surface)
-                    }
-                } finally {
-                    EGL14.eglDestroyContext(display, context)
-                }
-            } finally {
-                EGL14.eglTerminate(display)
-            }
-        }.getOrNull()
+    // Shared with the hardware scan: one EGL probe implementation.
+    private fun queryGpuRenderer(): String? = HardwareScanner.gpuInfo()?.renderer
 
     /**
      * Old game-menu dialog, demoted to core-options surface only
@@ -890,8 +825,40 @@ class BaseGameScreenViewModel(
 
     fun setGameAudio(enabled: Boolean) {
         playback.soundEnabled = enabled
+        // Persist the player's choice so mute survives leaving the game.
+        val editor = sharedPreferences.edit()
+        editor.putBoolean(appContext.getString(R.string.pref_key_game_sound_enabled), enabled)
+        editor.commit()
+        syncAudioOutput()
+    }
+
+    /** Live frontend volume; persists like the mute choice. */
+    fun setGameVolume(percent: Int) {
+        val clamped = percent.coerceIn(0, 100)
+        playback.volumePercent = clamped
+        sharedPreferences
+            .edit()
+            .putInt(appContext.getString(R.string.pref_key_game_volume), clamped)
+            .commit()
+        LibretroDroid.setGameVolume(clamped)
+    }
+
+    /**
+     * Temporary mute while audio focus is lost (call, other app).
+     * Never persisted and never overwrites the player's mute choice;
+     * focus gain restores exactly the output state from before.
+     */
+    fun setAudioFocusMuted(muted: Boolean) {
+        if (playback.focusMuted == muted) return
+        playback.focusMuted = muted
+        syncAudioOutput()
+    }
+
+    private fun syncAudioOutput() {
         retroGameView.retroGameView?.let { view ->
-            if (view.audioEnabled != playback.outputEnabled) view.audioEnabled = playback.outputEnabled
+            if (view.audioEnabled != playback.outputEnabled) {
+                view.audioEnabled = playback.outputEnabled
+            }
         }
     }
 

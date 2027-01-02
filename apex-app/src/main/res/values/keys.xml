@@ -18,6 +18,8 @@
     <string name="pref_key_mute_fast_forward" translatable="false">mute_fast_forward</string>
     <string name="pref_key_quiet_game_boost" translatable="false">quiet_game_boost</string>
     <string name="pref_key_low_latency_audio" translatable="false">low_latency_audio</string>
+    <string name="pref_key_game_sound_enabled" translatable="false">game_sound_enabled</string>
+    <string name="pref_key_game_volume" translatable="false">game_volume</string>
     <string name="pref_key_enable_rumble" translatable="false">enable_rumble</string>
     <string name="pref_key_enable_device_rumble" translatable="false">enable_device_rumble</string>
     <string name="pref_key_max_cache_size" translatable="false">max_cache_size_bytes</string>

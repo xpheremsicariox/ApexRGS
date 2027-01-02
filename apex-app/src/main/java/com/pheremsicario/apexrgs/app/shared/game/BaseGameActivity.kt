@@ -2,8 +2,13 @@ package com.pheremsicario.apexrgs.app.shared.game
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.os.Build
 import android.os.Bundle
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -95,6 +100,22 @@ abstract class BaseGameActivity : ImmersiveActivity() {
     private lateinit var baseGameScreenViewModel: BaseGameScreenViewModel
 
     private val startGameTime = System.currentTimeMillis()
+
+    // Game audio holds focus while playing so calls/other apps duck or
+    // mute it through the listener instead of mixing over the game.
+    private var audioFocusRequest: AudioFocusRequest? = null
+    private val audioFocusListener =
+        AudioManager.OnAudioFocusChangeListener { change ->
+            if (!::baseGameScreenViewModel.isInitialized) return@OnAudioFocusChangeListener
+            when (change) {
+                AudioManager.AUDIOFOCUS_GAIN ->
+                    baseGameScreenViewModel.setAudioFocusMuted(false)
+                AudioManager.AUDIOFOCUS_LOSS,
+                AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
+                AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK,
+                -> baseGameScreenViewModel.setAudioFocusMuted(true)
+            }
+        }
     private var finishTriggered = false
     private var immediateTouch = false
 
@@ -443,6 +464,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
     override fun onResume() {
         val startedAt = android.os.SystemClock.elapsedRealtime()
         super.onResume()
+        requestGameAudioFocus()
         val tookMs = android.os.SystemClock.elapsedRealtime() - startedAt
         if (tookMs > 250) Timber.w("Game onResume took ${tookMs}ms")
         GameExitDiagnostics.recordAction(applicationContext, "activity resumed (${tookMs}ms)")
@@ -450,10 +472,54 @@ abstract class BaseGameActivity : ImmersiveActivity() {
 
     override fun onPause() {
         val startedAt = android.os.SystemClock.elapsedRealtime()
+        abandonGameAudioFocus()
         super.onPause()
         val tookMs = android.os.SystemClock.elapsedRealtime() - startedAt
         if (tookMs > 250) Timber.w("Game onPause took ${tookMs}ms")
         GameExitDiagnostics.recordAction(applicationContext, "activity paused (${tookMs}ms)")
+    }
+
+    private fun requestGameAudioFocus() {
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val attributes =
+                AudioAttributes
+                    .Builder()
+                    .setUsage(AudioAttributes.USAGE_GAME)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build()
+            val request =
+                AudioFocusRequest
+                    .Builder(AudioManager.AUDIOFOCUS_GAIN)
+                    .setAudioAttributes(attributes)
+                    .setOnAudioFocusChangeListener(audioFocusListener)
+                    .build()
+            audioFocusRequest = request
+            audioManager.requestAudioFocus(request)
+        } else {
+            @Suppress("DEPRECATION")
+            audioManager.requestAudioFocus(
+                audioFocusListener,
+                AudioManager.STREAM_MUSIC,
+                AudioManager.AUDIOFOCUS_GAIN,
+            )
+        }
+    }
+
+    private fun abandonGameAudioFocus() {
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            audioFocusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
+            audioFocusRequest = null
+        } else {
+            @Suppress("DEPRECATION")
+            audioManager.abandonAudioFocus(audioFocusListener)
+        }
+        // Leaving the game screen must not leave a stale focus mute on
+        // the next resume; focus is re-requested there.
+        if (::baseGameScreenViewModel.isInitialized) {
+            baseGameScreenViewModel.setAudioFocusMuted(false)
+        }
     }
 
     override fun onStop() {

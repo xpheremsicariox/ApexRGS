@@ -8,7 +8,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 
-enum class CheatFormat(val hint: String, private val pattern: Regex) {
+enum class CheatFormat(
+    val hint: String,
+    private val pattern: Regex,
+) {
     NES("Game Genie", Regex("[APZLGITYEOXUKSVN]{6}([APZLGITYEOXUKSVN]{2})?")),
     SNES("Game Genie / Pro Action Replay", Regex("[0-9A-F]{4}-?[0-9A-F]{4}|[0-9A-F]{6}:[0-9A-F]{2}")),
     GB("Game Genie / GameShark", Regex("[0-9A-F]{3}-[0-9A-F]{3}(-[0-9A-F]{3})?|[0-9A-F]{8}")),
@@ -54,7 +57,8 @@ enum class CheatFormat(val hint: String, private val pattern: Regex) {
             return lines.takeIf { it.size <= maxCodes && it.all(pattern::matches) }
         }
         val codes =
-            text.lines()
+            text
+                .lines()
                 .map { it.trim().uppercase(Locale.ROOT).replace(Regex("[ \\t]+"), " ") }
                 .filter { it.isNotBlank() }
         return codes.takeIf { it.size <= maxCodes && it.all(pattern::matches) }
@@ -76,7 +80,8 @@ enum class CheatFormat(val hint: String, private val pattern: Regex) {
             return parsed.takeUnless { it.all { line -> line == "0X00000000 0X00000000" } }
         }
         val tokens =
-            raw.split('+', ';')
+            raw
+                .split('+', ';')
                 .map { it.trim().uppercase(Locale.ROOT).replace(Regex("[ \\t]+"), " ") }
                 .filter { it.isNotBlank() }
         if (tokens.isEmpty() || tokens.any { '?' in it }) return null
@@ -345,7 +350,7 @@ class CheatCodes(
         }
         val json = JSONObject().put("enabled", library.enabled).put("entries", entries).toString()
         if (json.length > MAX_STORED_CHARS) return false
-        preferences.edit {
+        preferences.edit(commit = true) {
             putString(libraryKey, json)
             remove(key)
             remove(enabledKey)

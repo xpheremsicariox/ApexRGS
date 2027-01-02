@@ -96,6 +96,27 @@ class GameplayTimingTest {
     }
 
     @Test
+    fun savedMuteChoiceStartsTheSessionMuted() {
+        val playback = GamePlayback(false, savedSoundEnabled = false)
+        assertFalse(playback.soundEnabled)
+        assertFalse(playback.outputEnabled)
+        playback.soundEnabled = true
+        assertTrue(playback.outputEnabled)
+    }
+
+    @Test
+    fun audioFocusMuteIsTemporaryAndNeverOverwritesThePlayerChoice() {
+        for (enabled in listOf(true, false)) {
+            val playback = GamePlayback(false, savedSoundEnabled = enabled)
+            playback.focusMuted = true
+            assertFalse(playback.outputEnabled)
+            assertEquals(enabled, playback.soundEnabled)
+            playback.focusMuted = false
+            assertEquals(enabled, playback.outputEnabled)
+        }
+    }
+
+    @Test
     fun soundChangedInTheMenuDuringFastForwardAppliesWhenSpeedReturnsToNormal() {
         val playback = GamePlayback(true)
         for (enabled in listOf(false, true)) {
@@ -105,5 +126,18 @@ class GameplayTimingTest {
             playback.fastForward.value = false
             assertEquals(enabled, playback.outputEnabled)
         }
+    }
+
+    @Test
+    fun volumeClampsAndStaysIndependentOfMute() {
+        assertEquals(100, GamePlayback(false).volumePercent)
+        assertEquals(0, GamePlayback(false, savedVolumePercent = -5).volumePercent)
+        assertEquals(100, GamePlayback(false, savedVolumePercent = 250).volumePercent)
+        val playback = GamePlayback(false, savedSoundEnabled = false, savedVolumePercent = 40)
+        assertEquals(40, playback.volumePercent)
+        assertFalse(playback.outputEnabled)
+        playback.soundEnabled = true
+        assertTrue(playback.outputEnabled)
+        assertEquals(40, playback.volumePercent)
     }
 }

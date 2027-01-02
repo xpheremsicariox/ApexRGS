@@ -100,6 +100,9 @@ class Ps2DiscProbeTest {
         assertEquals(setOf("arm64-v8a"), config.supportedOnlyArchitectures)
         assertEquals("OpenGL", config.defaultSettings.single { it.key == "armsx2_renderer" }.value)
         assertEquals("selected.bin", config.defaultSettings.single { it.key == "armsx2_bios" }.value)
+        // OpenGL only: no renderer setting is exposed anywhere.
+        assertTrue(config.exposedSettings.isEmpty())
+        assertTrue(config.exposedAdvancedSettings.isEmpty())
         assertEquals(1, system.systemCoreConfigs.size)
         assertTrue(system.managesOwnSaves)
         assertFalse(config.coreID.bundledInApp)

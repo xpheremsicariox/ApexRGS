@@ -38,7 +38,10 @@ import java.io.FileNotFoundException
 import java.io.IOException
 import java.util.zip.ZipException
 
-internal class BackupTransfer(private val context: Context, private val scope: CoroutineScope) {
+internal class BackupTransfer(
+    private val context: Context,
+    private val scope: CoroutineScope,
+) {
     val legacy = context.packageName == "com.swordfish.lemuroid.debug"
     val status = MutableStateFlow<String?>(null)
     val running = MutableStateFlow(false)
@@ -98,7 +101,7 @@ internal class BackupTransfer(private val context: Context, private val scope: C
                             }
                             val task = DeviceBackup(context)
                             backup = task
-                            task.run(uri, restore, includeGames) { phase, bytes ->
+                            task.run(uri, restore, includeGames, checkActive = { ensureActive() }) { phase, bytes ->
                                 ensureActive()
                                 status.value = "$phase · ${bytes / 1048576} MiB"
                             }
@@ -116,10 +119,14 @@ internal class BackupTransfer(private val context: Context, private val scope: C
                                     } else {
                                         ""
                                     }
-                                "Restore finished. " + games + "Kept ${result.skipped} existing files or settings. " +
+                                "Restore finished. ${result.files} files in backup, " +
+                                    "${result.skipped} existing kept, ${result.blocked} harmful blocked. " +
+                                    games +
                                     "Reopen ApexRGS. Check your saves before removing the old app."
                             }
-                            else -> "Backup verified · ${result.files} files. Restore in the new app."
+                            else ->
+                                "Backup verified · ${result.files} files, ${result.blocked} harmful blocked. " +
+                                    "Restore in the new app."
                         }
                 } catch (e: CancellationException) {
                     status.value = "Transfer stopped. Keep the original app and discard any incomplete backup."

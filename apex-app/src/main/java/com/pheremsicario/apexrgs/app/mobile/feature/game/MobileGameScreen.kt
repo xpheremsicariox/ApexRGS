@@ -5,6 +5,7 @@ import android.content.IntentFilter
 import android.graphics.RectF
 import android.os.BatteryManager
 import android.os.SystemClock
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,7 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,6 +28,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,9 +52,13 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.pheremsicario.apexrgs.app.shared.game.BaseGameScreenViewModel
 import com.pheremsicario.apexrgs.app.shared.game.viewmodel.ApexRailTab
 import com.pheremsicario.apexrgs.app.shared.gamecrash.GameExitDiagnostics
+import com.pheremsicario.apexrgs.app.shared.settings.AutoTuningStore
 import com.pheremsicario.apexrgs.app.shared.settings.GameLayoutMode
 import com.pheremsicario.apexrgs.app.shared.settings.GameSpeedWindow
 import com.pheremsicario.apexrgs.app.shared.settings.HapticFeedbackMode
+import com.pheremsicario.apexrgs.app.shared.settings.Ps2Graphics
+import com.pheremsicario.apexrgs.app.shared.settings.TuningDecision
+import com.pheremsicario.apexrgs.app.shared.settings.TuningEngine
 import com.pheremsicario.apexrgs.app.utils.android.settings.booleanPreferenceState
 import com.pheremsicario.apexrgs.app.utils.android.settings.indexPreferenceState
 import com.pheremsicario.apexrgs.lib.preferences.SharedPreferencesHelper
@@ -290,16 +296,53 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
         val fullPos = fullScreenPosition.value
         val viewPos = viewportPosition.value
 
-        LaunchedEffect(fullPos, viewPos) {
-            if (fullPos == null || viewPos == null) return@LaunchedEffect
-            if (fullPos.isEmpty || viewPos.isEmpty) return@LaunchedEffect
+        LaunchedEffect(fullPos, viewPos, isLandscape) {
+            if (fullPos == null || fullPos.isEmpty) return@LaunchedEffect
+            // A collapsed game-view box (portrait layout before the
+            // controls settle) must never reach native as a tiny or
+            // zero viewport — that is a black game area with live
+            // controls. Fall back to the portrait game area (full
+            // width, top 48%) or the full screen in landscape.
+            val measured =
+                viewPos?.takeIf { !it.isEmpty }?.let {
+                    RectF(
+                        (it.left - fullPos.left) / fullPos.width,
+                        (it.top - fullPos.top) / fullPos.height,
+                        (it.right - fullPos.left) / fullPos.width,
+                        (it.bottom - fullPos.top) / fullPos.height,
+                    )
+                }
+            val usable =
+                measured != null &&
+                    measured.width() >= 0.5f &&
+                    measured.height() >= 0.2f
             val viewport =
-                RectF(
-                    (viewPos.left - fullPos.left) / fullPos.width,
-                    (viewPos.top - fullPos.top) / fullPos.height,
-                    (viewPos.right - fullPos.left) / fullPos.width,
-                    (viewPos.bottom - fullPos.top) / fullPos.height,
-                )
+                if (usable && !isLandscape) {
+                    // Portrait game area is the top 48% by design.
+                    // Before the controls settle the measured box is
+                    // full-height; sending that, then the settled
+                    // top-48% rect, resized the viewport mid-launch
+                    // under the starting GS thread. Cap it from the
+                    // first layout so the rect never changes.
+                    RectF(
+                        measured!!.left,
+                        measured.top,
+                        measured.right,
+                        minOf(measured.bottom, 0.48f),
+                    )
+                } else if (usable) {
+                    measured!!
+                } else {
+                    GameExitDiagnostics.recordAction(
+                        screenContext,
+                        "viewport fallback landscape=$isLandscape measured=" +
+                            (
+                                measured?.let { "%.3f,%.3f-%.3f,%.3f".format(it.left, it.top, it.right, it.bottom) }
+                                    ?: "none"
+                            ),
+                    )
+                    if (isLandscape) RectF(0f, 0f, 1f, 1f) else RectF(0f, 0f, 1f, 0.48f)
+                }
             viewModel.retroGameView.updateViewport(viewport)
         }
 
@@ -396,6 +439,118 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 .value
 
         val speeds = remember(viewModel) { GameSpeedWindow() }
+        // Automatic Performance Tuning samples on its own, whether or
+        // not the FPS overlay is showing: the overlay meter above only
+        // runs while visible, and tuning must not depend on it.
+        val tuningMenuOpen by rememberUpdatedState(editControlsMode)
+        val tuningLoading by rememberUpdatedState(isLoading)
+        LaunchedEffect(viewModel) {
+            val keys = viewModel.ps2Keys ?: return@LaunchedEffect
+            val prefs = SharedPreferencesHelper.getSharedPreferences(screenContext)
+            var engine: TuningEngine? = null
+            var previous: GameFrameSample? = null
+            var lastPersisted: String? = null
+            while (true) {
+                delay(1_000)
+                if (!AutoTuningStore.isEnabled(prefs, keys)) {
+                    engine = null
+                    previous = null
+                    lastPersisted = null
+                    continue
+                }
+                // A preset tap or manual tweak cancels a pending trial
+                // in prefs; reload instead of judging a stale trial.
+                val persisted = AutoTuningStore.loadState(prefs, keys)
+                if (engine == null || persisted.encode() != lastPersisted) {
+                    engine = TuningEngine(persisted)
+                    lastPersisted = persisted.encode()
+                }
+                val active = engine
+                val current =
+                    GameFrameSample(
+                        timeMs = SystemClock.elapsedRealtime(),
+                        ticks = LibretroDroid.getEmulatedFrames(),
+                        pictures = LibretroDroid.getSubmittedVideoFrames(),
+                        targetHz = LibretroDroid.getNominalFps(),
+                    )
+                val speed = previous?.let { current.since(it).speed }
+                previous = current
+                val before = active.state.encode()
+                val decision =
+                    active.record(
+                        speedPercent =
+                            if (tuningLoading || tuningMenuOpen) null else speed,
+                        fastForward = viewModel.fastForward.value,
+                        values = AutoTuningStore.currentValues(prefs, keys),
+                    )
+                when (decision) {
+                    is TuningDecision.ApplyStep -> {
+                        AutoTuningStore.writeRow(
+                            prefs,
+                            keys,
+                            decision.step.setting,
+                            decision.step.to,
+                        )
+                        if (decision.step.setting.live) {
+                            LibretroDroid.setFrameCap(Ps2Graphics.frameCapFps(decision.step.to))
+                        }
+                        AutoTuningStore.saveState(prefs, keys, decision.state)
+                        GameExitDiagnostics.recordAction(
+                            screenContext,
+                            "auto tuning step applied: ${decision.step.describe()}",
+                        )
+                        Toast
+                            .makeText(
+                                screenContext,
+                                decision.state.statusText(),
+                                Toast.LENGTH_LONG,
+                            ).show()
+                    }
+                    is TuningDecision.KeepStep -> {
+                        AutoTuningStore.saveState(prefs, keys, decision.state)
+                        GameExitDiagnostics.recordAction(
+                            screenContext,
+                            "auto tuning step kept: ${decision.step.describe()}",
+                        )
+                        Toast
+                            .makeText(
+                                screenContext,
+                                decision.state.statusText(),
+                                Toast.LENGTH_LONG,
+                            ).show()
+                    }
+                    is TuningDecision.RevertStep -> {
+                        AutoTuningStore.writeRow(
+                            prefs,
+                            keys,
+                            decision.step.setting,
+                            decision.step.from,
+                        )
+                        if (decision.step.setting.live) {
+                            LibretroDroid.setFrameCap(
+                                Ps2Graphics.frameCapFps(decision.step.from),
+                            )
+                        }
+                        AutoTuningStore.saveState(prefs, keys, decision.state)
+                        GameExitDiagnostics.recordAction(
+                            screenContext,
+                            "auto tuning step reverted: ${decision.step.describe()}",
+                        )
+                        Toast
+                            .makeText(
+                                screenContext,
+                                decision.state.statusText(),
+                                Toast.LENGTH_LONG,
+                            ).show()
+                    }
+                    is TuningDecision.None ->
+                        if (decision.state.encode() != before) {
+                            AutoTuningStore.saveState(prefs, keys, decision.state)
+                        }
+                }
+                lastPersisted = decision.state.encode()
+            }
+        }
         if (!isLoading) {
             if (!editControlsMode) {
                 GameQuickActions(viewModel, Modifier.align(Alignment.TopCenter))
@@ -405,7 +560,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 // position/color come from the rail Game tab.
                 val osdColor =
                     listOf(
-                        Color(0xFF69F0AE),
+                        Color(0xFFFF2A44),
                         Color.White,
                         Color(0xFF64B5F6),
                         Color(0xFFFFD54F),
@@ -490,7 +645,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
-                CircularProgressIndicator()
+                CircularProgressIndicator(color = Color(0xFFE1062C))
             }
         }
     }
@@ -549,7 +704,7 @@ private fun FpsSpeedOsd(
         modifier =
             modifier
                 .zIndex(1f)
-                .background(Color.Black.copy(alpha = 0.78f), RoundedCornerShape(6.dp))
+                .background(Color.Black.copy(alpha = 0.78f), CutCornerShape(6.dp))
                 .padding(horizontal = 6.dp, vertical = 3.dp),
     )
 }

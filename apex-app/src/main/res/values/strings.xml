@@ -30,20 +30,29 @@
     <string name="settings_title_enable_autosave">Autosave state</string>
     <string name="settings_description_enable_autosave">Save state when exiting via game menu</string>
     <string name="settings_title_enable_touch_feedback">Vibrate on touch</string>
-    <string name="settings_title_tilt_sensitivity">Tilt sensor sensitivity</string>
     <string name="settings_title_hd_quality">HD mode quality</string>
     <string name="settings_title_maximum_cache_usage">Cache size limit</string>
 
     <string name="settings_category_performance">Performance by console</string>
     <string name="settings_description_profiles">Speed lowers graphics load. Quality favors sharper images. Performance mode, battery saver and heat can limit automatic profiles.</string>
-    <string name="optimize_game">Optimize this game</string>
-    <string name="optimize_hint">Scan this phone and choose a profile for this game</string>
-    <string name="optimize_current">%1$s · Saved profile · %2$s</string>
-    <string name="optimize_recommended">Recommended · %1$s</string>
-    <string name="optimize_speed">Recent game speed · %1$d%%</string>
-    <string name="optimize_next_launch">Choose a profile for the next launch. Battery saver and heat can limit quality.</string>
-    <string name="optimize_save">Save for this game</string>
-    <string name="optimize_saved">Profile saved. Close and reopen this game to apply it.</string>
+    <string name="perf_preset_game">Performance preset</string>
+    <string name="game_settings_title">Settings</string>
+    <string name="game_settings_hint">For this game only. Changes apply next launch; no need to start the game first.</string>
+    <string name="game_settings_crashed">Last launch did not exit cleanly. Resetting this game\'s settings to defaults (renderer back to Auto) can fix a bad preset, renderer or row.</string>
+    <string name="game_settings_reset">Reset game settings to defaults</string>
+    <string name="game_settings_reset_confirm">Remove the preset and every per-game setting for %1$s? Saves, cheats, name and cover stay.</string>
+    <string name="game_settings_done">Done</string>
+    <string name="perf_preset_hint">Choose a preset for this game. Applies next launch.</string>
+    <string name="hardware_chip">Chip · %1$s</string>
+    <string name="hardware_gpu">GPU · %1$s · %2$s · %3$d extensions · max texture %4$d</string>
+    <string name="hardware_memory">Memory · %1$.1f GiB RAM · %2$d MiB app class · %3$d CPU cores · %4$s</string>
+    <string name="hardware_display">Display · %1$s</string>
+    <string name="hardware_audio">Audio · %1$d Hz · %2$d frames per buffer · %3$s</string>
+    <string name="hardware_audio_low_latency">low-latency feature</string>
+    <string name="hardware_audio_standard">standard audio path</string>
+    <string name="hardware_thermal">Thermal headroom · %1$d%%</string>
+    <string name="perf_preset_save">Save for this game</string>
+    <string name="perf_preset_saved">Preset saved. Close and reopen this game to apply it.</string>
     <string name="phone_scan_hardware">%1$.1f GiB RAM · %2$d CPU cores · OpenGL ES %3$d.%4$d</string>
     <string name="phone_scan_reading">Checking phone hardware…</string>
     <string name="phone_scan_failed">Could not read hardware details. Your settings are unchanged.</string>
@@ -100,8 +109,8 @@
     <string name="settings_description_mute_fast_forward">Silence sped-up audio and restore your sound setting at normal speed.</string>
     <string name="settings_title_quiet_game_boost">Boost quiet game audio</string>
     <string name="settings_description_quiet_game_boost">Raises quiet sounds and limits loud peaks. Applies the next time you open a game.</string>
-    <string name="settings_title_low_latency_audio">Prefer low-latency audio</string>
-    <string name="settings_description_low_latency_audio">Makes sound respond sooner by using less buffering. Turn off if sound crackles, stutters or drops out.</string>
+    <string name="settings_title_low_latency_audio">Low-latency audio</string>
+    <string name="settings_description_low_latency_audio">Makes sound respond sooner by using less buffering, on every system. Turn off if sound crackles, stutters or drops out. Applies the next time you open a game.</string>
 
 
     <string name="settings_title_enable_rumble">Rumble</string>
@@ -217,9 +226,9 @@
     <string name="game_menu_mute_audio">Mute</string>
     <string name="game_menu_fast_forward">Fast-Forward</string>
     <string name="game_menu_change_disk_disk">Disk %1$s</string>
-    <string name="game_menu_tilt_sensor">Tilt Sensor</string>
 
-    <string name="game_loading_preparing_game">Preparing game…</string>
+    <string name="game_loading_preparing_game">Loading game…</string>
+    <string name="game_loading_preparing_title">Loading %1$s…</string>
 
     <string name="game_toast_settings_button_using_gamepad">Gamepad detected. Access settings menu with %1$s.</string>
     <string name="game_toast_load_state_failed">Cannot load this state</string>
@@ -331,14 +340,6 @@
     <string name="haptic_feedback_mode_names_press">Press</string>
     <string name="haptic_feedback_mode_names_press_release">Press &amp; release</string>
 
-    <string name="tilt_configuration_disabled">Disabled</string>
-    <string name="tilt_configuration_cross">DPAD</string>
-    <string name="tilt_configuration_analog_left">Left Analog</string>
-    <string name="tilt_configuration_analog_right">Right Analog</string>
-    <string name="tilt_configuration_buttons_l_r">L - R</string>
-    <string name="tilt_configuration_buttons_l1_r1">L1 - R1</string>
-    <string name="tilt_configuration_buttons_l2_r2">L2 - R2</string>
-
     <string name="apex_menu_play">Game</string>
     <string name="apex_menu_display">Display</string>
     <string name="apex_menu_fixes">Fixes</string>
@@ -371,7 +372,7 @@
     <string name="apex_menu_save_states">Save states</string>
     <string name="apex_menu_renderer">Renderer</string>
     <string name="apex_menu_psx_renderer">Core renderer (NEON / software GPU)</string>
-    <string name="apex_menu_psx_renderer_hint">PCSX ReARMed renders inside the core; there is no frontend Vulkan/OpenGL switch. Use Enhanced resolution in Display (slow, applies next start).</string>
+    <string name="apex_menu_psx_renderer_hint">PCSX ReARMed renders inside the core; there is no frontend renderer switch. Use Enhanced resolution in Display (slow, applies next start).</string>
     <string name="apex_menu_gpu_frontend">GPU (frontend OpenGL, not PSX GPU)</string>
     <string name="apex_menu_psx_bios_card">PS1 BIOS &amp; memory card</string>
     <string name="apex_menu_psx_bios_loading">Checking BIOS…</string>
@@ -390,9 +391,6 @@
     <string name="apex_menu_pad_restart_now_hint">Reboots the game polling the live pad from boot. Unsaved progress may be lost.</string>
     <string name="apex_menu_touch_analog_diagnostics">Touch sent to core: buttons %1$s (last %2$s) · stick %3$s (last %4$s)</string>
     <string name="apex_menu_renderer_opengl">OpenGL</string>
-    <string name="apex_menu_renderer_vulkan">Vulkan</string>
-    <string name="apex_menu_renderer_software">Software</string>
-    <string name="apex_menu_not_in_core">Auto uses OpenGL. Vulkan and Software are not in this core</string>
     <string name="apex_menu_renderer_auto">Auto</string>
     <string name="apex_menu_database_marker">Set by the game database</string>
     <string name="apex_menu_multitap">Multitap (up to 8 players)</string>
@@ -420,7 +418,7 @@
     <string name="apex_menu_drag_controls">Collapse &amp; drag controls</string>
     <string name="apex_menu_drag_controls_hint">Drag a button to move it. Tap it to resize or hide it. Drag the toolbar up or down.</string>
     <string name="menu_colors">In-game menu colors</string>
-    <string name="menu_color_navy">Navy</string>
+    <string name="menu_color_navy">Crimson</string>
     <string name="menu_color_apex">Apex red</string>
     <string name="menu_color_forest">Forest</string>
     <string name="menu_color_violet">Violet</string>
@@ -515,7 +513,7 @@
     <string name="apex_menu_auto_tuning">Automatic performance tuning</string>
     <string name="apex_menu_auto_tuning_hint">Balanced profile when no profile is chosen. Applies next start.</string>
     <string name="apex_menu_profile">Profile for this game</string>
-    <string name="apex_menu_profile_hint">Applies next time the game starts</string>
+    <string name="apex_menu_profile_hint">Seeds launch defaults next start. Core options you saved always win.</string>
     <string name="apex_menu_profile_inherit">Auto</string>
     <string name="apex_menu_profile_speed">Speed</string>
     <string name="apex_menu_profile_balanced">Balanced</string>
@@ -627,7 +625,6 @@
     <string name="settings_help_display_filter">Changes the final image style. CRT imitates an old TV, LCD imitates a handheld screen, and Smooth softens pixels. Simple filters are usually lighter. Auto chooses for your device.</string>
     <string name="settings_help_alignment">Moves the game picture within the available screen space without changing the original console resolution.</string>
     <string name="settings_help_cache">Limits storage used for copied or extracted games. A larger cache can make repeat launches faster but uses more storage; it is not extra RAM.</string>
-    <string name="settings_help_tilt">Adjusts how much phone movement is needed to move the virtual stick.</string>
     <string name="apex_menu_resume">Resume</string>
     <string name="apex_menu_resume_hint">Back to the game</string>
     <string name="apex_menu_autosave_progress">Automatic Save Progress</string>

@@ -1,9 +1,9 @@
 package com.pheremsicario.apexrgs.app.mobile.shared.compose.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -20,7 +20,7 @@ import com.pheremsicario.apexrgs.lib.library.db.entity.Game
 fun ApexGameImage(
     modifier: Modifier = Modifier,
     game: Game,
-    coverRatio: Float = 0.78f,
+    coverRatio: Float = 1.45f,
 ) {
     val fallbackDrawable =
         remember(game) {
@@ -36,11 +36,12 @@ fun ApexGameImage(
             modifier
                 .fillMaxWidth()
                 .aspectRatio(coverRatio)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(ApexCutCard)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, ApexCutCard)
                 .background(MaterialTheme.colorScheme.surfaceContainerLowest),
         fallback = fallbackPainter,
         error = fallbackPainter,
         placeholder = fallbackPainter,
-        contentScale = ContentScale.Fit,
+        contentScale = ContentScale.Crop,
     )
 }

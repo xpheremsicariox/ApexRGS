@@ -12,8 +12,11 @@ import androidx.compose.ui.platform.LocalContext
 import com.pheremsicario.apexrgs.R
 import com.pheremsicario.apexrgs.lib.preferences.SharedPreferencesHelper
 
-internal enum class Accent(val label: Int, val color: Color) {
-    APEX(R.string.accent_apex, Color(0xFFD92632)),
+internal enum class Accent(
+    val label: Int,
+    val color: Color,
+) {
+    APEX(R.string.accent_apex, Color(0xFFE1062C)),
     MINT(R.string.accent_mint, Color(0xFF60E8C0)),
     SKY(R.string.accent_sky, Color(0xFF82CAFF)),
     IRIS(R.string.accent_iris, Color(0xFFBBA6FF)),
@@ -36,7 +39,7 @@ internal class InterfacePreference(
 
     fun set(newValue: String) {
         value = newValue
-        store.edit().putString(key, newValue).apply()
+        store.edit().putString(key, newValue).commit()
     }
 
     fun observe(): () -> Unit {
@@ -69,7 +72,7 @@ internal fun rememberInterfacePreference(
 internal fun resolveAccent(selected: String): Accent =
     when (selected) {
         // Coral was the old pink default; Apex black/red replaces it.
-        "CORAL" -> Accent.APEX
+        "CORAL", "SYSTEM" -> Accent.APEX
         else -> Accent.values().firstOrNull { it.name == selected } ?: Accent.APEX
     }
 

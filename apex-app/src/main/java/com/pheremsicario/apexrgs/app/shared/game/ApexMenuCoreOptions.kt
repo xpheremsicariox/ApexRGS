@@ -50,10 +50,11 @@ enum class ApexControllerSection {
 }
 
 /**
- * Pure grouping heuristics for core options. Display/Performance tabs
- * take their primary group; every option also lands in exactly one
- * Fixes submenu so nothing a core exposes is hidden. Uncategorized
- * options go to GameDB Fixes rather than being dropped.
+ * Pure grouping heuristics for core options. Display, Performance and
+ * Controller each take their primary group; Fixes is the catch-all
+ * for everything left over, so no option shows in two tabs and
+ * nothing a core exposes is hidden. Uncategorized options go to
+ * GameDB Fixes rather than being dropped.
  */
 object ApexMenuCoreOptions {
     private val displayWords =
@@ -190,8 +191,6 @@ object ApexMenuCoreOptions {
             "vibration",
             "touch_screen",
             "touchscreen",
-            "gyro",
-            "motion_sensor",
         )
 
     /**
@@ -209,6 +208,9 @@ object ApexMenuCoreOptions {
             "ppsspp_internal_resolution",
             "ppsspp_texture_scaling_level",
             "dolphin_efb_scale",
+            // Beetle PCE Fast CPU overclock is restart-only upstream;
+            // a live push would silently do nothing until relaunch.
+            "pce_ocmultiplier",
         )
     private val restartRequiredWords =
         listOf(
@@ -262,7 +264,11 @@ object ApexMenuCoreOptions {
                 PcsxRearmedOptions.DITHERING,
                 PcsxRearmedOptions.BOOTLOGO,
             ) ||
-            (matches(option, displayWords) && !isController(option))
+            (
+                matches(option, displayWords) &&
+                    !isController(option) &&
+                    !matches(option, listOf("cpu", "clock", "overclock"))
+            )
 
     fun isPerformance(option: ApexMenuCoreOption): Boolean =
         option.key == FlycastOptions.VBLANK_PACING ||
@@ -325,6 +331,53 @@ object ApexMenuCoreOptions {
         }
 
     /**
+     * Controls that are useless in this app, out entirely: motion /
+     * gyro / tilt (joysticks only, Mike's rule), texture dumping,
+     * PINE, DEV9 and remote/netplay hooks nothing here can apply.
+     * On PS2 the raw renderer option stays out of this list because
+     * the deliberate per-game Renderer row (Auto/OpenGL/Vulkan/
+     * Software) in Display owns it; a second system-scoped row here
+     * would write a value the launch snapshot never reads.
+     */
+    private val uselessWords =
+        listOf(
+            "gyro",
+            "tilt",
+            "accelerometer",
+            "motion_sensor",
+            "motion_control",
+            "texture_dump",
+            "dump_texture",
+            "texture dumping",
+            "dev9",
+            "remote_debug",
+            "remote_play",
+            "netplay",
+            "network_play",
+        )
+
+    private fun isUseless(
+        option: ApexMenuCoreOption,
+        systemLabel: String,
+    ): Boolean {
+        val text = haystack(option)
+        if (uselessWords.any { it in text }) return true
+        // PINE as a token, without catching unrelated words.
+        if ("_pine" in text || "pine_" in text || " pine" in text) return true
+        val label = systemLabel.lowercase()
+        if ("ps2" in label || "playstation 2" in label) {
+            val rendererChoice =
+                listOf("renderer", "backend", "graphics_api").any { it in text } ||
+                    option.values.any {
+                        it.first.lowercase() in setOf("vulkan", "software") ||
+                            it.second.lowercase() in setOf("vulkan", "software")
+                    }
+            if (rendererChoice) return true
+        }
+        return false
+    }
+
+    /**
      * Options relevant to the running system. Dolphin exposes Wiimote
      * IR options for GameCube games too; Mike saw "Wiimote IR
      * Deadzone" in a GameCube Controller tab. Wiimote options only
@@ -343,8 +396,10 @@ object ApexMenuCoreOptions {
         val withoutPadTypes =
             options.filter {
                 !PcsxRearmedOptions.isPadTypeKey(it.key) &&
+                    !isUseless(it, systemLabel) &&
                     it.key != "dolphin_emulation_speed" &&
-                    it.key != "dolphin_cheats_enabled" && it.key != "dolphin_cheats_import"
+                    it.key != "dolphin_cheats_enabled" &&
+                    it.key != "dolphin_cheats_import"
             }
         if ("wii" in systemLabel.lowercase()) return withoutPadTypes
         return withoutPadTypes.filter {
@@ -352,8 +407,10 @@ object ApexMenuCoreOptions {
             val wiiOnly =
                 key.startsWith("dolphin_") &&
                     (
-                        "wii" in key || key.startsWith("dolphin_ir_") ||
-                            key == "dolphin_hotkey_sideways_toggle" || key == "dolphin_hotkey_upright_toggle"
+                        "wii" in key ||
+                            key.startsWith("dolphin_ir_") ||
+                            key == "dolphin_hotkey_sideways_toggle" ||
+                            key == "dolphin_hotkey_upright_toggle"
                     )
             !wiiOnly && "wiimote" !in haystack(it) && "wii_remote" !in haystack(it)
         }
@@ -368,10 +425,18 @@ object ApexMenuCoreOptions {
     fun controllerOptions(options: List<ApexMenuCoreOption>): List<ApexMenuCoreOption> =
         options.filter { isController(it) }
 
+    /**
+     * Catch-all only: options already shown in Display, Performance
+     * or Controller never repeat under Fixes. Counts taken from
+     * this list are post-filter, so empty groups can hide.
+     */
     fun fixOptions(
         options: List<ApexMenuCoreOption>,
         group: ApexFixGroup,
-    ): List<ApexMenuCoreOption> = options.filter { fixGroup(it) == group }
+    ): List<ApexMenuCoreOption> =
+        options.filter {
+            fixGroup(it) == group && !isDisplay(it) && !isPerformance(it) && !isController(it)
+        }
 
     /** Options changed away from the core default, for the header dot. */
     fun changedCount(

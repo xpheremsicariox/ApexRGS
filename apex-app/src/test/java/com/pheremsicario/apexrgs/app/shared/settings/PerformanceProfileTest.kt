@@ -36,7 +36,8 @@ class PerformanceProfileTest {
         val keys = PerformanceProfile.systems.map(PerformanceProfile::preferenceKey)
         assertEquals(
             setOf("psx", "ps2_disc", "n64", "psp", "gc", "dreamcast")
-                .map { "performance_profile_$it" }.toSet(),
+                .map { "performance_profile_$it" }
+                .toSet(),
             keys.toSet(),
         )
     }
@@ -81,7 +82,7 @@ class PerformanceProfileTest {
         assertEquals(1, fast.defaultSettings.count { it.key == "ppsspp_frame_duplication" })
         assertEquals("960x544", quality.configure(psp).option("ppsspp_internal_resolution"))
         assertEquals("enabled", psp.option("ppsspp_frame_duplication"))
-        assertSame(psp, balanced.configure(psp))
+        assertEquals("720x408", balanced.configure(psp).option("ppsspp_internal_resolution"))
         assertSame(psp, PerformanceProfile.INHERIT.configure(psp))
     }
 
@@ -92,6 +93,8 @@ class PerformanceProfileTest {
         assertEquals("True", fast.option("mupen64plus-FrameDuping"))
         assertEquals("False", fast.option("mupen64plus-HybridFilter"))
         assertEquals("320x240", fast.option("mupen64plus-43screensize"))
+        assertEquals("640x480", balanced.configure(n64).option("mupen64plus-43screensize"))
+        assertEquals("True", balanced.configure(n64).option("mupen64plus-HybridFilter"))
         assertEquals("640x480", quality.configure(n64).option("mupen64plus-43screensize"))
         assertNull(quality.configure(n64).option("mupen64plus-HybridFilter"))
     }
@@ -100,6 +103,7 @@ class PerformanceProfileTest {
     fun dolphinProfilesUseSeparateResolutionSettings() {
         val dolphin = config(CoreID.DOLPHIN, CoreVariable("dolphin_efb_scale", "1"))
         assertEquals("1", speed.configure(dolphin).option("dolphin_efb_scale"))
+        assertEquals("1.5", balanced.configure(dolphin).option("dolphin_efb_scale"))
         assertEquals("2", quality.configure(dolphin).option("dolphin_efb_scale"))
         assertEquals("0.80", speed.configure(dolphin).option("dolphin_cpu_clock_rate"))
         assertEquals("3", speed.configure(dolphin).option("dolphin_shader_compilation_mode"))
@@ -108,6 +112,89 @@ class PerformanceProfileTest {
         assertEquals("1", dolphin.option("dolphin_efb_scale"))
         assertEquals("performance_profile_gc", PerformanceProfile.preferenceKey(SystemID.GAMECUBE))
     }
+
+    @Test
+    fun dolphinSpeedClockIsInTheCoreAcceptedDecimalSetAndOthersSeedNone() {
+        // Core values are decimal multipliers in 0.05 steps from
+        // 0.05 to 3.00 (labels 5%..300%, default 1.00 = 100%).
+        val accepted =
+            (1..60).map {
+                val v = it * 5
+                "${v / 100}.${(v % 100).toString().padStart(2, '0')}"
+            }
+        assertTrue("1.00" in accepted)
+        val dolphin = config(CoreID.DOLPHIN, CoreVariable("dolphin_cpu_clock_rate", "1.00"))
+        val speedClock = speed.configure(dolphin).option("dolphin_cpu_clock_rate")
+        assertEquals("0.80", speedClock)
+        assertTrue(speedClock in accepted)
+        // Only Speed underclocks; Balanced/Quality/battery-saver
+        // never seed a clock the player did not choose.
+        assertNull(balanced.configure(dolphin).option("dolphin_cpu_clock_rate")?.takeIf { it != "1.00" })
+        assertEquals("1.00", quality.configure(dolphin).option("dolphin_cpu_clock_rate"))
+        assertEquals(
+            "1.00",
+            quality.configure(dolphin, batterySaver = true).option("dolphin_cpu_clock_rate"),
+        )
+    }
+
+    @Test
+    fun savedClockOptionsReachTheCoreAndBeatProfileSeeds() =
+        runBlocking {
+            // One saved clock per plumbing path: Dolphin (manager
+            // special-case), FBNeo (plain merge), PPSSPP extra
+            // (frameskip special-case must not drop it), Flycast
+            // SH4 (sanitize pass-through), PSX (sanitize known key).
+            val saved =
+                mutableMapOf<String, Any?>(
+                    CoreVariablesManager.computeSharedPreferenceKey(
+                        "dolphin_cpu_clock_rate",
+                        SystemID.GAMECUBE.dbname,
+                    ) to "0.60",
+                    CoreVariablesManager.computeSharedPreferenceKey(
+                        "fbneo-cpu-speed-adjust",
+                        SystemID.FBNEO.dbname,
+                    ) to "150%",
+                    CoreVariablesManager.computeSharedPreferenceKey(
+                        "ppsspp_locked_cpu_speed",
+                        SystemID.PSP.dbname,
+                    ) to "333MHz",
+                    CoreVariablesManager.computeSharedPreferenceKey(
+                        "reicast_sh4clock",
+                        SystemID.DREAMCAST.dbname,
+                    ) to "220MHz",
+                    CoreVariablesManager.computeSharedPreferenceKey(
+                        "pcsx_rearmed_psxclock",
+                        SystemID.PSX.dbname,
+                    ) to "70",
+                )
+            val prefs =
+                Proxy.newProxyInstance(
+                    javaClass.classLoader,
+                    arrayOf(SharedPreferences::class.java),
+                ) { _, method, _ ->
+                    check(method.name == "getAll")
+                    saved.toMap()
+                } as SharedPreferences
+            val manager = CoreVariablesManager { prefs }
+
+            suspend fun options(
+                system: SystemID,
+                core: CoreID,
+                session: SystemCoreConfig = config(core),
+            ) = manager.getOptionsForCore(system, session).associate { it.key to it.value }
+
+            // Saved 0.60 beats the Speed profile's 0.80 seed.
+            val dolphinSession =
+                speed.configure(config(CoreID.DOLPHIN, CoreVariable("dolphin_efb_scale", "1")))
+            assertEquals(
+                "0.60",
+                options(SystemID.GAMECUBE, CoreID.DOLPHIN, dolphinSession)["dolphin_cpu_clock_rate"],
+            )
+            assertEquals("150%", options(SystemID.FBNEO, CoreID.FBNEO)["fbneo-cpu-speed-adjust"])
+            assertEquals("333MHz", options(SystemID.PSP, CoreID.PPSSPP)["ppsspp_locked_cpu_speed"])
+            assertEquals("220MHz", options(SystemID.DREAMCAST, CoreID.FLYCAST)["reicast_sh4clock"])
+            assertEquals("70", options(SystemID.PSX, CoreID.PCSX_REARMED)["pcsx_rearmed_psxclock"])
+        }
 
     @Test
     fun savedCoreOptionsWinOnLoadAndAfterMenuChanges() =

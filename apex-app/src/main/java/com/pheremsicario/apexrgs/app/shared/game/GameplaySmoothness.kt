@@ -9,15 +9,15 @@ object GameplaySmoothness {
     const val CORE_FRAME_RATE = 60f
 
     /**
-     * Low-latency audio uses a smaller buffer. That buffer is the first thing
-     * to underrun — audible as crackling — when a low-RAM phone or a demanding
-     * game in the speed profile cannot refill it on time, so those sessions
-     * keep the stable buffer even if the setting is on. Everywhere else the
-     * player's setting is respected exactly.
+     * The player's explicit low-latency setting is respected on every
+     * system and profile. It used to be silently forced off for
+     * GameCube/Dreamcast, the speed profile and low-RAM devices while
+     * the toggle still showed on, which read as a fake toggle. The
+     * setting defaults off (stable buffer, less crackle risk); turning
+     * it on is the player's call, and the settings subtitle says to
+     * turn it back off if sound crackles, stutters or drops out.
+     * Native underrun recovery now absorbs buffer stalls instead of
+     * the app second-guessing the setting.
      */
-    fun resolveLowLatencyAudio(
-        userEnabled: Boolean,
-        lowRamDevice: Boolean,
-        speedProfile: Boolean,
-    ): Boolean = userEnabled && !lowRamDevice && !speedProfile
+    fun resolveLowLatencyAudio(userEnabled: Boolean): Boolean = userEnabled
 }

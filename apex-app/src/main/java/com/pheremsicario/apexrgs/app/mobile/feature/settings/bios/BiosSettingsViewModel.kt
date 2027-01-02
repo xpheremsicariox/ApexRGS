@@ -21,6 +21,7 @@ import com.pheremsicario.apexrgs.lib.library.RomImportBatch
 import com.pheremsicario.apexrgs.lib.library.SystemFolders
 import com.pheremsicario.apexrgs.lib.library.SystemID
 import com.pheremsicario.apexrgs.lib.storage.DirectoriesManager
+import com.pheremsicario.apexrgs.lib.storage.ImportReport
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -50,6 +51,8 @@ class BiosSettingsViewModel(
     val progress = percent.asStateFlow()
     private val result = MutableStateFlow<Int?>(null)
     val message = result.asStateFlow()
+    private val detail = MutableStateFlow<String?>(null)
+    val detailMessage = detail.asStateFlow()
     private var worker: Job? = null
     private val romInfo = MutableStateFlow<List<RomSection>>(emptyList())
     val romSections = romInfo.asStateFlow()
@@ -188,9 +191,13 @@ class BiosSettingsViewModel(
         transfer(context) { progress ->
             var accepted = 0
             var failed = false
+            var report = ImportReport()
             uris.forEachIndexed { index, uri ->
                 try {
-                    if (biosManager.importFirmware { context.contentResolver.openInputStream(uri) }) accepted++
+                    val imported =
+                        biosManager.importFirmware { context.contentResolver.openInputStream(uri) }
+                    report += imported
+                    if (imported.keptCount > 0) accepted++
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -199,6 +206,7 @@ class BiosSettingsViewModel(
                 }
                 progress((index + 1) * 100 / uris.size)
             }
+            detail.value = "BIOS import: " + report.summary()
             when {
                 accepted == uris.size -> R.string.firmware_saved
                 accepted > 0 -> R.string.firmware_partial
@@ -229,11 +237,13 @@ class BiosSettingsViewModel(
         val system = GameSystem.findById(systemID.dbname)
         refreshJob?.cancel()
         result.value = null
+        detail.value = null
         romResult.value = null
         romStatus.value = RomStatus(1, uris.size)
         worker =
             viewModelScope.launch {
                 var accepted = 0
+                var archiveReport = ImportReport()
                 val rejected = mutableListOf<String>()
                 try {
                     withContext(Dispatchers.IO) {
@@ -244,7 +254,8 @@ class BiosSettingsViewModel(
                         val appRoms = DirectoriesManager(context).getInternalRomsDirectory()
                         val batch =
                             RomImportBatch(
-                                system, appRoms,
+                                system,
+                                appRoms,
                                 onProgress = { update -> romStatus.value = romStatus.value?.copy(transfer = update) },
                                 checkActive = { ensureActive() },
                             )
@@ -276,6 +287,7 @@ class BiosSettingsViewModel(
                                     return@withContext
                                 }
                                 batch.install(existing)
+                                archiveReport = batch.report
                                 LibraryIndexScheduler.scheduleLibrarySync(context.applicationContext)
                             }
                         }
@@ -302,6 +314,11 @@ class BiosSettingsViewModel(
                                     rejected.joinToString(),
                                     RomImport.allowedExtensions(system).sorted().joinToString(" ") { ".$it" },
                                 )
+                        } +
+                        if (archiveReport.removedCount + archiveReport.blockedCount > 0) {
+                            " " + archiveReport.summary()
+                        } else {
+                            ""
                         }
                 } catch (e: CancellationException) {
                     romResult.value = context.getString(R.string.firmware_cancelled)
@@ -366,6 +383,7 @@ class BiosSettingsViewModel(
         refreshJob?.cancel()
         romResult.value = null
         result.value = null
+        detail.value = null
         percent.value = 0
         worker =
             viewModelScope.launch {

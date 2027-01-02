@@ -52,6 +52,14 @@ int main() {
     assert(out[382] == INT16_MIN && out[383] == INT16_MAX);
     assert(fifo.getFullFramesAvailable() == (1600 - 192) * 2);
     GameAudio::boost = false;
+    // Frontend volume scales both channels and clamps out of range.
+    GameAudio::volumePercent = 50;
+    play();
+    assert(out[382] == -2000 && out[383] == 1500);
+    GameAudio::volumePercent = 250;
+    play();
+    assert(out[382] == -4000 && out[383] == 3000);
+    GameAudio::volumePercent = 100;
     audio.reset(fifo);
     play();
     assert(silent());
