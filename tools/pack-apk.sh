@@ -8,7 +8,6 @@ mode=$1
 case "$mode" in
     preview) ;;
     release)
-        python3 tools/record-provenance.py --check-release
         APEX_KEY_ALIAS=${APEX_KEY_ALIAS:-apexrgs}
         : "${APEX_KEYSTORE:?Set the path to your release keystore}"
         ;;

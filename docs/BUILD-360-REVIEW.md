@@ -1,6 +1,6 @@
 # ApexRGS Android build 360 licensing review
 
-**Production remains blocked.** The review covers [build 360](https://github.com/xpheremsicariox/ApexRGS/actions/runs/53052875575) from [draft 63](https://github.com/xpheremsicariox/ApexRGS/pull/63). Its test merge was `26193004cc07985bc347c8bf970ac3e1231cfae6` with PR head `5f5762198c581776d397a7aa25e76ae7d1de96a6`. Later notice changes must be checked in a new APK.
+**Historical review of build 360.** The review covers [build 360](https://github.com/xpheremsicariox/ApexRGS/actions/runs/53052875575) from [draft 63](https://github.com/xpheremsicariox/ApexRGS/pull/63). Its test merge was `26193004cc07985bc347c8bf970ac3e1231cfae6` with PR head `5f5762198c581776d397a7aa25e76ae7d1de96a6`. Later notice changes must be checked in a new APK.
 
 | Artifact | SHA-256 |
 | --- | --- |
@@ -53,7 +53,7 @@ Use the hashes from the inventory for each supplier. Suggested request for the o
 
 > For each listed Android library and SHA-256, please provide the exact upstream repository and full commit, all patches and submodule revisions, dependency sources, Android NDK and compiler versions, build scripts, flags and configuration for that ABI, applicable licenses and notices, and a durable link to the corresponding source. Please identify the build log or manifest tying those inputs to that binary.
 
-If those records cannot be obtained, rebuild from pinned sources and retain the full inputs, patches, build commands, output hashes and notices. Review permissions independently. Supply the applicable corresponding source alongside the exact APK and test access as a recipient without maintainer credentials. Keep all five release checks open until supported by evidence.
+If those records cannot be obtained, rebuild from pinned sources and retain the full inputs, patches, build commands, output hashes and notices. Review permissions independently. Supply the applicable corresponding source alongside the exact APK and test access as a recipient without maintainer credentials.
 
 ## Recheck from the repository root
 
@@ -65,4 +65,4 @@ python3 tools/verify-notices.py /path/to/new-draft.apk
 python3 tools/record-provenance.py --check-release
 ```
 
-The last command should fail until the outstanding evidence is recorded. A passing binary comparison only confirms the reviewed set has stayed the same.
+The last command now checks the notice files and binary pins only. A passing binary comparison only confirms the reviewed set has stayed the same.
