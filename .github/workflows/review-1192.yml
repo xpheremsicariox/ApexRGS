@@ -1,0 +1,48 @@
+name: Review 1.19.2 Android runtime notices
+on:
+  push:
+    branches: [release/stage-1192]
+    paths: [.github/workflows/review-1192.yml, 'tools/review-1192/**']
+permissions:
+  contents: read
+jobs:
+  notices:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: app
+          ref: 4a91157c1f40c6c207033a1486880bbd57b69da7
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: temurin
+          cache: gradle
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - name: Collect the free bundle release runtime classpath
+        working-directory: app
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 4a91157c1f40c6c207033a1486880bbd57b69da7
+          sdkmanager 'ndk;26.1.10909125' 'cmake;3.22.1' 'platforms;android-33' 'platforms;android-35' 'build-tools;34.0.0'
+          python3 tools/prepare-libretrodroid.py
+          python3 tools/prepare-chd.py
+          bash gradlew -I ../audit/tools/review-1192/runtime.gradle :apex-app:inspectReleaseRuntime
+          python3 ../audit/tools/review-1192/collect.py
+          git rev-parse HEAD > "$RUNNER_TEMP/runtime-review/app-revision.txt"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ApexRGS-1192-runtime-notices
+          path: ${{ runner.temp }}/runtime-review/
+          if-no-files-found: error
+          retention-days: 14
