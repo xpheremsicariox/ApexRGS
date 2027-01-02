@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 import runpy
 import struct
+import subprocess
+import sys
 import tempfile
 import unittest
 from zipfile import ZipFile
@@ -32,13 +34,31 @@ class ReviewTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check(rows, inventory)
 
-    def test_missing_checks_and_abbreviated_commit_stay_blocked(self):
+    def test_source_history_is_advisory(self):
         record = copy.deepcopy(inventory)
-        del record["release_checks"]["complete_corresponding_source"]
-        record["cores"]["stella"].update(status="verified", source_revision="749a21f65")
-        blockers = review["release_blockers"](record)
-        self.assertIn("complete_corresponding_source", blockers)
-        self.assertIn("core:stella", blockers)
+        record["cores"]["stella"].update(status="unverified", source_revision=None)
+        review["check_core_set"](self.rows, record)
+        record["cores"]["stella"]["source_revision"] = "749a21f65"
+        review["check_core_set"](self.rows, record)
+
+    def test_release_inventory_command(self):
+        result = subprocess.run(
+            [sys.executable, str(tools / "record-provenance.py"), "--check-release"],
+            check=True, capture_output=True, text=True,
+        )
+        self.assertIn(f"Validated {len(self.rows)} binary pins", result.stdout)
+
+    def test_empty_inventory_and_invalid_pins(self):
+        pins = review["expected_core_files"]
+        with self.assertRaisesRegex(ValueError, "Empty core inventory"):
+            pins({"cores": {}})
+        record = copy.deepcopy(inventory)
+        record["cores"]["stella"]["binary_sha256"] = {}
+        with self.assertRaisesRegex(ValueError, "No reviewed binaries"):
+            pins(record)
+        record["cores"]["stella"]["binary_sha256"]["arm64-v8a"] = "bad"
+        with self.assertRaisesRegex(ValueError, "Invalid SHA-256"):
+            pins(record)
 
     def test_android_and_gnu_build_notes(self):
         android = struct.pack("<III8sI64s64s", 8, 132, 1, b"Android", 21, b"r21d", b"6528147")

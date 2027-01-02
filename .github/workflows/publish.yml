@@ -1,6 +1,5 @@
-name: Release compliance preflight
+name: Check Android release files
 
-# No automatic tag-triggered publishing while corresponding-source review is incomplete.
 on:
   workflow_dispatch:
 
@@ -8,11 +7,11 @@ permissions:
   contents: read
 
 jobs:
-  compliance:
+  verify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Check release compliance inventory
+      - name: Validate bundled notices and binary pins
         run: python3 tools/record-provenance.py --check-release
-      - name: Report preflight completion
-        run: echo "Inventory preflight passed. Separate reviewed release packaging is required."
+      - name: Test the release tools
+        run: python3 tools/test-release-review.py

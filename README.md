@@ -12,9 +12,9 @@ On mobile, open **Settings → About ApexRGS** to check the Android package ID. 
 
 ## Open-source license and credits
 
-The modified Lemuroid frontend is distributed under GNU GPL version 3; see [COPYING](COPYING). Individual cores and libraries have separate licenses. See [NOTICE.md](NOTICE.md), [bundled notices](apex-app/src/main/assets/licenses/) and the [release compliance checklist](docs/LICENSE-COMPLIANCE.md).
+The modified Lemuroid frontend is distributed under [GNU GPL version 3](COPYING). Individual cores and libraries have separate licenses. See [NOTICE.md](NOTICE.md), [bundled notices](apex-app/src/main/assets/licenses/) and the [distribution notes](docs/LICENSE-COMPLIANCE.md).
 
-Development/test builds only pending the corresponding-source and component-license review. Some inherited cores restrict commercial use. Do not sell or commercially distribute a bundle containing those cores without applicable permission. This is a maintainer release policy, not an additional restriction on GPL-covered code.
+ApexRGS is intended for free distribution on GitHub. A free public Patreon post can link to the same release and source downloads. Keep access independent of paid membership, commercial promotion and fundraising. Some bundled cores restrict commercial use, and FinalBurn Neo prohibits requests for donations to support projects using it.
 
 ### Supported Systems:
 - Atari 2600 (A26) ([stella](https://docs.libretro.com/library/stella/))

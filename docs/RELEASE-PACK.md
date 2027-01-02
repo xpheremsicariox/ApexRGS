@@ -12,13 +12,12 @@ The **Prepare unsigned Android candidate** workflow builds the release variant w
 
 ## Prepare a production pack
 
-Use a clean checkout of the reviewed commit on a trusted Linux machine. Follow [the release checklist](../RELEASE-CHECKLIST.md). The [distribution review](LICENSE-COMPLIANCE.md) is still open. Complete the evidence review before signing. The preflight checks the recorded inventory only.
+Use a clean checkout of the intended commit on a trusted Linux machine. Follow [the release checklist](../RELEASE-CHECKLIST.md). The optional **Check Android release files** workflow validates notices and binary pins. Packaging and signing work independently of historical source verification. Publishing is manual. See the [distribution notes](LICENSE-COMPLIANCE.md) for license terms and source access.
 
 Use JDK 17, set ANDROID_HOME, and install the SDK, NDK and CMake versions from [Checkstyle](../.github/workflows/checkstyle.yml). Run from the repository root.
 
 ```sh
 set -e
-python3 tools/record-provenance.py --check-release
 git submodule update --init --recursive
 python3 tools/prepare-libretrodroid.py
 python3 tools/prepare-chd.py

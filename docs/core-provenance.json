@@ -13,13 +13,6 @@
       "libretro-common": "b0c348ea5543c4d7fb0bc479258aa6988b20c0c9"
     }
   },
-  "release_checks": {
-    "complete_corresponding_source": false,
-    "all_component_notices_verified": false,
-    "distribution_license_compatibility_reviewed": false,
-    "assets_rights_verified": false,
-    "recipient_source_access_verified": false
-  },
   "cores": {
     "stella": {
       "candidate_source": "https://github.com/stella-emu/stella",

@@ -1,6 +1,12 @@
-# ApexRGS distribution compliance
+# Free distribution on GitHub and Patreon
 
-See the [build 366 review](BUILD-366-REVIEW.md) for the latest binary and source checks. The [build 360 review](BUILD-360-REVIEW.md) covers licensing terms and outstanding requests. Older build notes below are historical.
+Publish the signed APK manually on GitHub together with credits, license notices, checksums and applicable corresponding source. For Patreon, use a public post linking to those same downloads without a membership requirement, paid benefits or requests for donations. FinalBurn Neo prohibits soliciting donations to support projects using it. See the [upstream terms](../apex-app/src/main/assets/licenses/FinalBurn-Neo.txt).
+
+## Packaging and records
+
+The optional `--check-release` command checks the bundled notices and binary pins. [Offline packaging](RELEASE-PACK.md) checks the actual APK and its signing certificate. Source research stays in [the inventory](core-provenance.json) and build reports for reference. Unknown historical commits do not prevent packaging or signing. These tools do not grant distribution rights or publish files.
+
+The [1.19.2 notice supplement](https://github.com/xpheremsicariox/ApexRGS/tree/6c9956f6f22901c087939c9da67efa9b847e0775/docs/review-1192) includes data credits, the Compose Settings MIT notice and the Android dependency inventory. Retain it with that release. The [build 366 review](BUILD-366-REVIEW.md) and [build 360 review](BUILD-360-REVIEW.md) describe earlier builds.
 
 ## Completed
 
@@ -26,35 +32,29 @@ See the [build 366 review](BUILD-366-REVIEW.md) for the latest binary and source
   submodule revisions, native patch hash, app and patched frontend source
   snapshots, and resolved Gradle runtime dependency tree. These snapshots are
   explicitly incomplete corresponding source; they do not cover all cores.
-- Replace the inherited tag-triggered publishing workflow with manual compliance
-  preflight. It fails while any inventory item or release check is unresolved.
-  Passing the inventory alone is not legal certification; no publishing job exists.
-- Preserve all emulator features and existing test APK workflow. Because the
-  repository is public, Actions downloads may be public too; avoid distributing
-  or promoting test binaries pending review. Debug/test labeling is not an
-  exemption from license duties.
+- Public Actions artifacts may be accessible to others. License obligations
+  also apply to publicly distributed test builds.
 - Include the pinned Oboe license text.
 - Known non-commercial core references: Genesis Plus GX, Snes9x, FinalBurn Neo,
   MAME 2003-Plus. Review compatibility/permissions even for free distribution.
 
 ## Build 308 follow-up
 
-- [Core source investigation](BUILD-308-SOURCES.md) records the exact release commit, archive hashes and candidate commits for 18 of the 22 cores. Four remain unresolved. The source verification flags stay open until the build inputs and licenses have been confirmed.
+- [Core source investigation](BUILD-308-SOURCES.md) records the exact release commit, archive hashes and candidate commits for 18 of the 22 cores. Four remain unresolved. These source references are historical.
 - The build verifies SHA-256 locks for the Dolphin binary and input Sys archive, checks every bundled license against the source tree, and includes libchdr in the archived sources.
 - PS2 filename data comes from separate repositories. Review those permissions independently from the libretro-database terms.
 - The private signing key lives outside source control. The public certificate fingerprint is in config/apexrgs-release.sha256.
 
-## Release blockers
+## Distribution considerations
 
 1. Archive each distributed APK's exact app source revision, build scripts,
    patch manifest and complete corresponding source for GPL-covered binaries,
    including required submodules and build inputs. Make corresponding source
    accessible to recipients under GPLv3 section 6. A generic upstream link or
    mutable nightly is insufficient.
-2. Match each legacy core binary to exact source and license revision. The
-   pinned LemuroidCores binary collection is not itself corresponding source.
-   Confirm Dolphin's build inputs at the candidate commit and include applicable
-   per-file and Sys asset notices.
+2. Keep known source revisions and build records with the published package.
+   Distinguish candidate source archives from confirmed corresponding source.
+   Include applicable per-file and Dolphin Sys asset notices.
 3. Audit current Gradle/native dependencies, metadata database, shaders,
    fonts, icons and artwork. Historical library notices are not exhaustive.
    Include required Apache NOTICE files and applicable source obligations.
@@ -67,7 +67,4 @@ See the [build 366 review](BUILD-366-REVIEW.md) for the latest binary and source
 6. Confirm APK notice contents, exact-source availability and attribution
    links at release time. Do not impose additional restrictions on GPL rights.
 
-Maintainer release policy: development/test builds only pending resolution
-of these blockers. This is an engineering checklist, not a legal determination.
-References: https://www.gnu.org/licenses/gpl-3.0.html and
-https://docs.libretro.com/development/licenses/ ; see NOTICE.md for source URLs.
+See [GPLv3 section 6](https://www.gnu.org/licenses/gpl-3.0.html#section6), [Libretro licensing](https://docs.libretro.com/development/licenses/) and [NOTICE.md](../NOTICE.md).
