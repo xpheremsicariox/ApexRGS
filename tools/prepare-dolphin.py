@@ -11,7 +11,7 @@ import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 APP = ROOT / "apex-app/src/main"
-APK_ASSET = "repos/xpheremsicariox/ApexRGS/releases/assets/988957978"
+APK_URL = "https://github.com/xpheremsicariox/ApexRGS/releases/download/v1.19.2/ApexRGS-1.19.2-PR65.apk"
 APK_SHA256 = "8b13480efe84bd4512ec0665b2776a162e4c33a87854ef823ee51fc287401e15"
 BUILD_318_SHA256 = "3d2f4865247c6c5203f028d9cae28d0846881664465fd1accb11f243c9bf13e0"
 # The old ZIP is optional for developers who kept an offline copy.
@@ -70,22 +70,8 @@ def restore_inputs():
                     verified_copy(entry, apk, 241554278, LEGACY_APK_SHA256)
         else:
             print("Restoring pinned inputs from ApexRGS 1.19.2", flush=True)
-            accept = "application/octet-stream"
-            if os.environ.get("GITHUB_ACTIONS") and os.environ.get("GH_TOKEN"):
-                # gh handles release redirects without forwarding authentication to storage.
-                with subprocess.Popen(["gh", "api", "-H", "Accept: " + accept, APK_ASSET],
-                                      stdout=subprocess.PIPE) as download:
-                    try:
-                        verified_copy(download.stdout, apk, 182237332, APK_SHA256)
-                    finally:
-                        download.stdout.close()
-                    if download.wait():
-                        raise RuntimeError("Could not retrieve the pinned release asset")
-            else:
-                request = urllib.request.Request("https://api.github.com/" + APK_ASSET,
-                                                 headers={"Accept": accept})
-                with urllib.request.urlopen(request, timeout=120) as source:
-                    verified_copy(source, apk, 182237332, APK_SHA256)
+            with urllib.request.urlopen(APK_URL, timeout=120) as source:
+                verified_copy(source, apk, 182237332, APK_SHA256)
         with zipfile.ZipFile(apk) as archive:
             return {name: archive.read(name) for name in INPUTS}
 

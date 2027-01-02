@@ -14,8 +14,6 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify clean input retrieval and cached reuse
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           python3 tools/prepare-dolphin.py
           APEX_BUILD_APK=missing.apk python3 tools/prepare-dolphin.py
