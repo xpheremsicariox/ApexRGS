@@ -1,0 +1,25 @@
+system,rdb_path,rdb_sha256,app_rows,candidate_rows,unmatched_app_rows,extra_candidate_rows,ordered_match
+gb,rdb/Nintendo - Game Boy.rdb,31bef138ffbef4f24567faca571c6868b46dfa599aba4d81da415b00b8810175,4157,4157,0,0,True
+gbc,rdb/Nintendo - Game Boy Color.rdb,0dba4783617eaaaed39939b02b53482d20159d7bd4da7e815831cd0b49ee7f1b,2671,2671,0,0,True
+gba,rdb/Nintendo - Game Boy Advance.rdb,a050ac2d8dbe74daca787e269028eb6b4e4c2a9989c06244a48f13559cca2680,3836,3836,0,0,True
+n64,rdb/Nintendo - Nintendo 64.rdb,a6d5790dd296b853a68abb836f2121450c764504c7c916a27dd3cce404a825c9,2426,2426,0,0,True
+md,rdb/Sega - Mega Drive - Genesis.rdb,595dfd7afdb62d6e25df02bd75ddab7ea47566385b1c934315670b48f4e911a4,7120,7120,0,0,True
+nes,rdb/Nintendo - Nintendo Entertainment System.rdb,26517d3448c2bfe792c9a0e6070cffafbd4bfbb71e5eefe1d6cdd56292998ac9,29246,29246,0,0,True
+snes,rdb/Nintendo - Super Nintendo Entertainment System.rdb,88140314455ef7614f56410ff970429ac1c8932184f179a976a0e95c97d3bff8,7593,7593,0,0,True
+sms,rdb/Sega - Master System - Mark III.rdb,eee49fe332a8aad3345b8e86ddb159fc22cb3c996292a0e09b5aaf54abc820fb,1282,1282,0,0,True
+fbneo,rdb/FBNeo - Arcade Games.rdb,778bcc9e90fe12a1816ad5f9d1b761bf99ecfc7c0bbcd5b4b2bfbb78e0495ba9,6948,6948,0,0,True
+psp,rdb/Sony - PlayStation Portable.rdb,64e966fdd69d0abc951d6e6bec5557a909a673b706ef1ce2daaf9be78a4730c0,7380,7380,0,0,True
+nds,rdb/Nintendo - Nintendo DS.rdb,2e1cf4661c1589ca6eb40470bee9f8046e3db4462e2979593ff63b6d410b5791,7667,7667,0,0,True
+gg,rdb/Sega - Game Gear.rdb,d627dc086799286314505558ef581ce15ff96c89eb82e9f05a1f9d890f7576c3,1030,1030,0,0,True
+atari2600,rdb/Atari - 2600.rdb,d5d5471a5f4df20477c4ac0ceae0a999a38c849fc0700d72e9f1a916a1d25028,1351,1351,0,0,True
+psx,rdb/Sony - PlayStation.rdb,79c0bea8a00418c4b765c590f86d89ea070a07cd78d705b5d7040c057309414e,12730,12730,0,0,True
+mame2003plus,rdb/MAME 2003-Plus.rdb,bd8c3598049278127b2cf80f9b8b9f3fc90462350d5be8bed49478087d66ed0e,3708,3708,0,0,True
+pce,rdb/NEC - PC Engine - TurboGrafx 16.rdb,35d78cb59448efa060f3f21b2277e8ec07e2adac99262e8e480da59edc3eb5ea,470,470,0,0,True
+lynx,rdb/Atari - Lynx.rdb,8ef9805a072ee75066de96d495144e207422350dfbb811e20b9edc75d5c09f3f,921,921,0,0,True
+atari7800,rdb/Atari - 7800.rdb,3107eb47857b6d1b2a17ea231477a34fd8639a01271a939d400623b7383f4245,491,491,0,0,True
+scd,rdb/Sega - Mega-CD - Sega CD.rdb,d5a674ccf9b808aa253aad2131c0322ff87b33764f747330bb2707a56175faad,404,404,0,0,True
+ngp,rdb/SNK - Neo Geo Pocket.rdb,77ac2c0486a6786f5a1433e10d738efb937f9f39258f109de8fff57a4d3cb33c,10,10,0,0,True
+ngc,rdb/SNK - Neo Geo Pocket Color.rdb,7d13f9db03b05e0eaea4e547b8efbb41f20944918f9e8ba1072970e059c13fc1,130,130,0,0,True
+ws,rdb/Bandai - WonderSwan.rdb,1e3a2dcd367d209ad8d64948e2f327ce6aeddf3d95c5e9ae9400de50871300b8,219,219,0,0,True
+wsc,rdb/Bandai - WonderSwan Color.rdb,3f40be3c909470458519236f391d9468d32379d9e5eda43337509d643a19b882,231,231,0,0,True
+3ds,rdb/Nintendo - Nintendo 3DS.rdb,f8664a24fbd0174f39d797015c58b119ba1cb2732d2a7a9c806b0093c9fd4426,2052,2052,0,0,True

@@ -1,0 +1,62 @@
+name: Verify 1.19.2 credits and attach the notice supplement to draft
+on:
+  push:
+    branches: [release/stage-1192]
+    paths: [.github/workflows/notices-1192.yml, 'docs/review-1192/**']
+permissions: {}
+jobs:
+  verify:
+    if: github.repository == 'xpheremsicariox/ApexRGS' && github.repository_id == '1503965329'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    env:
+      target: 4a91157c1f40c6c207033a1486880bbd57b69da7
+      apk: 5e1298040d6e8a8120c45e22d7d4aab35a2a11fb1974858e9f0b2cbac329113c
+      draft: repos/xpheremsicariox/ApexRGS/releases/507381690
+      name: ApexRGS-1.19.2-additional-notices.zip
+      expected: 1ddb476ced08de03468af99849557094fa713b8804cef9653d11bd083dbce9ec
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Read the exact APK from the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "$draft" | jq -e --arg sha "$target" '.draft and .target_commitish==$sha and .tag_name=="v1.19.2"'
+          id=$(gh api "$draft/assets" | jq -er --arg h "sha256:$apk" '.[] | select(.name=="ApexRGS-1.19.2.apk" and .state=="uploaded" and .digest==$h) | .id')
+          gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$id" > "$RUNNER_TEMP/app.apk"
+          echo "$apk  $RUNNER_TEMP/app.apk" | sha256sum -c -
+      - name: Compare the draft APK to the records and package the notices
+        working-directory: docs/review-1192
+        run: |
+          set -euo pipefail
+          sha256sum -c SHA256SUMS
+          python3 verify_assets.py "$RUNNER_TEMP/app.apk"
+          python3 compare_runtime.py "$RUNNER_TEMP/app.apk"
+          sha256sum -c SHA256SUMS
+          python3 - <<'PY'
+          import os, zipfile
+          from pathlib import Path
+          files = [line.split('  ', 1)[1] for line in Path('SHA256SUMS').read_text().splitlines()]
+          with zipfile.ZipFile(Path(os.environ['RUNNER_TEMP']) / os.environ['name'], 'w') as z:
+              for path in sorted(files + ['SHA256SUMS']):
+                  z.writestr(zipfile.ZipInfo(path), Path(path).read_bytes())
+          PY
+          echo "$expected  $RUNNER_TEMP/$name" | sha256sum -c -
+      - name: Add only the new ZIP to the unpublished draft and compare its download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "$draft" | jq -e --arg sha "$target" '.draft and .target_commitish==$sha and .tag_name=="v1.19.2"'
+          if ! gh api "$draft/assets" | jq -e --arg n "$name" 'any(.[]; .name==$n)' >/dev/null; then
+            curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/zip" --request POST \
+              --upload-file "$RUNNER_TEMP/$name" "https://uploads.github.com/$draft/assets?name=$name" \
+              | jq -e --arg h "sha256:$expected" '.state=="uploaded" and .digest==$h'
+          fi
+          id=$(gh api "$draft/assets" | jq -er --arg n "$name" --arg h "sha256:$expected" '.[]|select(.name==$n and .digest==$h and .state=="uploaded")|.id')
+          gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$id" | cmp - "$RUNNER_TEMP/$name"

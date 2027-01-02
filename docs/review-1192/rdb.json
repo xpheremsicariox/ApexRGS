@@ -1,0 +1,98 @@
+[
+  {
+    "filename": "libretro-database/rdb/Nintendo - Game Boy.rdb",
+    "system": "gb"
+  },
+  {
+    "filename": "libretro-database/rdb/Nintendo - Game Boy Color.rdb",
+    "system": "gbc"
+  },
+  {
+    "filename": "libretro-database/rdb/Nintendo - Game Boy Advance.rdb",
+    "system": "gba"
+  },
+  {
+    "filename": "libretro-database/rdb/Nintendo - Nintendo 64.rdb",
+    "system": "n64"
+  },
+  {
+    "filename": "libretro-database/rdb/Sega - Mega Drive - Genesis.rdb",
+    "system": "md"
+  },
+  {
+    "filename": "libretro-database/rdb/Nintendo - Nintendo Entertainment System.rdb",
+    "system": "nes"
+  },
+  {
+    "filename": "libretro-database/rdb/Nintendo - Super Nintendo Entertainment System.rdb",
+    "system": "snes"
+  },
+  {
+    "filename": "libretro-database/rdb/Sega - Master System - Mark III.rdb",
+    "system": "sms"
+  },
+  {
+    "filename": "libretro-database/rdb/FBNeo - Arcade Games.rdb",
+    "system": "fbneo"
+  },
+  {
+    "filename": "libretro-database/rdb/Sony - PlayStation Portable.rdb",
+    "system": "psp"
+  },
+  {
+    "filename": "libretro-database/rdb/Nintendo - Nintendo DS.rdb",
+    "system": "nds"
+  },
+  {
+    "filename": "libretro-database/rdb/Sega - Game Gear.rdb",
+    "system": "gg"
+  },
+  {
+    "filename": "libretro-database/rdb/Atari - 2600.rdb",
+    "system": "atari2600"
+  },
+  {
+    "filename": "libretro-database/rdb/Sony - PlayStation.rdb",
+    "system": "psx"
+  },
+  {
+    "filename": "libretro-database/rdb/MAME 2003-Plus.rdb",
+    "system": "mame2003plus"
+  },
+  {
+    "filename": "libretro-database/rdb/NEC - PC Engine - TurboGrafx 16.rdb",
+    "system": "pce"
+  },
+  {
+    "filename": "libretro-database/rdb/Atari - Lynx.rdb",
+    "system": "lynx"
+  },
+  {
+    "filename": "libretro-database/rdb/Atari - 7800.rdb",
+    "system": "atari7800"
+  },
+  {
+    "filename": "libretro-database/rdb/Sega - Mega-CD - Sega CD.rdb",
+    "system": "scd"
+  },
+  {
+    "filename": "libretro-database/rdb/SNK - Neo Geo Pocket.rdb",
+    "system": "ngp"
+  },
+  {
+    "filename": "libretro-database/rdb/SNK - Neo Geo Pocket Color.rdb",
+    "system": "ngc"
+  },
+  {
+    "filename": "libretro-database/rdb/Bandai - WonderSwan.rdb",
+    "system": "ws"
+  },
+  {
+    "filename": "libretro-database/rdb/Bandai - WonderSwan Color.rdb",
+    "system": "wsc"
+  },
+  {
+    "filename": "libretro-database/rdb/Nintendo - Nintendo 3DS.rdb",
+    "system": "3ds"
+  }
+]
