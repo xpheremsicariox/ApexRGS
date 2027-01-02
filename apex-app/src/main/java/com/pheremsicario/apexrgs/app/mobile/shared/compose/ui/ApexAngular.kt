@@ -10,11 +10,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -198,5 +205,121 @@ fun ApexFilterChip(
             color = if (selected) colors.onPrimary else colors.onSurface,
             maxLines = 1,
         )
+    }
+}
+
+/**
+ * Reference movement, Sith skin: a horizontally scrolling strip of
+ * tab chips. The selected chip is crimson-filled and the strip
+ * auto-scrolls it into view whenever selection moves (tap or
+ * swipe). Chips never shrink or ellipsize to fit; the strip
+ * scrolls instead, so labels stay big and readable.
+ */
+@Composable
+fun ApexSwipeTabStrip(
+    labels: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    icons: List<ImageVector?> = emptyList(),
+    changedTabs: Set<Int> = emptySet(),
+) {
+    val colors = MaterialTheme.colorScheme
+    val listState = rememberLazyListState()
+    LaunchedEffect(selectedIndex, labels.size) {
+        if (labels.isEmpty()) return@LaunchedEffect
+        val viewport = listState.layoutInfo.viewportSize.width
+        // Land the selected chip a third in from the left edge so
+        // the next tab peeks in, like the reference. LazyRow
+        // clamps the offset at both ends on its own.
+        listState.animateScrollToItem(
+            selectedIndex.coerceIn(labels.indices),
+            scrollOffset = if (viewport > 0) -viewport / 3 else 0,
+        )
+    }
+    LazyRow(
+        state = listState,
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        itemsIndexed(labels) { index, label ->
+            val selected = index == selectedIndex
+            Row(
+                modifier =
+                    Modifier
+                        .height(44.dp)
+                        .clip(ApexCutChip)
+                        .background(
+                            if (selected) colors.primary else colors.surfaceContainerLow,
+                        ).border(
+                            1.dp,
+                            if (selected) colors.primary else colors.outlineVariant,
+                            ApexCutChip,
+                        ).clickable { onSelect(index) }
+                        .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                icons.getOrNull(index)?.let { icon ->
+                    Icon(
+                        icon,
+                        contentDescription = null,
+                        tint = if (selected) colors.onPrimary else colors.primary,
+                        modifier = Modifier.size(17.dp),
+                    )
+                    Box(Modifier.size(6.dp))
+                }
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontStyle = FontStyle.Italic,
+                    fontWeight = FontWeight.Bold,
+                    color = if (selected) colors.onPrimary else colors.onSurface,
+                    maxLines = 1,
+                )
+                if (index in changedTabs) {
+                    Box(
+                        Modifier
+                            .padding(start = 7.dp)
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(if (selected) colors.onPrimary else colors.primary),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Page-by-page tab content: swipe or tap moves whole pages across.
+ * Pages are clipped to the pager viewport and there is no alpha or
+ * crossfade anywhere, so text can never overlap or ghost
+ * mid-transition; the incoming page simply slides in beside the
+ * outgoing one. One neighbour page is pre-composed so the slide
+ * starts instantly on a 4GB/720p phone; lazy page content still
+ * only composes its visible rows.
+ */
+@Composable
+fun ApexTabPager(
+    state: PagerState,
+    modifier: Modifier = Modifier,
+    userScrollEnabled: Boolean = true,
+    pageContent: @Composable (Int) -> Unit,
+) {
+    HorizontalPager(
+        state = state,
+        modifier = modifier.clip(ApexCutPanel),
+        beyondViewportPageCount = 1,
+        userScrollEnabled = userScrollEnabled,
+    ) { page ->
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .clip(ApexCutPanel),
+        ) {
+            pageContent(page)
+        }
     }
 }

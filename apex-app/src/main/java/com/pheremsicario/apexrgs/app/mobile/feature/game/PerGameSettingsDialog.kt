@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -22,6 +23,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.pheremsicario.apexrgs.R
+import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexTabPager
 import com.pheremsicario.apexrgs.app.shared.game.PerformancePresetOptions
 import com.pheremsicario.apexrgs.app.shared.settings.GameSettingsReset
 import com.pheremsicario.apexrgs.app.shared.settings.LaunchCrashFlag
@@ -42,6 +45,7 @@ import com.pheremsicario.apexrgs.lib.library.GameSystem
 import com.pheremsicario.apexrgs.lib.library.SystemID
 import com.pheremsicario.apexrgs.lib.library.db.entity.Game
 import com.pheremsicario.apexrgs.lib.preferences.SharedPreferencesHelper
+import kotlinx.coroutines.launch
 
 /**
  * Per-game settings before launching, from the library game sheet.
@@ -65,7 +69,8 @@ internal fun PerGameSettingsDialog(
         mutableStateOf(LaunchCrashFlag.lastLaunchCrashed(prefs, gameKey))
     }
     var confirmingReset by remember(game.fileUri) { mutableStateOf(false) }
-    var tab by remember(game.fileUri) { mutableIntStateOf(0) }
+    val pagerState = rememberPagerState(pageCount = { 2 })
+    val pagerScope = rememberCoroutineScope()
     var advancedOpen by remember(game.fileUri) { mutableStateOf(false) }
 
     fun resetSettings() {
@@ -88,7 +93,6 @@ internal fun PerGameSettingsDialog(
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
                         .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -148,46 +152,78 @@ internal fun PerGameSettingsDialog(
                                     stringResource(R.string.apex_tab_display),
                                     stringResource(R.string.perf_preset_title),
                                 ),
-                            selectedIndex = tab,
+                            selectedIndex = pagerState.currentPage,
                             changedTabs = if (changed) setOf(0, 1) else emptySet(),
-                            onSelect = { tab = it },
+                            onSelect = { page ->
+                                pagerScope.launch {
+                                    pagerState.animateScrollToPage(page)
+                                }
+                            },
                         )
-                        if (tab == 0) {
-                            Ps2GraphicsCard(null, keys, globalSaver.value, rows, game.fileUri)
-                        } else {
-                            Ps2PerformanceCard(keys, rows)
+                        ApexTabPager(
+                            state = pagerState,
+                            modifier = Modifier.weight(1f),
+                        ) { page ->
+                            Column(
+                                modifier =
+                                    Modifier
+                                        .fillMaxSize()
+                                        .verticalScroll(rememberScrollState())
+                                        .padding(top = 6.dp, bottom = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                if (page == 0) {
+                                    Ps2GraphicsCard(
+                                        null,
+                                        keys,
+                                        globalSaver.value,
+                                        rows,
+                                        game.fileUri,
+                                    )
+                                } else {
+                                    Ps2PerformanceCard(keys, rows)
+                                }
+                            }
                         }
                     } else {
-                        val selectedKey =
-                            PerformanceProfile.entries.getOrNull(profile.value)?.key
-                        ApexSettingCard(
-                            title = stringResource(R.string.perf_preset_title),
-                            description = stringResource(R.string.perf_preset_applies),
-                            scope = stringResource(R.string.apex_scope_this_game),
-                            changed =
-                                selectedKey != null &&
-                                    selectedKey != PerformanceProfile.INHERIT.key,
+                        Column(
+                            modifier =
+                                Modifier
+                                    .weight(1f)
+                                    .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Column(
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            val selectedKey =
+                                PerformanceProfile.entries.getOrNull(profile.value)?.key
+                            ApexSettingCard(
+                                title = stringResource(R.string.perf_preset_title),
+                                description = stringResource(R.string.perf_preset_applies),
+                                scope = stringResource(R.string.apex_scope_this_game),
+                                changed =
+                                    selectedKey != null &&
+                                        selectedKey != PerformanceProfile.INHERIT.key,
                             ) {
-                                PerformancePresetOptions
-                                    .forSystem(isPs2 = false)
-                                    .forEach { option ->
-                                        ApexChoiceCard(
-                                            title = stringResource(option.labelRes),
-                                            description = stringResource(option.descriptionRes),
-                                            selected = selectedKey == option.key,
-                                            changed =
-                                                selectedKey == option.key &&
-                                                    option.key != PerformanceProfile.INHERIT.key,
-                                            onClick = {
-                                                profile.value =
-                                                    PerformanceProfile.entries
-                                                        .indexOfFirst { it.key == option.key }
-                                            },
-                                        )
-                                    }
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    PerformancePresetOptions
+                                        .forSystem(isPs2 = false)
+                                        .forEach { option ->
+                                            ApexChoiceCard(
+                                                title = stringResource(option.labelRes),
+                                                description = stringResource(option.descriptionRes),
+                                                selected = selectedKey == option.key,
+                                                changed =
+                                                    selectedKey == option.key &&
+                                                        option.key != PerformanceProfile.INHERIT.key,
+                                                onClick = {
+                                                    profile.value =
+                                                        PerformanceProfile.entries
+                                                            .indexOfFirst { it.key == option.key }
+                                                },
+                                            )
+                                        }
+                                }
                             }
                         }
                     }

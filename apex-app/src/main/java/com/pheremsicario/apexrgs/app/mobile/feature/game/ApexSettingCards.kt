@@ -37,9 +37,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.pheremsicario.apexrgs.R
+import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexSwipeTabStrip
 
 /**
  * Shared Apex setting cards: black armored surfaces with crimson accents, one angular card per
@@ -93,7 +95,8 @@ internal fun ApexScopeLabel(
         ApexChangedDot(changed)
         Text(
             text = text,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
             color = ApexSettingColors.secondary,
         )
     }
@@ -119,7 +122,9 @@ private fun ApexSettingHeader(
             ) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontStyle = FontStyle.Italic,
+                    fontWeight = FontWeight.Bold,
                     color = ApexSettingColors.text,
                 )
                 ApexChangedDot(changed)
@@ -127,7 +132,7 @@ private fun ApexSettingHeader(
             if (!description.isNullOrBlank()) {
                 Text(
                     text = description,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = ApexSettingColors.secondary,
                 )
             }
@@ -155,7 +160,7 @@ internal fun ApexSettingCard(
                 .clip(CutCornerShape(8.dp))
                 .background(ApexSettingColors.card)
                 .border(1.dp, ApexSettingColors.divider, CutCornerShape(8.dp))
-                .padding(14.dp),
+                .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         ApexSettingHeader(title, description, scope, changed)
@@ -171,6 +176,7 @@ internal fun ApexToggleRow(
     scope: String? = null,
     changed: Boolean = false,
     checked: Boolean,
+    enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     Row(
@@ -180,8 +186,8 @@ internal fun ApexToggleRow(
                 .clip(CutCornerShape(8.dp))
                 .background(ApexSettingColors.card)
                 .border(1.dp, ApexSettingColors.divider, CutCornerShape(8.dp))
-                .toggleable(value = checked, role = Role.Switch) { onCheckedChange(it) }
-                .padding(14.dp),
+                .toggleable(value = checked, enabled = enabled, role = Role.Switch) { onCheckedChange(it) }
+                .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -191,6 +197,7 @@ internal fun ApexToggleRow(
         Switch(
             checked = checked,
             onCheckedChange = null,
+            enabled = enabled,
             colors =
                 SwitchDefaults.colors(
                     checkedThumbColor = Color.White,
@@ -208,12 +215,13 @@ internal fun ApexToggleRow(
 internal fun ApexChip(
     label: String,
     selected: Boolean,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     Text(
         text = label,
-        style = MaterialTheme.typography.labelLarge,
-        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.Bold,
         color = if (selected) Color.White else ApexSettingColors.secondary,
         modifier =
             Modifier
@@ -223,8 +231,8 @@ internal fun ApexChip(
                     1.dp,
                     if (selected) ApexSettingColors.accent else ApexSettingColors.divider,
                     CutCornerShape(6.dp),
-                ).selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-                .padding(horizontal = 14.dp, vertical = 8.dp),
+                ).selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
+                .padding(horizontal = 16.dp, vertical = 11.dp),
     )
 }
 
@@ -238,6 +246,7 @@ internal fun ApexChipRow(
     changed: Boolean = false,
     options: List<String>,
     selectedIndex: Int,
+    enabled: Boolean = true,
     onSelect: (Int) -> Unit,
 ) {
     ApexSettingCard(title, description, scope, changed) {
@@ -247,13 +256,17 @@ internal fun ApexChipRow(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             options.forEachIndexed { index, label ->
-                ApexChip(label, selected = index == selectedIndex) { onSelect(index) }
+                ApexChip(label, selected = index == selectedIndex, enabled = enabled) { onSelect(index) }
             }
         }
     }
 }
 
-/** Top tab chips switching real sections of a settings screen. */
+/**
+ * Top tab chips switching real sections of a settings screen.
+ * Horizontally scrolling strip: labels never shrink, the selected
+ * chip is crimson-filled and auto-scrolls into view.
+ */
 @Composable
 internal fun ApexTabChips(
     tabs: List<String>,
@@ -261,59 +274,12 @@ internal fun ApexTabChips(
     changedTabs: Set<Int> = emptySet(),
     onSelect: (Int) -> Unit,
 ) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clip(CutCornerShape(8.dp))
-                .background(ApexSettingColors.rail)
-                .border(1.dp, ApexSettingColors.divider, CutCornerShape(8.dp))
-                .padding(4.dp)
-                .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        tabs.forEachIndexed { index, label ->
-            val selected = index == selectedIndex
-            Row(
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .clip(CutCornerShape(6.dp))
-                        .background(if (selected) ApexSettingColors.accent.copy(alpha = 0.24f) else Color.Transparent)
-                        .then(
-                            if (selected) {
-                                Modifier.border(
-                                    1.dp,
-                                    ApexSettingColors.accent,
-                                    CutCornerShape(6.dp),
-                                )
-                            } else {
-                                Modifier
-                            },
-                        ).selectable(selected = selected, role = Role.Tab) { onSelect(index) }
-                        .padding(vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                    color = if (selected) Color.White else ApexSettingColors.secondary,
-                )
-                if (index in changedTabs) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .padding(start = 6.dp)
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(ApexSettingColors.red),
-                    )
-                }
-            }
-        }
-    }
+    ApexSwipeTabStrip(
+        labels = tabs,
+        selectedIndex = selectedIndex,
+        onSelect = onSelect,
+        changedTabs = changedTabs,
+    )
 }
 
 /** Card whose control is a drag slider with its current value shown. */
@@ -327,6 +293,7 @@ internal fun ApexSliderRow(
     valueRange: ClosedFloatingPointRange<Float>,
     steps: Int = 0,
     valueLabel: String,
+    enabled: Boolean = true,
     onValueChange: (Float) -> Unit,
 ) {
     ApexSettingCard(title, description, scope, changed) {
@@ -337,6 +304,7 @@ internal fun ApexSliderRow(
             Slider(
                 value = value,
                 onValueChange = onValueChange,
+                enabled = enabled,
                 valueRange = valueRange,
                 steps = steps,
                 modifier = Modifier.weight(1f),
@@ -406,7 +374,7 @@ internal fun ApexChevronGroupRow(
                 Modifier
                     .fillMaxWidth()
                     .clickable(role = Role.Button, onClick = onToggle)
-                    .padding(14.dp),
+                    .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -424,7 +392,7 @@ internal fun ApexChevronGroupRow(
                         .background(ApexSettingColors.divider),
             )
             Column(
-                modifier = Modifier.padding(14.dp),
+                modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 content()
@@ -456,7 +424,7 @@ internal fun ApexChoiceCard(
                     if (selected) ApexSettingColors.accent else ApexSettingColors.divider,
                     CutCornerShape(6.dp),
                 ).selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-                .padding(14.dp),
+                .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -489,14 +457,16 @@ internal fun ApexChoiceCard(
             ) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontStyle = FontStyle.Italic,
+                    fontWeight = FontWeight.Bold,
                     color = ApexSettingColors.text,
                 )
                 ApexChangedDot(changed)
             }
             Text(
                 text = description,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = ApexSettingColors.secondary,
             )
         }
@@ -515,4 +485,33 @@ internal fun ApexMovingBar(modifier: Modifier = Modifier) {
         color = ApexSettingColors.accent,
         trackColor = ApexSettingColors.chip,
     )
+}
+
+/** One-setting card that opens something: title, plain explanation, chevron. */
+@Composable
+internal fun ApexActionCard(
+    title: String,
+    description: String? = null,
+    scope: String? = null,
+    changed: Boolean = false,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(CutCornerShape(8.dp))
+                .background(ApexSettingColors.card)
+                .border(1.dp, ApexSettingColors.divider, CutCornerShape(8.dp))
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            ApexSettingHeader(title, description, scope, changed)
+        }
+        ApexChevron(expanded = false)
+    }
 }

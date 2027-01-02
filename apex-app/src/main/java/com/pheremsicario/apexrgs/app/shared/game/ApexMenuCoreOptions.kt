@@ -191,8 +191,6 @@ object ApexMenuCoreOptions {
             "vibration",
             "touch_screen",
             "touchscreen",
-            "gyro",
-            "motion_sensor",
         )
 
     /**
@@ -333,6 +331,51 @@ object ApexMenuCoreOptions {
         }
 
     /**
+     * Controls that are useless in this app, out entirely: motion /
+     * gyro / tilt (joysticks only, Mike's rule), texture dumping,
+     * PINE, DEV9 and remote/netplay hooks nothing here can apply.
+     * On PS2 the renderer choice is out too: OpenGL only, Vulkan
+     * crashed Mike's phone and Software is not offered.
+     */
+    private val uselessWords =
+        listOf(
+            "gyro",
+            "tilt",
+            "accelerometer",
+            "motion_sensor",
+            "motion_control",
+            "texture_dump",
+            "dump_texture",
+            "texture dumping",
+            "dev9",
+            "remote_debug",
+            "remote_play",
+            "netplay",
+            "network_play",
+        )
+
+    private fun isUseless(
+        option: ApexMenuCoreOption,
+        systemLabel: String,
+    ): Boolean {
+        val text = haystack(option)
+        if (uselessWords.any { it in text }) return true
+        // PINE as a token, without catching unrelated words.
+        if ("_pine" in text || "pine_" in text || " pine" in text) return true
+        val label = systemLabel.lowercase()
+        if ("ps2" in label || "playstation 2" in label) {
+            val rendererChoice =
+                listOf("renderer", "backend", "graphics_api").any { it in text } ||
+                    option.values.any {
+                        it.first.lowercase() in setOf("vulkan", "software") ||
+                            it.second.lowercase() in setOf("vulkan", "software")
+                    }
+            if (rendererChoice) return true
+        }
+        return false
+    }
+
+    /**
      * Options relevant to the running system. Dolphin exposes Wiimote
      * IR options for GameCube games too; Mike saw "Wiimote IR
      * Deadzone" in a GameCube Controller tab. Wiimote options only
@@ -351,6 +394,7 @@ object ApexMenuCoreOptions {
         val withoutPadTypes =
             options.filter {
                 !PcsxRearmedOptions.isPadTypeKey(it.key) &&
+                    !isUseless(it, systemLabel) &&
                     it.key != "dolphin_emulation_speed" &&
                     it.key != "dolphin_cheats_enabled" &&
                     it.key != "dolphin_cheats_import"

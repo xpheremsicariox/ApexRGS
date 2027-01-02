@@ -53,6 +53,41 @@ class ApexMenuCoreOptionsTest {
     }
 
     @Test
+    fun uselessOptionsAreOutEntirely() {
+        val options =
+            listOf(
+                option("core_gyro_sensitivity", "Gyro sensitivity"),
+                option("core_tilt_controls", "Tilt controls"),
+                option("core_motion_sensor", "Motion sensor"),
+                option("core_texture_dump", "Texture dumping"),
+                option("core_pine_server", "PINE server"),
+                option("core_dev9_hdd", "DEV9 hard disk"),
+                option("core_netplay", "Netplay"),
+                option("core_widescreen", "Widescreen"),
+            )
+        val visible =
+            ApexMenuCoreOptions.visibleOptions(options, "PlayStation 2").map { it.key }
+        assertEquals(listOf("core_widescreen"), visible)
+        val renderer =
+            ApexMenuCoreOption(
+                key = "armsx2_renderer",
+                title = "Renderer",
+                values =
+                    listOf(
+                        "OpenGL" to "OpenGL",
+                        "Vulkan" to "Vulkan",
+                        "Software" to "Software",
+                    ),
+                current = "OpenGL",
+            )
+        assertTrue(
+            ApexMenuCoreOptions
+                .visibleOptions(listOf(renderer), "PlayStation 2")
+                .isEmpty(),
+        )
+    }
+
+    @Test
     fun dolphinSpeedAndCheatsHaveOneControlEach() {
         val options =
             dolphin +

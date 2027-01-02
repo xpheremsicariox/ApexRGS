@@ -2,45 +2,68 @@ package com.pheremsicario.apexrgs.app.mobile.feature.settings.general
 
 import android.content.Context
 import android.net.Uri
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
 import androidx.navigation.NavController
+import com.alorma.compose.settings.storage.base.SettingValueState
 import com.pheremsicario.apexrgs.R
+import com.pheremsicario.apexrgs.app.mobile.feature.game.ApexActionCard
+import com.pheremsicario.apexrgs.app.mobile.feature.game.ApexChangedDot
+import com.pheremsicario.apexrgs.app.mobile.feature.game.ApexChipRow
+import com.pheremsicario.apexrgs.app.mobile.feature.game.ApexScopeLabel
+import com.pheremsicario.apexrgs.app.mobile.feature.game.ApexSliderRow
+import com.pheremsicario.apexrgs.app.mobile.feature.game.ApexToggleRow
 import com.pheremsicario.apexrgs.app.mobile.feature.main.MainRoute
 import com.pheremsicario.apexrgs.app.mobile.feature.main.navigateToRoute
-import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexSegmentedTabs
+import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexSectionLabel
+import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexSwipeTabStrip
+import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexTabPager
 import com.pheremsicario.apexrgs.app.shared.library.LibraryIndexScheduler
 import com.pheremsicario.apexrgs.app.shared.library.LibraryMaintenanceManager
 import com.pheremsicario.apexrgs.app.utils.android.settings.ApexCardSettingsGroup
-import com.pheremsicario.apexrgs.app.utils.android.settings.ApexSettingsList
 import com.pheremsicario.apexrgs.app.utils.android.settings.ApexSettingsMenuLink
-import com.pheremsicario.apexrgs.app.utils.android.settings.ApexSettingsPage
-import com.pheremsicario.apexrgs.app.utils.android.settings.ApexSettingsSlider
-import com.pheremsicario.apexrgs.app.utils.android.settings.ApexSettingsSwitch
 import com.pheremsicario.apexrgs.app.utils.android.settings.booleanPreferenceState
 import com.pheremsicario.apexrgs.app.utils.android.settings.indexPreferenceState
 import com.pheremsicario.apexrgs.app.utils.android.settings.intPreferenceState
 import com.pheremsicario.apexrgs.app.utils.android.stringListResource
 import kotlinx.coroutines.launch
 
+/**
+ * Global settings, reference movement in Sith style: horizontally
+ * scrolling tab chips over page-by-page content. Swipe or tap moves
+ * whole pages across; pages are clipped with no crossfade, so text
+ * never overlaps mid-transition. One big card per setting, plain
+ * explanation, red dot when changed from default, and every card
+ * says it applies globally to all games. Per-game settings live on
+ * the game itself and say "This game" instead.
+ */
 @Composable
 fun SettingsScreen(
     modifier: Modifier = Modifier,
@@ -62,210 +85,339 @@ fun SettingsScreen(
             .collectAsState(false)
             .value
 
-    var tab by remember { mutableIntStateOf(0) }
-    ApexSettingsPage(modifier = modifier) {
-        ApexSegmentedTabs(
+    // Hoisted so the tab strip can show changed-from-default dots
+    // that move the moment a card below changes.
+    val autosave = booleanPreferenceState(R.string.pref_key_autosave, true)
+    val quickActions = booleanPreferenceState(R.string.pref_key_quick_actions, false)
+    val hapticValues = stringListResource(R.array.pref_key_haptic_feedback_mode_values)
+    val haptic =
+        indexPreferenceState(R.string.pref_key_haptic_feedback_mode, "press", hapticValues)
+    val batterySaver = booleanPreferenceState(R.string.pref_key_battery_saver, false)
+    val performanceMode = booleanPreferenceState(R.string.pref_key_performance_mode, false)
+    val immersiveMode = booleanPreferenceState(R.string.pref_key_enable_immersive_mode, false)
+    val hdMode = booleanPreferenceState(R.string.pref_key_hd_mode, false)
+    val hdQuality =
+        intPreferenceState(
+            key = stringResource(id = R.string.pref_key_hd_mode_quality),
+            default = 2,
+        )
+    val shaderValues = stringListResource(R.array.pref_key_shader_filter_values).toList()
+    val shader = indexPreferenceState(R.string.pref_key_shader_filter, "auto", shaderValues)
+    val gameSizeValues = stringListResource(R.array.game_size_values)
+    val gameSize = indexPreferenceState(R.string.pref_key_game_size, "100", gameSizeValues)
+    val layoutValues = stringListResource(R.array.game_layout_mode_values)
+    val layoutMode =
+        indexPreferenceState(R.string.pref_key_game_layout_mode, "full", layoutValues)
+    val alignmentValues =
+        stringListResource(R.array.pref_key_viewport_alignment_values).toList()
+    val alignment =
+        indexPreferenceState(
+            R.string.pref_key_viewport_alignment,
+            "center",
+            alignmentValues,
+        )
+
+    val generalChanged =
+        !autosave.value ||
+            quickActions.value ||
+            haptic.value != hapticValues.indexOf("press").coerceAtLeast(0)
+    val performanceChanged =
+        batterySaver.value ||
+            performanceMode.value ||
+            immersiveMode.value ||
+            hdMode.value ||
+            hdQuality.value != 2 ||
+            shader.value != shaderValues.indexOf("auto").coerceAtLeast(0) ||
+            gameSize.value != gameSizeValues.indexOf("100").coerceAtLeast(0) ||
+            layoutMode.value != layoutValues.indexOf("full").coerceAtLeast(0) ||
+            alignment.value != alignmentValues.indexOf("center").coerceAtLeast(0)
+    val changedTabs =
+        buildSet {
+            if (generalChanged) add(0)
+            if (performanceChanged) add(1)
+        }
+
+    val pagerState = rememberPagerState(pageCount = { 3 })
+    val scope = rememberCoroutineScope()
+    val globalScope = stringResource(R.string.apex_scope_global)
+
+    Column(modifier = modifier.fillMaxSize()) {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = "ApexRGS",
+                style = MaterialTheme.typography.titleLarge,
+                fontStyle = FontStyle.Italic,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f),
+            )
+            ApexScopeLabel(globalScope, changed = changedTabs.isNotEmpty())
+        }
+        if (changedTabs.isNotEmpty()) {
+            Row(
+                modifier = Modifier.padding(start = 14.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                ApexChangedDot(changed = true)
+                Text(
+                    text = stringResource(R.string.apex_changed_from_default),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        ApexSwipeTabStrip(
             labels =
                 listOf(
                     stringResource(R.string.settings_tab_general),
                     stringResource(R.string.settings_tab_performance),
                     stringResource(R.string.settings_tab_advanced),
                 ),
-            selectedIndex = tab,
-            onSelect = { tab = it },
+            selectedIndex = pagerState.currentPage,
+            changedTabs = changedTabs,
+            onSelect = { page ->
+                scope.launch { pagerState.animateScrollToPage(page) }
+            },
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
         )
-        when (tab) {
-            0 -> {
-                RomsSettings(
-                    state = state,
-                    viewModel = viewModel,
-                    onEngine = { navController.navigateToRoute(MainRoute.SETTINGS_PS2) },
-                    onAddRoms = { navController.navigateToRoute(MainRoute.SETTINGS_BIOS) },
-                    onChangeFolder = { viewModel.changeLocalStorageFolder() },
-                    indexingInProgress = indexingInProgress,
-                    scanInProgress = scanInProgress,
-                )
-                GeneralSettings(navController, state.isSaveSyncSupported)
-                InputSettings(navController = navController)
-                BackupMenu(viewModel.transfer)
-                ApexRgsAbout()
+        ApexTabPager(
+            state = pagerState,
+            modifier = Modifier.weight(1f),
+        ) { page ->
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                when (page) {
+                    0 -> {
+                        RomsSettings(
+                            state = state,
+                            viewModel = viewModel,
+                            onEngine = {
+                                navController.navigateToRoute(MainRoute.SETTINGS_PS2)
+                            },
+                            onAddRoms = {
+                                navController.navigateToRoute(MainRoute.SETTINGS_BIOS)
+                            },
+                            onChangeFolder = { viewModel.changeLocalStorageFolder() },
+                            indexingInProgress = indexingInProgress,
+                            scanInProgress = scanInProgress,
+                        )
+                        GeneralSettings(
+                            navController = navController,
+                            isSaveSyncSupported = state.isSaveSyncSupported,
+                            autosave = autosave,
+                            globalScope = globalScope,
+                        )
+                        InputSettings(
+                            quickActions = quickActions,
+                            haptic = haptic,
+                            hapticDefault = hapticValues.indexOf("press").coerceAtLeast(0),
+                            globalScope = globalScope,
+                        )
+                        BackupMenu(viewModel.transfer)
+                        ApexRgsAbout()
+                    }
+                    1 ->
+                        PerformanceSettings(
+                            batterySaver = batterySaver,
+                            performanceMode = performanceMode,
+                            immersiveMode = immersiveMode,
+                            hdMode = hdMode,
+                            hdQuality = hdQuality,
+                            shader = shader,
+                            shaderDefault = shaderValues.indexOf("auto").coerceAtLeast(0),
+                            gameSize = gameSize,
+                            gameSizeDefault = gameSizeValues.indexOf("100").coerceAtLeast(0),
+                            layoutMode = layoutMode,
+                            layoutDefault = layoutValues.indexOf("full").coerceAtLeast(0),
+                            alignment = alignment,
+                            alignmentDefault =
+                                alignmentValues.indexOf("center").coerceAtLeast(0),
+                            globalScope = globalScope,
+                        )
+                    else -> AdvancedSettingsLinks(navController, globalScope)
+                }
             }
-            1 -> PerformanceSettings()
-            else -> AdvancedSettingsLinks(navController)
         }
     }
 }
 
 @Composable
-private fun InputSettings(navController: NavController) {
-    ApexCardSettingsGroup(
-        title = { Text(text = stringResource(id = R.string.settings_category_input)) },
-    ) {
-        ApexSettingsSwitch(
-            state = booleanPreferenceState(R.string.pref_key_quick_actions, false),
-            title = { Text(stringResource(R.string.quick_actions)) },
-            subtitle = { Text(stringResource(R.string.quick_actions_description)) },
-        )
-        ApexSettingsList(
-            state =
-                indexPreferenceState(
-                    R.string.pref_key_haptic_feedback_mode,
-                    "press",
-                    stringListResource(R.array.pref_key_haptic_feedback_mode_values),
-                ),
-            title = {
-                Text(text = stringResource(id = R.string.settings_title_enable_touch_feedback))
-            },
-            items = stringListResource(R.array.pref_key_haptic_feedback_mode_display_names),
-        )
-    }
+private fun InputSettings(
+    quickActions: SettingValueState<Boolean>,
+    haptic: SettingValueState<Int>,
+    hapticDefault: Int,
+    globalScope: String,
+) {
+    ApexSectionLabel(stringResource(id = R.string.settings_category_input))
+    ApexToggleRow(
+        title = stringResource(R.string.quick_actions),
+        description = stringResource(R.string.quick_actions_description),
+        scope = globalScope,
+        changed = quickActions.value,
+        checked = quickActions.value,
+    ) { quickActions.value = it }
+    ApexChipRow(
+        title = stringResource(id = R.string.settings_title_enable_touch_feedback),
+        scope = globalScope,
+        changed = haptic.value != hapticDefault,
+        options = stringListResource(R.array.pref_key_haptic_feedback_mode_display_names),
+        selectedIndex = haptic.value,
+    ) { haptic.value = it }
 }
 
 @Composable
 private fun GeneralSettings(
     navController: NavController,
     isSaveSyncSupported: Boolean,
+    autosave: SettingValueState<Boolean>,
+    globalScope: String,
 ) {
-    ApexCardSettingsGroup(
-        title = { Text(text = stringResource(id = R.string.settings_category_general)) },
-    ) {
-        ApexSettingsSwitch(
-            state = booleanPreferenceState(R.string.pref_key_autosave, true),
-            title = { Text(text = stringResource(id = R.string.settings_title_enable_autosave)) },
-            subtitle = { Text(text = stringResource(id = R.string.settings_description_enable_autosave)) },
-        )
-        if (isSaveSyncSupported) {
-            ApexSettingsMenuLink(
-                title = { Text(text = stringResource(id = R.string.settings_title_save_sync)) },
-                subtitle = {
-                    Text(text = stringResource(id = R.string.settings_description_save_sync))
-                },
-                onClick = { navController.navigateToRoute(MainRoute.SETTINGS_SAVE_SYNC) },
-            )
-        }
-        ApexSettingsMenuLink(
-            title = { Text(text = stringResource(id = R.string.cheat_menu_title)) },
-            subtitle = {
-                Text(text = stringResource(id = R.string.cheat_menu_subtitle))
-            },
-            onClick = { navController.navigateToRoute(MainRoute.CHEATS) },
-        )
+    ApexSectionLabel(stringResource(id = R.string.settings_category_general))
+    ApexToggleRow(
+        title = stringResource(id = R.string.settings_title_enable_autosave),
+        description = stringResource(id = R.string.settings_description_enable_autosave),
+        scope = globalScope,
+        changed = !autosave.value,
+        checked = autosave.value,
+    ) { autosave.value = it }
+    if (isSaveSyncSupported) {
+        ApexActionCard(
+            title = stringResource(id = R.string.settings_title_save_sync),
+            description = stringResource(id = R.string.settings_description_save_sync),
+            scope = globalScope,
+        ) { navController.navigateToRoute(MainRoute.SETTINGS_SAVE_SYNC) }
     }
+    ApexActionCard(
+        title = stringResource(id = R.string.cheat_menu_title),
+        description = stringResource(id = R.string.cheat_menu_subtitle),
+        scope = globalScope,
+    ) { navController.navigateToRoute(MainRoute.CHEATS) }
 }
 
 @Composable
-private fun AdvancedSettingsLinks(navController: NavController) {
-    ApexCardSettingsGroup(
-        title = { Text(text = stringResource(id = R.string.settings_tab_advanced)) },
-    ) {
-        ApexSettingsMenuLink(
-            title = { Text(text = stringResource(id = R.string.settings_title_advanced_settings)) },
-            subtitle = {
-                Text(text = stringResource(id = R.string.settings_description_advanced_settings))
-            },
-            onClick = { navController.navigateToRoute(MainRoute.SETTINGS_ADVANCED) },
-        )
-        ApexSettingsMenuLink(
-            title = { Text(text = stringResource(id = R.string.settings_title_gamepad_settings)) },
-            subtitle = {
-                Text(text = stringResource(id = R.string.settings_description_gamepad_settings))
-            },
-            onClick = { navController.navigateToRoute(MainRoute.SETTINGS_INPUT_DEVICES) },
-        )
-    }
+private fun AdvancedSettingsLinks(
+    navController: NavController,
+    globalScope: String,
+) {
+    ApexSectionLabel(stringResource(id = R.string.settings_tab_advanced))
+    ApexActionCard(
+        title = stringResource(id = R.string.settings_title_advanced_settings),
+        description = stringResource(id = R.string.settings_description_advanced_settings),
+        scope = globalScope,
+    ) { navController.navigateToRoute(MainRoute.SETTINGS_ADVANCED) }
+    ApexActionCard(
+        title = stringResource(id = R.string.settings_title_gamepad_settings),
+        description = stringResource(id = R.string.settings_description_gamepad_settings),
+        scope = globalScope,
+    ) { navController.navigateToRoute(MainRoute.SETTINGS_INPUT_DEVICES) }
 }
 
 @Composable
-private fun PerformanceSettings() {
-    val performanceMode = booleanPreferenceState(R.string.pref_key_performance_mode, false)
-    val batterySaver = booleanPreferenceState(R.string.pref_key_battery_saver, false)
+private fun PerformanceSettings(
+    batterySaver: SettingValueState<Boolean>,
+    performanceMode: SettingValueState<Boolean>,
+    immersiveMode: SettingValueState<Boolean>,
+    hdMode: SettingValueState<Boolean>,
+    hdQuality: SettingValueState<Int>,
+    shader: SettingValueState<Int>,
+    shaderDefault: Int,
+    gameSize: SettingValueState<Int>,
+    gameSizeDefault: Int,
+    layoutMode: SettingValueState<Int>,
+    layoutDefault: Int,
+    alignment: SettingValueState<Int>,
+    alignmentDefault: Int,
+    globalScope: String,
+) {
     val effectsEnabled = !performanceMode.value && !batterySaver.value
-    val hdMode = booleanPreferenceState(R.string.pref_key_hd_mode, false)
-    val immersiveMode = booleanPreferenceState(R.string.pref_key_enable_immersive_mode, false)
-
-    ApexCardSettingsGroup(
-        title = { Text(text = stringResource(id = R.string.settings_tab_performance)) },
-    ) {
-        ApexSettingsSwitch(
-            state = batterySaver,
-            title = { Text(stringResource(R.string.settings_title_battery_saver)) },
-            subtitle = { Text(stringResource(R.string.settings_description_battery_saver)) },
-        )
-        ApexSettingsSwitch(
-            state = performanceMode,
-            title = { Text(text = stringResource(id = R.string.settings_title_performance_mode)) },
-            subtitle = { Text(text = stringResource(id = R.string.settings_description_performance_mode)) },
-        )
-        ApexSettingsSwitch(
-            enabled = effectsEnabled,
-            state = immersiveMode,
-            title = { Text(text = stringResource(id = R.string.settings_title_immersive_mode)) },
-            subtitle = { Text(text = stringResource(id = R.string.settings_description_immersive_mode)) },
-        )
-        ApexSettingsSwitch(
-            enabled = effectsEnabled,
-            state = hdMode,
-            title = { Text(text = stringResource(id = R.string.settings_title_hd_mode)) },
-            subtitle = { Text(text = stringResource(id = R.string.settings_description_hd_mode)) },
-        )
-        ApexSettingsSlider(
-            enabled = effectsEnabled && hdMode.value,
-            state =
-                intPreferenceState(
-                    key = stringResource(id = R.string.pref_key_hd_mode_quality),
-                    default = 2,
-                ),
-            steps = 1,
-            valueRange = 0f..2f,
-            title = { Text(text = stringResource(R.string.settings_title_hd_quality)) },
-            subtitle = { Text(text = stringResource(id = R.string.settings_description_hd_quality)) },
-        )
-        ApexSettingsList(
-            enabled = effectsEnabled && !hdMode.value,
-            state =
-                indexPreferenceState(
-                    R.string.pref_key_shader_filter,
-                    "auto",
-                    stringListResource(R.array.pref_key_shader_filter_values).toList(),
-                ),
-            title = { Text(text = stringResource(id = R.string.display_filter)) },
-            subtitle = { Text(stringResource(R.string.settings_help_display_filter)) },
-            items = stringListResource(R.array.pref_key_shader_filter_display_names),
-        )
-        ApexSettingsList(
-            state =
-                indexPreferenceState(
-                    R.string.pref_key_game_size,
-                    "100",
-                    stringListResource(R.array.game_size_values),
-                ),
-            title = { Text(stringResource(R.string.game_size)) },
-            subtitle = { Text(stringResource(R.string.game_size_hint)) },
-            items = stringListResource(R.array.game_size_labels),
-        )
-        ApexSettingsList(
-            state =
-                indexPreferenceState(
-                    R.string.pref_key_game_layout_mode,
-                    "full",
-                    stringListResource(R.array.game_layout_mode_values),
-                ),
-            title = { Text(stringResource(R.string.game_layout)) },
-            subtitle = { Text(stringResource(R.string.game_layout_hint)) },
-            items = stringListResource(R.array.game_layout_mode_labels),
-        )
-        ApexSettingsList(
-            state =
-                indexPreferenceState(
-                    R.string.pref_key_viewport_alignment,
-                    "center",
-                    stringListResource(R.array.pref_key_viewport_alignment_values).toList(),
-                ),
-            title = { Text(text = stringResource(id = R.string.settings_title_viewport_alignment)) },
-            subtitle = { Text(stringResource(R.string.settings_help_alignment)) },
-            items = stringListResource(R.array.pref_key_viewport_alignment_display_names),
-        )
-    }
+    ApexSectionLabel(stringResource(id = R.string.settings_tab_performance))
+    ApexToggleRow(
+        title = stringResource(R.string.settings_title_battery_saver),
+        description = stringResource(R.string.settings_description_battery_saver),
+        scope = globalScope,
+        changed = batterySaver.value,
+        checked = batterySaver.value,
+    ) { batterySaver.value = it }
+    ApexToggleRow(
+        title = stringResource(id = R.string.settings_title_performance_mode),
+        description = stringResource(R.string.settings_description_performance_mode),
+        scope = globalScope,
+        changed = performanceMode.value,
+        checked = performanceMode.value,
+    ) { performanceMode.value = it }
+    ApexToggleRow(
+        title = stringResource(id = R.string.settings_title_immersive_mode),
+        description = stringResource(R.string.settings_description_immersive_mode),
+        scope = globalScope,
+        changed = immersiveMode.value,
+        checked = immersiveMode.value,
+        enabled = effectsEnabled,
+    ) { immersiveMode.value = it }
+    ApexToggleRow(
+        title = stringResource(id = R.string.settings_title_hd_mode),
+        description = stringResource(R.string.settings_description_hd_mode),
+        scope = globalScope,
+        changed = hdMode.value,
+        checked = hdMode.value,
+        enabled = effectsEnabled,
+    ) { hdMode.value = it }
+    ApexSliderRow(
+        title = stringResource(R.string.settings_title_hd_quality),
+        description = stringResource(R.string.settings_description_hd_quality),
+        scope = globalScope,
+        changed = hdQuality.value != 2,
+        value = hdQuality.value.toFloat(),
+        valueRange = 0f..2f,
+        steps = 1,
+        valueLabel = hdQuality.value.toString(),
+        enabled = effectsEnabled && hdMode.value,
+    ) { hdQuality.value = it.toInt() }
+    ApexChipRow(
+        title = stringResource(id = R.string.display_filter),
+        description = stringResource(R.string.settings_help_display_filter),
+        scope = globalScope,
+        changed = shader.value != shaderDefault,
+        options = stringListResource(R.array.pref_key_shader_filter_display_names),
+        selectedIndex = shader.value,
+        enabled = effectsEnabled && !hdMode.value,
+    ) { shader.value = it }
+    ApexChipRow(
+        title = stringResource(R.string.game_size),
+        description = stringResource(R.string.game_size_hint),
+        scope = globalScope,
+        changed = gameSize.value != gameSizeDefault,
+        options = stringListResource(R.array.game_size_labels),
+        selectedIndex = gameSize.value,
+    ) { gameSize.value = it }
+    ApexChipRow(
+        title = stringResource(R.string.game_layout),
+        description = stringResource(R.string.game_layout_hint),
+        scope = globalScope,
+        changed = layoutMode.value != layoutDefault,
+        options = stringListResource(R.array.game_layout_mode_labels),
+        selectedIndex = layoutMode.value,
+    ) { layoutMode.value = it }
+    ApexChipRow(
+        title = stringResource(id = R.string.settings_title_viewport_alignment),
+        description = stringResource(R.string.settings_help_alignment),
+        scope = globalScope,
+        changed = alignment.value != alignmentDefault,
+        options = stringListResource(R.array.pref_key_viewport_alignment_display_names),
+        selectedIndex = alignment.value,
+    ) { alignment.value = it }
 }
 
 @Composable

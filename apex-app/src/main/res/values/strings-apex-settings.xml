@@ -2,6 +2,7 @@
 <resources>
     <string name="apex_scope_this_game">This game</string>
     <string name="apex_scope_all_games">All games</string>
+    <string name="apex_scope_global">Global · All games</string>
     <string name="apex_tab_display">Display</string>
     <string name="apex_advanced">Advanced</string>
     <string name="apex_changed_from_default">Changed from default</string>
