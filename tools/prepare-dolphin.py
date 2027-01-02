@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Restore the exact Dolphin, Dolphin Sys and Flycast inputs shared by builds 308 and 318."""
+"""Restore the exact Dolphin, Dolphin Sys and Flycast inputs from the signed Android package."""
 import hashlib
 import os
 import pathlib
@@ -11,8 +11,9 @@ import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 APP = ROOT / "apex-app/src/main"
-APK_URL = "https://github.com/xpheremsicariox/ApexRGS/releases/download/v1.19.0-build.318/ApexRGS.apk"
-APK_SHA256 = "3d2f4865247c6c5203f028d9cae28d0846881664465fd1accb11f243c9bf13e0"
+APK_ASSET = "repos/xpheremsicariox/ApexRGS/releases/assets/988957978"
+APK_SHA256 = "8b13480efe84bd4512ec0665b2776a162e4c33a87854ef823ee51fc287401e15"
+BUILD_318_SHA256 = "3d2f4865247c6c5203f028d9cae28d0846881664465fd1accb11f243c9bf13e0"
 # The old ZIP is optional for developers who kept an offline copy.
 LEGACY_PACK_SHA256 = "3f69e15756b2d3272423f6790ee098fc80a6572568fb1caf81b0611ba1538c9a"
 LEGACY_APK_SHA256 = "b38f5ab8c9dc7a6daddbfa7b05cb84a09c921213d195cc5ba674f0fd909422dc"
@@ -52,18 +53,39 @@ def verified_copy(source, dest, size, expected):
 
 def restore_inputs():
     # Read only the three pinned inputs. Never execute the APK or copy application code.
+    current = os.environ.get("APEX_BUILD_APK")
     local = os.environ.get("APEX_BUILD_318_APK")
     legacy = os.environ.get("APEX_BUILD_308_ZIP")
     with tempfile.TemporaryFile() as apk:
-        if legacy and not local:
+        if current or local:
+            with open(current or local, "rb") as source:
+                if current:
+                    verified_copy(source, apk, 182237332, APK_SHA256)
+                else:
+                    verified_copy(source, apk, 241637951, BUILD_318_SHA256)
+        elif legacy:
             with tempfile.TemporaryFile() as pack, open(legacy, "rb") as source:
                 verified_copy(source, pack, 241595858, LEGACY_PACK_SHA256)
                 with zipfile.ZipFile(pack) as archive, archive.open("ApexRGS.apk") as entry:
                     verified_copy(entry, apk, 241554278, LEGACY_APK_SHA256)
         else:
-            print("Restoring verified core inputs from", local or APK_URL, flush=True)
-            with (open(local, "rb") if local else urllib.request.urlopen(APK_URL, timeout=120)) as source:
-                verified_copy(source, apk, 241637951, APK_SHA256)
+            print("Restoring pinned inputs from ApexRGS 1.19.2", flush=True)
+            accept = "application/octet-stream"
+            if os.environ.get("GITHUB_ACTIONS") and os.environ.get("GH_TOKEN"):
+                # gh handles release redirects without forwarding authentication to storage.
+                with subprocess.Popen(["gh", "api", "-H", "Accept: " + accept, APK_ASSET],
+                                      stdout=subprocess.PIPE) as download:
+                    try:
+                        verified_copy(download.stdout, apk, 182237332, APK_SHA256)
+                    finally:
+                        download.stdout.close()
+                    if download.wait():
+                        raise RuntimeError("Could not retrieve the pinned release asset")
+            else:
+                request = urllib.request.Request("https://api.github.com/" + APK_ASSET,
+                                                 headers={"Accept": accept})
+                with urllib.request.urlopen(request, timeout=120) as source:
+                    verified_copy(source, apk, 182237332, APK_SHA256)
         with zipfile.ZipFile(apk) as archive:
             return {name: archive.read(name) for name in INPUTS}
 
