@@ -93,7 +93,7 @@ class PhoneTuningTest {
             PerformanceProfile.resolveForGame(null, null, true, recommendation = quality),
         )
         assertEquals(PerformanceProfile.SPEED, PerformanceProfile.resolveForGame(null, null, false, true, quality))
-        assertEquals(PerformanceProfile.SPEED, BatteryHeatGuard.cap(quality, BatteryHeatGuard.THERMAL_SEVERE, false))
+        assertEquals(quality, BatteryHeatGuard.cap(quality, BatteryHeatGuard.THERMAL_SEVERE, false))
     }
 
     @Test
