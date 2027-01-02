@@ -10,6 +10,12 @@ ApexRGS loads ARMSX2 inside its game process on ARM64 Android. The APK includes 
 4. Start with OpenGL ES. If a game has graphics problems, switch the PS2 renderer to Software and restart the game. Both modes require a working graphics context. Software can be slow.
 5. Check the first playable scene, both sticks and L3/R3. Make a memory card save, close the game and reopen it to verify the save. Use **Play** in the pause menu for manual save slots, quick saves and fast-forward. Speed depends on the phone and game.
 
+## Per-game performance
+
+Open **Performance** to adjust **Clock Speed (CPU)** for a game. Start at 100%. A lower setting can reduce CPU load but may cause timing problems. Use **Use global** to return to the shared PS2 setting.
+
+**Automatic Performance Tuning** checks game speed and tries one setting at a time. Some adjustments take effect on the next launch. Under **Display**, choose OpenGL or Software. A saved Vulkan preference still falls back to OpenGL in this build.
+
 ## Cutscene timing
 
 ARMSX2 starts at 59.94 Hz and can announce a new video rate after boot or during a game. ApexRGS schedules PS2 frames from elapsed time, including PAL 50 Hz and progressive modes. It preserves the 48 kHz audio stream and catches up at most one missed game tick per draw at normal speed. Sustained CPU or graphics overload can still cause slowdown.

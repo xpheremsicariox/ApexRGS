@@ -1,10 +1,31 @@
 # ApexRGS Android packages
 
-## Test on a phone
+## Install the Android release
 
-After Checkstyle passes, download either **ApexRGS.apk** or the **preview ZIP** from that run. They contain the same signed test build. The ZIP also contains installation instructions, release notes, license information and SHA-256 checksums. Extract the ZIP before installing. On Linux, run `sha256sum -c SHA256SUMS` in the extracted folder to check the files.
+Use [GitHub Releases](https://github.com/xpheremsicariox/ApexRGS/releases/latest) for the signed APK. See [installation and save transfers](INSTALL.txt). For 1.19.2, the app is **ApexRGS-1.19.2-PR65.apk**. Check the downloaded files against **SHA256SUMS.txt**.
 
-The launcher name is ApexRGS for both builds. Check Settings → About ApexRGS on mobile for the installed package ID. Test artifacts on GitHub Actions may be publicly accessible. Signing keys for production stay offline. No workflow publishes a GitHub release.
+## Building from the 1.19.2 tag
+
+The source at tag `v1.19.2` predates the retirement of build 318. To build that exact checkout, download [the signed APK](https://github.com/xpheremsicariox/ApexRGS/releases/download/v1.19.2/ApexRGS-1.19.2-PR65.apk) into the project root. Run these commands before the native preparation steps. This uses only the pinned ARM64 GameCube and Dreamcast files.
+
+```sh
+set -e
+apk=ApexRGS-1.19.2-PR65.apk
+echo "8b13480efe84bd4512ec0665b2776a162e4c33a87854ef823ee51fc287401e15  $apk" | sha256sum -c -
+mkdir -p apex-app/src/main/jniLibs/arm64-v8a apex-app/src/main/assets
+for core in dolphin flycast; do
+    file="lib${core}_libretro_android.so"
+    unzip -p "$apk" "lib/arm64-v8a/$file" > "apex-app/src/main/jniLibs/arm64-v8a/$file"
+done
+unzip -p "$apk" assets/dolphin-sys.zip > apex-app/src/main/assets/dolphin-sys.zip
+python3 tools/prepare-dolphin.py
+```
+
+The current build script retrieves the same files automatically. Set `APEX_BUILD_APK` to the signed 1.19.2 APK to build offline.
+
+## Developer builds
+
+The Checkstyle workflow runs unit tests and builds the debug variant. It has a separate app ID ending in `.debug` and separate storage. A passing test run does not publish an Android update. Use the [signing procedure below](#prepare-a-production-pack) for public downloads.
 
 ## Prepare an unsigned candidate
 

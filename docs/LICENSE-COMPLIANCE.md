@@ -19,6 +19,10 @@ The [1.19.2 notice supplement](https://github.com/xpheremsicariox/ApexRGS/tree/6
   dependency notices; expose offline in Settings > About.
 - Link ApexRGS and original source repositories. Retain upstream attribution under the independent ApexRGS package ID.
 
+## ApexRGS 1.19.2 files
+
+[Release assets](https://github.com/xpheremsicariox/ApexRGS/releases/tag/v1.19.2) include a signed Android APK, app source and notices, emulator source candidates and SHA-256 checksums. The app archive includes LibretroDroid, libchdr, Android notices, data credits and the native binary inventory. The 19 emulator source projects are references. Their historical build inputs remain unverified. See [the signed build and source check](https://github.com/xpheremsicariox/ApexRGS/actions/runs/53325216690).
+
 ## Phase 7 evidence and safeguards (2026-12-22)
 
 - Build #58 passed before Phase 7.

@@ -1,8 +1,16 @@
-# ApexRGS by Pherem Sicario
+# ApexRGS for Android
 
-ApexRGS is an independently maintained, modified fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid), originally developed by Filippo Scognamiglio (Swordfish90) and contributors. Pherem Sicario maintains the ApexRGS modifications and branding. Credit and copyright for upstream work remain with their respective authors.
+Play your own retro games on Android phones, tablets and Android TV. ApexRGS is a free, independently maintained fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid), created by Filippo Scognamiglio (Swordfish90) and contributors. Pherem Sicario maintains ApexRGS.
 
-ApexRGS focuses on modern retro styling, customizable controls, performance profiles, Android compatibility and experimental GameCube integration. It is not an official Lemuroid release.
+## Install ApexRGS 1.19.2
+
+**[Download the signed 1.19.2 APK](https://github.com/xpheremsicariox/ApexRGS/releases/download/v1.19.2/ApexRGS-1.19.2-PR65.apk)** · Android 6 or later · [Latest release and sources](https://github.com/xpheremsicariox/ApexRGS/releases/latest)
+
+1. Open **ApexRGS-1.19.2-PR65.apk** (182 MB) from Downloads. Choose **Install** or **Update**. You only need the APK to play.
+2. Choose an existing games folder and tap **Rescan**, or use **Settings → Add ROMs → Game ROMs** to import games by system.
+3. Add any required firmware under **System BIOS**. For PS2 on ARM64 devices, install [ARMSX2](docs/PS2.md) in Settings.
+
+Supply your own games and BIOS files. [Installation and save transfers](docs/INSTALL.txt) · [What's new](docs/RELEASE-NOTES.md) · [Sources and licenses](docs/LICENSE-COMPLIANCE.md)
 
 ## Moving from an older installation
 
@@ -29,10 +37,14 @@ ApexRGS is intended for free distribution on GitHub. A free public Patreon post 
 - Sega CD (aka Mega CD) ([genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/))
 - Sega Master System (SMS) ([genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/))
 - Sega Game Gear (GG) ([genesis_plus_gx](https://docs.libretro.com/library/genesis_plus_gx/))
+- Nintendo GameCube on ARM64 ([Dolphin](https://github.com/libretro/dolphin))
+- Dreamcast on ARM64 ([Flycast](https://github.com/flyinghead/flycast))
 - Nintendo 64 (N64) ([mupen64plus](https://docs.libretro.com/library/mupen64plus/))
 - PlayStation 1 (PSX) ([PCSX-ReARMed](https://docs.libretro.com/library/pcsx_rearmed/))
 - PlayStation 2 ([optional ARMSX2 engine](docs/PS2.md) on ARM64)
 - PlayStation Portable (PSP) ([ppsspp](https://docs.libretro.com/library/ppsspp/))
+- DOS ([DOSBox Pure](https://github.com/schellingb/dosbox-pure))
+- Arcade ([MAME 2003-Plus](https://github.com/libretro/mame2003-plus-libretro))
 - FinalBurn Neo (Arcade) ([fbneo](https://github.com/libretro/FBNeo/))
 - NEC PC Engine (PCE) ([beetle_pce_fast](https://docs.libretro.com/library/beetle_pce_fast/))
 - Neo Geo Pocket (NGP) ([mednafen_ngp](https://docs.libretro.com/library/beetle_neopop/))
@@ -40,20 +52,12 @@ ApexRGS is intended for free distribution on GitHub. A free public Patreon post 
 - WonderSwan (WS) ([beetle_cygne](https://docs.libretro.com/library/beetle_cygne/))
 - WonderSwan Color (WSC) ([beetle_cygne](https://docs.libretro.com/library/beetle_cygne/))
 
-### Features:
-- Android TV support
-- Automatically save and restore game states.
-- ROMs scanning and indexing
-- Optimized touch controls
-- Quick save/load
-- Support for Zipped ROMs
-- Display simulation (LCD/CRT)
-- Gamepad support
-- Local multiplayer
-- Tilt input
-- Customizable touch controls (size and position)
-- Cloud save sync
-- HD mode
+## Features
+
+- Scan folders and import individual games, ZIP or 7z files.
+- Play with a gamepad or customize the size, position and layout of touch controls.
+- Use fast-forward, local multiplayer and save states where supported.
+- Back up saves, imported games, BIOS files, memory cards and control layouts.
 
 ### Customize the mobile interface
 
@@ -89,29 +93,17 @@ Controls stay full size. Turn the switch off and reopen the game to restore your
 With Performance mode off, the Auto filter uses Smooth on devices Android identifies as
 low RAM and on OpenGL ES 2 devices. You can still select a specific filter or enable HD mode.
 
-### Tilt and vibration
-
-On phones with a game rotation sensor, open **Tilt Sensor** in the game menu to
-choose a supported control. Hold the phone steady for a moment after resuming or
-rotating the screen. That position becomes the new center. Tilt stops when the
-game is paused.
+### Vibration
 
 Enable **Rumble** for games and cores that support it. **Device rumble** uses the
 phone when no enabled gamepad is connected. Controllers with fixed vibration
 strength respond to strong signals from either motor channel.
 
-### Optimize a game
+### Per-game performance
 
-On your phone, open a game and choose **Play → Optimize this game** in the
-in-game menu. ApexRGS checks RAM, CPU cores, OpenGL ES support and 64-bit
-support locally. It recommends a profile for that system. With the FPS
-display on, the Play menu also uses five seconds of recent game speed
-when available. Fast-forward samples are excluded.
+Open **Performance preset** in the game menu. Pick a profile, tap **Save for this game**, then close and reopen the game. **Auto** uses a recommendation for this device. Manual settings can override a preset.
 
-Keep the recommendation or pick a different profile, then tap **Save for
-this game**. Close and reopen the game to apply it. **Use general settings**
-restores the previous console or phone defaults for that game. Battery saver
-and heat limits still apply.
+PS2 has its own [graphics, clock speed and automatic tuning controls](docs/PS2.md).
 
 On TV, choose a console under **Settings → Performance by console**.
 Options you set in the in-game core menu take priority over preset defaults.
@@ -319,16 +311,17 @@ artwork**. The app saves a local PNG up to 768 pixels per side. Replacing an ima
 keeps the previous one until the new copy is ready. **Remove custom artwork** restores
 automatic artwork.
 
-### Languages:
-You can help translate Lemuroid in your native language by going here: https://crowdin.com/project/lemuroid
+## Building ApexRGS from source
 
-### Building ApexRGS from source
+See [Android builds and signing](docs/RELEASE-PACK.md) for the full procedure. GitHub Actions produces test builds and signing inputs. Install the signed APK from Releases for regular use.
+
+For [1.19.2](https://github.com/xpheremsicariox/ApexRGS/releases/tag/v1.19.2), use the sources-and-notices ZIP for the app, modified frontend, CHD reader and credits. The separate core archive contains reference sources for 19 emulator projects. Exact correspondence to the original emulator builds remains unverified.
 
 Run `python3 tools/prepare-libretrodroid.py` before Gradle or Android Studio sync.
 The script fetches the pinned LibretroDroid 0.14.0 source and its submodules, then
 applies the native EGL shared-context backport from upstream commit
 `45e716fcc632f66161797f0954fa33e056738ed6` while retaining the 0.14.0 Android view API.
-The generated checkout is ignored by Git; Android SDK 33, build tools 34.0.0,
+The generated checkout is ignored by Git; Android SDK platforms 33 and 35, build tools 34.0.0,
 CMake 3.22.1 and NDK 26.1.10909125 are used by CI.
 See [LibretroDroid source and GPL license](https://github.com/Swordfish90/LibretroDroid).
 
@@ -336,12 +329,8 @@ See [LibretroDroid source and GPL license](https://github.com/Swordfish90/Libret
 
 ApexRGS integrates the ARM64 Dolphin libretro core and its Sys files. CI runs
 `python3 tools/prepare-chd.py` and `python3 tools/prepare-dolphin.py` before Gradle. Run both scripts for local builds.
-On a cache miss the build restores Dolphin, Flycast and the normalized Dolphin Sys
-archive from the [build 318 APK](https://github.com/xpheremsicariox/ApexRGS/releases/download/v1.19.0-build.318/ApexRGS.apk).
-For offline builds, set `APEX_BUILD_318_APK` to a local copy of that APK.
-An existing local `APEX_BUILD_308_ZIP` also works. The script verifies the
-archive before reading it and checks the three files against pinned SHA-256
-values even when cached. Review new binaries, sources and notices before updating the pins.
+On a cache miss, the build reads three files from the signed 1.19.2 APK. It checks the APK hash, the Dolphin and Flycast ARM64 libraries, and the Dolphin Sys archive. It never runs the downloaded app.
+For offline builds, set `APEX_BUILD_APK` to the signed 1.19.2 APK. Existing local copies of builds 318 and 308 are still accepted through `APEX_BUILD_318_APK` and `APEX_BUILD_308_ZIP`.
 Source: https://github.com/libretro/dolphin (GPL-2.0-or-later).
 
 Place your GameCube discs in a folder named `GameCube` or `gc`, and rescan.

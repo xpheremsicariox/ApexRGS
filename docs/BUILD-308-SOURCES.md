@@ -33,7 +33,7 @@ All 78 packaged core libraries matched the binaries used during the build. The c
 
 ## Review findings
 
-The [release assets](https://github.com/xpheremsicariox/ApexRGS/releases/tag/v1.19.0) include the [frontend source ZIP](https://github.com/xpheremsicariox/ApexRGS/releases/download/v1.19.0/ApexRGS-1.19.0-frontend-sources.zip), [libchdr source](https://github.com/xpheremsicariox/ApexRGS/releases/download/v1.19.0/libchdr-72db1971.tar.gz) and supplemental notices. The frontend archive matches the CI artifact SHA-256 `538c6c1674c6fdf52a1e82a550d1682ed811c76cf29b97822aa22d098827b987`. The core collection provides binaries only.
+The original build 308 downloads have been retired. The archived frontend ZIP had SHA-256 `538c6c1674c6fdf52a1e82a550d1682ed811c76cf29b97822aa22d098827b987`. See the [current release](https://github.com/xpheremsicariox/ApexRGS/releases) for current source and notice archives. The original core collection provides binaries only.
 
 All 22 projects have pinned license references in [the inventory](core-provenance.json). The root Mupen64Plus-Next LICENSE contains GPLv2 text. Additional component terms still need review. The PPSSPP file includes a PSPSDK notice for binary distributions. Handy includes K. Wilkins’ notice, and Stella includes an Aaron Giles notice. These and the mGBA MPL 2.0 text are available in the updated About screen.
 
@@ -58,4 +58,4 @@ For each ABI, obtain the builder's source tree, patches, dependency revisions an
 - LibretroDroid-patched-source.tar.gz — `2743d24c681f01d702a4e12db0ea6d82ebbf651af5dc132408e6f03282e5615b`
 - libchdr source tarball — `e4978b4701cba7e429789c8db51af32c8b0032f85f51c140def49556eafd867d`
 
-The separate libchdr tarball is pinned by tools/prepare-chd.py. The GitHub release copies remain available after the CI artifacts expire.
+The separate libchdr tarball is pinned by tools/prepare-chd.py. These hashes describe historical build inputs.

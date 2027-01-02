@@ -1,5 +1,10 @@
 # ApexRGS 1.19.2
 
+[Install the signed Android APK](https://github.com/xpheremsicariox/ApexRGS/releases/latest) · [Transfer games and saves](INSTALL.txt)
+
+- Choose a performance preset per game and adjust PS2 CPU clock speed, renderer and automatic tuning.
+- Group, resize, swap and reset touch controls.
+- Scan existing folders without creating duplicate console directories. Import games and BIOS files from separate tabs.
 - Back up games, saves, BIOS files, PS2 memory cards and touch layouts from Settings → Backup and restore. Keep the old app until you verify the restored games.
 - Follow progress while importing ZIP and 7z games. You can restore a full backup without its games when space is tight.
 - PS2 games can temporarily lower display resolution during sustained slowdowns. Change Adaptive display resolution under Display → PS2 graphics · This game.
