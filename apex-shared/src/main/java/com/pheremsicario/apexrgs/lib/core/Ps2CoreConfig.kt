@@ -71,7 +71,6 @@ object Ps2CoreConfig {
         } else if (sectionStart >= 0) {
             lines.add(sectionStart + 1, "$key = false")
         } else {
-            if (lines.isNotEmpty() && lines.last().isNotBlank()) lines.add("")
             lines.add("[$section]")
             lines.add("$key = false")
         }
