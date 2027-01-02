@@ -101,7 +101,7 @@ internal fun GameOptimizerDialog(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             color = ApexSettingColors.panel,
-            shape = CutCornerShape(20.dp),
+            shape = CutCornerShape(8.dp),
         ) {
             Column(
                 modifier =
@@ -214,7 +214,7 @@ internal fun GameOptimizerDialog(
                                 disabledContainerColor = ApexSettingColors.chip,
                                 disabledContentColor = ApexSettingColors.secondary,
                             ),
-                        shape = CutCornerShape(12.dp),
+                        shape = CutCornerShape(8.dp),
                     ) { Text(stringResource(R.string.optimize_save)) }
                 }
             }

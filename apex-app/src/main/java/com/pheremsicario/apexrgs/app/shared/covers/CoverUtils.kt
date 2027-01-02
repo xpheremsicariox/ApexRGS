@@ -16,11 +16,11 @@ import coil.request.ImageRequest
 import coil.size.Precision
 import coil.size.Scale
 import com.pheremsicario.apexrgs.common.drawable.TextDrawable
-import com.pheremsicario.apexrgs.common.graphics.ColorUtils
 import com.pheremsicario.apexrgs.lib.library.db.entity.Game
 import kotlinx.coroutines.Dispatchers
 import okhttp3.OkHttpClient
 import java.io.File
+import java.net.URLEncoder
 
 object CoverUtils {
     fun loadCover(
@@ -43,7 +43,8 @@ object CoverUtils {
     ) {
         require(source.scheme == "content")
         val request =
-            ImageRequest.Builder(context)
+            ImageRequest
+                .Builder(context)
                 .data(source)
                 .size(768, 768)
                 .scale(Scale.FIT)
@@ -62,24 +63,25 @@ object CoverUtils {
 
     fun buildImageLoader(applicationContext: Context): ImageLoader {
         val lowRam = applicationContext.getSystemService(ActivityManager::class.java)?.isLowRamDevice == true
-        return ImageLoader.Builder(applicationContext)
+        return ImageLoader
+            .Builder(applicationContext)
             .diskCache(
-                DiskCache.Builder()
+                DiskCache
+                    .Builder()
                     .directory(applicationContext.cacheDir.resolve("image_cache"))
                     .maxSizePercent(0.20)
                     .build(),
-            )
-            .memoryCache {
-                MemoryCache.Builder(applicationContext)
+            ).memoryCache {
+                MemoryCache
+                    .Builder(applicationContext)
                     .maxSizePercent(if (lowRam) 0.10 else 0.20)
                     .build()
-            }
-            .okHttpClient {
-                OkHttpClient.Builder()
+            }.okHttpClient {
+                OkHttpClient
+                    .Builder()
                     .addInterceptor(ThrottleFailedThumbnailsInterceptor())
                     .build()
-            }
-            .apply { if (lowRam) bitmapFactoryMaxParallelism(1) }
+            }.apply { if (lowRam) bitmapFactoryMaxParallelism(1) }
             .crossfade(!lowRam)
             .interceptorDispatcher(Dispatchers.IO)
             .diskCachePolicy(CachePolicy.ENABLED)
@@ -88,28 +90,22 @@ object CoverUtils {
             .build()
     }
 
-    fun getFallbackDrawable(game: Game) = TextDrawable(computeTitle(game), computeColor(game))
+    // Black/crimson fallback art with the full title, never a flat
+    // colored initials block.
+    fun getFallbackDrawable(game: Game) = TextDrawable(computeTitle(game), FALLBACK_CRIMSON)
 
     fun getFallbackRemoteUrl(game: Game): String {
-        val color = Integer.toHexString(computeColor(game)).substring(2)
-        val title = computeTitle(game)
-        return "https://fakeimg.pl/512x512/$color/fff/?font=bebas&text=$title"
+        val title = URLEncoder.encode(computeTitle(game), "UTF-8")
+        return "https://fakeimg.pl/512x512/14050a/ffffff/?font=bebas&text=$title"
     }
 
-    private fun computeTitle(game: Game): String {
-        val sanitizedName =
-            game.displayName()
-                .replace(Regex("\\(.*\\)"), "")
+    private fun computeTitle(game: Game): String =
+        game
+            .displayName()
+            .replace(Regex("\\(.*\\)"), "")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+            .ifBlank { game.displayName() }
 
-        return sanitizedName.asSequence()
-            .filter { it.isDigit() or it.isUpperCase() or (it == '&') }
-            .take(3)
-            .joinToString("")
-            .ifBlank { game.displayName().firstOrNull()?.toString() ?: "?" }
-            .capitalize()
-    }
-
-    private fun computeColor(game: Game): Int {
-        return ColorUtils.randomColor(game.title)
-    }
+    private const val FALLBACK_CRIMSON = 0xFFE1062C.toInt()
 }

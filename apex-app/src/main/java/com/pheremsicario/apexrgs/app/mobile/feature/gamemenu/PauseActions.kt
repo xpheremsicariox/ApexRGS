@@ -56,7 +56,11 @@ internal enum class PauseAction {
         fun restore(
             saved: String,
             available: List<PauseAction>,
-        ) = saved.split(",").mapNotNull { name -> available.find { it.name == name } }.distinct().take(MAX_PINS)
+        ) = saved
+            .split(",")
+            .mapNotNull { name -> available.find { it.name == name } }
+            .distinct()
+            .take(MAX_PINS)
     }
 }
 
@@ -132,8 +136,7 @@ internal fun PauseActions(
                     .toggleable(checked, enabled = enabled, role = Role.Checkbox) { add ->
                         val next = if (add) pinned + item.action else pinned - item.action
                         setting.set(next.joinToString(",") { it.name })
-                    }
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    }.padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -153,7 +156,7 @@ internal fun PauseActions(
                 val item = items.first { it.action == action }
                 Surface(
                     onClick = { runAction(action) },
-                    shape = CutCornerShape(16.dp),
+                    shape = CutCornerShape(8.dp),
                     color = MaterialTheme.colorScheme.primaryContainer,
                     modifier = Modifier.weight(1f),
                 ) {

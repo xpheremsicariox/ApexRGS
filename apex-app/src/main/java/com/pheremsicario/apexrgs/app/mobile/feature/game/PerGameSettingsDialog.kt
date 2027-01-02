@@ -129,7 +129,7 @@ internal fun PerGameSettingsDialog(
                                     containerColor = ApexSettingColors.red,
                                     contentColor = ApexSettingColors.text,
                                 ),
-                            shape = CutCornerShape(12.dp),
+                            shape = CutCornerShape(8.dp),
                         ) {
                             Text(stringResource(R.string.game_settings_reset))
                         }
@@ -213,7 +213,7 @@ internal fun PerGameSettingsDialog(
                             containerColor = ApexSettingColors.accent,
                             contentColor = ApexSettingColors.rail,
                         ),
-                    shape = CutCornerShape(12.dp),
+                    shape = CutCornerShape(8.dp),
                 ) {
                     Text(stringResource(R.string.game_settings_done))
                 }

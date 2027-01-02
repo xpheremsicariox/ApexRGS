@@ -33,7 +33,7 @@ class ApexMenuLayoutMathTest {
     }
 
     @Test
-    fun panelAndRailFitAvailableWidth() {
+    fun panelFitsAvailableWidthWithTabsAcross() {
         for ((width, height) in screens) {
             val availableWidth = width - 12f
             val availableHeight = height - 12f
@@ -57,7 +57,8 @@ class ApexMenuLayoutMathTest {
             val layout = ApexMenuLayoutMath.compute(width - 12f, availableHeight)
             assertTrue(
                 "header+viewport overflow at ${width}x$height",
-                8f + layout.headerHeightDp + 6f + layout.contentViewportDp + 8f <=
+                8f + layout.headerHeightDp + 6f + layout.tabHeightDp + 6f +
+                    layout.contentViewportDp + 8f <=
                     availableHeight + 0.01f,
             )
             // Enough scroll viewport to show several dense rows even

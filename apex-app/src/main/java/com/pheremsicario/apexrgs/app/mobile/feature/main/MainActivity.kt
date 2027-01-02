@@ -219,6 +219,9 @@ class MainActivity :
                             systemsViewModel =
                                 viewModel(factory = MetaSystemsViewModel.Factory(apexDb, applicationContext)),
                             onOpenSystem = { navController.navigate("systems/${it.name}") },
+                            onOpenSearch = { navController.navigate(MainRoute.SEARCH.route) },
+                            onOpenSystems = { navController.navigate(MainRoute.SYSTEMS.route) },
+                            onOpenSettings = { navController.navigate(MainRoute.SETTINGS.route) },
                         )
                     }
                     composable(MainRoute.LIBRARY) {

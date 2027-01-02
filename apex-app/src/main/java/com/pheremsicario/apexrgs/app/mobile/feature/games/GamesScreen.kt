@@ -14,9 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -30,6 +28,7 @@ import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.pheremsicario.apexrgs.R
 import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexEmptyView
+import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexFilterChip
 import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexGameCard
 import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexGameListRow
 import com.pheremsicario.apexrgs.lib.library.db.entity.Game
@@ -60,13 +59,13 @@ fun GamesScreen(
                     3 to R.string.library_layout_compact,
                 )
             layouts.forEach { (count, label) ->
-                FilterChip(
+                ApexFilterChip(
+                    label = stringResource(label),
                     selected = columns == count,
                     onClick = {
                         columns = count
                         prefs.edit().putInt("columns", count).apply()
                     },
-                    label = { Text(stringResource(label)) },
                 )
             }
         }
@@ -91,7 +90,7 @@ fun GamesScreen(
             LazyVerticalGrid(
                 columns = GridCells.Fixed(columns),
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+                contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {

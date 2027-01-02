@@ -12,6 +12,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -25,6 +26,7 @@ import androidx.navigation.NavController
 import com.pheremsicario.apexrgs.R
 import com.pheremsicario.apexrgs.app.mobile.feature.main.MainRoute
 import com.pheremsicario.apexrgs.app.mobile.feature.main.navigateToRoute
+import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexSegmentedTabs
 import com.pheremsicario.apexrgs.app.shared.library.LibraryIndexScheduler
 import com.pheremsicario.apexrgs.app.shared.library.LibraryMaintenanceManager
 import com.pheremsicario.apexrgs.app.utils.android.settings.ApexCardSettingsGroup
@@ -60,20 +62,37 @@ fun SettingsScreen(
             .collectAsState(false)
             .value
 
+    var tab by remember { mutableIntStateOf(0) }
     ApexSettingsPage(modifier = modifier) {
-        RomsSettings(
-            state = state,
-            viewModel = viewModel,
-            onEngine = { navController.navigateToRoute(MainRoute.SETTINGS_PS2) },
-            onAddRoms = { navController.navigateToRoute(MainRoute.SETTINGS_BIOS) },
-            onChangeFolder = { viewModel.changeLocalStorageFolder() },
-            indexingInProgress = indexingInProgress,
-            scanInProgress = scanInProgress,
+        ApexSegmentedTabs(
+            labels =
+                listOf(
+                    stringResource(R.string.settings_tab_general),
+                    stringResource(R.string.settings_tab_performance),
+                    stringResource(R.string.settings_tab_advanced),
+                ),
+            selectedIndex = tab,
+            onSelect = { tab = it },
         )
-        BackupMenu(viewModel.transfer)
-        GeneralSettings(navController, state.isSaveSyncSupported)
-        InputSettings(navController = navController)
-        ApexRgsAbout()
+        when (tab) {
+            0 -> {
+                RomsSettings(
+                    state = state,
+                    viewModel = viewModel,
+                    onEngine = { navController.navigateToRoute(MainRoute.SETTINGS_PS2) },
+                    onAddRoms = { navController.navigateToRoute(MainRoute.SETTINGS_BIOS) },
+                    onChangeFolder = { viewModel.changeLocalStorageFolder() },
+                    indexingInProgress = indexingInProgress,
+                    scanInProgress = scanInProgress,
+                )
+                GeneralSettings(navController, state.isSaveSyncSupported)
+                InputSettings(navController = navController)
+                BackupMenu(viewModel.transfer)
+                ApexRgsAbout()
+            }
+            1 -> PerformanceSettings()
+            else -> AdvancedSettingsLinks(navController)
+        }
     }
 }
 
@@ -99,6 +118,53 @@ private fun InputSettings(navController: NavController) {
             },
             items = stringListResource(R.array.pref_key_haptic_feedback_mode_display_names),
         )
+    }
+}
+
+@Composable
+private fun GeneralSettings(
+    navController: NavController,
+    isSaveSyncSupported: Boolean,
+) {
+    ApexCardSettingsGroup(
+        title = { Text(text = stringResource(id = R.string.settings_category_general)) },
+    ) {
+        ApexSettingsSwitch(
+            state = booleanPreferenceState(R.string.pref_key_autosave, true),
+            title = { Text(text = stringResource(id = R.string.settings_title_enable_autosave)) },
+            subtitle = { Text(text = stringResource(id = R.string.settings_description_enable_autosave)) },
+        )
+        if (isSaveSyncSupported) {
+            ApexSettingsMenuLink(
+                title = { Text(text = stringResource(id = R.string.settings_title_save_sync)) },
+                subtitle = {
+                    Text(text = stringResource(id = R.string.settings_description_save_sync))
+                },
+                onClick = { navController.navigateToRoute(MainRoute.SETTINGS_SAVE_SYNC) },
+            )
+        }
+        ApexSettingsMenuLink(
+            title = { Text(text = stringResource(id = R.string.cheat_menu_title)) },
+            subtitle = {
+                Text(text = stringResource(id = R.string.cheat_menu_subtitle))
+            },
+            onClick = { navController.navigateToRoute(MainRoute.CHEATS) },
+        )
+    }
+}
+
+@Composable
+private fun AdvancedSettingsLinks(navController: NavController) {
+    ApexCardSettingsGroup(
+        title = { Text(text = stringResource(id = R.string.settings_tab_advanced)) },
+    ) {
+        ApexSettingsMenuLink(
+            title = { Text(text = stringResource(id = R.string.settings_title_advanced_settings)) },
+            subtitle = {
+                Text(text = stringResource(id = R.string.settings_description_advanced_settings))
+            },
+            onClick = { navController.navigateToRoute(MainRoute.SETTINGS_ADVANCED) },
+        )
         ApexSettingsMenuLink(
             title = { Text(text = stringResource(id = R.string.settings_title_gamepad_settings)) },
             subtitle = {
@@ -110,10 +176,7 @@ private fun InputSettings(navController: NavController) {
 }
 
 @Composable
-private fun GeneralSettings(
-    navController: NavController,
-    isSaveSyncSupported: Boolean,
-) {
+private fun PerformanceSettings() {
     val performanceMode = booleanPreferenceState(R.string.pref_key_performance_mode, false)
     val batterySaver = booleanPreferenceState(R.string.pref_key_battery_saver, false)
     val effectsEnabled = !performanceMode.value && !batterySaver.value
@@ -121,13 +184,8 @@ private fun GeneralSettings(
     val immersiveMode = booleanPreferenceState(R.string.pref_key_enable_immersive_mode, false)
 
     ApexCardSettingsGroup(
-        title = { Text(text = stringResource(id = R.string.settings_category_general)) },
+        title = { Text(text = stringResource(id = R.string.settings_tab_performance)) },
     ) {
-        ApexSettingsSwitch(
-            state = booleanPreferenceState(R.string.pref_key_autosave, true),
-            title = { Text(text = stringResource(id = R.string.settings_title_enable_autosave)) },
-            subtitle = { Text(text = stringResource(id = R.string.settings_description_enable_autosave)) },
-        )
         ApexSettingsSwitch(
             state = batterySaver,
             title = { Text(stringResource(R.string.settings_title_battery_saver)) },
@@ -206,29 +264,6 @@ private fun GeneralSettings(
             title = { Text(text = stringResource(id = R.string.settings_title_viewport_alignment)) },
             subtitle = { Text(stringResource(R.string.settings_help_alignment)) },
             items = stringListResource(R.array.pref_key_viewport_alignment_display_names),
-        )
-        if (isSaveSyncSupported) {
-            ApexSettingsMenuLink(
-                title = { Text(text = stringResource(id = R.string.settings_title_save_sync)) },
-                subtitle = {
-                    Text(text = stringResource(id = R.string.settings_description_save_sync))
-                },
-                onClick = { navController.navigateToRoute(MainRoute.SETTINGS_SAVE_SYNC) },
-            )
-        }
-        ApexSettingsMenuLink(
-            title = { Text(text = stringResource(id = R.string.cheat_menu_title)) },
-            subtitle = {
-                Text(text = stringResource(id = R.string.cheat_menu_subtitle))
-            },
-            onClick = { navController.navigateToRoute(MainRoute.CHEATS) },
-        )
-        ApexSettingsMenuLink(
-            title = { Text(text = stringResource(id = R.string.settings_title_advanced_settings)) },
-            subtitle = {
-                Text(text = stringResource(id = R.string.settings_description_advanced_settings))
-            },
-            onClick = { navController.navigateToRoute(MainRoute.SETTINGS_ADVANCED) },
         )
     }
 }

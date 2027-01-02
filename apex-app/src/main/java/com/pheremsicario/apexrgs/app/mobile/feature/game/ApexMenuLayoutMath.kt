@@ -1,9 +1,9 @@
 package com.pheremsicario.apexrgs.app.mobile.feature.game
 
 /**
- * Pure dp layout math for the rail menu, unit-tested at phone sizes
- * (800x360 / 711x320 / 640x360 landscape, 360x800 / 320x640
- * portrait) so panel + rail + header + chips + save slots are
+ * Pure dp layout math for the in-game menu, unit-tested at phone
+ * sizes (800x360 / 711x320 / 640x360 landscape, 360x800 / 320x640
+ * portrait) so panel + header + top tabs + chips + save slots are
  * provably inside the available safe area instead of eyeballed.
  * [availableWidthDp]/[availableHeightDp] are what remains after
  * safe-drawing insets and the outer 6dp padding.
@@ -23,6 +23,7 @@ data class ApexMenuLayout(
     val chipMaxDp: Float,
     val slotChipDp: Float,
     val landscape: Boolean,
+    val tabHeightDp: Float = 40f,
 )
 
 object ApexMenuLayoutMath {
@@ -41,21 +42,26 @@ object ApexMenuLayoutMath {
         availableHeightDp: Float,
     ): ApexMenuLayout {
         val landscape = availableWidthDp > availableHeightDp
-        val railWidth = 56f
-        val gap = 6f
+        // No side rail: tabs run across the top of the panel, so
+        // portrait gets the full width and landscape a wide panel.
+        val railWidth = 0f
+        val gap = 0f
         val panelWidth =
             if (landscape) {
-                minOf(availableWidthDp * 0.52f, 560f)
+                minOf(availableWidthDp * 0.72f, 680f)
             } else {
-                minOf(availableWidthDp - railWidth - gap, 560f)
+                minOf(availableWidthDp, 560f)
             }.coerceAtLeast(200f)
         val short = availableHeightDp < 330f
         val headerCover = if (short) 32f else 36f
         val headerHeight = if (short) 40f else 44f
-        // Panel column: 8 top pad + header + 6 gap + scroll + 8 bottom.
-        val contentViewport = availableHeightDp - 8f - headerHeight - 6f - 8f
-        val railItem = if (short) 42f else 48f
-        val railHeight = railItem * 5f + 6f * 4f + 12f
+        val tabHeight = if (short) 36f else 42f
+        // Panel column: 8 top pad + header + 6 gap + tabs + 6 gap
+        // + scroll + 8 bottom.
+        val contentViewport =
+            availableHeightDp - 8f - headerHeight - 6f - tabHeight - 6f - 8f
+        val railItem = 0f
+        val railHeight = 0f
         val panelContent = panelWidth - 20f
         val cardContent = panelContent - 20f
         val slotChip = minOf(40f, (cardContent - 24f) / 7f).coerceAtLeast(22f)
@@ -74,6 +80,7 @@ object ApexMenuLayoutMath {
             chipMaxDp = cardContent,
             slotChipDp = slotChip,
             landscape = landscape,
+            tabHeightDp = tabHeight,
         )
     }
 

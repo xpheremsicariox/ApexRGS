@@ -18,7 +18,10 @@ import dagger.android.DispatchingAndroidInjector
 import dagger.android.support.DaggerApplication
 import javax.inject.Inject
 
-class ApexApplication : DaggerApplication(), HasWorkerInjector, ImageLoaderFactory {
+class ApexApplication :
+    DaggerApplication(),
+    HasWorkerInjector,
+    ImageLoaderFactory {
     @Inject
     lateinit var workerInjector: DispatchingAndroidInjector<ListenableWorker>
 
@@ -55,13 +58,10 @@ class ApexApplication : DaggerApplication(), HasWorkerInjector, ImageLoaderFacto
         ContextHandler.attachBaseContext(base)
     }
 
-    override fun applicationInjector(): AndroidInjector<out DaggerApplication> {
-        return DaggerApexApplicationComponent.builder().create(this)
-    }
+    override fun applicationInjector(): AndroidInjector<out DaggerApplication> =
+        DaggerApexApplicationComponent.builder().create(this)
 
     override fun workerInjector(): AndroidInjector<ListenableWorker> = workerInjector
 
-    override fun newImageLoader(): ImageLoader {
-        return CoverUtils.buildImageLoader(applicationContext)
-    }
+    override fun newImageLoader(): ImageLoader = CoverUtils.buildImageLoader(applicationContext)
 }

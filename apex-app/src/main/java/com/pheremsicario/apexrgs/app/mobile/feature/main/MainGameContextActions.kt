@@ -21,9 +21,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContent
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AppShortcut
@@ -69,6 +71,7 @@ import com.pheremsicario.apexrgs.app.mobile.feature.game.PerGameSettingsDialog
 import com.pheremsicario.apexrgs.app.mobile.feature.game.Ps2MemoryCardsActivity
 import com.pheremsicario.apexrgs.app.mobile.feature.gamemenu.CheatDialog
 import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexGameTexts
+import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexSectionLabel
 import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexSmallGameImage
 import com.pheremsicario.apexrgs.app.shared.game.CheatFormat
 import com.pheremsicario.apexrgs.app.shared.settings.GameSettingsReset
@@ -111,8 +114,17 @@ fun MainGameContextActions(
     if (selectedGame != null) {
         ModalBottomSheet(
             sheetState = modalSheetState,
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            shape = MaterialTheme.shapes.extraLarge,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            shape = CutCornerShape(topStart = 12.dp, topEnd = 12.dp),
+            dragHandle = {
+                Box(
+                    Modifier
+                        .padding(top = 10.dp, bottom = 2.dp)
+                        .size(width = 44.dp, height = 4.dp)
+                        .background(MaterialTheme.colorScheme.primary, CutCornerShape(2.dp)),
+                )
+            },
             onDismissRequest = { selectedGameState.value = null },
         ) {
             ContextActionContent(
@@ -173,7 +185,7 @@ private fun ContextActionContent(
                 .windowInsetsPadding(WindowInsets.safeContent.only(WindowInsetsSides.Bottom)),
     ) {
         ContextActionHeader(game = selectedGame)
-        Divider()
+        SheetGroupLabel(stringResource(R.string.hub_play))
         val coreManagedSaves = GameSystem.findById(selectedGame.systemId).managesOwnSaves
         val playLabel = if (coreManagedSaves) R.string.hub_play else R.string.game_context_menu_resume
         ContextActionEntry(
@@ -255,6 +267,7 @@ private fun ContextActionContent(
                 }
             }
         }
+        SheetGroupLabel(stringResource(R.string.apex_menu_play))
         var showGameSettings by rememberSaveable(selectedGame.fileUri) { mutableStateOf(false) }
         ContextActionEntry(
             label = stringResource(R.string.game_settings_title),
@@ -274,6 +287,7 @@ private fun ContextActionContent(
             if (showCheats) CheatDialog(selectedGame) { showCheats = false }
         }
         if (!coreManagedSaves) SaveTransferActions(selectedGame, savesManager)
+        SheetGroupLabel(stringResource(R.string.hub_library_tab))
         if (shortcutSupported) {
             ContextActionEntry(
                 label = stringResource(id = R.string.game_context_menu_create_shortcut),
@@ -451,6 +465,14 @@ private fun ContextActionContent(
 }
 
 @Composable
+private fun SheetGroupLabel(text: String) {
+    ApexSectionLabel(
+        text = text,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 2.dp),
+    )
+}
+
+@Composable
 private fun ContextActionHeader(game: Game) {
     Row(
         modifier =
@@ -491,13 +513,14 @@ internal fun ContextActionEntry(
             modifier
                 .fillMaxWidth()
                 .clickable(onClick = onClick)
-                .height(56.dp),
+                .height(50.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             modifier = Modifier.padding(start = 16.dp),
             imageVector = icon,
             contentDescription = label,
+            tint = MaterialTheme.colorScheme.primary,
         )
         Text(
             modifier = Modifier.padding(start = 16.dp),

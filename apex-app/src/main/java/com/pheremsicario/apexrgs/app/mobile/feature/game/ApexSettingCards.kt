@@ -54,7 +54,7 @@ internal object ApexSettingColors {
     val chip = Color(0xFF241318)
     val accent = Color(0xFFE1062C)
     val secondary = Color(0xFFC9B8BC)
-    val divider = Color(0xFF5A1622)
+    val divider = Color(0xFF7A1E2E)
     val red = Color(0xFFFF2A44)
     val text = Color.White
 }
@@ -83,9 +83,9 @@ internal fun ApexScopeLabel(
     Row(
         modifier =
             Modifier
-                .clip(CutCornerShape(8.dp))
+                .clip(CutCornerShape(6.dp))
                 .background(ApexSettingColors.chip)
-                .border(1.dp, ApexSettingColors.divider, CutCornerShape(8.dp))
+                .border(1.dp, ApexSettingColors.divider, CutCornerShape(6.dp))
                 .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -152,9 +152,9 @@ internal fun ApexSettingCard(
         modifier =
             modifier
                 .fillMaxWidth()
-                .clip(CutCornerShape(16.dp))
+                .clip(CutCornerShape(8.dp))
                 .background(ApexSettingColors.card)
-                .border(1.dp, ApexSettingColors.divider, CutCornerShape(16.dp))
+                .border(1.dp, ApexSettingColors.divider, CutCornerShape(8.dp))
                 .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -177,9 +177,9 @@ internal fun ApexToggleRow(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clip(CutCornerShape(16.dp))
+                .clip(CutCornerShape(8.dp))
                 .background(ApexSettingColors.card)
-                .border(1.dp, ApexSettingColors.divider, CutCornerShape(16.dp))
+                .border(1.dp, ApexSettingColors.divider, CutCornerShape(8.dp))
                 .toggleable(value = checked, role = Role.Switch) { onCheckedChange(it) }
                 .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -217,12 +217,12 @@ internal fun ApexChip(
         color = if (selected) Color.White else ApexSettingColors.secondary,
         modifier =
             Modifier
-                .clip(CutCornerShape(8.dp))
+                .clip(CutCornerShape(6.dp))
                 .background(if (selected) ApexSettingColors.accent else ApexSettingColors.chip)
                 .border(
                     1.dp,
                     if (selected) ApexSettingColors.accent else ApexSettingColors.divider,
-                    CutCornerShape(8.dp),
+                    CutCornerShape(6.dp),
                 ).selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
                 .padding(horizontal = 14.dp, vertical = 8.dp),
     )
@@ -278,9 +278,19 @@ internal fun ApexTabChips(
                 modifier =
                     Modifier
                         .weight(1f)
-                        .clip(CutCornerShape(8.dp))
-                        .background(if (selected) ApexSettingColors.accent else Color.Transparent)
-                        .selectable(selected = selected, role = Role.Tab) { onSelect(index) }
+                        .clip(CutCornerShape(6.dp))
+                        .background(if (selected) ApexSettingColors.accent.copy(alpha = 0.24f) else Color.Transparent)
+                        .then(
+                            if (selected) {
+                                Modifier.border(
+                                    1.dp,
+                                    ApexSettingColors.accent,
+                                    CutCornerShape(6.dp),
+                                )
+                            } else {
+                                Modifier
+                            },
+                        ).selectable(selected = selected, role = Role.Tab) { onSelect(index) }
                         .padding(vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
@@ -387,9 +397,9 @@ internal fun ApexChevronGroupRow(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clip(CutCornerShape(16.dp))
+                .clip(CutCornerShape(8.dp))
                 .background(ApexSettingColors.card)
-                .border(1.dp, ApexSettingColors.divider, CutCornerShape(16.dp)),
+                .border(1.dp, ApexSettingColors.divider, CutCornerShape(8.dp)),
     ) {
         Row(
             modifier =
@@ -439,12 +449,12 @@ internal fun ApexChoiceCard(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clip(CutCornerShape(16.dp))
+                .clip(CutCornerShape(8.dp))
                 .background(if (selected) ApexSettingColors.chip else ApexSettingColors.card)
                 .border(
                     if (selected) 2.dp else 1.dp,
                     if (selected) ApexSettingColors.accent else ApexSettingColors.divider,
-                    CutCornerShape(16.dp),
+                    CutCornerShape(6.dp),
                 ).selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
                 .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,

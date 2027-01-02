@@ -352,7 +352,8 @@ object ApexMenuCoreOptions {
             options.filter {
                 !PcsxRearmedOptions.isPadTypeKey(it.key) &&
                     it.key != "dolphin_emulation_speed" &&
-                    it.key != "dolphin_cheats_enabled" && it.key != "dolphin_cheats_import"
+                    it.key != "dolphin_cheats_enabled" &&
+                    it.key != "dolphin_cheats_import"
             }
         if ("wii" in systemLabel.lowercase()) return withoutPadTypes
         return withoutPadTypes.filter {
@@ -360,8 +361,10 @@ object ApexMenuCoreOptions {
             val wiiOnly =
                 key.startsWith("dolphin_") &&
                     (
-                        "wii" in key || key.startsWith("dolphin_ir_") ||
-                            key == "dolphin_hotkey_sideways_toggle" || key == "dolphin_hotkey_upright_toggle"
+                        "wii" in key ||
+                            key.startsWith("dolphin_ir_") ||
+                            key == "dolphin_hotkey_sideways_toggle" ||
+                            key == "dolphin_hotkey_upright_toggle"
                     )
             !wiiOnly && "wiimote" !in haystack(it) && "wii_remote" !in haystack(it)
         }

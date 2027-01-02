@@ -18,6 +18,17 @@
     <string name="interface_defaults">Restore defaults</string>
     <string name="interface_done">Done</string>
     <string name="hub_library">My library</string>
+    <string name="hub_library_tab">Library</string>
+    <string name="hub_your_library">Your library</string>
+    <string name="hub_search_hint">Search your library…</string>
+    <string name="hub_all">All</string>
+    <string name="hub_games_stat">Games</string>
+    <string name="hub_systems_stat">Systems</string>
+    <string name="hub_ready">Ready</string>
+    <string name="hub_scanning_short">Scanning</string>
+    <string name="settings_tab_general">General</string>
+    <string name="settings_tab_performance">Performance</string>
+    <string name="settings_tab_advanced">Advanced</string>
     <string name="hub_play">Play</string>
     <string name="hub_last_played">Last played</string>
     <string name="hub_first_pick">From your library</string>

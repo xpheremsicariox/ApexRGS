@@ -3,6 +3,7 @@ package com.pheremsicario.apexrgs.app.shared.game
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -23,11 +25,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.pheremsicario.apexrgs.R
 import com.pheremsicario.apexrgs.app.shared.game.viewmodel.GameViewModelRetroGameView
@@ -77,9 +82,21 @@ fun BaseGameScreen(
                         .align(Alignment.BottomStart)
                         .widthIn(max = 520.dp)
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 32.dp),
+                        .padding(horizontal = 16.dp, vertical = 24.dp)
+                        .clip(CutCornerShape(10.dp))
+                        .background(Color(0xE60A0507))
+                        .border(1.dp, Color(0xFFE1062C), CutCornerShape(10.dp))
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                Text(
+                    text = stringResource(R.string.apexrgs_brand),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontStyle = FontStyle.Italic,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.sp,
+                    color = Color(0xFFE1062C),
+                )
                 if (firstLoad != null) {
                     // First launch (or material preset/hardware
                     // change): title, moving bar, short ticker,
@@ -98,7 +115,11 @@ fun BaseGameScreen(
                     if (firstLoad.loading) {
                         // Core load has no honest fraction; the bar
                         // keeps moving instead of parking at 75%.
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        LinearProgressIndicator(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = Color(0xFFE1062C),
+                            trackColor = Color(0xFF241318),
+                        )
                     } else {
                         val animatedProgress by animateFloatAsState(
                             targetValue = firstLoad.progress,
@@ -107,6 +128,8 @@ fun BaseGameScreen(
                         LinearProgressIndicator(
                             progress = { animatedProgress },
                             modifier = Modifier.fillMaxWidth(),
+                            color = Color(0xFFE1062C),
+                            trackColor = Color(0xFF241318),
                         )
                     }
                     Text(
@@ -135,6 +158,7 @@ fun BaseGameScreen(
                             dark = true,
                         )
                         Button(
+                            shape = CutCornerShape(6.dp),
                             onClick = {
                                 selected?.let { viewModel.confirmFirstLoadChoice(it) }
                             },
@@ -167,7 +191,11 @@ fun BaseGameScreen(
                             color = Color.White,
                         )
                     }
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = Color(0xFFE1062C),
+                        trackColor = Color(0xFF241318),
+                    )
                     val message = loading?.message
                     AnimatedVisibility(message != null) {
                         Text(

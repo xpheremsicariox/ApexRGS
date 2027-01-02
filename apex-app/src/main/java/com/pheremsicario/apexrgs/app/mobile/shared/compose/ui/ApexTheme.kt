@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -86,29 +87,67 @@ fun AppTheme(
     darkTheme: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    val selected = rememberAccent().value
-    val accent = resolveAccent(selected)
-    // No dynamic/wallpaper color: Sith black/crimson is the look.
-    val colors = if (darkTheme) apexColors(accent.color) else LightColorScheme
+    // One look: black/crimson. No accent picker, no dynamic color.
+    val colors = if (darkTheme) apexColors(Color(0xFFE1062C)) else LightColorScheme
 
+    // Sans everywhere, bold italic display/title/label type like the
+    // sample. No serif, no monospace: a device serif default was
+    // leaking into styles this theme did not name before.
     val base = Typography()
+
+    fun display(style: androidx.compose.ui.text.TextStyle) =
+        style.copy(
+            fontFamily = FontFamily.SansSerif,
+            fontWeight = FontWeight.ExtraBold,
+            fontStyle = FontStyle.Italic,
+            letterSpacing = 0.sp,
+        )
+
+    fun title(style: androidx.compose.ui.text.TextStyle) =
+        style.copy(
+            fontFamily = FontFamily.SansSerif,
+            fontWeight = FontWeight.Bold,
+            fontStyle = FontStyle.Italic,
+            letterSpacing = 0.sp,
+        )
+
+    fun body(style: androidx.compose.ui.text.TextStyle) =
+        style.copy(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium)
+
+    fun label(style: androidx.compose.ui.text.TextStyle) =
+        style.copy(
+            fontFamily = FontFamily.SansSerif,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.8.sp,
+        )
     val typography =
         base.copy(
-            headlineSmall = base.headlineSmall.copy(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold),
-            titleLarge = base.titleLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.sp),
-            titleMedium = base.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-            titleSmall = base.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            displayLarge = display(base.displayLarge),
+            displayMedium = display(base.displayMedium),
+            displaySmall = display(base.displaySmall),
+            headlineLarge = display(base.headlineLarge),
+            headlineMedium = display(base.headlineMedium),
+            headlineSmall = display(base.headlineSmall),
+            titleLarge = title(base.titleLarge),
+            titleMedium = title(base.titleMedium),
+            titleSmall = title(base.titleSmall),
+            bodyLarge = body(base.bodyLarge),
+            bodyMedium = body(base.bodyMedium),
+            bodySmall = body(base.bodySmall),
+            labelLarge = label(base.labelLarge),
+            labelMedium = label(base.labelMedium),
+            labelSmall = label(base.labelSmall),
         )
     MaterialTheme(
         colorScheme = colors,
         typography = typography,
         shapes =
             Shapes(
-                extraSmall = CutCornerShape(6.dp),
-                small = CutCornerShape(8.dp),
-                medium = CutCornerShape(10.dp),
-                large = CutCornerShape(14.dp),
-                extraLarge = CutCornerShape(16.dp),
+                extraSmall = CutCornerShape(4.dp),
+                small = CutCornerShape(6.dp),
+                medium = CutCornerShape(8.dp),
+                large = CutCornerShape(10.dp),
+                extraLarge = CutCornerShape(8.dp),
             ),
     ) {
         content()
@@ -137,8 +176,8 @@ private fun apexColors(accent: Color): androidx.compose.material3.ColorScheme {
         surfaceVariant = panel,
         onSurfaceVariant = Color(0xFFC9B8BC),
         surfaceTint = ink,
-        outline = Color(0xFF8A6A70),
-        outlineVariant = Color(0xFF5A1622),
+        outline = Color(0xFFB03A4B),
+        outlineVariant = Color(0xFF7A1E2E),
         surfaceContainerLowest = Color(0xFF000000),
         surfaceContainerLow = Color(0xFF0A0507),
         surfaceContainer = panel,

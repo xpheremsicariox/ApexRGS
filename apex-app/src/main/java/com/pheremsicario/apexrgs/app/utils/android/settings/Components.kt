@@ -1,5 +1,7 @@
 package com.pheremsicario.apexrgs.app.utils.android.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,17 +14,21 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.alorma.compose.settings.storage.base.SettingValueState
 import com.alorma.compose.settings.ui.SettingsMenuLink
 import com.alorma.compose.settings.ui.SettingsSlider
 import com.alorma.compose.settings.ui.SettingsSwitch
+import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexCutPanel
 import kotlin.math.roundToInt
 
 @Composable
@@ -35,8 +41,8 @@ fun ApexSettingsPage(
             modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(top = 16.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         content()
     }
@@ -109,19 +115,22 @@ fun ApexCardSettingsGroup(
     title: @Composable (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Surface {
+    // Letterspaced red label over one angular grouped panel,
+    // rows inside the panel (sample settings layout).
+    Column(modifier = modifier.fillMaxWidth()) {
+        if (title != null) {
+            SettingsGroupTitleSmall(title)
+        }
+        val colors = MaterialTheme.colorScheme
         Column(
             modifier =
-                modifier
+                Modifier
                     .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp),
+                    .clip(ApexCutPanel)
+                    .background(colors.surfaceContainerLow)
+                    .border(1.dp, colors.outlineVariant, ApexCutPanel),
         ) {
-            OutlinedCard {
-                if (title != null) {
-                    SettingsGroupTitleSmall(title)
-                }
-                content()
-            }
+            content()
         }
     }
 }
@@ -165,11 +174,17 @@ private fun SettingsGroupTitleSmall(title: @Composable () -> Unit) {
             Modifier
                 .fillMaxWidth()
                 .wrapContentHeight()
-                .padding(16.dp),
+                .padding(start = 2.dp, top = 4.dp, bottom = 8.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         val primary = MaterialTheme.colorScheme.primary
-        val titleStyle = MaterialTheme.typography.labelLarge.copy(color = primary)
+        val titleStyle =
+            MaterialTheme.typography.labelLarge.copy(
+                color = primary,
+                fontStyle = FontStyle.Italic,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 2.sp,
+            )
         ProvideTextStyle(value = titleStyle) { title() }
     }
 }

@@ -2,6 +2,7 @@ package com.pheremsicario.apexrgs.app.mobile.feature.game
 
 import android.content.Intent
 import android.os.Build
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -92,7 +93,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -103,6 +103,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -180,47 +181,14 @@ private val menuPalettes =
             Color(0xFFC9B8BC),
             Color(0xFF5A1622),
         ),
-        MenuPalette(
-            R.string.menu_color_apex,
-            Color(0xFF131214),
-            Color(0xFF09090B),
-            Color(0xFF241B20),
-            Color(0xFF181316),
-            Color(0xFFFF6773),
-            Color(0xFFCCB7BC),
-            Color(0xFF59313A),
-        ),
-        MenuPalette(
-            R.string.menu_color_forest,
-            Color(0xFF0B2422),
-            Color(0xFF071918),
-            Color(0xFF143431),
-            Color(0xFF102C28),
-            Color(0xFF60E5B7),
-            Color(0xFFA6C9BB),
-            Color(0xFF305A51),
-        ),
-        MenuPalette(
-            R.string.menu_color_violet,
-            Color(0xFF21192E),
-            Color(0xFF171021),
-            Color(0xFF322641),
-            Color(0xFF261C34),
-            Color(0xFFC6A1FF),
-            Color(0xFFC7B6DE),
-            Color(0xFF584370),
-        ),
     )
 
 private val LocalPalette = staticCompositionLocalOf { menuPalettes.first() }
-private val LocalSelectPalette = staticCompositionLocalOf<(Int) -> Unit> { {} }
 
 @Composable
 internal fun GameMenuColors(content: @Composable () -> Unit) {
-    val choice = intPreferenceState("apex_game_menu_colors", 0)
     CompositionLocalProvider(
-        LocalPalette provides (menuPalettes.getOrNull(choice.value) ?: menuPalettes.first()),
-        LocalSelectPalette provides { choice.value = it },
+        LocalPalette provides menuPalettes.first(),
         content = content,
     )
 }
@@ -418,7 +386,6 @@ internal fun MenuEditTouchControls(
     val diskState by viewModel.railDiskState.collectAsState()
     val slotDates by viewModel.railSlotDates.collectAsState()
     val physicalPads by viewModel.railPhysicalPads.collectAsState()
-    val gpuRenderer by viewModel.railGpuRenderer.collectAsState()
     var showCheats by remember(viewModel.menuGame) { mutableStateOf(false) }
     if (showCheats) {
         CheatDialog(
@@ -455,7 +422,7 @@ internal fun MenuEditTouchControls(
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Surface(
                 modifier = Modifier.padding(top = 7.dp, bottom = 2.dp),
-                shape = CutCornerShape(16.dp),
+                shape = CutCornerShape(8.dp),
                 color = ApexPanelColor.copy(alpha = 0.9f),
                 contentColor = Color.White,
             ) {
@@ -542,7 +509,8 @@ internal fun MenuEditTouchControls(
                     modifier =
                         Modifier
                             .size(layout.headerCoverDp.dp)
-                            .clip(CutCornerShape(8.dp))
+                            .clip(CutCornerShape(6.dp))
+                            .border(1.dp, ApexDivider, CutCornerShape(6.dp))
                             .background(ApexCardColor),
                 )
             } else {
@@ -550,7 +518,8 @@ internal fun MenuEditTouchControls(
                     modifier =
                         Modifier
                             .size(layout.headerCoverDp.dp)
-                            .clip(CutCornerShape(8.dp))
+                            .clip(CutCornerShape(6.dp))
+                            .border(1.dp, ApexDivider, CutCornerShape(6.dp))
                             .background(ApexCardColor),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -620,6 +589,7 @@ internal fun MenuEditTouchControls(
             }
             Button(
                 onClick = { viewModel.showEditControls(false) },
+                shape = CutCornerShape(6.dp),
                 contentPadding =
                     androidx.compose.foundation.layout.PaddingValues(
                         horizontal = 12.dp,
@@ -691,11 +661,6 @@ internal fun MenuEditTouchControls(
                 speeds.map { "$it×" },
                 speeds.indexOf(ffSpeed),
             ) { viewModel.setFastForwardSpeed(speeds[it]) }
-        } else {
-            DisabledRow(
-                stringResource(R.string.game_menu_fast_forward),
-                stringResource(R.string.apex_menu_ff_unsupported),
-            )
         }
     }
 
@@ -724,9 +689,7 @@ internal fun MenuEditTouchControls(
                     },
                     option.helpText,
                 ).joinToString(" ").ifBlank { null }
-            if (option.disabledReason != null) {
-                DisabledRow(markedTitle, option.disabledReason)
-            } else if (option.isBoolean) {
+            if (option.isBoolean) {
                 SwitchRow(
                     markedTitle,
                     subtitle,
@@ -809,15 +772,6 @@ internal fun MenuEditTouchControls(
                     },
                     enabled = autoSaveDate != null,
                 ) { confirmAction = "deleteprogress" }
-            } else {
-                DisabledRow(
-                    stringResource(R.string.apex_menu_autosave_progress),
-                    stringResource(R.string.apex_menu_autosave_unsupported),
-                )
-                DisabledRow(
-                    stringResource(R.string.apex_menu_delete_progress),
-                    stringResource(R.string.apex_menu_autosave_unsupported),
-                )
             }
             ActionRow(
                 stringResource(R.string.game_menu_restart),
@@ -851,11 +805,6 @@ internal fun MenuEditTouchControls(
                         )
                     }
                 }
-            } else {
-                DisabledRow(
-                    stringResource(R.string.apex_menu_swap_disc),
-                    stringResource(R.string.apex_menu_single_disc),
-                )
             }
             ActionRow(
                 stringResource(R.string.apex_menu_capture),
@@ -1013,75 +962,6 @@ internal fun MenuEditTouchControls(
     }
 
     @Composable
-    fun DisplayRendererCard() {
-        if (isPsx) {
-            // PCSX ReARMed renders with its NEON/software GPU inside
-            // the core; there is no frontend renderer switch. The old
-            // Auto/OpenGL chips were no-ops, so show the truth.
-            MenuCard(stringResource(R.string.apex_menu_renderer)) {
-                DisabledRow(
-                    stringResource(R.string.apex_menu_psx_renderer),
-                    stringResource(R.string.apex_menu_psx_renderer_hint),
-                )
-            }
-            return
-        }
-        MenuCard(stringResource(R.string.apex_menu_renderer)) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                ApexChip(
-                    selected = true,
-                    onClick = {},
-                    label = { Text(stringResource(R.string.apex_menu_renderer_auto)) },
-                )
-                ApexChip(
-                    selected = false,
-                    onClick = {},
-                    label = { Text(stringResource(R.string.apex_menu_renderer_opengl)) },
-                )
-            }
-        }
-    }
-
-    @Composable
-    fun DisplayGpuCard() {
-        MenuCard(
-            if (isPsx) {
-                stringResource(R.string.apex_menu_gpu_frontend)
-            } else {
-                stringResource(R.string.apex_menu_gpu_driver)
-            },
-        ) {
-            Text(
-                gpuRenderer ?: Build.MODEL,
-                color = Color.White,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 14.sp,
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    stringResource(R.string.apex_menu_gpu_hint),
-                    color = ApexSecondaryText,
-                    fontSize = 12.sp,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    stringResource(R.string.apex_menu_gpu_active),
-                    color = ApexGreen,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier =
-                        Modifier
-                            .border(1.dp, ApexGreen, CutCornerShape(8.dp))
-                            .padding(horizontal = 7.dp, vertical = 3.dp),
-                )
-            }
-        }
-    }
-
-    @Composable
     fun DisplayFilterCard() {
         MenuCard {
             ChipRow(
@@ -1121,12 +1001,6 @@ internal fun MenuEditTouchControls(
     fun DisplayLayoutCard() {
         MenuCard {
             ChipRow(
-                stringResource(R.string.menu_colors),
-                menuPalettes.map { stringResource(it.label) },
-                menuPalettes.indexOf(LocalPalette.current),
-                onSelect = LocalSelectPalette.current,
-            )
-            ChipRow(
                 stringResource(R.string.apex_menu_display_mode),
                 stringResource(R.string.apex_menu_display_mode_hint),
                 listOf(
@@ -1152,24 +1026,6 @@ internal fun MenuEditTouchControls(
                 ),
                 alignmentState.value.coerceAtLeast(0),
             ) { alignmentState.value = it }
-        }
-    }
-
-    @Composable
-    fun DisplayDisabledCard() {
-        MenuCard {
-            DisabledRow(
-                stringResource(R.string.apex_menu_overlay_artwork),
-                stringResource(R.string.apex_menu_overlay_artwork_hint),
-            )
-            DisabledRow(
-                stringResource(R.string.apex_menu_texture_packs),
-                stringResource(R.string.apex_menu_texture_packs_hint),
-            )
-            DisabledRow(
-                stringResource(R.string.apex_menu_shader_packs),
-                stringResource(R.string.apex_menu_shader_packs_hint),
-            )
         }
     }
 
@@ -1295,10 +1151,12 @@ internal fun MenuEditTouchControls(
     @Composable
     fun SectionTitle(title: String) {
         Text(
-            title,
-            color = Color.White,
+            title.uppercase(),
+            color = ApexAccent,
             fontWeight = FontWeight.Bold,
-            fontSize = 13.sp,
+            fontStyle = FontStyle.Italic,
+            letterSpacing = 1.6.sp,
+            fontSize = 12.sp,
             modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
         )
     }
@@ -1840,25 +1698,80 @@ internal fun MenuEditTouchControls(
         }
     }
 
-    /** Top tab chips, same tabs as the rail, reference layout language. */
+    /**
+     * Tabs across the full panel width, sample layout: segmented
+     * strip, selected segment crimson-tinted with crimson border.
+     * No side rail stealing width in portrait or landscape.
+     */
     @Composable
-    fun TopTabChips() {
+    fun TopTabChips(layout: ApexMenuLayout) {
         val tabs =
             listOf(
-                ApexRailTab.PLAY to R.string.apex_menu_play,
-                ApexRailTab.DISPLAY to R.string.apex_menu_display,
-                ApexRailTab.PERFORMANCE to R.string.apex_menu_performance,
-                ApexRailTab.FIXES to R.string.apex_menu_fixes,
-                ApexRailTab.CONTROLLER to R.string.apex_menu_controller,
+                Triple(ApexRailTab.PLAY, R.string.apex_menu_play, Icons.Default.Menu),
+                Triple(ApexRailTab.DISPLAY, R.string.apex_menu_display, Icons.Default.Monitor),
+                Triple(
+                    ApexRailTab.PERFORMANCE,
+                    R.string.apex_menu_performance,
+                    Icons.Default.FlashOn,
+                ),
+                Triple(ApexRailTab.FIXES, R.string.apex_menu_fixes, Icons.Default.Build),
+                Triple(
+                    ApexRailTab.CONTROLLER,
+                    R.string.apex_menu_controller,
+                    Icons.Default.SportsEsports,
+                ),
             )
         Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(layout.tabHeightDp.dp)
+                    .clip(CutCornerShape(8.dp))
+                    .background(ApexRailColor)
+                    .border(1.dp, ApexDivider, CutCornerShape(8.dp))
+                    .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            tabs.forEach { (value, label) ->
-                ApexChip(selected = tab == value, onClick = { selectTab(value) }) {
-                    Text(stringResource(label), maxLines = 1, fontSize = 12.sp)
+            tabs.forEach { (value, label, icon) ->
+                val selected = tab == value
+                Row(
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(CutCornerShape(6.dp))
+                            .background(
+                                if (selected) ApexAccent.copy(alpha = 0.24f) else Color.Transparent,
+                            ).then(
+                                if (selected) {
+                                    Modifier.border(1.dp, ApexAccent, CutCornerShape(6.dp))
+                                } else {
+                                    Modifier
+                                },
+                            ).clickable { selectTab(value) }
+                            .padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (layout.landscape) {
+                        Icon(
+                            icon,
+                            contentDescription = null,
+                            tint = if (selected) ApexAccent else ApexSecondaryText,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Box(Modifier.size(5.dp))
+                    }
+                    Text(
+                        stringResource(label),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        fontSize = if (layout.landscape) 13.sp else 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontStyle = FontStyle.Italic,
+                        color = if (selected) Color.White else ApexSecondaryText,
+                    )
                 }
             }
         }
@@ -1872,7 +1785,9 @@ internal fun MenuEditTouchControls(
         // GameCube games too and they polluted the Controller tab.
         val visibleCoreOptions =
             remember(coreOptions, headerSystem) {
-                ApexMenuCoreOptions.visibleOptions(coreOptions, headerSystem)
+                ApexMenuCoreOptions
+                    .visibleOptions(coreOptions, headerSystem)
+                    .filter { it.disabledReason == null }
             }
         val displayOptions =
             remember(visibleCoreOptions) {
@@ -1911,10 +1826,11 @@ internal fun MenuEditTouchControls(
                 Modifier
                     .width(layout.panelWidthDp.dp)
                     .fillMaxHeight(),
-            shape = CutCornerShape(16.dp),
+            shape = CutCornerShape(10.dp),
             color = ApexPanelColor,
             contentColor = Color.White,
-            shadowElevation = 8.dp,
+            border = BorderStroke(1.dp, ApexAccent.copy(alpha = 0.55f)),
+            shadowElevation = 10.dp,
         ) {
             Column(
                 Modifier
@@ -1927,7 +1843,7 @@ internal fun MenuEditTouchControls(
                 // scrolls away; the lazy viewport below is clipped so
                 // rows can never draw under or through the header.
                 Header(layout)
-                TopTabChips()
+                TopTabChips(layout)
                 Box(
                     Modifier
                         .weight(1f)
@@ -1967,7 +1883,7 @@ internal fun MenuEditTouchControls(
                             modifier =
                                 Modifier
                                     .fillMaxSize()
-                                    .clip(CutCornerShape(12.dp)),
+                                    .clip(CutCornerShape(8.dp)),
                         ) {
                             when (tab) {
                                 ApexRailTab.PLAY -> {
@@ -1976,8 +1892,8 @@ internal fun MenuEditTouchControls(
                                     item(key = "play-saves") { PlaySavesCard() }
                                 }
                                 ApexRailTab.DISPLAY -> {
-                                    item(key = "display-renderer") {
-                                        if (ps2Keys != null) {
+                                    if (ps2Keys != null) {
+                                        item(key = "display-renderer") {
                                             Ps2GraphicsCard(
                                                 viewModel,
                                                 ps2Keys,
@@ -1985,11 +1901,8 @@ internal fun MenuEditTouchControls(
                                                 ps2Rows!!,
                                                 viewModel.menuGame.fileUri,
                                             )
-                                        } else {
-                                            DisplayRendererCard()
                                         }
                                     }
-                                    item(key = "display-gpu") { DisplayGpuCard() }
                                     if (ps2Keys == null) {
                                         item(key = "display-core-title") {
                                             SectionTitle(
@@ -2008,7 +1921,6 @@ internal fun MenuEditTouchControls(
                                     ) { option -> CoreOptionCard(option) }
                                     item(key = "display-filter") { DisplayFilterCard() }
                                     item(key = "display-layout") { DisplayLayoutCard() }
-                                    if (ps2Keys == null) item(key = "display-disabled") { DisplayDisabledCard() }
                                 }
                                 ApexRailTab.FIXES -> {
                                     val group = fixGroup
@@ -2198,7 +2110,7 @@ internal fun MenuEditTouchControls(
                                             }
                                         }
                                     },
-                            shape = CutCornerShape(12.dp),
+                            shape = CutCornerShape(8.dp),
                             color = ApexAccent,
                             contentColor = Color.White,
                             shadowElevation = 4.dp,
@@ -2221,57 +2133,11 @@ internal fun MenuEditTouchControls(
         }
     }
 
-    @Composable
-    fun Rail(layout: ApexMenuLayout) {
-        Column(
-            modifier =
-                Modifier
-                    .width(layout.railWidthDp.dp)
-                    .fillMaxHeight()
-                    .background(ApexRailColor, CutCornerShape(16.dp))
-                    .padding(vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.Top),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            RailItem(
-                Icons.Default.Menu,
-                R.string.apex_menu_play,
-                tab == ApexRailTab.PLAY,
-                layout.railItemDp,
-            ) { selectTab(ApexRailTab.PLAY) }
-            RailItem(
-                Icons.Default.Monitor,
-                R.string.apex_menu_display,
-                tab == ApexRailTab.DISPLAY,
-                layout.railItemDp,
-            ) { selectTab(ApexRailTab.DISPLAY) }
-            RailItem(
-                Icons.Default.Build,
-                R.string.apex_menu_fixes,
-                tab == ApexRailTab.FIXES,
-                layout.railItemDp,
-            ) { selectTab(ApexRailTab.FIXES) }
-            RailItem(
-                Icons.Default.FlashOn,
-                R.string.apex_menu_performance,
-                tab == ApexRailTab.PERFORMANCE,
-                layout.railItemDp,
-                accent = ApexBolt,
-            ) { selectTab(ApexRailTab.PERFORMANCE) }
-            RailItem(
-                Icons.Default.SportsEsports,
-                R.string.apex_menu_controller,
-                tab == ApexRailTab.CONTROLLER,
-                layout.railItemDp,
-            ) { selectTab(ApexRailTab.CONTROLLER) }
-        }
-    }
-
     // Selection tools appear beside the bar so selecting a button never shifts the main actions.
     @Composable
     fun SelectionTools() {
         Surface(
-            shape = CutCornerShape(14.dp),
+            shape = CutCornerShape(8.dp),
             color = ApexPanelColor.copy(alpha = 0.94f),
             contentColor = Color.White,
         ) {
@@ -2366,7 +2232,7 @@ internal fun MenuEditTouchControls(
         if (toolbarMinimized) {
             Surface(
                 modifier = barModifier.clickable { toolbarMinimized = false },
-                shape = CutCornerShape(14.dp),
+                shape = CutCornerShape(8.dp),
                 color = ApexPanelColor.copy(alpha = 0.88f),
                 contentColor = Color.White,
                 shadowElevation = 6.dp,
@@ -2382,7 +2248,7 @@ internal fun MenuEditTouchControls(
         }
         Surface(
             modifier = barModifier.fillMaxWidth(),
-            shape = CutCornerShape(16.dp),
+            shape = CutCornerShape(8.dp),
             color = ApexPanelColor.copy(alpha = 0.92f),
             contentColor = Color.White,
             shadowElevation = 8.dp,
@@ -2503,21 +2369,39 @@ internal fun MenuEditTouchControls(
                 }
             }
         } else {
-            Row(
-                modifier = Modifier.fillMaxHeight(),
-                horizontalArrangement =
-                    Arrangement.spacedBy(
-                        layout.gapDp.dp,
-                        if (menuOnRight) Alignment.End else Alignment.Start,
-                    ),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (menuOnRight) {
-                    if (tab != null) Panel(layout)
-                    Rail(layout)
-                } else {
-                    Rail(layout)
-                    if (tab != null) Panel(layout)
+            if (tab != null) {
+                Panel(layout)
+            } else {
+                Surface(
+                    modifier =
+                        Modifier
+                            .align(
+                                if (menuOnRight) Alignment.TopEnd else Alignment.TopStart,
+                            ).clickable { selectTab(ApexRailTab.PLAY) },
+                    shape = CutCornerShape(8.dp),
+                    color = ApexPanelColor,
+                    contentColor = Color.White,
+                    border = BorderStroke(1.dp, ApexAccent),
+                    shadowElevation = 6.dp,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            Icons.Default.Menu,
+                            contentDescription = null,
+                            tint = ApexAccent,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            stringResource(R.string.apex_menu_play),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontStyle = FontStyle.Italic,
+                        )
+                    }
                 }
             }
         }
@@ -2663,55 +2547,8 @@ private fun fixGroupTitle(group: ApexFixGroup): String =
         },
     )
 
-/** Rail icon: blue rounded-square outline when selected, like reference. */
-@Composable
-private fun RailItem(
-    icon: ImageVector,
-    labelId: Int,
-    selected: Boolean,
-    itemDp: Float = 48f,
-    accent: Color = ApexAccent,
-    onClick: () -> Unit,
-) {
-    val label = stringResource(labelId)
-    Box(
-        modifier =
-            Modifier
-                .size(itemDp.dp)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onClick,
-                ).semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .size((itemDp - 6f).dp)
-                    .background(
-                        if (selected) accent.copy(alpha = 0.14f) else Color.Transparent,
-                        CutCornerShape(12.dp),
-                    ).then(
-                        if (selected) {
-                            Modifier.border(1.5.dp, accent, CutCornerShape(12.dp))
-                        } else {
-                            Modifier
-                        },
-                    ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                icon,
-                contentDescription = label,
-                tint = if (selected) accent else ApexSecondaryText,
-                modifier = Modifier.size(if (itemDp < 46f) 20.dp else 23.dp),
-            )
-        }
-    }
-}
-
-/** Lighter navy card grouping dense rows, reference style. */
+/** Grouped panel card: thin crimson border, small corner cut,
+ * letterspaced section header, dense rows inside. */
 @Composable
 private fun MenuCard(
     title: String? = null,
@@ -2721,17 +2558,33 @@ private fun MenuCard(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .background(ApexCardColor, CutCornerShape(12.dp))
+                .clip(CutCornerShape(8.dp))
+                .background(ApexCardColor)
+                .border(1.dp, ApexDivider, CutCornerShape(8.dp))
                 .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (title != null) {
-            Text(
-                title,
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                Box(
+                    Modifier
+                        .size(width = 12.dp, height = 2.dp)
+                        .background(ApexAccent),
+                )
+                Text(
+                    title.uppercase(),
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontStyle = FontStyle.Italic,
+                    letterSpacing = 1.4.sp,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         content()
     }
@@ -2784,14 +2637,6 @@ private fun ActionRow(
             Text("›", color = ApexSecondaryText, fontSize = 20.sp)
         }
     }
-}
-
-@Composable
-private fun DisabledRow(
-    title: String,
-    subtitle: String,
-) {
-    ActionRow(title, subtitle, enabled = false) {}
 }
 
 @Composable
@@ -3250,10 +3095,10 @@ private fun ApexChip(
                     } else {
                         Modifier.widthIn(max = maxWidth)
                     },
-                ).clip(CutCornerShape(10.dp))
+                ).clip(CutCornerShape(6.dp))
                 .background(
                     when {
-                        selected -> ApexAccent.copy(alpha = 0.16f)
+                        selected -> ApexAccent
                         else -> ApexChipColor
                     },
                 ).border(
@@ -3262,7 +3107,7 @@ private fun ApexChip(
                         selected -> ApexAccent
                         else -> ApexDivider
                     },
-                    CutCornerShape(10.dp),
+                    CutCornerShape(6.dp),
                 ).clickable(enabled = enabled, onClick = onClick)
                 .padding(
                     horizontal = if (fixedWidth != null) 4.dp else 10.dp,
@@ -3278,7 +3123,7 @@ private fun ApexChip(
                     androidx.compose.material3.LocalContentColor provides
                         when {
                             !enabled -> ApexSecondaryText.copy(alpha = 0.55f)
-                            selected -> ApexAccent
+                            selected -> Color.White
                             else -> Color.White
                         },
                 ) {
@@ -3319,7 +3164,7 @@ private fun SelectRow(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .clip(CutCornerShape(10.dp))
+                        .clip(CutCornerShape(6.dp))
                         .background(ApexChipColor)
                         .border(1.dp, ApexAccent, CutCornerShape(10.dp))
                         .clickable(enabled = enabled) { expanded = true }

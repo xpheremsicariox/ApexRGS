@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,21 +18,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,43 +45,142 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.pheremsicario.apexrgs.R
+import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexCutCard
+import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexCutChip
+import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexCutPanel
+import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexFilterChip
 import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexGameImage
+import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.ApexSectionLabel
+import com.pheremsicario.apexrgs.app.mobile.shared.compose.ui.apexPanel
 import com.pheremsicario.apexrgs.app.shared.systems.MetaSystemInfo
 import com.pheremsicario.apexrgs.lib.library.GameSystem
 import com.pheremsicario.apexrgs.lib.library.MetaSystemID
 import com.pheremsicario.apexrgs.lib.library.db.entity.Game
 
+/** Search bar look, wired to the real search screen. */
 @Composable
-internal fun LibraryToolbar(
-    count: Int,
-    busy: Boolean,
-    onRescan: () -> Unit,
-    onCustomize: () -> Unit,
-) {
+internal fun LibrarySearchBar(onOpenSearch: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(46.dp)
+                .apexPanel(container = colors.surfaceContainerLowest)
+                .clickable(onClick = onOpenSearch)
+                .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(Icons.Default.Search, contentDescription = null, tint = colors.primary, modifier = Modifier.size(20.dp))
+        Text(
+            stringResource(R.string.hub_search_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(Icons.Default.Tune, contentDescription = null, tint = colors.primary, modifier = Modifier.size(18.dp))
+    }
+}
+
+/** Real counts only: games, systems, and live scan state. */
+@Composable
+internal fun LibraryStats(
+    gameCount: Int,
+    systemCount: Int,
+    busy: Boolean,
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .apexPanel(container = colors.surfaceContainerLow)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        StatCell("$gameCount", stringResource(R.string.hub_games_stat), Modifier.weight(1f))
+        StatDivider()
+        StatCell("$systemCount", stringResource(R.string.hub_systems_stat), Modifier.weight(1f))
+        StatDivider()
         Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.hub_library), style = MaterialTheme.typography.titleLarge)
             Text(
                 if (busy) {
-                    stringResource(
-                        R.string.hub_scanning,
-                    )
+                    stringResource(R.string.hub_scanning_short)
                 } else {
-                    pluralStringResource(R.plurals.hub_count, count, count)
+                    stringResource(R.string.hub_ready)
                 },
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.titleSmall,
+                color = colors.primary,
+                maxLines = 1,
+            )
+            Text(
+                stringResource(R.string.hub_library_tab),
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.onSurfaceVariant,
+                maxLines = 1,
             )
         }
-        IconButton(onClick = onRescan, enabled = !busy) {
-            Icon(Icons.Default.Refresh, stringResource(R.string.rescan))
+    }
+}
+
+@Composable
+private fun StatCell(
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier) {
+        Text(value, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+        Text(
+            label.uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.primary,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun StatDivider() {
+    Box(
+        Modifier
+            .padding(horizontal = 10.dp)
+            .width(1.dp)
+            .height(30.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant),
+    )
+}
+
+/** All / Favorites / Recent filter the grid; system chips open that system. */
+@Composable
+internal fun LibraryFilterChips(
+    filter: Int,
+    onFilter: (Int) -> Unit,
+    systems: List<MetaSystemInfo>,
+    onOpenSystem: (MetaSystemID) -> Unit,
+) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        item {
+            ApexFilterChip(stringResource(R.string.hub_all), filter == 0, { onFilter(0) })
         }
-        TextButton(onClick = onCustomize) {
-            Icon(Icons.Default.Tune, null, Modifier.size(19.dp))
-            Text(stringResource(R.string.hub_customize), Modifier.padding(start = 6.dp))
+        item {
+            ApexFilterChip(
+                stringResource(R.string.favorites),
+                filter == 1,
+                { onFilter(1) },
+                icon = Icons.Default.Star,
+            )
+        }
+        item {
+            ApexFilterChip(stringResource(R.string.recent), filter == 2, { onFilter(2) })
+        }
+        items(systems, key = { it.metaSystem.name }) { info ->
+            ApexFilterChip(
+                stringResource(info.metaSystem.titleResId),
+                selected = false,
+                onClick = { onOpenSystem(info.metaSystem) },
+            )
         }
     }
 }
@@ -101,9 +199,9 @@ internal fun FeaturedGame(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .clip(CutCornerShape(24.dp))
+            .clip(ApexCutPanel)
             .background(gradient)
-            .border(BorderStroke(1.dp, colors.outlineVariant), CutCornerShape(24.dp)),
+            .border(BorderStroke(1.dp, colors.primary.copy(alpha = 0.55f)), ApexCutPanel),
     ) {
         // A small contour pattern drawn at the panel size, with no extra bitmap or animation.
         Canvas(Modifier.matchParentSize()) {
@@ -119,7 +217,7 @@ internal fun FeaturedGame(
         val coverSize = (maxWidth * 0.36f).coerceAtMost(170.dp)
         val showCover = maxWidth >= 300.dp
         Row(
-            Modifier.fillMaxWidth().padding(18.dp),
+            Modifier.fillMaxWidth().padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -146,6 +244,7 @@ internal fun FeaturedGame(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Button(
                         modifier = Modifier.weight(1f, fill = false),
+                        shape = ApexCutChip,
                         onClick = { if (game == null) onFolder() else onPlay(game) },
                         enabled = !busy,
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
@@ -164,8 +263,9 @@ internal fun FeaturedGame(
             if (showCover) {
                 if (game != null) {
                     ApexGameImage(
-                        modifier = Modifier.width(coverSize).height(coverSize * 1.30f),
+                        modifier = Modifier.width(coverSize),
                         game = game,
+                        coverRatio = 0.78f,
                     )
                 } else {
                     Icon(Icons.Default.SportsEsports, null, Modifier.size(coverSize), tint = colors.primary)
@@ -182,19 +282,15 @@ internal fun SystemShortcuts(
 ) {
     if (systems.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
-            stringResource(R.string.title_systems),
-            modifier = Modifier.padding(horizontal = 16.dp),
-            style = MaterialTheme.typography.titleMedium,
-        )
+        ApexSectionLabel(stringResource(R.string.title_systems))
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp),
+            contentPadding = PaddingValues(horizontal = 0.dp),
         ) {
             items(systems, key = { it.metaSystem.name }) { info ->
                 Surface(
                     onClick = { open(info.metaSystem) },
-                    shape = CutCornerShape(16.dp),
+                    shape = ApexCutCard,
                     color = MaterialTheme.colorScheme.surfaceContainerLowest,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
@@ -207,7 +303,7 @@ internal fun SystemShortcuts(
                             modifier =
                                 Modifier
                                     .size(56.dp)
-                                    .clip(CutCornerShape(12.dp))
+                                    .clip(ApexCutChip)
                                     .background(MaterialTheme.colorScheme.primaryContainer),
                             contentAlignment = Alignment.Center,
                         ) {
