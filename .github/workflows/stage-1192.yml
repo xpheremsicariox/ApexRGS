@@ -1,0 +1,66 @@
+name: Verify and attach ApexRGS 1.19.2 to the unpublished draft
+on:
+  push:
+    branches: [release/stage-1192]
+    paths: [.github/workflows/stage-1192.yml, 'tools/stage-1192/**']
+permissions: {}
+concurrency: stage-1192
+jobs:
+  stage:
+    if: github.repository == 'xpheremsicariox/ApexRGS' && github.repository_id == '1503965329'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: write
+    env:
+      draft: repos/xpheremsicariox/ApexRGS/releases/507381690
+      target: 4a91157c1f40c6c207033a1486880bbd57b69da7
+      apk: ApexRGS-1.19.2.apk
+      stage: tools/stage-1192
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check the draft and fetch the verified master build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p work/out
+          gh api "$draft" > work/draft.json
+          jq -e --arg sha "$target" '.draft and .id==507381690 and .target_commitish==$sha and (.tag_name=="v1.19.2" or .tag_name=="untagged-0e34cfab0424deaca091")' work/draft.json
+          jq -jr '.body | split("<!-- offline-delta:")[1] | split(" -->")[0]' work/draft.json > work/payload
+          echo '6c8bc042e387ce14100933e65a08c77cf4759cc158ea490f006105630a29f1a5  work/payload' | sha256sum -c -
+          artifact="repos/$GITHUB_REPOSITORY/actions/artifacts/18454082315"
+          gh api "$artifact" | jq -e --arg sha "$target" '.expired==false and .workflow_run.id==53269484769 and .workflow_run.head_sha==$sha'
+          gh api "$artifact/zip" > work/input.zip
+          echo '375c251a4d1f417671d25409139af7822f50b732d9deb5b1174bff3a43c9b7f4  work/input.zip' | sha256sum -c -
+          unzip -q work/input.zip -d work/candidate
+          test "$(head -1 work/candidate/trees.txt)" = "$target"
+      - name: Verify offline-signed APK, app ID, core bytes and notices
+        run: |
+          set -euo pipefail
+          (cd work && python3 "../$stage/restore.py")
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          if [[ ! -x "$ANDROID_HOME/build-tools/34.0.0/apksigner" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;34.0.0'
+          fi
+          bash tools/verify-release-apk.sh "work/out/$apk"
+          python3 tools/record-provenance.py --check-cores "work/out/$apk"
+          python3 tools/verify-notices.py "work/out/$apk"
+          python3 tools/audit-native.py "work/out/$apk" --output work/signed-native.json
+      - name: Collect pinned source archives and notices
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin 9d255840f28a9ee1dc0d19b9ccf18fb94cc474ff
+          git fetch --no-tags --depth=1 origin "$target"
+          python3 "$stage/sources.py" work
+          python3 "$stage/references.py" work
+          python3 "$stage/kit.py" work
+          cp "$stage/SHA256SUMS.txt" work/out/
+          echo 'aa5231a0ad0dd588ece91be32426214a1c300cbedd0a48aedf1254b00db2c289  work/out/SHA256SUMS.txt' | sha256sum -c -
+      - name: Attach only to draft and verify every download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash "$stage/upload.sh" work/out

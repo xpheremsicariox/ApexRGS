@@ -1,0 +1,64 @@
+Moving from an older ApexRGS installation
+
+Keep the old app installed. Removing it can delete its saves, BIOS files and imported games.
+Android gives the new package separate storage. On mobile, check Settings > About ApexRGS.
+Release builds use com.pheremsicario.apexrgs and test builds use com.pheremsicario.apexrgs.debug.
+
+Moving from the current test app (com.pheremsicario.apexrgs.debug) to the release app
+
+1. Save in each game and quit. In the test app, open Settings > Backup and restore.
+   Choose Back up with imported games. Save the ZIP to Documents and wait for Backup verified.
+   Keep this unencrypted ZIP private. Leave the test app installed.
+2. Install the release APK alongside the test app. Check the ID in Settings > About ApexRGS.
+   Before playing, select Settings > Backup and restore > Restore backup and choose your ZIP.
+   Existing data takes priority. If space is tight, choose Restore without games.
+3. Select any shared game folders again, then rescan. Install ARMSX2 in the release app
+   for PS2 games. Check your games, touch layouts, saves and both PS2 card slots before
+   removing the test app. You do not need ApexRGS-Export.apk for this transfer.
+
+For the old GitHub test build only (com.swordfish.lemuroid.debug)
+
+1. Keep both apps installed. Save in each game and quit. Install ApexRGS-Export.apk
+   only if Android offers to UPDATE your previous ApexRGS test app. Cancel if Android
+   offers a fresh install, reports a signature conflict or identifies another app.
+2. In ApexRGS Export, open Settings > Back up old ApexRGS. Choose Back up with
+   imported games unless you have all the originals. Save in Documents outside
+   Android/data and your ROM folders. Keep the screen open until Backup verified.
+3. Install or update ApexRGS.apk. Before playing, open Settings > Backup and restore
+   > Restore backup. Pick your own ZIP. Existing files and settings stay in place.
+   Allow space for the ZIP and the missing files. The ZIP is unencrypted. Keep it private.
+   If space is tight, choose Restore without games and select the same full ZIP.
+   ApexRGS checks the whole archive and skips writing ROMs. Later use Restore backup
+   with that ZIP to add missing games. A retry keeps files that are already present.
+4. Reopen ApexRGS, choose the shared XGames folder again if used, and rescan.
+   Reinstall the optional ARMSX2 engine. Check every important save, both PS2 cards,
+   imported games and controls. Keep the old app and ZIP until verified.
+   Backup includes app saves and states, supported BIOS, touch layouts and selected
+   settings. State compatibility depends on the engine. Favorites, history, accounts,
+   folder permissions and files outside app storage are excluded.
+
+Manual transfer for other builds
+
+1. In the old app, save in the game and quit. Wait for sync to finish. For supported games,
+   long-press each game in the library and choose Export in-game save. Save to Documents.
+2. In older builds, use Settings > PlayStation 2 > Back up card for each occupied slot.
+   In newer builds, long-press a PS2 game in the library and choose PS2 memory cards.
+3. Install the new app using the steps below. Select your shared game folder again and rescan.
+   For app-owned copies, use the original files in Settings > Add ROMs > Game ROMs or System BIOS.
+4. Before starting a PS2 game, long-press it in the library and choose PS2 memory cards.
+   Import each card into its empty slot.
+5. For exported .srm saves, use the same game and version. Create a save in the new app and quit,
+   then long-press the game and choose Import in-game save. The save sizes must match.
+6. Load your games and check progress. Save states, settings and controller layouts do not
+   transfer with these steps. Keep the old app for any data you still need.
+
+Installation
+
+1. Open ApexRGS-1.19.2.apk on your Android device.
+2. If Android asks, allow installs from the file manager you used. You can turn this off afterward.
+3. Select a game folder in ApexRGS and rescan. Organize games in console folders.
+4. For PS2, tap ARMSX2 below Rescan in Settings and install the engine. Import your console BIOS in Settings > Add ROMs > System BIOS.
+5. To personalize the library, open Home > Customize. To set shortcuts, open the in-game controller settings.
+
+The pack includes no games or PS2 BIOS. The optional PS2 engine is separate.
+Back up saves and memory cards before switching builds. If Android reports a signature conflict, keep your current install until your data is backed up.
