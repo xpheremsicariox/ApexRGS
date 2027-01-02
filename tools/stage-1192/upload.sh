@@ -17,7 +17,7 @@ for name in ApexRGS-1.19.2.apk ApexRGS-1.19.2-sources-and-notices.zip ApexRGS-1.
     *.txt) content=text/plain ;;
   esac
   if ! gh api "$draft/assets" | jq -e --arg n "$name" 'any(.[]; .name==$n)' >/dev/null; then
-    curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: $content" --data-binary "@$name" \
+    curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: $content" --request POST --upload-file "$name" \
       "https://uploads.github.com/$draft/assets?name=$name" | jq -e --arg h "sha256:$expected" '.state=="uploaded" and .digest==$h'
   fi
   id=$(gh api "$draft/assets" | jq -er --arg n "$name" --arg h "sha256:$expected" '.[] | select(.name==$n and .digest==$h and .state=="uploaded") | .id')
