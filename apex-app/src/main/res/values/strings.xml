@@ -447,7 +447,7 @@
     <string name="apex_menu_drag_controls">Collapse &amp; drag controls</string>
     <string name="apex_menu_drag_controls_hint">Drag a button to move it. Tap it to resize or hide it. Drag the toolbar up or down.</string>
     <string name="menu_colors">In-game menu colors</string>
-    <string name="menu_color_navy">Navy</string>
+    <string name="menu_color_navy">Crimson</string>
     <string name="menu_color_apex">Apex red</string>
     <string name="menu_color_forest">Forest</string>
     <string name="menu_color_violet">Violet</string>

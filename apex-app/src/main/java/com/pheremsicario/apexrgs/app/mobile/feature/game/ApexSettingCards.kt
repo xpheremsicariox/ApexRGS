@@ -18,6 +18,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -42,21 +43,20 @@ import androidx.compose.ui.unit.dp
 import com.pheremsicario.apexrgs.R
 
 /**
- * Shared Apex setting cards: navy/blue surfaces, one rounded card per
+ * Shared Apex setting cards: black armored surfaces with crimson accents, one angular card per
  * setting with a title, a short plain explanation and its control.
- * Apex red stays restrained — the changed-from-default dot and
- * destructive actions only. Every component here is a real control;
+ * Crimson is the accent: selection, glow edges, changed dot. Every component here is a real control;
  * callers pass live state and write the same keys a launch reads.
  */
 internal object ApexSettingColors {
-    val panel = Color(0xFF0F2438)
-    val rail = Color(0xFF0B1C2E)
-    val card = Color(0xFF1B3049)
-    val chip = Color(0xFF132A42)
-    val accent = Color(0xFF64A8FF)
-    val secondary = Color(0xFF9FB3C8)
-    val divider = Color(0xFF2A4560)
-    val red = Color(0xFFE5484D)
+    val panel = Color(0xFF0A0507)
+    val rail = Color(0xFF050203)
+    val card = Color(0xFF171014)
+    val chip = Color(0xFF241318)
+    val accent = Color(0xFFE1062C)
+    val secondary = Color(0xFFC9B8BC)
+    val divider = Color(0xFF5A1622)
+    val red = Color(0xFFFF2A44)
     val text = Color.White
 }
 
@@ -139,7 +139,7 @@ private fun ApexSettingHeader(
     }
 }
 
-/** One rounded card per setting. */
+/** One angular card per setting. */
 @Composable
 internal fun ApexSettingCard(
     title: String,
@@ -153,9 +153,9 @@ internal fun ApexSettingCard(
         modifier =
             modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+                .clip(CutCornerShape(16.dp))
                 .background(ApexSettingColors.card)
-                .border(1.dp, ApexSettingColors.divider, RoundedCornerShape(16.dp))
+                .border(1.dp, ApexSettingColors.divider, CutCornerShape(16.dp))
                 .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -178,9 +178,9 @@ internal fun ApexToggleRow(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+                .clip(CutCornerShape(16.dp))
                 .background(ApexSettingColors.card)
-                .border(1.dp, ApexSettingColors.divider, RoundedCornerShape(16.dp))
+                .border(1.dp, ApexSettingColors.divider, CutCornerShape(16.dp))
                 .toggleable(value = checked, role = Role.Switch) { onCheckedChange(it) }
                 .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -194,7 +194,7 @@ internal fun ApexToggleRow(
             onCheckedChange = null,
             colors =
                 SwitchDefaults.colors(
-                    checkedThumbColor = ApexSettingColors.rail,
+                    checkedThumbColor = Color.White,
                     checkedTrackColor = ApexSettingColors.accent,
                     uncheckedThumbColor = ApexSettingColors.secondary,
                     uncheckedTrackColor = ApexSettingColors.chip,
@@ -204,7 +204,7 @@ internal fun ApexToggleRow(
     }
 }
 
-/** One selectable chip. Selected is blue; red is never a selection. */
+/** One selectable chip. Selected is crimson. */
 @Composable
 internal fun ApexChip(
     label: String,
@@ -215,7 +215,7 @@ internal fun ApexChip(
         text = label,
         style = MaterialTheme.typography.labelLarge,
         fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-        color = if (selected) ApexSettingColors.rail else ApexSettingColors.secondary,
+        color = if (selected) Color.White else ApexSettingColors.secondary,
         modifier =
             Modifier
                 .clip(RoundedCornerShape(50))
@@ -290,7 +290,7 @@ internal fun ApexTabChips(
                     text = label,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                    color = if (selected) ApexSettingColors.rail else ApexSettingColors.secondary,
+                    color = if (selected) Color.White else ApexSettingColors.secondary,
                 )
                 if (index in changedTabs) {
                     Box(
@@ -344,7 +344,7 @@ internal fun ApexSliderRow(
                 color = ApexSettingColors.text,
                 modifier =
                     Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(CutCornerShape(8.dp))
                         .background(ApexSettingColors.chip)
                         .padding(horizontal = 10.dp, vertical = 5.dp),
             )
@@ -388,9 +388,9 @@ internal fun ApexChevronGroupRow(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+                .clip(CutCornerShape(16.dp))
                 .background(ApexSettingColors.card)
-                .border(1.dp, ApexSettingColors.divider, RoundedCornerShape(16.dp)),
+                .border(1.dp, ApexSettingColors.divider, CutCornerShape(16.dp)),
     ) {
         Row(
             modifier =
@@ -426,7 +426,7 @@ internal fun ApexChevronGroupRow(
 
 /**
  * One plain-outcome choice as its own card, e.g. a performance
- * preset. Selected gets the blue edge and filled marker.
+ * preset. Selected gets the crimson edge and filled marker.
  */
 @Composable
 internal fun ApexChoiceCard(
@@ -440,12 +440,12 @@ internal fun ApexChoiceCard(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+                .clip(CutCornerShape(16.dp))
                 .background(if (selected) ApexSettingColors.chip else ApexSettingColors.card)
                 .border(
                     if (selected) 2.dp else 1.dp,
                     if (selected) ApexSettingColors.accent else ApexSettingColors.divider,
-                    RoundedCornerShape(16.dp),
+                    CutCornerShape(16.dp),
                 ).selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
                 .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -494,7 +494,7 @@ internal fun ApexChoiceCard(
     }
 }
 
-/** Moving bar for real loading work, in Apex blue on navy. */
+/** Moving bar for real loading work, crimson on black. */
 @Composable
 internal fun ApexMovingBar(modifier: Modifier = Modifier) {
     LinearProgressIndicator(

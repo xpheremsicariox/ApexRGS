@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -672,7 +672,7 @@ private fun FpsSpeedOsd(
         modifier =
             modifier
                 .zIndex(1f)
-                .background(Color.Black.copy(alpha = 0.78f), RoundedCornerShape(6.dp))
+                .background(Color.Black.copy(alpha = 0.78f), CutCornerShape(6.dp))
                 .padding(horizontal = 6.dp, vertical = 3.dp),
     )
 }

@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -101,7 +101,7 @@ internal fun GameOptimizerDialog(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             color = ApexSettingColors.panel,
-            shape = RoundedCornerShape(20.dp),
+            shape = CutCornerShape(20.dp),
         ) {
             Column(
                 modifier =
@@ -214,7 +214,7 @@ internal fun GameOptimizerDialog(
                                 disabledContainerColor = ApexSettingColors.chip,
                                 disabledContentColor = ApexSettingColors.secondary,
                             ),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = CutCornerShape(12.dp),
                     ) { Text(stringResource(R.string.optimize_save)) }
                 }
             }

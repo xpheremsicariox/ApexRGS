@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.MoreHoriz
@@ -101,9 +101,9 @@ internal fun FeaturedGame(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .clip(RoundedCornerShape(24.dp))
+            .clip(CutCornerShape(24.dp))
             .background(gradient)
-            .border(BorderStroke(1.dp, colors.outlineVariant), RoundedCornerShape(24.dp)),
+            .border(BorderStroke(1.dp, colors.outlineVariant), CutCornerShape(24.dp)),
     ) {
         // A small contour pattern drawn at the panel size, with no extra bitmap or animation.
         Canvas(Modifier.matchParentSize()) {
@@ -194,7 +194,7 @@ internal fun SystemShortcuts(
             items(systems, key = { it.metaSystem.name }) { info ->
                 Surface(
                     onClick = { open(info.metaSystem) },
-                    shape = RoundedCornerShape(16.dp),
+                    shape = CutCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLowest,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
@@ -207,7 +207,7 @@ internal fun SystemShortcuts(
                             modifier =
                                 Modifier
                                     .size(56.dp)
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(CutCornerShape(12.dp))
                                     .background(MaterialTheme.colorScheme.primaryContainer),
                             contentAlignment = Alignment.Center,
                         ) {

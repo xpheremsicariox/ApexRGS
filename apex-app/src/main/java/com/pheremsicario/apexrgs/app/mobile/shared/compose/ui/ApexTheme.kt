@@ -1,7 +1,7 @@
 package com.pheremsicario.apexrgs.app.mobile.shared.compose.ui
 
 import android.os.Build
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -114,11 +114,11 @@ fun AppTheme(
         typography = typography,
         shapes =
             Shapes(
-                extraSmall = RoundedCornerShape(8.dp),
-                small = RoundedCornerShape(12.dp),
-                medium = RoundedCornerShape(16.dp),
-                large = RoundedCornerShape(24.dp),
-                extraLarge = RoundedCornerShape(28.dp),
+                extraSmall = CutCornerShape(6.dp),
+                small = CutCornerShape(8.dp),
+                medium = CutCornerShape(10.dp),
+                large = CutCornerShape(14.dp),
+                extraLarge = CutCornerShape(16.dp),
             ),
     ) {
         content()
@@ -128,7 +128,7 @@ fun AppTheme(
 private fun apexColors(accent: Color): androidx.compose.material3.ColorScheme {
     // Keep button labels legible on both bright and dark accent colors.
     val ink = Color(0xFF050505)
-    val panel = Color(0xFF141414)
+    val panel = Color(0xFF171014)
     val text = Color(0xFFFFFFFF)
     val tint = lerp(ink, accent, 0.10f)
     return DarkColorScheme.copy(
@@ -148,11 +148,11 @@ private fun apexColors(accent: Color): androidx.compose.material3.ColorScheme {
         onSurfaceVariant = Color(0xFFC9C9C9),
         surfaceTint = ink,
         outline = Color(0xFF8A8A8A),
-        outlineVariant = Color(0xFF2A2A2A),
+        outlineVariant = Color(0xFF5A1622),
         surfaceContainerLowest = Color(0xFF000000),
-        surfaceContainerLow = Color(0xFF0D0D0D),
+        surfaceContainerLow = Color(0xFF0A0507),
         surfaceContainer = panel,
-        surfaceContainerHigh = Color(0xFF1C1C1C),
-        surfaceContainerHighest = Color(0xFF262626),
+        surfaceContainerHigh = Color(0xFF241318),
+        surfaceContainerHighest = Color(0xFF2E1A20),
     )
 }

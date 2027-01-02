@@ -43,7 +43,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -172,13 +172,13 @@ private val menuPalettes =
     listOf(
         MenuPalette(
             R.string.menu_color_navy,
-            Color(0xFF0F2438),
-            Color(0xFF0B1C2E),
-            Color(0xFF1B3049),
-            Color(0xFF132A42),
-            Color(0xFF64A8FF),
-            Color(0xFF9FB3C8),
-            Color(0xFF2A4560),
+            Color(0xFF0A0507),
+            Color(0xFF050203),
+            Color(0xFF171014),
+            Color(0xFF241318),
+            Color(0xFFE1062C),
+            Color(0xFFC9B8BC),
+            Color(0xFF5A1622),
         ),
         MenuPalette(
             R.string.menu_color_apex,
@@ -455,7 +455,7 @@ internal fun MenuEditTouchControls(
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Surface(
                 modifier = Modifier.padding(top = 7.dp, bottom = 2.dp),
-                shape = RoundedCornerShape(16.dp),
+                shape = CutCornerShape(16.dp),
                 color = ApexPanelColor.copy(alpha = 0.9f),
                 contentColor = Color.White,
             ) {
@@ -542,7 +542,7 @@ internal fun MenuEditTouchControls(
                     modifier =
                         Modifier
                             .size(layout.headerCoverDp.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(CutCornerShape(8.dp))
                             .background(ApexCardColor),
                 )
             } else {
@@ -550,7 +550,7 @@ internal fun MenuEditTouchControls(
                     modifier =
                         Modifier
                             .size(layout.headerCoverDp.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(CutCornerShape(8.dp))
                             .background(ApexCardColor),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -587,7 +587,7 @@ internal fun MenuEditTouchControls(
                         maxLines = 1,
                         modifier =
                             Modifier
-                                .border(1.dp, ApexDivider, RoundedCornerShape(6.dp))
+                                .border(1.dp, ApexDivider, CutCornerShape(6.dp))
                                 .padding(horizontal = 5.dp, vertical = 2.dp),
                     )
                     Text(
@@ -1074,7 +1074,7 @@ internal fun MenuEditTouchControls(
                     fontWeight = FontWeight.Bold,
                     modifier =
                         Modifier
-                            .border(1.dp, ApexGreen, RoundedCornerShape(8.dp))
+                            .border(1.dp, ApexGreen, CutCornerShape(8.dp))
                             .padding(horizontal = 7.dp, vertical = 3.dp),
                 )
             }
@@ -1911,7 +1911,7 @@ internal fun MenuEditTouchControls(
                 Modifier
                     .width(layout.panelWidthDp.dp)
                     .fillMaxHeight(),
-            shape = RoundedCornerShape(16.dp),
+            shape = CutCornerShape(16.dp),
             color = ApexPanelColor,
             contentColor = Color.White,
             shadowElevation = 8.dp,
@@ -1967,7 +1967,7 @@ internal fun MenuEditTouchControls(
                             modifier =
                                 Modifier
                                     .fillMaxSize()
-                                    .clip(RoundedCornerShape(12.dp)),
+                                    .clip(CutCornerShape(12.dp)),
                         ) {
                             when (tab) {
                                 ApexRailTab.PLAY -> {
@@ -2168,7 +2168,7 @@ internal fun MenuEditTouchControls(
                                     .height(thumbHeight)
                                     .background(
                                         ApexAccent.copy(alpha = 0.75f),
-                                        RoundedCornerShape(3.dp),
+                                        CutCornerShape(3.dp),
                                     ),
                             )
                         }
@@ -2198,7 +2198,7 @@ internal fun MenuEditTouchControls(
                                             }
                                         }
                                     },
-                            shape = RoundedCornerShape(12.dp),
+                            shape = CutCornerShape(12.dp),
                             color = ApexAccent,
                             contentColor = Color.White,
                             shadowElevation = 4.dp,
@@ -2228,7 +2228,7 @@ internal fun MenuEditTouchControls(
                 Modifier
                     .width(layout.railWidthDp.dp)
                     .fillMaxHeight()
-                    .background(ApexRailColor, RoundedCornerShape(16.dp))
+                    .background(ApexRailColor, CutCornerShape(16.dp))
                     .padding(vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.Top),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -2271,7 +2271,7 @@ internal fun MenuEditTouchControls(
     @Composable
     fun SelectionTools() {
         Surface(
-            shape = RoundedCornerShape(14.dp),
+            shape = CutCornerShape(14.dp),
             color = ApexPanelColor.copy(alpha = 0.94f),
             contentColor = Color.White,
         ) {
@@ -2366,7 +2366,7 @@ internal fun MenuEditTouchControls(
         if (toolbarMinimized) {
             Surface(
                 modifier = barModifier.clickable { toolbarMinimized = false },
-                shape = RoundedCornerShape(14.dp),
+                shape = CutCornerShape(14.dp),
                 color = ApexPanelColor.copy(alpha = 0.88f),
                 contentColor = Color.White,
                 shadowElevation = 6.dp,
@@ -2382,7 +2382,7 @@ internal fun MenuEditTouchControls(
         }
         Surface(
             modifier = barModifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
+            shape = CutCornerShape(16.dp),
             color = ApexPanelColor.copy(alpha = 0.92f),
             contentColor = Color.White,
             shadowElevation = 8.dp,
@@ -2691,10 +2691,10 @@ private fun RailItem(
                     .size((itemDp - 6f).dp)
                     .background(
                         if (selected) accent.copy(alpha = 0.14f) else Color.Transparent,
-                        RoundedCornerShape(12.dp),
+                        CutCornerShape(12.dp),
                     ).then(
                         if (selected) {
-                            Modifier.border(1.5.dp, accent, RoundedCornerShape(12.dp))
+                            Modifier.border(1.5.dp, accent, CutCornerShape(12.dp))
                         } else {
                             Modifier
                         },
@@ -2721,7 +2721,7 @@ private fun MenuCard(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .background(ApexCardColor, RoundedCornerShape(12.dp))
+                .background(ApexCardColor, CutCornerShape(12.dp))
                 .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -3250,7 +3250,7 @@ private fun ApexChip(
                     } else {
                         Modifier.widthIn(max = maxWidth)
                     },
-                ).clip(RoundedCornerShape(10.dp))
+                ).clip(CutCornerShape(10.dp))
                 .background(
                     when {
                         selected -> ApexAccent.copy(alpha = 0.16f)
@@ -3262,7 +3262,7 @@ private fun ApexChip(
                         selected -> ApexAccent
                         else -> ApexDivider
                     },
-                    RoundedCornerShape(10.dp),
+                    CutCornerShape(10.dp),
                 ).clickable(enabled = enabled, onClick = onClick)
                 .padding(
                     horizontal = if (fixedWidth != null) 4.dp else 10.dp,
@@ -3319,9 +3319,9 @@ private fun SelectRow(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(CutCornerShape(10.dp))
                         .background(ApexChipColor)
-                        .border(1.dp, ApexAccent, RoundedCornerShape(10.dp))
+                        .border(1.dp, ApexAccent, CutCornerShape(10.dp))
                         .clickable(enabled = enabled) { expanded = true }
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,

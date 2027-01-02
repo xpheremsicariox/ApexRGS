@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.FastForward
@@ -153,7 +153,7 @@ internal fun PauseActions(
                 val item = items.first { it.action == action }
                 Surface(
                     onClick = { runAction(action) },
-                    shape = RoundedCornerShape(16.dp),
+                    shape = CutCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.primaryContainer,
                     modifier = Modifier.weight(1f),
                 ) {

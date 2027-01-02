@@ -3,7 +3,7 @@ package com.pheremsicario.apexrgs.app.mobile.shared.compose.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
@@ -36,7 +36,7 @@ fun ApexSmallGameImage(
             modifier
                 .fillMaxWidth()
                 .aspectRatio(1.0f)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(CutCornerShape(8.dp))
                 .background(MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp)),
         fallback = fallbackPainter,
         error = fallbackPainter,
