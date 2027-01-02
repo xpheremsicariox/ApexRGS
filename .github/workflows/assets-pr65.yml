@@ -1,0 +1,75 @@
+name: Verify signed 1.19.2 and attach its source files
+on:
+  push:
+    branches: [release/stage-pr65]
+    paths: [.github/workflows/assets-pr65.yml, 'tools/assets-pr65/**']
+permissions: {}
+concurrency: stage-pr65
+jobs:
+  prepare:
+    if: github.repository == 'xpheremsicariox/ApexRGS' && github.repository_id == '1503965329'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      actions: read
+      contents: write
+    env:
+      target: 3c38f4678150d417c6ef3e1f6b9fc5556e63a5bb
+      draft: repos/xpheremsicariox/ApexRGS/releases/507477005
+      apk: ApexRGS-1.19.2-PR65.apk
+      core: ApexRGS-1.19.2-core-source-candidates.zip
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 5
+          persist-credentials: false
+      - name: Fetch the APK, exact build records and pinned notice files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "$draft" | jq -e --arg t "$target" '.draft and .target_commitish==$t and any(.assets[]; .id==988957978)'
+          asset() {
+            gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$1" > "$2"
+            echo "$3  $2" | sha256sum -c -
+          }
+          asset 988957978 "$apk" 8b13480efe84bd4512ec0665b2776a162e4c33a87854ef823ee51fc287401e15
+          asset 988466986 references.zip 7d08cae5f5119e55642f8267767a938ef661d84bc7d07f73708cdab0b7a5d43f
+          asset 988603957 credits.zip 1ddb476ced08de03468af99849557094fa713b8804cef9653d11bd083dbce9ec
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18456514385/zip" > input.zip
+          echo 'e5f7d95f6a28d87ea98097e4f576ea170e01edbcb1cf8d8d390512ed41575236  input.zip' | sha256sum -c -
+      - name: Verify the signed app and assemble the source and notice archive
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          if [[ ! -x "$ANDROID_HOME/build-tools/34.0.0/apksigner" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;34.0.0'
+          fi
+          bash tools/verify-release-apk.sh "$apk"
+          python3 tools/verify-notices.py "$apk"
+          python3 tools/record-provenance.py --check-cores "$apk"
+          python3 tools/audit-native.py "$apk" --output signed-native.json
+          python3 tools/assets-pr65/build.py
+          cp tools/assets-pr65/SHA256SUMS.txt .
+          head -2 SHA256SUMS.txt | sha256sum -c -
+      - name: Attach verified files to this draft and compare each download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/988479022" > "$core"
+          sha256sum -c SHA256SUMS.txt
+          for name in ApexRGS-1.19.2-PR65-sources-and-notices.zip "$core" SHA256SUMS.txt; do
+            gh api "$draft" > current.json
+            jq -e --arg t "$target" '.draft and .target_commitish==$t and any(.assets[]; .id==988957978)' current.json
+            expected="sha256:$(sha256sum "$name" | cut -d' ' -f1)"
+            if ! jq -e --arg n "$name" 'any(.assets[]; .name==$n)' current.json >/dev/null; then
+              type=application/zip
+              if [[ "$name" == SHA256SUMS.txt ]]; then type=text/plain; fi
+              curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: $type" --request POST --upload-file "$name" "https://uploads.github.com/$draft/assets?name=$name" | jq -e --arg h "$expected" '.state=="uploaded" and .digest==$h'
+            fi
+            id=$(gh api "$draft/assets" | jq -er --arg n "$name" --arg h "$expected" '.[] | select(.name==$n and .digest==$h and .state=="uploaded") | .id')
+            gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$id" | cmp - "$name"
+            echo "Verified $name"
+          done

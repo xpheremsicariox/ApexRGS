@@ -1,0 +1,3 @@
+8b13480efe84bd4512ec0665b2776a162e4c33a87854ef823ee51fc287401e15  ApexRGS-1.19.2-PR65.apk
+9b41c06ebad386c22f9713a2a2a3a2bf758daaeae26c79c174a5ca632e9b93bf  ApexRGS-1.19.2-PR65-sources-and-notices.zip
+e886bd81afc33e0998cf74b46053fcc67a10ee5d1bb33cd3900a26c20d260796  ApexRGS-1.19.2-core-source-candidates.zip
